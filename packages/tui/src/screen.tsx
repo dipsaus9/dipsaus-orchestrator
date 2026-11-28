@@ -34,7 +34,17 @@ import {
   OFFLINE_LINES,
   OfflineLines,
 } from "./states";
-import { backgroundTicker, Header, isOffline, officeName, type Room, Rooms } from "./views";
+import { type TickerEvent, tickerLine } from "./ticker";
+import {
+  backgroundTicker,
+  glyphs,
+  Header,
+  type HeaderLevel,
+  isOffline,
+  officeName,
+  type Room,
+  Rooms,
+} from "./views";
 import {
   BackgroundDetailBody,
   BackgroundHeader,
@@ -78,6 +88,56 @@ function currentRoom(mode: Mode, home: Home): Room | null {
     default:
       return null;
   }
+}
+
+/** The ticker's events, after the engine's notice while it shows; null when there is nothing to say. */
+function eventsTicker(
+  notice: string | null,
+  events: readonly TickerEvent[],
+  width: number,
+  ascii: boolean,
+): string | null {
+  const separator = `  ${glyphs(ascii).dot}  `;
+  const line = tickerLine(
+    events,
+    width - (notice === null ? 0 : notice.length + separator.length),
+    separator,
+  );
+  return notice === null ? line : line === null ? notice : `${notice}${separator}${line}`;
+}
+
+/** The path below a room, or the room the rooms band marks; neither on a daemon screen. */
+function placeOf(
+  props: ScreenProps,
+  shown: boolean,
+): { level: HeaderLevel | null; room: Room | null } {
+  const level = shown && props.mode.kind === "home" ? levelOf(props.state, props.home) : null;
+  const room = shown && level === null ? currentRoom(props.mode, props.home) : null;
+  return { level, room };
+}
+
+const VIEW_ROOMS: Readonly<Record<string, string>> = {
+  overview: "Floor",
+  queue: "Queue",
+  desk: "Desk",
+};
+
+/** Where the open run or story reader sits in the path of the header, or null in a room. */
+function levelOf(state: OfficeStoreState, home: Home): HeaderLevel | null {
+  const { detail, card } = home;
+  if (detail !== null) {
+    const story =
+      state.work.find((candidate) => candidate.work.run === detail.target.run)?.work.story ??
+      state.stories.find((candidate) => candidate.key === detail.target.key)?.story;
+    return { room: VIEW_ROOMS[detail.back] ?? "Desk", leaf: String(story ?? detail.target.run) };
+  }
+  if (card !== null) {
+    return {
+      room: card.from === "retro" ? "Retro" : "Desk",
+      leaf: String(card.item.story ?? card.item.kind),
+    };
+  }
+  return null;
 }
 
 /** The focused chat card, as the footer's keys read it (DIPO-525). */
@@ -184,6 +244,21 @@ function RolesRoom(props: { props: ScreenProps; columns: number; height: number 
   );
 }
 
+/** The ticker: a message that needs the maintainer now, else the notice and the latest events. */
+function tickerFor(props: ScreenProps, columns: number): string | null {
+  const { state, home, acts, display } = props;
+  return (
+    props.message ??
+    home.filterLine ??
+    acts.statusLine() ??
+    home.refusal ??
+    home.failure ??
+    home.runSummary ??
+    eventsTicker(state.notice, home.ticker, columns - 1, display.ascii) ??
+    backgroundTicker(state)
+  );
+}
+
 /** The keys of a background item's level (DIPO-528). */
 function levelKeys(item: BackgroundItem): Hint[] {
   return [
@@ -195,26 +270,12 @@ function levelKeys(item: BackgroundItem): Hint[] {
   ];
 }
 
-/** The ticker's line of the moment: a message, an action's status, a refusal, a notice, else the background's. */
-function tickerOf(props: ScreenProps): string | null {
-  const { state, acts, home } = props;
-  return (
-    props.message ??
-    acts.statusLine() ??
-    home.refusal ??
-    home.failure ??
-    home.runSummary ??
-    state.notice ??
-    backgroundTicker(state)
-  );
-}
-
 /** A background item's level (DIPO-528): the Frame around the item's header, title and checks. */
 function LevelScreen(props: { readonly props: ScreenProps; readonly item: BackgroundItem }) {
   const { state, clock, display, home } = props.props;
   const { item } = props;
-  const ticker = tickerOf(props.props);
   const { columns, rows } = useWindowSize();
+  const ticker = tickerFor(props.props, columns);
   const width = columns - 1;
   const height =
     rows - frameRows(false, ticker === null ? 0 : tickerLines(ticker, width).length) - LEVEL_ROWS;
@@ -260,23 +321,48 @@ export function Screen(props: ScreenProps) {
   return level === null ? <RoomScreen {...props} /> : <LevelScreen props={props} item={level} />;
 }
 
+/** The rooms band under the header; none outside an office's rooms. */
+function roomsBand(
+  room: Room | null,
+  state: OfficeStoreState,
+  display: Display,
+  columns: number,
+  period: Retro["period"],
+) {
+  if (room === null) return undefined;
+  return (
+    <Rooms
+      state={state}
+      display={display}
+      current={room}
+      width={columns - 1}
+      {...(room === "retro" ? { period } : {})}
+    />
+  );
+}
+
 function RoomScreen(props: ScreenProps) {
   const { mode, state, clock, display, home, acts, planning, retro } = props;
   const { columns, rows } = useWindowSize();
   const offline = isOffline(state);
   const inSwitcher = inSwitcherMode(mode);
   const screen = daemonScreen(state);
-  const ticker = tickerOf(props);
+  const ticker = tickerFor(props, columns);
 
   const keys = screenKeys(props, columns);
-  const room = screen === null ? currentRoom(mode, home) : null;
+  const { level, room } = placeOf(props, screen === null);
   const bare = home.expanded && home.detail !== null && screen === null;
   const panel = panelRows(props, columns);
   // The bands and the lines under the body stay on screen; the view gets the rest.
+  const bands = frameRows(
+    room !== null,
+    ticker === null ? 0 : tickerLines(ticker, columns - 1).length,
+    level === null,
+  );
   const height = bare
     ? rows - 1
     : rows -
-      frameRows(room !== null, ticker === null ? 0 : tickerLines(ticker, columns - 1).length) -
+      bands -
       panel.length -
       promptHeight(mode, columns) -
       (offline && screen === null ? OFFLINE_LINES : 0);
@@ -336,21 +422,13 @@ function RoomScreen(props: ScreenProps) {
           now={clock.now()}
           columns={columns - 1}
           planOpen={room === "desk" && state.planning !== null}
+          {...(level === null ? {} : { level })}
           {...(inSwitcher ? { title: "Offices" } : {})}
         />
       }
-      rooms={
-        room === null ? undefined : (
-          <Rooms
-            state={state}
-            display={display}
-            current={room}
-            width={columns - 1}
-            {...(room === "retro" ? { period: retro.period } : {})}
-          />
-        )
-      }
+      rooms={roomsBand(room, state, display, columns, retro.period)}
       ticker={ticker}
+      topRule={level === null}
       keys={keys}
       bare={bare}
     >

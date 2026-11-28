@@ -1334,7 +1334,7 @@ describe("Enter on a desk item", () => {
     await ui.press("enter");
     const frame = await ui.waitFor("Reviews 1");
     const shown = lines(frame);
-    expect(shown).toContain(" DIPO-24 Add verify retry");
+    expect(shown).toContain("Add verify retry");
     expect(
       shown.some(
         (line) => line.includes("park: review-blocked") || line.includes("review-blocked"),

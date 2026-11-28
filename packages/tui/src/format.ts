@@ -151,3 +151,14 @@ export function compactCount(count: number): string {
   if (count >= 10_000) return `${Math.round(count / 1_000)}k`;
   return String(count);
 }
+
+/**
+ * A model id as the mocks print it: the vendor prefix and a date suffix go, and the last two
+ * numbers join with a dot (`x-5-5` is `x-5.5`); an id without a version stays as it is.
+ */
+export function shortModel(id: string): string {
+  return id
+    .replace(/^claude-/, "")
+    .replace(/-\d{8}$/, "")
+    .replace(/-(\d+)-(\d+)$/, "-$1.$2");
+}

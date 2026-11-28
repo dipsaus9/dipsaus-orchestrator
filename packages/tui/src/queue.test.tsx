@@ -129,7 +129,7 @@ describe("queue view", () => {
       /^dipo \/ dipsaus-orchestrator {3}\+1 elsewhere · O +● daemon live {4}\d\d:\d\d$/,
     );
     expect(frame.slice(1, 15)).toEqual([
-      "1 Desk 2    2 Floor 3    3 Queue 2·1    4 Retro    5 Plan    6 Roles",
+      "1 Desk 2    2 Floor 3    3 Queue 2·1    4 Retro",
       "─".repeat(119),
       "READY                                                      2  │  READY · tier S · offered as next up",
       "▌ → DIPO-30   Add park reasons to digest      S  next up      │  DIPO-30 Add park reasons to digest",
@@ -191,6 +191,39 @@ describe("queue view", () => {
     expect(view.ui.frame()).toContain("Waiting on DIPO-447");
     expect(view.ui.frame()).toContain("Needs    447✗");
     expect(view.session.reads.filter((read) => read.name === "story.gate")).toHaveLength(2);
+  });
+
+  it("never shows a Refined row and its preview with different gate states (DIPO-530)", async () => {
+    const { snapshot, chain, gates } = queueScenario();
+    const read = new Map<string, unknown>([
+      [
+        "DIPO-116",
+        {
+          story: "DIPO-116",
+          key: "sto_01J9ZK5Q8W3V4X6Y7Z8A9B116",
+          passed: true,
+          failures: [],
+          rules: 28,
+        },
+      ],
+      ...gates,
+    ]);
+    const view = await mount({
+      columns: 120,
+      rows: 30,
+      snapshots: new Map([[OFFICES.dipsaus, snapshot]]),
+      chain,
+      gates: read,
+    });
+    mounted.push(view.ui);
+    await view.ui.waitFor("daemon live");
+    await view.ui.press("3");
+    for (let i = 0; i < 5; i++) await view.ui.press("j");
+    // The snapshot lists a failed rule for DIPO-116; the read says the gate passes: both say so.
+    await view.ui.waitFor("Gate     ✓ 28 rules");
+    const frame = view.ui.frame();
+    expect(frame).toMatch(/▌ ✓ DIPO-116 .*gate passes/);
+    expect(frame).not.toContain("✗ DIPO-116");
   });
 
   it("shows a failed gate rule with its text for a Refined story", async () => {
@@ -305,7 +338,7 @@ describe("queue view", () => {
 });
 
 describe("R runs stories", () => {
-  it("shows a run's started and skipped stories once, on one ticker line, and clears it on the next key", async () => {
+  it("shows a run's started and skipped stories on one ticker line, as an event with its time (DIPO-530)", async () => {
     const { ui, session } = await openQueue();
     session.runReply = () => ({
       ok: true,
@@ -323,13 +356,12 @@ describe("R runs stories", () => {
     const ticker = lines(done).filter((line) => line.includes("skipped"));
     expect(ticker).toHaveLength(1);
     expect(ticker[0]).toStartWith(
-      "run DIPO-30: done  ·  started DIPO-30  ·  skipped DIPO-31: a dependency is not Done (needs DIPO-21)  ·  skipp",
+      "10:04 run DIPO-30: done  ·  started DIPO-30  ·  skipped DIPO-31: a dependency is not Done (needs DIPO-21)  ·  skipp",
     );
-    // The next key clears it: no skipped list stays under the view.
+    // The next key leaves it in the ticker as the newest event, until a newer one comes.
     await ui.press("j");
     await ui.waitFor("▌ → DIPO-32");
-    expect(ui.frame()).not.toContain("skipped");
-    expect(ui.frame()).not.toContain("run DIPO-30");
+    expect(ui.frame()).toContain("10:04 run DIPO-30: done");
   });
 
   it("shows the decision at once and the story in setup from it: the answer's cursor is the decision's own entry (DIPO-456)", async () => {
@@ -604,13 +636,18 @@ describe("setting Refined stories Ready from the Queue (DIPO-482)", () => {
       snapshots: new Map([
         [
           OFFICES.dipsaus,
-          { ...base, work: [], stories: [queued(505, "Unchecked", "refined")] } as typeof base,
+          {
+            ...base,
+            work: [],
+            stories: [queued(505, "Unchecked", "refined"), queued(506, "Unchecked too", "refined")],
+          } as typeof base,
         ],
       ]),
     });
     mounted.push(view.ui);
     await view.ui.waitFor("daemon live");
     await view.ui.press("3");
+    // The selected row shows what its preview read; the others show the stored decision (none).
     await view.ui.waitFor("gate not checked yet");
   });
 

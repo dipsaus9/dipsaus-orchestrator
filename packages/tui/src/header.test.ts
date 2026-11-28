@@ -109,7 +109,7 @@ describe("the header", () => {
         summary(C, "c"),
       ],
     });
-    expect(headerText(offices, false, NOW, "Offices")).toEqual({
+    expect(headerText(offices, false, NOW, { title: "Offices" })).toEqual({
       left: "dipo / Offices",
       elsewhere: "",
       plan: "",
@@ -121,7 +121,7 @@ describe("the header", () => {
 
 describe("the header while a planning session is open (DIPO-459)", () => {
   it("shows ● plan open at the right, before the daemon chip, and drops it before the chip", () => {
-    const text = headerText(state(), false, NOW, undefined, true);
+    const text = headerText(state(), false, NOW, { planOpen: true });
     expect(text.plan).toBe("● plan open    ");
     expect(headerLine(text, 112)).toMatch(
       / {3}● plan open {4}● daemon live {4}\$19\.14 today {4}10:42$/,
@@ -220,9 +220,7 @@ function iso(ms: number): string {
 
 describe("the rooms band and the Offices cells", () => {
   it("counts the rooms as the engine sent them", () => {
-    expect(roomsText(state(), false)).toBe(
-      "1 Desk 6    2 Floor 0    3 Queue 0·0    4 Retro    5 Plan    6 Roles",
-    );
+    expect(roomsText(state(), false)).toBe("1 Desk 6    2 Floor 0    3 Queue 0·0    4 Retro");
   });
 
   it("marks an office live, starts paused or idle N days from its summary (DIPO-458)", () => {

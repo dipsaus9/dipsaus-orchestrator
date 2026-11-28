@@ -56,8 +56,9 @@ describe("the stream entries", () => {
       "  10:39  ··     thinking 1.1s",
       "  10:39  bash   bun test reattach.test.ts",
       "  10:39  says   Fixing the reattach shard timeout next.",
+      "",
       "  ── review · reviewer · 10:40 ─",
-      "  10:40  grep   box/workers.ts planning",
+      "  10:40  grep   box/workers.ts  planning",
       "  10:40  verdict approved · 10/10 criteria met",
     ]);
   });

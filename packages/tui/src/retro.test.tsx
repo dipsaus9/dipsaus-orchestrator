@@ -150,7 +150,7 @@ describe("the retro room", () => {
     await view.ui.press("4");
     await view.ui.waitFor("capability.missing: none");
     await view.ui.press("escape");
-    await view.ui.waitFor("O offices");
+    await view.ui.waitFor(": commands");
   });
 });
 
@@ -230,7 +230,8 @@ describe("the stories behind a row", () => {
     await ui.press("down");
     await ui.press("enter");
     const reader = await ui.waitFor("Criteria");
-    expect(reader).toContain("DIPO-19 Review the merge slot");
+    expect(reader).toContain("DIPO-19");
+    expect(reader).toContain("Review the merge slot");
     expect(session.reads.find((read) => read.name === "story.detail")?.args).toMatchObject({
       story: key("19"),
     });
