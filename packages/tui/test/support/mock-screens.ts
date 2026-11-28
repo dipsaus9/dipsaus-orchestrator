@@ -262,29 +262,6 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
     { story: "DIPO-530" },
   "03-run.txt#S7 Steer open at the foot of the stream, then the sent `you` line · ux-spec mock 21":
     { story: "DIPO-530" },
-  "04-story-reader.txt#S4 Story: read the reviews (Reviews tab) · ux-spec mock 14": {
-    story: "DIPO-530",
-    // The mock opened the story from Retro, whose rows open no story yet (DIPO-531).
-    cells: ["1:31-46"],
-  },
-  "03-run.txt#S3 Run: watch and steer a live box · ux-spec mock 13": {
-    story: "DIPO-530",
-    // The time of a stream line (the engine stores none per line), when verify passed, and `⏎ full`.
-    cells: [
-      "9:18-22",
-      "12:35-36",
-      "13:35-36",
-      "14:35-36",
-      "15:35-36",
-      "16:35-36",
-      "19:35-36",
-      "20:35-36",
-      "21:35-36",
-      "24:36-36",
-      "25:36-36",
-      "24:76-81",
-    ],
-  },
   "05-queue.txt#S2b Queue: what's next and why it waits · ux-spec mock 9": {
     story: "DIPO-530",
     cells: [

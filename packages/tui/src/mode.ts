@@ -4,9 +4,11 @@
 // open over home, the retro room or the Roles room and return to it. A mode change is one action, so each one is a pure step that `mode.test.ts`
 // covers.
 
+import type { Filter } from "./filter";
+
 export type Mode =
   | { readonly kind: "home" }
-  | { readonly kind: "switcher"; readonly index: number }
+  | { readonly kind: "switcher"; readonly index: number; readonly filter?: Filter }
   | { readonly kind: "path"; readonly index: number; readonly text: string }
   | { readonly kind: "confirm-privacy"; readonly key: string; readonly value: boolean }
   | { readonly kind: "planning" }
@@ -30,6 +32,8 @@ export type ModeAction =
   | { readonly type: "switcher"; readonly index: number }
   /** Moves the switcher's selection by `delta` among `count` offices. */
   | { readonly type: "move"; readonly delta: number; readonly count: number }
+  /** `/` on Offices: opens, edits or (null) closes the filter; the selection goes to the top. */
+  | { readonly type: "office-filter"; readonly filter: Filter | null; readonly index?: number }
   /** `a` on Offices: starts typing a repository path. */
   | { readonly type: "enter-path" }
   /** A printable key while typing the path. */
@@ -74,9 +78,14 @@ export function modeReducer(mode: Mode, action: ModeAction): Mode {
     case "move":
       if (mode.kind !== "switcher") return mode;
       return {
-        kind: "switcher",
+        ...mode,
         index: Math.max(0, Math.min(Math.max(0, action.count - 1), mode.index + action.delta)),
       };
+    case "office-filter":
+      if (mode.kind !== "switcher") return mode;
+      return action.filter === null
+        ? { kind: "switcher", index: mode.index }
+        : { kind: "switcher", index: action.index ?? 0, filter: action.filter };
     case "enter-path":
       return mode.kind === "switcher" ? { kind: "path", index: mode.index, text: "" } : mode;
     case "type":

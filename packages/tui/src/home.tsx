@@ -98,6 +98,8 @@ interface CardState {
   readonly diff: DiffOutcome | null;
   /** The advisory findings of the newest round that `f` raised as proposals so far. */
   readonly raised?: number;
+  /** The room the story was opened from, when it is not the Desk. */
+  readonly from?: "retro";
 }
 
 /** The live agent detail and the view Esc returns to. */
@@ -219,6 +221,8 @@ export interface HomeArgs {
   readonly refusedOffline: () => boolean;
   /** `O`: opens Offices. */
   readonly openSwitcher: () => void;
+  /** Esc from a story the retro room opened: back to the retro room. */
+  readonly openRetro: () => void;
   /** `c`: copies a story or run id to the clipboard. */
   readonly copy: (text: string) => void;
   /** Asks to confirm a privacy change (the mode `confirm-privacy`). */
@@ -448,11 +452,19 @@ export function useHome(args: HomeArgs) {
    * Enter on a desk row: the story with its park record and review verdicts; a proposed story's
    * card is the desk item itself, its proposed user story in full (DIPO-454).
    */
-  const openCard = (item: DeskItem) => {
+  const openCard = (item: DeskItem, from?: "retro") => {
     if (item.idea !== undefined) {
       setMessage(null);
       setDeskSelection({ id: deskRowId(item), key: item.key ?? null, index: deskIndex });
-      setCard({ item, outcome: null, top: 0, section: "Story", open: [], diff: null });
+      setCard({
+        item,
+        outcome: null,
+        top: 0,
+        section: "Story",
+        open: [],
+        diff: null,
+        ...(from === undefined ? {} : { from }),
+      });
       return;
     }
     if (item.key === undefined || state.office === null) {
@@ -462,7 +474,15 @@ export function useHome(args: HomeArgs) {
     const office = state.office;
     setMessage(null);
     setDeskSelection({ id: deskRowId(item), key: item.key, index: deskIndex });
-    setCard({ item, outcome: null, top: 0, section: "Story", open: [], diff: null });
+    setCard({
+      item,
+      outcome: null,
+      top: 0,
+      section: "Story",
+      open: [],
+      diff: null,
+      ...(from === undefined ? {} : { from }),
+    });
     void actions.readStory({ office, story: item.key }).then((outcome) => {
       if (store.state.office !== office) return;
       const read: CardOutcome = outcome.ok
@@ -639,6 +659,7 @@ export function useHome(args: HomeArgs) {
     if (key.escape) {
       setCard(null);
       setMessage(null);
+      if (open.from === "retro") args.openRetro();
       return true;
     }
     const at = SECTIONS.indexOf(open.section);
@@ -1348,7 +1369,7 @@ export function useHome(args: HomeArgs) {
       setView("settings");
     },
     steering,
-    /** A story named by another room (the retro's list): its reader, with Esc back to the desk. */
+    /** A story named by another room (the retro's list): its reader, with Esc back to the retro room. */
     openStoryCard(key: StoryKey) {
       const found = state.stories.find((candidate) => candidate.key === key);
       if (found === undefined) {
@@ -1357,16 +1378,19 @@ export function useHome(args: HomeArgs) {
       }
       setDetail(null);
       setView("desk");
-      openCard({
-        kind: "STORY",
-        story: found.story,
-        key,
-        detail: found.title,
-        fullDetail: found.title,
-        since: new Date(clock.now()).toISOString(),
-        blocks: [],
-        actions: [],
-      });
+      openCard(
+        {
+          kind: "STORY",
+          story: found.story,
+          key,
+          detail: found.title,
+          fullDetail: found.title,
+          since: new Date(clock.now()).toISOString(),
+          blocks: [],
+          actions: [],
+        },
+        "retro",
+      );
     },
     /** A key while the steer Composer is open on the detail's live run; true when it took it. */
     onSteerKey(input: string, key: Key): boolean {

@@ -9,6 +9,7 @@ import type { Dispatch, ReactNode } from "react";
 
 import type { TuiActions } from "./app";
 import type { Mode, ModeAction } from "./mode";
+import { type Filter, filterLine, matches, stepWrapped, typeFilter } from "./filter";
 import type { Display } from "./options";
 import { type SegLine, SegRow } from "./segments";
 import { confirmPrompt, settingName } from "./settings";
@@ -18,6 +19,18 @@ import { OfficesBody } from "./views";
 export function selectedOfficeIndex(state: OfficeStoreState): number {
   const index = state.offices.findIndex((entry) => entry.office === state.office);
   return index === -1 ? 0 : index;
+}
+
+/** The state with only the offices that hold the filter's text, by name and path. */
+export function filterOffices(
+  state: OfficeStoreState,
+  filter: Filter | undefined,
+): OfficeStoreState {
+  if (filter === undefined || filter.text.trim() === "") return state;
+  return {
+    ...state,
+    offices: state.offices.filter((entry) => matches(filter.text, entry.name, entry.path)),
+  };
 }
 
 /** What the keys of the modes need from the app around them. */
@@ -95,20 +108,44 @@ export function onConfirmPrivacyKey(
   ctx.sendPrivacy(current.key, current.value);
 }
 
+/** The keys of the offices' filter: `/` opens it, `n N` step, esc clears; true when one was taken. */
+function onOfficeFilterKey(
+  current: Extract<Mode, { kind: "switcher" }>,
+  input: string,
+  key: Key,
+  ctx: ModeKeys,
+  count: number,
+): boolean {
+  const { filter } = current;
+  if (filter?.editing === true) {
+    ctx.dispatch({ type: "office-filter", filter: typeFilter(filter, input, key) });
+  } else if (input === "/") {
+    ctx.dispatch({ type: "office-filter", filter: { text: filter?.text ?? "", editing: true } });
+  } else if (filter !== undefined && key.escape) {
+    ctx.dispatch({ type: "office-filter", filter: null });
+  } else if (filter !== undefined && (input === "n" || input === "N")) {
+    const index = stepWrapped(current.index, input === "n" ? 1 : -1, count);
+    ctx.dispatch({ type: "office-filter", filter, index });
+  } else return false;
+  return true;
+}
+
 export function onSwitcherKey(
   current: Extract<Mode, { kind: "switcher" }>,
   input: string,
   key: Key,
   ctx: ModeKeys,
 ) {
+  const offices = filterOffices(ctx.state, current.filter).offices;
+  if (onOfficeFilterKey(current, input, key, ctx, offices.length)) return;
   if (key.escape) {
     if (ctx.state.office !== null) ctx.dispatch({ type: "home" });
   } else if (key.downArrow || input === "j") {
-    ctx.dispatch({ type: "move", delta: 1, count: ctx.state.offices.length });
+    ctx.dispatch({ type: "move", delta: 1, count: offices.length });
   } else if (key.upArrow || input === "k") {
-    ctx.dispatch({ type: "move", delta: -1, count: ctx.state.offices.length });
+    ctx.dispatch({ type: "move", delta: -1, count: offices.length });
   } else if (key.return) {
-    const entry = ctx.state.offices[current.index];
+    const entry = offices[current.index];
     if (entry === undefined || ctx.refusedOffline()) return;
     switchTo(ctx, entry.office, entry.name);
   } else if (input === "a") {
@@ -131,16 +168,28 @@ interface ScreenProps {
 }
 
 /** Offices: the offices, and the typed path under them in the path mode. */
-function SwitcherMode(props: ScreenProps & { readonly index: number; readonly path?: string }) {
+function SwitcherMode(
+  props: ScreenProps & {
+    readonly index: number;
+    readonly path?: string;
+    readonly filter?: Filter | undefined;
+  },
+) {
+  const dot = props.display.ascii ? "-" : "·";
   return (
-    <OfficesBody
-      state={props.state}
-      display={props.display}
-      index={props.index}
-      now={props.clock.now()}
-      columns={props.columns}
-      path={props.path ?? null}
-    />
+    <>
+      <OfficesBody
+        state={filterOffices(props.state, props.filter)}
+        display={props.display}
+        index={props.index}
+        now={props.clock.now()}
+        columns={props.columns}
+        path={props.path ?? null}
+      />
+      {props.filter === undefined ? null : (
+        <Text wrap="truncate-end">{filterLine(props.filter, dot, "▍")}</Text>
+      )}
+    </>
   );
 }
 
@@ -181,7 +230,7 @@ export function ModeScreen(props: ModeScreenProps) {
   const { mode } = props;
   switch (mode.kind) {
     case "switcher":
-      return <SwitcherMode {...props} index={mode.index} />;
+      return <SwitcherMode {...props} index={mode.index} filter={mode.filter} />;
     case "path":
       return <SwitcherMode {...props} index={mode.index} path={mode.text} />;
     case "confirm-privacy":

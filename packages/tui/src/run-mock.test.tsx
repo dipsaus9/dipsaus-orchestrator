@@ -3,7 +3,7 @@
 
 import { afterEach, describe, it } from "bun:test";
 
-import { DeskItem } from "@dipsaus-orchestrator/contract";
+import { StoryId, StoryKey } from "@dipsaus-orchestrator/contract";
 import type {
   OfficeSnapshot,
   OutputMarker,
@@ -15,6 +15,7 @@ import type {
 import { goldenSnapshots, OFFICES } from "../test/support/fake-session";
 import { expectScreen } from "../test/support/mock-screens";
 import { mount } from "../test/support/setup";
+import type { RetroResult } from "./retro";
 
 const mounted: { unmount(): Promise<void> }[] = [];
 const RUN_47 = "run_01J9ZK5Q8W3V4X6Y7Z8AHQXTSVN67";
@@ -239,20 +240,39 @@ describe("the story reader", () => {
         },
       } as unknown as RunRecord,
     ]);
-    view.session.desk = [
-      DeskItem.parse({
-        kind: "MERGE",
-        story: "DIPO-444",
-        key: KEY_444,
-        detail: "merged",
-        since: "2026-10-14T10:21:00.000Z",
-        blocks: [],
-        actions: [],
-      }),
-    ];
+    // The mock opened the story from the Retro room's list of the stories behind a row.
+    view.session.retro = {
+      period: "30d",
+      headline: {
+        merged: 1,
+        costMicros: 3_200_000,
+        perStoryMicros: 3_200_000,
+        medianReadyToMergedMinutes: 41,
+      },
+      byTier: [
+        {
+          name: "M",
+          stories: 1,
+          costPerStoryMicros: 3_200_000,
+          rounds: 2,
+          loops: 1,
+          readyToMergedMinutes: 41,
+          high: [],
+          behind: [{ story: StoryId.parse("DIPO-444"), key: StoryKey.parse(KEY_444) }],
+        },
+      ],
+      byType: [],
+      parks: [],
+      parkRest: { reasons: 0, stories: 0 },
+      unknownBefore: 0,
+      origins: { planned: 1, proposal: 0, finding: 0, quick: 0, aside: 0, unknown: 0 },
+      lines: [],
+    } satisfies RetroResult;
     await view.ui.waitFor("daemon live");
-    await view.ui.press("1");
-    await view.ui.waitFor("DIPO-444");
+    await view.ui.press("4");
+    await view.ui.waitFor("BY TIER");
+    await view.ui.press("enter");
+    await view.ui.waitFor("STORIES");
     await view.ui.press("enter");
     await view.ui.waitFor("Reviews 2");
     await view.ui.press("right");

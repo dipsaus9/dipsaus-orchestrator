@@ -293,6 +293,7 @@ export function App(props: AppProps) {
     setMessage,
     refusedOffline,
     openSwitcher: () => dispatch({ type: "switcher", index: selectedOfficeIndex(state) }),
+    openRetro: () => dispatch({ type: "retro" }),
     copy: (text) => actions.copy(text),
     confirmPrivacy: (key, value) => dispatch({ type: "confirm-privacy", key, value }),
     openUrl: (url) => actions.openUrl(url),

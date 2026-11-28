@@ -150,7 +150,7 @@ describe("the retro room", () => {
     await view.ui.press("4");
     await view.ui.waitFor("capability.missing: none");
     await view.ui.press("escape");
-    await view.ui.waitFor("O offices");
+    await view.ui.waitFor(": commands");
   });
 });
 
@@ -230,7 +230,8 @@ describe("the stories behind a row", () => {
     await ui.press("down");
     await ui.press("enter");
     const reader = await ui.waitFor("Criteria");
-    expect(reader).toContain("DIPO-19 Review the merge slot");
+    expect(reader).toContain("DIPO-19");
+    expect(reader).toContain("Review the merge slot");
     expect(session.reads.find((read) => read.name === "story.detail")?.args).toMatchObject({
       story: key("19"),
     });
@@ -246,11 +247,7 @@ describe("the stories behind a row", () => {
     await ui.press("enter");
     await ui.waitFor("STORIES · L");
     await ui.press("escape");
-<<<<<<< 1b963c110549194963efb507bf9c2a8272a95566
-    await ui.waitFor(": commands");
-=======
     await ui.waitFor("BY TIER");
->>>>>>> 9865c7f360dd9e2f8a89ec7f4b7f0596e92d8363
   });
 });
 

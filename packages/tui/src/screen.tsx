@@ -132,7 +132,10 @@ function levelOf(state: OfficeStoreState, home: Home): HeaderLevel | null {
     return { room: VIEW_ROOMS[detail.back] ?? "Desk", leaf: String(story ?? detail.target.run) };
   }
   if (card !== null) {
-    return { room: "Desk", leaf: String(card.item.story ?? card.item.kind) };
+    return {
+      room: card.from === "retro" ? "Retro" : "Desk",
+      leaf: String(card.item.story ?? card.item.kind),
+    };
   }
   return null;
 }
@@ -318,6 +321,26 @@ export function Screen(props: ScreenProps) {
   return level === null ? <RoomScreen {...props} /> : <LevelScreen props={props} item={level} />;
 }
 
+/** The rooms band under the header; none outside an office's rooms. */
+function roomsBand(
+  room: Room | null,
+  state: OfficeStoreState,
+  display: Display,
+  columns: number,
+  period: Retro["period"],
+) {
+  if (room === null) return undefined;
+  return (
+    <Rooms
+      state={state}
+      display={display}
+      current={room}
+      width={columns - 1}
+      {...(room === "retro" ? { period } : {})}
+    />
+  );
+}
+
 function RoomScreen(props: ScreenProps) {
   const { mode, state, clock, display, home, acts, planning, retro } = props;
   const { columns, rows } = useWindowSize();
@@ -403,17 +426,7 @@ function RoomScreen(props: ScreenProps) {
           {...(inSwitcher ? { title: "Offices" } : {})}
         />
       }
-      rooms={
-        room === null ? undefined : (
-          <Rooms
-            state={state}
-            display={display}
-            current={room}
-            width={columns - 1}
-            {...(room === "retro" ? { period: retro.period } : {})}
-          />
-        )
-      }
+      rooms={roomsBand(room, state, display, columns, retro.period)}
       ticker={ticker}
       topRule={level === null}
       keys={keys}

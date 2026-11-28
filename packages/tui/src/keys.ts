@@ -872,13 +872,8 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "help",
     key: "?",
     label: "keys",
-<<<<<<< 1b963c110549194963efb507bf9c2a8272a95566
-    views: ["overview", "desk", "queue", "detail", "card"],
+    views: ["overview", "desk", "queue", "retro", "detail", "card"],
     priority: 95,
-=======
-    views: ["overview", "desk", "queue", "retro"],
-    priority: 32,
->>>>>>> 9865c7f360dd9e2f8a89ec7f4b7f0596e92d8363
     side: "right",
   },
   {
@@ -903,11 +898,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "quit",
     key: "q q",
     label: "quit",
-<<<<<<< 1b963c110549194963efb507bf9c2a8272a95566
-    views: ["switcher", "retro", "roles", "desk", "queue", "settings", "checklist"],
-=======
-    views: ["switcher", "card", "detail", "retroList", "roles", ...HOME_VIEWS],
->>>>>>> 9865c7f360dd9e2f8a89ec7f4b7f0596e92d8363
+    views: ["switcher", "retroList", "roles", "desk", "queue", "settings", "checklist"],
     priority: NEVER,
     side: "right",
   },
