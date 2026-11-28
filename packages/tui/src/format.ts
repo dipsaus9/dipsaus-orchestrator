@@ -153,8 +153,8 @@ export function compactCount(count: number): string {
 }
 
 /**
- * A model id as the mocks print it: `claude-opus-5-5` is `opus-5.5`, `claude-haiku-4-5-20251001`
- * is `haiku-4.5`, and an id without a version (`claude-sonnet`) is `sonnet`.
+ * A model id as the mocks print it: the vendor prefix and a date suffix go, and the last two
+ * numbers join with a dot (`x-5-5` is `x-5.5`); an id without a version stays as it is.
  */
 export function shortModel(id: string): string {
   return id

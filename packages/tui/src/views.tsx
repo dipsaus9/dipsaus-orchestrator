@@ -170,12 +170,12 @@ export interface HeaderText {
   readonly right: string;
 }
 
-<<<<<<< 1e3015c840bdea34a255a442885d1fca702bf333
 /** A level below a room: the path `dipo / office / Floor / DIPO-447` (spec.md, The frame). */
 export interface HeaderLevel {
   readonly room: string;
   readonly leaf: string;
-=======
+}
+
 /** The background chip: what is going and not done, or the failed ones when one failed (DIPO-528). */
 export function backgroundChip(
   state: OfficeStoreState,
@@ -193,7 +193,6 @@ export function backgroundChip(
 export function backgroundTicker(state: OfficeStoreState): string | null {
   if (state.backgroundLines.length === 0) return null;
   return state.backgroundLines.map((entry) => `${clockTime(entry.at)} ${entry.line}`).join("  ·  ");
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
 }
 
 export function headerText(
@@ -213,25 +212,17 @@ export function headerText(
   const office = title ?? officeName(state) ?? "no office";
   const others = offices || level !== undefined ? 0 : elsewhere(state);
   const chip = daemonChip(state, ascii);
-<<<<<<< 1e3015c840bdea34a255a442885d1fca702bf333
   // A level reads `● live`, with no spend: the chip's word shortens where the daemon is live.
   const word = level !== undefined && chip.word === "daemon live" ? "live" : chip.word;
   const spend = level === undefined ? spendText(state, offices) : null;
-=======
-  const background = offices ? null : backgroundChip(state, ascii);
-  const spend = spendText(state, offices);
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
+  const background = offices || level !== undefined ? null : backgroundChip(state, ascii);
   // Offline the chip says when the view froze; spend and time would read as live.
   const offline = isOffline(state);
   return {
     left: `dipo / ${office}${level === undefined ? "" : ` / ${level.room} / ${level.leaf}`}`,
     elsewhere: others === 0 ? "" : `   +${others} elsewhere ${g.dot} O`,
-<<<<<<< 1e3015c840bdea34a255a442885d1fca702bf333
     plan: planOpen && !offline && level === undefined ? `${g.live} plan open    ` : "",
-=======
-    plan: planOpen && !offline ? `${g.live} plan open    ` : "",
     background: background === null ? "" : `${background.glyph} ${background.words}    `,
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
     right: [
       `${chip.glyph} ${word}`,
       ...(offline || spend === null ? [] : [spend]),

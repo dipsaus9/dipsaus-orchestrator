@@ -264,14 +264,12 @@ function floorScenario() {
   return { snapshot, chain, output: new Map([[`${running.work.run}:worker`, "thinking 1.1s\n"]]) };
 }
 
-<<<<<<< 1e3015c840bdea34a255a442885d1fca702bf333
 /** An idea a reviewer's finding raised, for the ticker. */
 const idea = (n: number) => ({
   idea: `ida_01J9ZK5Q8W3V4X6Y7Z8A9B0D0${n}`,
   origin: "finding",
   title: "t",
 });
-=======
 /** DIPO-506's open test, the one the TEST row names. */
 const testView = {
   test: "tst_01J9ZK5Q8W3V4X6Y7Z8A9B0T06",
@@ -385,7 +383,6 @@ function changed(
     },
   } as Event);
 }
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
 
 describe("the Floor", () => {
   it("matches the ux-spec's S2: cards, pipeline lines, health-free, budget bar and UP NEXT", async () => {
@@ -420,10 +417,10 @@ describe("the Floor", () => {
     summary(OFFICES.slaydoku, 92, { waitingOnMaintainer: 0 });
     // The events of the ticker, oldest first: two proposals, a phase and a merge.
     const office = view.session.active(STREAM);
-    const stamp = (seq: number, at: string, type: string, data: object) =>
+    const stamp = (seq: number, time: string, type: string, data: object) =>
       office?.options.onEvent({
         cursor: { stream: STREAM, seq },
-        at: `2026-10-14T${at}:00.000Z`,
+        at: `2026-10-14T${time}:00.000Z`,
         type,
         data,
       } as Event);

@@ -219,7 +219,7 @@ function criteriaSpans(view: WorkView, g: ReturnType<typeof glyphs>): Span[] {
     { text: "criteria ", role: "dim" },
     {
       text: `${criteriaMet}/${criteriaTotal}${complete ? ` ${g.met}` : ""}`,
-      role: complete ? "ok" : undefined,
+      role: complete ? "ok" : "dim",
     },
     { text: reviewRound > 0 ? ` ${g.dot} review round ${reviewRound}` : "", role: "dim" },
     ...(approved ? [{ text: " approved", role: "ok" as const }] : []),
@@ -254,7 +254,10 @@ function cardLines(
       kind === "running" ? { text: g.live, role: "ok" } : { text: g.idle, role: "acc" },
       { text: " " },
       { text: String(story.story).padEnd(10), role: "dim" },
-      { text: truncate(story.title, titleRoom, g.ellipsis), role: selected ? "hi" : undefined },
+      {
+        text: truncate(story.title, titleRoom, g.ellipsis),
+        role: selected || kind === "running" ? "hi" : undefined,
+      },
     ],
     [{ text: `${time} `, role: "dim" }],
   );
@@ -319,26 +322,7 @@ function cardLines(
         ],
       ),
     );
-<<<<<<< 1e3015c840bdea34a255a442885d1fca702bf333
     lines.push(line(3, [{ text: indent }, ...criteriaSpans(view, g)]));
-=======
-    const { criteriaMet, criteriaTotal, reviewRound } = view.progress;
-    const complete = criteriaTotal > 0 && criteriaMet === criteriaTotal;
-    lines.push(
-      line(3, [
-        { text: indent },
-        { text: "criteria ", role: "dim" },
-        {
-          text: `${criteriaMet}/${criteriaTotal}${complete ? ` ${g.met}` : ""}`,
-          role: complete ? "ok" : "dim",
-        },
-        {
-          text: `${reviewRound > 0 ? ` ${g.dot} review round ${reviewRound}` : ""} ${g.dot} ${view.work.model}`,
-          role: "dim",
-        },
-      ]),
-    );
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
   }
   return lines;
 }

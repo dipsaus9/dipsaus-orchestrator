@@ -260,14 +260,6 @@ const rowsOf = (from: number, to: number): string[] =>
 export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readonly string[] }>> = {
   "01-desk.txt#S1b Desk: a full day, every kind (setup first, then engine order; MERGE in focus; a planning session open) · ux-spec mock 2":
     { story: "DIPO-530" },
-<<<<<<< 1e3015c840bdea34a255a442885d1fca702bf333
-=======
-  "02-floor.txt#S2 Floor: what the team is doing · ux-spec mock 8": {
-    story: "DIPO-530",
-    cells: ["1", "2", "9", "13", "20", "21", "28", "29", "30"],
-  },
-  "03-run.txt#S3 Run: watch and steer a live box · ux-spec mock 13": { story: "DIPO-530" },
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
   "03-run.txt#S7 Steer open at the foot of the stream, then the sent `you` line · ux-spec mock 21":
     { story: "DIPO-530" },
   "04-story-reader.txt#S4 Story: read the reviews (Reviews tab) · ux-spec mock 14": {
@@ -373,7 +365,7 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
   "02-chat-room.txt#C2 Chat, full screen (5): one conversation in threads, led by context · changes 07-plan.txt":
     { story: "DIPO-523" },
   "03-floor-background.txt#C3 Floor: the BACKGROUND group, the header chip and the chat line (chat hidden with \\)":
-    { story: "DIPO-526", cells: ["2", "26", "27", "28", "29", "30"] },
+    { story: "DIPO-526", cells: ["2", "27", "30"] },
   "04-background-detail.txt#C3 Floor › a background item: a story PR's checks (chat hidden with \\)":
     { story: "DIPO-526", cells: ["27", "30"] },
   // Only the focused steer card's cells (rows 13 to 17, from the dock's `│`) are held (DIPO-525); the room and the dock around it are DIPO-526's and DIPO-530's.
