@@ -5455,6 +5455,10 @@
         "office": {
           "type": "string",
           "pattern": "^off_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        },
+        "period": {
+          "type": "string",
+          "enum": ["7d", "30d", "all"]
         }
       },
       "required": ["office"]
@@ -5465,6 +5469,291 @@
         "office": {
           "type": "string",
           "pattern": "^off_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        },
+        "period": {
+          "type": "string",
+          "enum": ["7d", "30d", "all"]
+        },
+        "headline": {
+          "type": "object",
+          "properties": {
+            "merged": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "costMicros": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "perStoryMicros": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "medianReadyToMergedMinutes": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": ["merged", "costMicros", "perStoryMicros", "medianReadyToMergedMinutes"]
+        },
+        "byTier": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "stories": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "costPerStoryMicros": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "rounds": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "loops": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "readyToMergedMinutes": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "high": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["rounds", "loops", "readyToMerged"]
+                }
+              },
+              "behind": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "story": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9]*-[0-9]+(\\.[0-9]+)*$"
+                    },
+                    "key": {
+                      "type": "string",
+                      "pattern": "^sto_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+                    }
+                  },
+                  "required": ["story", "key"]
+                }
+              }
+            },
+            "required": [
+              "name",
+              "stories",
+              "costPerStoryMicros",
+              "rounds",
+              "loops",
+              "readyToMergedMinutes",
+              "high",
+              "behind"
+            ]
+          }
+        },
+        "byType": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "stories": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "costPerStoryMicros": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "rounds": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "loops": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "readyToMergedMinutes": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "high": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["rounds", "loops", "readyToMerged"]
+                }
+              },
+              "behind": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "story": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9]*-[0-9]+(\\.[0-9]+)*$"
+                    },
+                    "key": {
+                      "type": "string",
+                      "pattern": "^sto_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+                    }
+                  },
+                  "required": ["story", "key"]
+                }
+              }
+            },
+            "required": [
+              "name",
+              "stories",
+              "costPerStoryMicros",
+              "rounds",
+              "loops",
+              "readyToMergedMinutes",
+              "high",
+              "behind"
+            ]
+          }
+        },
+        "parks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": ["reason", "count"]
+          }
+        },
+        "parkRest": {
+          "type": "object",
+          "properties": {
+            "reasons": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "stories": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["reasons", "stories"]
+        },
+        "unknownBefore": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "groups": {
           "type": "array",
@@ -5629,7 +5918,22 @@
           }
         }
       },
-      "required": ["office", "groups", "origins", "rework", "rejected", "dismissed", "lines"]
+      "required": [
+        "office",
+        "period",
+        "headline",
+        "byTier",
+        "byType",
+        "parks",
+        "parkRest",
+        "unknownBefore",
+        "groups",
+        "origins",
+        "rework",
+        "rejected",
+        "dismissed",
+        "lines"
+      ]
     },
     "office.roles.args": {
       "type": "object",

@@ -7,7 +7,7 @@
 // Rework (the maintainer's rule, 2026-11-05): a merged story is rework when more than half of the
 // files it changed were changed by another story merged in the 14 days before it.
 
-import type { officeRetro } from "@dipsaus-orchestrator/contract";
+import type { officeRetro, RetroColumn, RetroPeriod } from "@dipsaus-orchestrator/contract";
 import type { z } from "zod";
 
 import type { OfficeHandle } from "../db/office";
@@ -17,6 +17,30 @@ const DAY_MS = 86_400_000;
 
 type Retro = z.input<typeof officeRetro.result>;
 type Group = Retro["groups"][number];
+type Row = Retro["byTier"][number];
+
+/** Which runs and stories a retro counts: those of the last days of the period, or all of them. */
+export interface RetroOptions {
+  readonly period: RetroPeriod;
+  readonly now: number;
+}
+
+const PERIOD_DAYS: Readonly<Record<RetroPeriod, number | null>> = { "7d": 7, "30d": 30, all: null };
+
+/** The first millisecond the period counts; 0 for all time and when no period is given. */
+function sinceOf(options: RetroOptions | undefined): number {
+  const days = options === undefined ? null : PERIOD_DAYS[options.period];
+  return options === undefined || days === null ? 0 : options.now - days * DAY_MS;
+}
+
+/** Parks the table's top list shows; the others count as one rest. */
+export const RETRO_PARKS_SHOWN = 4;
+
+/** A row is high in a column when its value is this many times the median of the table's rows. */
+export const HIGH_FACTOR = 2;
+
+/** The tiers in their order; any other tier follows, then `none`. */
+const TIER_ORDER = ["S", "M", "L"];
 
 /** The origins a story keeps, then `unknown` for the ones from before dipo kept it. */
 export const RETRO_ORIGINS = [
@@ -62,15 +86,16 @@ function parkReasons(json: string): string[] {
 }
 
 /** Per tier and type: the outcome rows of every run that ended, summed by story group. */
-function groups(office: OfficeHandle): Group[] {
+function groups(office: OfficeHandle, since: number): Group[] {
   const rows = office.all<OutcomeRow>(
     `select o.story_key, o.tier, o.park_reasons, o.loops, o.review_rounds, o.review_rounds_failed,
             o.ci_attempts, o.conflict_handoffs, o.cost_micros,
             s.story_type, s.ready_at, s.merged_at
        from run_outcomes o
        join stories s on s.office_id = o.office_id and s.key = o.story_key
-      where o.office_id = $office_id
+      where o.office_id = $office_id and o.ended_at >= $since
       order by o.ended_at, o.run_id`,
+    { since },
   );
   // A story counts in the group of its latest outcome.
   const groupOf = new Map<string, string>();
@@ -134,11 +159,221 @@ function groups(office: OfficeHandle): Group[] {
     }));
 }
 
-function origins(office: OfficeHandle): Record<string, number> {
+/** What a story that ran in the period came to, summed over its runs of the period. */
+interface StoryFacts {
+  key: string;
+  story: string;
+  tier: string;
+  type: string;
+  reasons: Set<string>;
+  loops: number;
+  rounds: number;
+  cost: number | null;
+  readyAt: number | null;
+  mergedAt: number | null;
+}
+
+/** The number a story id ends in (`DIPO-452` is 452), or null. */
+function storyNumber(id: string): number | null {
+  const found = /(\d+)$/.exec(id);
+  return found === null ? null : Number(found[1]);
+}
+
+function median(values: readonly number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = values.toSorted((a, b) => a - b);
+  const middle = sorted.length >> 1;
+  return sorted.length % 2 === 1
+    ? (sorted[middle] as number)
+    : ((sorted[middle - 1] as number) + (sorted[middle] as number)) / 2;
+}
+
+const round1 = (value: number): number => Math.round(value * 10) / 10;
+
+/** The stories with a run that ended in the period; a story's tier and type are those of its latest run. */
+function storyFacts(office: OfficeHandle, since: number): StoryFacts[] {
+  const rows = office.all<OutcomeRow & { story_id: string }>(
+    `select o.story_key, o.tier, o.park_reasons, o.loops, o.review_rounds, o.cost_micros,
+            s.story_id, s.story_type, s.ready_at, s.merged_at
+       from run_outcomes o
+       join stories s on s.office_id = o.office_id and s.key = o.story_key
+      where o.office_id = $office_id and o.ended_at >= $since
+      order by o.ended_at, o.run_id`,
+    { since },
+  );
+  const built = new Map<string, StoryFacts>();
+  for (const row of rows) {
+    const facts = built.get(row.story_key) ?? {
+      key: row.story_key,
+      story: row.story_id,
+      tier: "none",
+      type: "unknown",
+      reasons: new Set<string>(),
+      loops: 0,
+      rounds: 0,
+      cost: null,
+      readyAt: row.ready_at,
+      mergedAt: row.merged_at,
+    };
+    facts.tier = row.tier ?? "none";
+    facts.type = row.story_type ?? "unknown";
+    for (const reason of parkReasons(row.park_reasons)) facts.reasons.add(reason);
+    facts.loops += row.loops;
+    facts.rounds += row.review_rounds;
+    if (row.cost_micros !== null) facts.cost = (facts.cost ?? 0) + row.cost_micros;
+    built.set(row.story_key, facts);
+  }
+  return [...built.values()];
+}
+
+/** Minutes from Ready to merged of a story merged in the period, or null. */
+function readyToMerged(facts: StoryFacts, since: number): number | null {
+  const { readyAt, mergedAt } = facts;
+  if (readyAt === null || mergedAt === null || mergedAt < since || mergedAt < readyAt) return null;
+  return (mergedAt - readyAt) / 60_000;
+}
+
+const COLUMN_VALUE: Readonly<Record<RetroColumn, (row: Raw) => number | null>> = {
+  rounds: (row) => row.rounds,
+  loops: (row) => row.loops,
+  readyToMerged: (row) => row.minutes,
+};
+
+/** A table row with the values before they are rounded, which `high` is judged on. */
+interface Raw {
+  name: string;
+  stories: StoryFacts[];
+  cost: number | null;
+  rounds: number | null;
+  loops: number | null;
+  minutes: number | null;
+}
+
+/** The columns of each row that are `HIGH_FACTOR` times the median of the table's rows or more. */
+function highColumns(rows: readonly Raw[]): RetroColumn[][] {
+  const columns = Object.keys(COLUMN_VALUE) as RetroColumn[];
+  const medians = new Map(
+    columns.map((column) => [
+      column,
+      median(rows.flatMap((row) => COLUMN_VALUE[column](row) ?? [])),
+    ]),
+  );
+  return rows.map((row) =>
+    columns.filter((column) => {
+      const value = COLUMN_VALUE[column](row);
+      const middle = medians.get(column) ?? null;
+      return value !== null && middle !== null && middle > 0 && value >= HIGH_FACTOR * middle;
+    }),
+  );
+}
+
+/** The rows of BY TIER (`by` tier) or BY TYPE, in the order of the tiers or by name. */
+function tableRows(facts: readonly StoryFacts[], by: "tier" | "type", since: number): Row[] {
+  const groupsBy = new Map<string, StoryFacts[]>();
+  for (const story of facts) groupsBy.set(story[by], [...(groupsBy.get(story[by]) ?? []), story]);
+  const rank = (name: string): number =>
+    by === "type"
+      ? name === "unknown"
+        ? 1
+        : 0
+      : TIER_ORDER.includes(name)
+        ? TIER_ORDER.indexOf(name)
+        : name === "none"
+          ? TIER_ORDER.length + 1
+          : TIER_ORDER.length;
+  const raws: Raw[] = [...groupsBy.entries()]
+    .toSorted(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
+    .map(([name, stories]) => {
+      const costs = stories.flatMap((story) => story.cost ?? []);
+      return {
+        name,
+        stories,
+        cost: costs.length === 0 ? null : costs.reduce((a, b) => a + b, 0) / stories.length,
+        rounds: stories.reduce((sum, story) => sum + story.rounds, 0) / stories.length,
+        loops: stories.reduce((sum, story) => sum + story.loops, 0) / stories.length,
+        minutes: median(stories.flatMap((story) => readyToMerged(story, since) ?? [])),
+      };
+    });
+  const high = highColumns(raws);
+  return raws.map((raw, i) => ({
+    name: raw.name,
+    stories: raw.stories.length,
+    costPerStoryMicros: raw.cost === null ? null : Math.round(raw.cost),
+    rounds: raw.rounds === null ? null : round1(raw.rounds),
+    loops: raw.loops === null ? null : round1(raw.loops),
+    readyToMergedMinutes: raw.minutes === null ? null : round1(raw.minutes),
+    high: high[i] as RetroColumn[],
+    behind: raw.stories
+      .toSorted((a, b) => (storyNumber(a.story) ?? 0) - (storyNumber(b.story) ?? 0))
+      .map((story) => ({ story: story.story, key: story.key })),
+  }));
+}
+
+/** The park reasons of the period by how many stories each parked, the top few and the rest. */
+function parkCounts(facts: readonly StoryFacts[]): Pick<Retro, "parks" | "parkRest"> {
+  const byReason = new Map<string, Set<string>>();
+  for (const story of facts) {
+    for (const reason of story.reasons) {
+      byReason.set(reason, (byReason.get(reason) ?? new Set()).add(story.key));
+    }
+  }
+  const sorted = [...byReason.entries()].toSorted(
+    ([a, x], [b, y]) => y.size - x.size || a.localeCompare(b),
+  );
+  const rest = sorted.slice(RETRO_PARKS_SHOWN);
+  return {
+    parks: sorted
+      .slice(0, RETRO_PARKS_SHOWN)
+      .map(([reason, stories]) => ({ reason, count: stories.size })),
+    parkRest: { reasons: rest.length, stories: new Set(rest.flatMap(([, s]) => [...s])).size },
+  };
+}
+
+/** The three headline numbers: stories merged in the period, what the period's runs cost, the median time. */
+function headline(office: OfficeHandle, since: number): Retro["headline"] {
+  const merged = office.all<{ ready_at: number | null; merged_at: number }>(
+    `select ready_at, merged_at from stories
+      where office_id = $office_id and merged_at is not null and merged_at >= $since`,
+    { since },
+  );
+  const cost =
+    office.get<{ total: number | null }>(
+      `select sum(cost_micros) as total from run_outcomes
+      where office_id = $office_id and ended_at >= $since`,
+      { since },
+    )?.total ?? null;
+  const minutes = merged.flatMap((row) =>
+    row.ready_at === null || row.merged_at < row.ready_at
+      ? []
+      : (row.merged_at - row.ready_at) / 60_000,
+  );
+  const middle = median(minutes);
+  return {
+    merged: merged.length,
+    costMicros: cost,
+    perStoryMicros: cost === null || merged.length === 0 ? null : Math.round(cost / merged.length),
+    medianReadyToMergedMinutes: middle === null ? null : round1(middle),
+  };
+}
+
+/** The number of the first story whose origin was kept: the `unknown` ones come before it. */
+function unknownBefore(office: OfficeHandle): number | null {
+  const numbers = office
+    .all<{ story_id: string }>(
+      `select story_id from stories
+        where office_id = $office_id and removed_at is null and origin is not null`,
+    )
+    .flatMap((row) => storyNumber(row.story_id) ?? []);
+  return numbers.length === 0 ? null : Math.min(...numbers);
+}
+
+function origins(office: OfficeHandle, since: number): Record<string, number> {
   const counts: Record<string, number> = Object.fromEntries(RETRO_ORIGINS.map((o) => [o, 0]));
   const rows = office.all<{ origin: string | null; n: number }>(
     `select origin, count(*) as n from stories
-      where office_id = $office_id and removed_at is null group by origin`,
+      where office_id = $office_id and removed_at is null and first_seen_at >= $since
+      group by origin`,
+    { since },
   );
   for (const row of rows) {
     const origin = row.origin ?? "unknown";
@@ -223,8 +458,22 @@ function duration(minutes: number): string {
 }
 
 /** Pure: the retro as lines, the same for the TUI and for a planning session. */
-export function retroLines(parts: Omit<Retro, "lines" | "office">): string[] {
+export function retroLines(
+  parts: Pick<Retro, "groups" | "origins" | "rework" | "rejected" | "dismissed"> & {
+    period?: Retro["period"] | undefined;
+    headline?: Retro["headline"] | undefined;
+  },
+): string[] {
   const lines: string[] = [];
+  if (parts.period !== undefined) {
+    lines.push(parts.period === "all" ? "Period: all time" : `Period: the last ${parts.period}`);
+  }
+  if (parts.headline !== undefined) {
+    const { merged, costMicros, perStoryMicros, medianReadyToMergedMinutes } = parts.headline;
+    lines.push(
+      `${merged} merged, ${costMicros === null ? "cost not reported" : `${dollars(costMicros)} spent`}${perStoryMicros === null ? "" : ` (${dollars(perStoryMicros)} per merged story)`}, median Ready to merged ${medianReadyToMergedMinutes === null ? "no data" : duration(medianReadyToMergedMinutes)}`,
+    );
+  }
   if (parts.groups.length === 0) lines.push("No story run has ended yet.");
   for (const group of parts.groups) {
     lines.push(
@@ -259,12 +508,20 @@ export function retroLines(parts: Omit<Retro, "lines" | "office">): string[] {
   return lines;
 }
 
-/** The retro of `office`, as `office.retro` returns it. */
-export function retro(office: OfficeHandle): Retro {
+/** The retro of `office` over the period of `options` (all time without), as `office.retro` returns it. */
+export function retro(office: OfficeHandle, options?: RetroOptions): Retro {
   return office.deferred(() => {
+    const since = sinceOf(options);
+    const facts = storyFacts(office, since);
     const parts = {
-      groups: groups(office),
-      origins: origins(office),
+      period: options?.period ?? "all",
+      headline: headline(office, since),
+      byTier: tableRows(facts, "tier", since),
+      byType: tableRows(facts, "type", since),
+      ...parkCounts(facts),
+      unknownBefore: unknownBefore(office),
+      groups: groups(office, since),
+      origins: origins(office, since),
       rework: reworkShare(office),
       rejected: rejections(office),
       dismissed:
@@ -272,7 +529,13 @@ export function retro(office: OfficeHandle): Retro {
           `select count(*) as n from ideas where office_id = $office_id and answer = 'dismissed'`,
         )?.n ?? 0,
     };
-    return { office: office.officeId, ...parts, lines: retroLines(parts) };
+    return {
+      office: office.officeId,
+      ...parts,
+      lines: retroLines(
+        options === undefined ? { ...parts, period: undefined, headline: undefined } : parts,
+      ),
+    };
   });
 }
 

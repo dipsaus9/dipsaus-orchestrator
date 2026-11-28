@@ -1279,13 +1279,57 @@ export const RetroRejection = z.object({
 });
 export type RetroRejection = z.infer<typeof RetroRejection>;
 
-// The retro view's numbers and, built by code from them, its lines (also the text a planning
-// session gets) [`retro`].
+// The periods the retro room counts over (DIPO-531): the last 7 days, the last 30, or all time.
+export const RETRO_PERIODS = ["7d", "30d", "all"] as const;
+export const RetroPeriod = z.enum(RETRO_PERIODS);
+export type RetroPeriod = z.infer<typeof RetroPeriod>;
+
+// The columns of a retro table row that can run high, as a row's `high` names them.
+export const RetroColumn = z.enum(["rounds", "loops", "readyToMerged"]);
+export type RetroColumn = z.infer<typeof RetroColumn>;
+
+// One row of BY TIER or BY TYPE (DIPO-531): the stories that ran in the period with that tier or
+// type, what a story of it cost, how many review rounds and loops it took and the median time from
+// Ready to merged, null where nothing was reported. `high` names the columns whose value is twice
+// the median of the table's rows or more; `behind` lists the stories the row counts.
+export const RetroRow = z.object({
+  name: z.string(), // the tier (`none` for a story without one) or the type (`unknown`)
+  stories: Count,
+  costPerStoryMicros: Count.nullable(),
+  rounds: z.number().nonnegative().nullable(), // review rounds per story
+  loops: z.number().nonnegative().nullable(), // loops per story
+  readyToMergedMinutes: z.number().nonnegative().nullable(), // median of its merged stories
+  high: z.array(RetroColumn),
+  behind: z.array(z.object({ story: StoryId, key: StoryKey })),
+});
+export type RetroRow = z.infer<typeof RetroRow>;
+
+// The three headline numbers of a period.
+export const RetroHeadline = z.object({
+  merged: Count,
+  costMicros: Count.nullable(), // null when no run of the period reported a cost
+  perStoryMicros: Count.nullable(), // the cost per merged story; null without either
+  medianReadyToMergedMinutes: z.number().nonnegative().nullable(),
+});
+export type RetroHeadline = z.infer<typeof RetroHeadline>;
+
+// The retro view's numbers per period [`retro`] and, built by code from them, its lines (the text
+// a planning session gets). `period` defaults to `30d`; the rows, the parks and the origins are
+// counted over it. `parks` are the most common park reasons, with how many outcomes each had;
+// `parkRest` counts the other reasons and the stories they parked. `unknownBefore` is the number
+// of the first story whose origin was kept, the one the `unknown` origins come before.
 export const officeRetro = defineRead({
   name: "office.retro",
-  args: OfficeArgs,
+  args: z.object({ ...OfficeArgs.shape, period: RetroPeriod.optional() }),
   result: z.object({
     office: OfficeId,
+    period: RetroPeriod,
+    headline: RetroHeadline,
+    byTier: z.array(RetroRow),
+    byType: z.array(RetroRow),
+    parks: z.array(z.object({ reason: z.string(), count: Count })),
+    parkRest: z.object({ reasons: Count, stories: Count }),
+    unknownBefore: Count.nullable(),
     groups: z.array(RetroGroup),
     origins: RetroOrigins,
     rework: RetroRework,
