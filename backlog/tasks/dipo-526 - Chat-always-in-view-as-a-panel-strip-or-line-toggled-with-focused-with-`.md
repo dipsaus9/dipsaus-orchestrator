@@ -1,10 +1,10 @@
 ---
 id: DIPO-526
 title: 'Chat: always in view as a panel, strip or line, toggled with \, focused with `'
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-28 21:47'
+updated_date: '2026-11-28 22:05'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -48,6 +48,10 @@ test_plan:
       check: "(unit) the Desk shows the panel at 154 columns and the strip at 153, the Queue at 168 and 167, every room the line at 99; the hide key survives a restart"
     - kind: "automated"
       check: "(unit) keymap.json holds every entry of keymap-additions.json and footer.test reads them"
+park:
+  reason: "ambiguous-spec"
+  from: "In Progress"
+  note: "Test plan entry 1 asks for 02-chat-room.txt and 05-run-with-dock-wide.txt to pass full-screen expectScreen tests. 02 is the threads view that DIPO-523 builds. 05 needs the Run's new header, with its breadcrumb, pipeline row and rule, which DIPO-530 builds. May entry 1 be closed here for 08, 09 and 01 only, with 02 and 05 moved to DIPO-523 and DIPO-530 (their gap lists already name those stories), or should DIPO-526 wait until those two land?"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -75,4 +79,13 @@ Parked 2026-11-28 20:26 UTC: budget-exceeded
 - Last good commit: a02d92cc303f535d2dbc1885cfeb7677080226ad
 
 Resumed 2026-11-28 21:47 UTC; grants: budget +800,000 tokens, +200 turns, +90 minutes; note: Continue
+
+Parked 2026-11-28 22:05 UTC: ambiguous-spec
+- Detail: Test plan entry 1 asks for 02-chat-room.txt and 05-run-with-dock-wide.txt to pass full-screen expectScreen tests. 02 is the threads view that DIPO-523 builds. 05 needs the Run's new header, with its…
+- Run: run_01M8HVTVH3GCF9MTK4X271TYW6
+- Criteria met: 6 of 7 (as the worker reported them)
+- Loops: 1 of 5; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 884,787 of 1,600,000 tokens; 360 of 400 turns; 44 of 180 minutes
+- Last good commit: 81f35ace28f88c3cb8d477b0a1815b841b75d730
 <!-- SECTION:NOTES:END -->
