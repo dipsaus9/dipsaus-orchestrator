@@ -7,7 +7,13 @@ import type { LaneProgress } from "@dipsaus-orchestrator/contract";
 import { type ChatPlace, contextLine } from "./chat-context";
 import { composerRows } from "./composer";
 import type { Display } from "./options";
-import { conversationRows, type Planning, proposalBlocks, type Row } from "./planning";
+import {
+  chatBlocksOf,
+  conversationRows,
+  type Planning,
+  proposalBlocks,
+  type Row,
+} from "./planning";
 import { inlineSpans } from "./markdown";
 import { type Span, spread } from "./spans";
 import { isFoldLine } from "./stream";
@@ -117,10 +123,14 @@ export function chatRows(input: ChatRowsInput): Span[][] {
   const cards =
     view === null
       ? []
-      : proposalBlocks(view, planning.focused, width + 4, display, lane).flatMap((block) =>
-          block.rows.map((row) => rowSpans(row, block.focused === true, bar)),
-        );
-  const asks = askRows(input);
+      : [
+          ...proposalBlocks(view, planning.focused, width + 4, display, lane).flatMap((block) =>
+            block.rows.map((row) => rowSpans(row, block.focused === true, bar)),
+          ),
+          ...chatBlocksOf(planning, width + 2, display).flatMap((block) => block.rows),
+        ];
+  // While a card waits, its keys are what the footer offers: no questions beside it.
+  const asks = planning.chatCards.open.length > 0 ? [] : askRows(input);
   const entry = inputSpans(input);
   const head = [contextRow(input)];
   const fixed =

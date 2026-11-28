@@ -223,3 +223,35 @@ describe("the key table of DIPO-479", () => {
     expect(entries.get("planEnd")).toBe("/end");
   });
 });
+
+describe("the chat keys of keymap.json (DIPO-526)", () => {
+  const additions = JSON.parse(
+    readFileSync(
+      new URL("../../../docs/design/chat-and-activity/keymap-additions.json", import.meta.url),
+      "utf8",
+    ),
+  ) as Record<"global" | "actions", { id: string; key: string; label: string }[]>;
+  const keymap = JSON.parse(
+    readFileSync(new URL("../../../docs/design/tui-v2/keymap.json", import.meta.url), "utf8"),
+  ) as Record<"global" | "actions", { id: string; key: string; label: string }[]>;
+
+  it("holds every entry of keymap-additions.json, as it is", () => {
+    for (const section of ["global", "actions"] as const) {
+      for (const entry of additions[section]) {
+        const held = keymap[section].filter((candidate) => candidate.id === entry.id);
+        expect(held.length, `${section} ${entry.id}`).toBeGreaterThan(0);
+        expect(held.some((candidate) => candidate.key === entry.key)).toBe(true);
+      }
+    }
+  });
+
+  it("offers the chat keys in the footer of the rooms and of the chat", () => {
+    const chat = { placement: "strip", shown: true, room: "Queue" } as const;
+    expect(texts("queue", { ...ctx, chat })).toContain("` ask");
+    expect(texts("queue", { ...ctx, chat: { ...chat, placement: "panel" } })).toContain(
+      "\\ hide chat",
+    );
+    expect(texts("queue", { ...ctx, chat: { ...chat, shown: false } })).toContain("\\ show chat");
+    expect(texts("dock", { ...ctx, chat })).toContain("⏎ send");
+  });
+});
