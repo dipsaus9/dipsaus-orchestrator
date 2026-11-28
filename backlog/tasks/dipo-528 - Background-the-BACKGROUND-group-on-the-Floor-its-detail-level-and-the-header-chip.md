@@ -3,10 +3,10 @@ id: DIPO-528
 title: >-
   Background: the BACKGROUND group on the Floor, its detail level and the header
   chip
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-28 20:05'
+updated_date: '2026-11-28 20:07'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -100,11 +100,11 @@ Resumed 2026-11-28 19:38 UTC; grants: none; note: Build the level later. Close t
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-11-28 20:03 UTC
+Closed 2026-11-28 20:07 UTC
 - Criteria met: 4 of 4 (as the worker reported them)
 - Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 2, failed 1
-- Budget used: 380,682 of 800,000 tokens
+- Review rounds: 3, failed 1
+- Budget used: 400,199 of 800,000 tokens
 - Runs: 1; resumes: 1
 - Parks: 1
   - 2026-11-28 19:10 UTC ambiguous-spec: 04-background-detail.txt shows a story PR's checks (format, lint, typecheck, `test (bun 1.4)` and so on, each with a state) and the failed check's log tail with the failing line. `BackgroundItem` and…
