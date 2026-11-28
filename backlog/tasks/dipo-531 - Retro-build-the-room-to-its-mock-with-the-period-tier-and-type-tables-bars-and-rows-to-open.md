@@ -3,10 +3,10 @@ id: DIPO-531
 title: >-
   Retro: build the room to its mock, with the period, tier and type tables, bars
   and rows to open
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-28 21:48'
+updated_date: '2026-11-28 22:01'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -53,10 +53,10 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 office.retro returns the headline numbers, the tier and type rows, the park reasons and the origins per period as data, counted by the engine
-- [ ] #2 The room matches 06-retro.txt cell for cell, roles included, with a value twice the median in err
-- [ ] #3 The period switch sits on the rooms row and the arrow keys change it; tab switches tier and type
-- [ ] #4 Enter on a row lists the stories behind it, and Enter on one opens it in the story reader
-- [ ] #5 d hands the period's numbers to a planning session today and to the chat once DIPO-526 is done
-- [ ] #6 DRAFT-21 is archived with a pointer to this story
+- [x] #1 office.retro returns the headline numbers, the tier and type rows, the park reasons and the origins per period as data, counted by the engine
+- [x] #2 The room matches 06-retro.txt cell for cell, roles included, with a value twice the median in err
+- [x] #3 The period switch sits on the rooms row and the arrow keys change it; tab switches tier and type
+- [x] #4 Enter on a row lists the stories behind it, and Enter on one opens it in the story reader
+- [x] #5 d hands the period's numbers to a planning session today and to the chat once DIPO-526 is done
+- [x] #6 DRAFT-21 is archived with a pointer to this story
 <!-- AC:END -->
