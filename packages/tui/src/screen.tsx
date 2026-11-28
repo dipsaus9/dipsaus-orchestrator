@@ -5,10 +5,13 @@
 
 import type { OfficeStoreState } from "@dipsaus-orchestrator/client";
 import type { Clock } from "@dipsaus-orchestrator/contract";
-import { useWindowSize } from "ink";
+import { Box, useWindowSize } from "ink";
 import type { ReactNode } from "react";
 
 import type { useActions } from "./actions";
+import { ChatBlock, type ChatView, ChatPanel, lineRow, stripRows, useSeen } from "./chat";
+import { chatRows } from "./chat-rows";
+import { PANEL_WIDTH, STRIP_ROWS } from "./chat-layout";
 import { Shaded } from "./colour";
 import { footerKeys, type Hint } from "./footer";
 import { Frame, frameRows } from "./frame";
@@ -19,8 +22,7 @@ import { ModeScreen, promptHeight } from "./modes";
 import { OverlayOver } from "./overlays";
 import { promptRows } from "./prompt-box";
 import type { SegLine } from "./segments";
-import type { LaneProgress } from "@dipsaus-orchestrator/contract";
-import { endingKind, type Planning, PlanningMode } from "./planning";
+import { endingKind, type Planning, PlanningMode, stayedRefined } from "./planning";
 import { dialogOnSubmit } from "./question-dialog";
 import { type Retro, RetroMode } from "./retro";
 import { type Roles, RolesMode } from "./roles";
@@ -33,6 +35,7 @@ import {
   OFFLINE_LINES,
   OfflineLines,
 } from "./states";
+import { SpanLine } from "./spans";
 import { Header, isOffline, type Room, Rooms } from "./views";
 
 export interface ScreenProps {
@@ -45,6 +48,8 @@ export interface ScreenProps {
   readonly planning: Planning;
   readonly retro: Retro;
   readonly roles: Roles;
+  /** The chat: its state, its place and where it shows (DIPO-526). */
+  readonly chat: ChatView;
   /** The ticker's message of the moment, such as "press q again to quit". */
   readonly message: string | null;
   readonly outputTailBytes?: number;
@@ -72,12 +77,19 @@ function currentRoom(mode: Mode, home: Home): Room | null {
 
 /** The footer keys: a daemon screen's own, else the mode's from the registry. */
 function screenKeys(props: ScreenProps, columns: number): Hint[] {
-  const { mode, state, display, home, acts, planning } = props;
+  const { mode, state, display, home, acts, planning, chat } = props;
   const screen = daemonScreen(state);
   if (screen !== null) return daemonScreenKeys(screen, state.database?.backup !== undefined);
-  // The Roles room's chat takes the planning view's keys (DIPO-475).
-  const shown: Mode = mode.kind === "roles" && planning.chatting ? { kind: "planning" } : mode;
-  return footerKeys(shown, home.footerView, state, isOffline(state), home.run, columns - 1, {
+  return footerKeys(mode, home.footerView, state, isOffline(state), home.run, columns - 1, {
+    chat:
+      chat.room === null
+        ? null
+        : {
+            placement: chat.placement,
+            shown: chat.chat.shown,
+            focused: chat.chat.focused,
+            room: chat.place.label,
+          },
     prompt: acts.promptHints(),
     row: home.rowHintList,
     retry: acts.retryable,
@@ -137,39 +149,29 @@ function panelRows(props: ScreenProps, columns: number): SegLine[] {
   return promptRows(acts.flow, { width: columns - 1, ascii: display.ascii, context: true });
 }
 
-/** The Roles room's chat: the planning view in the right column of the room (DIPO-475). */
-function chatOf(planning: Planning, display: Display, height: number, lane: LaneProgress | null) {
-  return (width: number) => (
-    <PlanningMode
-      planning={planning}
-      display={display}
-      columns={width}
-      height={Math.max(1, height - 1)}
-      lane={lane}
-    />
-  );
-}
-
 function RolesRoom(props: { props: ScreenProps; columns: number; height: number }) {
-  const { planning, display, state } = props.props;
+  const { display } = props.props;
   const { columns, height } = props;
   return (
-    <RolesMode
-      roles={props.props.roles}
-      display={display}
-      columns={columns}
-      height={height}
-      {...(planning.chatting ? { chat: chatOf(planning, display, height, state.lane) } : {})}
-    />
+    <RolesMode roles={props.props.roles} display={display} columns={columns} height={height} />
   );
 }
 
+/** The rows of the dock: what its content takes, up to the share of the body it may have. */
+const DOCK_SHARE = 0.55;
+const DOCK_MIN_ROWS = 6;
+/** The rows of the dock below its content: the gap above the input and the input's own row. */
+const MIN_ROOM_ROWS = 4;
+
 export function Screen(props: ScreenProps) {
-  const { mode, state, clock, display, home, acts, planning, retro } = props;
+  const { mode, state, clock, display, home, acts, planning, retro, chat } = props;
   const { columns, rows } = useWindowSize();
   const offline = isOffline(state);
   const inSwitcher = inSwitcherMode(mode);
   const screen = daemonScreen(state);
+  const panelOn = chat.placement === "panel" && chat.room !== null;
+  const width = columns - 1;
+  const roomColumns = panelOn ? columns - PANEL_WIDTH : columns;
   const ticker =
     props.message ??
     acts.statusLine() ??
@@ -181,34 +183,66 @@ export function Screen(props: ScreenProps) {
   const keys = screenKeys(props, columns);
   const room = screen === null ? currentRoom(mode, home) : null;
   const bare = home.expanded && home.detail !== null && screen === null;
-  const panel = panelRows(props, columns);
+  const panel = panelRows(props, roomColumns);
+  const tickerRows =
+    ticker === null ? 0 : tickerLines(ticker, panelOn ? width - PANEL_WIDTH : width).length;
   // The bands and the lines under the body stay on screen; the view gets the rest.
-  const height = bare
-    ? rows - 1
-    : rows -
-      frameRows(room !== null, ticker === null ? 0 : tickerLines(ticker, columns - 1).length) -
-      panel.length -
-      promptHeight(mode, columns) -
-      (offline && screen === null ? OFFLINE_LINES : 0);
+  const room0 =
+    rows -
+    frameRows(room !== null, tickerRows) -
+    panel.length -
+    promptHeight(mode, roomColumns) -
+    (offline && screen === null ? OFFLINE_LINES : 0);
+  // The chat's rows under the body: the strip, the dock or the line.
+  const chatInput = {
+    planning,
+    place: chat.place,
+    display,
+    focused: chat.chat.focused,
+    lane: state.lane,
+    pick: chat.chat.pick,
+  };
+  const dockRows =
+    chat.placement === "dock"
+      ? Math.min(
+          chatRows({ ...chatInput, width: width - 1, height: null, dock: true }).length,
+          Math.max(DOCK_MIN_ROWS, Math.floor(room0 * DOCK_SHARE)),
+          Math.max(1, room0 - MIN_ROOM_ROWS - 1),
+        )
+      : 0;
+  const below =
+    bare || chat.room === null
+      ? 0
+      : chat.placement === "strip"
+        ? 1 + STRIP_ROWS
+        : chat.placement === "dock"
+          ? 1 + dockRows
+          : chat.placement === "line"
+            ? 1
+            : 0;
+  const height = bare ? rows - 1 : room0 - below;
+
+  const seen = chat.placement !== "line" || mode.kind === "planning";
+  useSeen(chat.chat, seen, planning.view?.turns ?? 0);
 
   const retroBody = <RetroMode retro={retro} height={height} />;
-  const rolesBody = <RolesRoom props={props} columns={columns} height={height} />;
+  const rolesBody = <RolesRoom props={props} columns={roomColumns} height={height} />;
   const homeBody = (
     <HomeMode
       home={home}
-      columns={columns}
+      columns={roomColumns}
       height={height}
       keysActive={mode.kind === "home" && acts.flow === null}
       {...(props.outputTailBytes === undefined ? {} : { outputTailBytes: props.outputTailBytes })}
     />
   );
-  const body = (
+  const roomBody = (
     <ModeScreen
       mode={mode}
       state={state}
       display={display}
       clock={clock}
-      columns={columns}
+      columns={roomColumns}
       panel={panel}
       planning={
         <PlanningMode
@@ -227,7 +261,7 @@ export function Screen(props: ScreenProps) {
           home={home}
           state={state}
           display={display}
-          columns={columns}
+          columns={roomColumns}
           height={height}
           behind={{ home: homeBody, retro: retroBody, roles: rolesBody }}
         />
@@ -235,6 +269,38 @@ export function Screen(props: ScreenProps) {
       home={homeBody}
     />
   );
+
+  const unseen = (planning.view?.turns ?? 0) > chat.chat.seen;
+  const chatBelow =
+    bare || chat.room === null ? null : chat.placement === "strip" ? (
+      <ChatBlock
+        display={display}
+        width={width}
+        rows={stripRows(planning, chat.place, display, width)}
+      />
+    ) : chat.placement === "dock" ? (
+      <ChatBlock
+        display={display}
+        width={width}
+        rows={chatRows({ ...chatInput, width: width - 1, height: dockRows, dock: true })}
+      />
+    ) : chat.placement === "line" ? (
+      <SpanLine
+        display={display}
+        spans={lineRow({ planning, place: chat.place, display, width, now: clock.now(), unseen })}
+      />
+    ) : null;
+  const chatSide = panelOn ? (
+    <ChatPanel
+      display={display}
+      rows={chatRows({
+        ...chatInput,
+        width: PANEL_WIDTH - 3,
+        height: height + tickerRows,
+        dock: false,
+      })}
+    />
+  ) : undefined;
 
   return (
     <Frame
@@ -245,7 +311,9 @@ export function Screen(props: ScreenProps) {
           display={display}
           now={clock.now()}
           columns={columns - 1}
-          planOpen={room === "desk" && state.planning !== null}
+          planOpen={
+            room === "desk" && state.planning !== null && stayedRefined(state.planning).length > 0
+          }
           {...(inSwitcher ? { title: "Offices" } : {})}
         />
       }
@@ -253,9 +321,11 @@ export function Screen(props: ScreenProps) {
       ticker={ticker}
       keys={keys}
       bare={bare}
+      {...(chatSide === undefined ? {} : { panel: chatSide })}
+      {...(chatBelow === null ? {} : { below: chatBelow })}
     >
       <StateBody state={state} display={display}>
-        {body}
+        {roomBody}
       </StateBody>
     </Frame>
   );

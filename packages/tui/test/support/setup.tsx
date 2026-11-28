@@ -21,6 +21,7 @@ import type { RetroOutcome } from "../../src/retro";
 import type { RolesOutcome } from "../../src/roles";
 import type { Display } from "../../src/options";
 import type { RangeOutcome } from "../../src/output";
+import { memoryViewerStore, type ViewerStore } from "../../src/viewer";
 import { FakeSession } from "./fake-session";
 import { render, type RenderSize } from "./harness";
 
@@ -64,6 +65,12 @@ export interface MountOptions extends RenderSize {
   readonly gates?: ReadonlyMap<string, unknown>;
   /** Stored output by `<run>:<source>`, there before the office opens (a session left open). */
   readonly output?: ReadonlyMap<string, string>;
+  /** Whether the chat shows at the start; the rooms' own tests leave it off, the chat's turn it on. */
+  readonly chat?: boolean;
+  /** The clock's start, in milliseconds; 2026-10-14 10:04 UTC by default. */
+  readonly now?: number;
+  /** The viewer's store, to restart the TUI over the same one; else one in memory. */
+  readonly viewer?: ViewerStore;
 }
 
 export async function mount(options: MountOptions = {}) {
@@ -73,7 +80,7 @@ export async function mount(options: MountOptions = {}) {
   for (const [key, text] of options.output ?? []) session.output.set(key, text);
   if (options.chain !== undefined) session.chain = options.chain;
   for (const [story, gate] of options.gates ?? []) session.gates.set(story, gate);
-  const clock = new TestClock();
+  const clock = new TestClock(options.now);
   const store = new OfficeStore({
     client: session,
     clock,
@@ -88,6 +95,7 @@ export async function mount(options: MountOptions = {}) {
   const copied: string[] = [];
   const daemonRequests: string[] = [];
   const actions: TuiActions = {
+    viewer: options.viewer ?? memoryViewerStore({ chat: options.chat === true, drafts: {} }),
     openPath: async (path) => {
       const outcome = await session.command({ name: "office.open" } as never, { path } as never);
       return outcome.ok

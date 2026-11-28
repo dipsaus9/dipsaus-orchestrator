@@ -1,11 +1,14 @@
 // The Frame (0009, DIPO-457, DIPO-458): the one component that draws a screen's bands, the header,
 // the rooms, a rule, the body, the ticker, a rule and the keys. Below 60 columns or 16 rows it
-// draws only the widen message instead. `z` on the run stream draws the body alone (`bare`).
+// draws only the widen message instead. `z` on the run stream draws the body alone (`bare`). The
+// chat (DIPO-526) shows as a panel at the right of the body and the ticker, or as rows between the
+// body and the ticker.
 
 import { Box, Text, useWindowSize } from "ink";
 import type { ReactNode } from "react";
 
 import { Colored } from "./colour";
+import { PANEL_WIDTH } from "./chat-layout";
 import { footerLine, HINT_GAP, type Hint } from "./footer";
 import { tickerLines } from "./format";
 import type { Display } from "./options";
@@ -41,6 +44,10 @@ export interface FrameProps {
   readonly ticker: string | null;
   /** The footer keys, fitted to the width by the caller. */
   readonly keys: readonly Hint[];
+  /** The chat panel, `PANEL_WIDTH` columns at the right of the body and the ticker. */
+  readonly panel?: ReactNode;
+  /** The chat's rows between the body and the ticker: the strip, the dock or the line. */
+  readonly below?: ReactNode;
   /** Only the body, for the expanded run stream. */
   readonly bare?: boolean;
   /** The body: the mode that shows. */
@@ -114,18 +121,34 @@ export function Frame(props: FrameProps) {
   if (tooSmall(columns, rows)) return <Text wrap="truncate-end">{WIDEN_MESSAGE}</Text>;
   if (props.bare === true) return <Box flexDirection="column">{props.children}</Box>;
   const width = columns - 1;
-  const ticker = props.ticker === null ? [] : tickerLines(props.ticker, width);
-  return (
-    <Box flexDirection="column">
-      {props.header}
-      {props.rooms ?? null}
-      <Rule display={props.display} columns={width} />
+  const left = props.panel === undefined ? width : width - PANEL_WIDTH;
+  const ticker = props.ticker === null ? [] : tickerLines(props.ticker, left);
+  const middle = (
+    <>
       {props.children}
+      {props.below ?? null}
       {ticker.map((line, i) => (
         <Colored key={i} display={props.display} role="dim" wrap="truncate-end">
           {line}
         </Colored>
       ))}
+    </>
+  );
+  return (
+    <Box flexDirection="column">
+      {props.header}
+      {props.rooms ?? null}
+      <Rule display={props.display} columns={width} />
+      {props.panel === undefined ? (
+        middle
+      ) : (
+        <Box flexDirection="row">
+          <Box flexDirection="column" width={left}>
+            {middle}
+          </Box>
+          {props.panel}
+        </Box>
+      )}
       <Rule display={props.display} columns={width} />
       <FooterLine display={props.display} hints={props.keys} columns={width} />
     </Box>

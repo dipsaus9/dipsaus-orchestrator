@@ -39,6 +39,7 @@ import { MOUSE_OFF, MOUSE_ON, osc52 } from "./colour";
 import { QUIT_WINDOW_MS } from "./input";
 import { parseTuiArgs } from "./options";
 import { classicalEnv, detectTone } from "./theme";
+import type { ViewerStore } from "./viewer";
 import { glyphs } from "./views";
 
 /** Mouse reporting on the terminal: `off` writes only after `on` did. */
@@ -85,6 +86,8 @@ export interface TuiDeps extends TuiStreams {
   readonly openLog?: () => Promise<string | null>;
   /** Opens an https URL in the browser (`o`, a PR); resolves to why it did not open, or null. */
   readonly openUrl?: (url: string) => Promise<string | null>;
+  /** What this viewer keeps between runs: the chat's setting and its drafts (DIPO-526); in memory without it. */
+  readonly viewer?: ViewerStore;
 }
 
 /** The one line printed when stdin is not a terminal (0009). */
@@ -419,6 +422,7 @@ async function runTuiScreen(args: readonly string[], deps: TuiDeps, mouse: Mouse
           };
         }
       },
+      ...(deps.viewer === undefined ? {} : { viewer: deps.viewer }),
       newRequestId: requestIds,
       copy: (text) => {
         deps.stdout.write(osc52(text));

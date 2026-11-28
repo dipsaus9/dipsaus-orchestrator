@@ -109,10 +109,13 @@ function inRoom(mode: Mode): boolean {
   return mode.kind === "home" || mode.kind === "retro" || mode.kind === "roles";
 }
 
-/** True in the modes that take typed text, whole: a path, a planning message, an overlay's query. */
-export function typesText(mode: Mode, planning?: { readonly chatting: boolean }): boolean {
+/**
+ * True in the modes that take typed text, whole: a path, a chat message, an overlay's query; and in
+ * any room while the chat has the keyboard (DIPO-526).
+ */
+export function typesText(mode: Mode, chatFocused = false): boolean {
   return (
-    (mode.kind === "roles" && planning?.chatting === true) ||
+    chatFocused ||
     mode.kind === "path" ||
     mode.kind === "planning" ||
     mode.kind === "palette" ||

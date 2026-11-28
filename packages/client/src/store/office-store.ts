@@ -19,6 +19,8 @@
 // Runtime-free like the rest of the client core: time comes from the injected clock.
 
 import {
+  backgroundChanged,
+  type BackgroundItem,
   type Clock,
   type Cursor,
   type DaemonState,
@@ -159,6 +161,8 @@ export interface OfficeStoreState {
   readonly planningContinuing: boolean;
   /** The planning lane's open changes and the backlog PR they wait on (DIPO-481); null when none. */
   readonly lane: LaneProgress | null;
+  /** What the office is busy with outside story runs, in the engine's order (DIPO-527). */
+  readonly background: readonly BackgroundItem[];
   /**
    * The last stored cursor of the selected office stream the store applied, starting at the
    * snapshot cursor; null without an office. A client compares a command reply cursor with it to
@@ -233,6 +237,7 @@ const EMPTY_OFFICE = {
   planning: null,
   planningContinuing: false,
   lane: null,
+  background: [],
   cursor: null,
 } as const;
 
@@ -522,6 +527,7 @@ export class OfficeStore {
       planning: snapshot.planning ?? null,
       planningContinuing: false,
       lane: snapshot.lane ?? null,
+      background: snapshot.background ?? [],
       cursor: snapshot.cursor,
       snapshots: this.#state.snapshots + 1,
     });
@@ -796,6 +802,11 @@ export class OfficeStore {
         this.#update({ lane: data.data.lane.ops.length === 0 ? null : data.data.lane });
       return;
     }
+    if (event.type === backgroundChanged.type) {
+      const data = backgroundChanged.data.safeParse(event.data);
+      if (data.success) this.#putBackground(data.data.item);
+      return;
+    }
     switch (event.type) {
       case runEnded.type: {
         const data = runEnded.data.safeParse(event.data);
@@ -927,6 +938,13 @@ export class OfficeStore {
       stories: index === -1 ? [...stories, view] : stories.with(index, view),
       work,
     });
+  }
+
+  /** Replaces the item with the same kind and ref, or adds it at the end. */
+  #putBackground(item: BackgroundItem): void {
+    const list = this.#state.background;
+    const index = list.findIndex((entry) => entry.kind === item.kind && entry.ref === item.ref);
+    this.#update({ background: index === -1 ? [...list, item] : list.with(index, item) });
   }
 
   #emitOutput(event: Event): void {

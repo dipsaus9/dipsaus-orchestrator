@@ -20,6 +20,8 @@
 
 import type { DeskAction, DeskItem } from "@dipsaus-orchestrator/contract";
 
+import type { ChatPlacement } from "./chat-layout";
+
 /** Where a key works. */
 export type ActionView = "desk" | "detail" | "queue" | "overview" | "checklist";
 
@@ -362,7 +364,8 @@ export type FooterView =
   | "settings"
   | "checklist"
   | "detail"
-  | "card";
+  | "card"
+  | "dock";
 
 /** What the footer's `when` reads about the screen. */
 export interface FooterContext {
@@ -375,6 +378,15 @@ export interface FooterContext {
   readonly narrow: boolean;
   /** A planning session is open (the `P` key shows). */
   readonly planningOpen: boolean;
+  /**
+   * The chat in this view (DIPO-526): where it shows, whether it is shown at all and the room's
+   * name; null where there is no chat.
+   */
+  readonly chat: {
+    readonly placement: ChatPlacement;
+    readonly shown: boolean;
+    readonly room: string;
+  } | null;
   /** The planning view: whether a session is open, a message is on its way, an end is asked. */
   readonly planning: {
     readonly session: boolean;
@@ -410,11 +422,23 @@ export interface FooterKey {
   readonly priority: number;
   /** `right` for the global keys (esc back, q q quit); the verbs print left. */
   readonly side?: "left" | "right";
+  /** Prints before the focused item's own verbs: the moves and `r run now`. */
+  readonly lead?: boolean;
   /** The palette's row for the key on the focused item, such as `Expand stream to full screen`. */
   readonly palette?: string;
 }
 
 const HOME_VIEWS: readonly FooterView[] = ["overview", "desk", "queue", "settings", "checklist"];
+/** The views that show a room, with the chat beside, under or below it (DIPO-526). */
+const CHAT_VIEWS: readonly FooterView[] = [
+  "overview",
+  "desk",
+  "queue",
+  "card",
+  "detail",
+  "retro",
+  "roles",
+];
 const NEVER = 100;
 const asking = (ctx: FooterContext) => ctx.planning.ending === "ask";
 const listed = (ctx: FooterContext) => ctx.planning.ending === "listed";
@@ -472,7 +496,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "planningEndYes",
     key: "y",
     label: "end the session",
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: asking,
     priority: NEVER,
   },
@@ -480,7 +504,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "planningEndKeep",
     key: "any other key",
     label: "keep it",
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: asking,
     priority: 50,
   },
@@ -488,8 +512,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "planningSend",
     key: "⏎",
     label: "send",
-    text: (ctx) => (ctx.planning.session ? "send" : "start"),
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: free,
     priority: NEVER,
   },
@@ -498,7 +521,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     key: "⏎",
     label: "save proposal",
     text: (ctx) => `save proposal ${ctx.planning.editing}`,
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: saving,
     priority: NEVER,
   },
@@ -506,23 +529,15 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "planningNewLine",
     key: "shift-⏎",
     label: "new line",
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: inInput,
     priority: 90,
   },
   {
-    id: "planningKind",
-    key: "tab",
-    label: "kind",
-    views: ["planning"],
-    when: (ctx) => free(ctx) && !ctx.planning.session,
-    priority: 80,
-  },
-  {
     id: "planningEnd",
     key: "/end",
-    label: "end session",
-    views: ["planning"],
+    label: "close thread",
+    views: ["planning", "dock"],
     when: (ctx) => free(ctx) && ctx.planning.session,
     priority: 70,
   },
@@ -530,7 +545,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "planningCards",
     key: "↑",
     label: "cards",
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: proposing,
     priority: 78,
   },
@@ -546,7 +561,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "planningCancelEdit",
     key: "esc",
     label: "cancel the edit",
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: saving,
     priority: 85,
   },
@@ -554,7 +569,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "cardConfirm",
     key: "c",
     label: "confirm",
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: carding,
     priority: NEVER,
   },
@@ -562,7 +577,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "cardEdit",
     key: "e",
     label: "edit",
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: carding,
     priority: 90,
   },
@@ -570,7 +585,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "cardDecline",
     key: "x",
     label: "decline",
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: carding,
     priority: 88,
   },
@@ -578,7 +593,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "cardMove",
     key: "↑↓",
     label: "card",
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: carding,
     priority: 80,
   },
@@ -586,7 +601,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "cardInput",
     key: "esc",
     label: "to the input",
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: carding,
     priority: 85,
   },
@@ -594,7 +609,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "listedClose",
     key: "any key",
     label: "close the list",
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: listed,
     priority: 85,
   },
@@ -602,7 +617,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "dialogTake",
     key: "⏎",
     label: "take the answer",
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: typingAnswer,
     priority: NEVER,
   },
@@ -610,7 +625,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "dialogOptions",
     key: "esc",
     label: "back to the options",
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: typingAnswer,
     priority: 85,
   },
@@ -619,7 +634,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     key: "⏎",
     label: "pick",
     text: (ctx) => (ctx.planning.dialog?.submit === true ? "send the answers" : "pick"),
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: choosing,
     priority: 90,
   },
@@ -627,7 +642,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "dialogOption",
     key: "↑↓",
     label: "option",
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: choosing,
     priority: 80,
   },
@@ -635,7 +650,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "dialogQuestion",
     key: "←→",
     label: "question",
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: choosing,
     priority: 78,
   },
@@ -643,7 +658,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "dialogLeave",
     key: "esc",
     label: "write a message instead",
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: choosing,
     priority: 70,
   },
@@ -651,7 +666,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "planningSending",
     key: "",
     label: "sending",
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: (ctx) => ctx.planning.sending,
     priority: 60,
   },
@@ -730,19 +745,10 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
   { id: "settingsMove", key: "↑↓", label: "move", views: ["settings"], priority: 30 },
   { id: "settingsToggle", key: "⏎", label: "toggle", views: ["settings"], priority: 70 },
 
-  { id: "queueMove", key: "↑↓", label: "move", views: ["queue"], priority: 30 },
+  { id: "queueMove", key: "↑↓", label: "move", views: ["queue"], priority: 30, lead: true },
+  { id: "queueRun", key: "r", label: "run now", views: ["queue"], priority: 70, lead: true },
   { id: "queueStory", key: "⏎", label: "story", views: ["queue"], priority: 60 },
-  { id: "queueRun", key: "r", label: "run", views: ["queue"], priority: 70 },
-  { id: "queueMark", key: "space", label: "mark", views: ["queue"], priority: 65 },
-  { id: "queueDone", key: ".", label: "show done", views: ["queue"], priority: 20 },
-  {
-    id: "queueCopy",
-    key: "c",
-    label: "copy id",
-    views: ["queue"],
-    when: (ctx) => ctx.hasRow,
-    priority: 15,
-  },
+  { id: "queueDone", key: ".", label: "done", views: ["queue"], priority: 20 },
 
   { id: "checklistStep", key: "↑↓", label: "step", views: ["checklist"], priority: 30 },
   { id: "checklistTick", key: "space", label: "tick", views: ["checklist"], priority: 70 },
@@ -756,15 +762,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     views: ["desk", "overview"],
     when: (ctx) => ctx.hasRow,
     priority: 30,
-  },
-  {
-    id: "deskScroll",
-    key: "PgUp/PgDn",
-    label: "scroll",
-    views: ["desk"],
-    when: (ctx) => ctx.hasRow,
-    // The footer drops the lowest priority first: a scroll is the least needed hint (DIPO-483).
-    priority: 10,
+    lead: true,
   },
   {
     id: "deskOpen",
@@ -783,14 +781,6 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     when: (ctx) => ctx.hasRow,
     priority: 60,
   },
-  {
-    id: "deskCopy",
-    key: "c",
-    label: "copy id",
-    views: ["desk", "overview"],
-    when: (ctx) => ctx.hasRow,
-    priority: 15,
-  },
 
   // The global keys, at the right end of the footer.
   {
@@ -802,20 +792,50 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     priority: 90,
     side: "right",
   },
+  // The chat (DIPO-526): `` ` `` gives it the keyboard, `\` shows or hides it. The strip says so itself.
   {
-    id: "plan",
-    key: "5",
-    label: "plan",
-    views: HOME_VIEWS,
-    when: (ctx) => ctx.planningOpen,
-    priority: 10,
+    id: "chat",
+    key: "`",
+    label: "ask",
+    views: CHAT_VIEWS,
+    when: (ctx) => ctx.chat !== null,
+    priority: 4,
     side: "right",
   },
+  {
+    id: "toggleChat",
+    key: "\\",
+    label: "hide chat",
+    text: (ctx) => (ctx.chat?.shown === true ? "hide chat" : "show chat"),
+    views: CHAT_VIEWS,
+    when: (ctx) => ctx.chat !== null && (ctx.chat.placement === "panel" || !ctx.chat.shown),
+    priority: 5,
+    side: "right",
+  },
+  {
+    id: "dockToRoom",
+    key: "tab",
+    label: "to the room",
+    text: (ctx) => `to the ${ctx.chat?.room.toLowerCase() ?? "room"}`,
+    views: ["dock"],
+    when: (ctx) => ctx.chat?.placement === "panel",
+    priority: 2,
+    side: "right",
+  },
+  {
+    id: "chatFullScreen",
+    key: "`",
+    label: "full screen",
+    views: ["dock"],
+    priority: 4,
+    side: "right",
+  },
+  { id: "dockHelp", key: "?", label: "keys", views: ["dock"], priority: 32, side: "right" },
   {
     id: "palette",
     key: ":",
     label: "commands",
-    views: ["overview", "desk", "queue"],
+    views: ["overview", "desk", "queue", "retro", "roles"],
     priority: 35,
     side: "right",
   },
@@ -823,23 +843,25 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "help",
     key: "?",
     label: "keys",
-    views: ["overview", "desk", "queue"],
-    priority: 32,
-    side: "right",
-  },
-  {
-    id: "offices",
-    key: "O",
-    label: "offices",
-    views: ["overview", "desk", "queue"],
-    priority: 40,
+    views: ["overview", "desk", "queue", "card", "detail", "retro", "roles"],
+    priority: NEVER,
     side: "right",
   },
   {
     id: "quit",
     key: "q q",
     label: "quit",
-    views: ["switcher", "card", "detail", "retro", "roles", ...HOME_VIEWS],
+    views: ["switcher"],
+    priority: NEVER,
+    side: "right",
+  },
+  // Offline the room's footer reads `q q quit actions off while offline` (0009).
+  {
+    id: "quitOffline",
+    key: "q q",
+    label: "quit",
+    views: ["card", "detail", "retro", "roles", ...HOME_VIEWS],
+    when: (ctx) => ctx.offline,
     priority: NEVER,
     side: "right",
   },
@@ -865,6 +887,7 @@ const OFFLINE_KEYS: ReadonlySet<string> = new Set([
   "rolesScroll",
   "back",
   "quit",
+  "quitOffline",
 ]);
 
 /** A footer hint: the key in acc, its label, and the side it prints on (DIPO-458). */
@@ -877,6 +900,8 @@ export interface Hint {
   readonly side?: "left" | "right";
   /** A hint that is a warning, such as `actions off while offline`, prints in err. */
   readonly warning?: boolean;
+  /** Prints before the focused item's own verbs. */
+  readonly lead?: boolean;
 }
 
 /** The footer hints of `view` in print order; offline only the reading keys stay (keymap.json). */
@@ -891,6 +916,7 @@ export function footerHints(view: FooterView, ctx: FooterContext): Hint[] {
     label: typeof entry.text === "function" ? entry.text(ctx) : entry.label,
     priority: entry.priority,
     ...(entry.side === undefined ? {} : { side: entry.side }),
+    ...(entry.lead === true ? { lead: true } : {}),
   }));
 }
 
@@ -909,7 +935,7 @@ export const NAV_KEYS: readonly NavKey[] = [
   { id: "overview", key: "2", label: "Floor" },
   { id: "queue", key: "3", label: "Queue" },
   { id: "retro", key: "4", label: "Retro" },
-  { id: "planning", key: "5", label: "Plan" },
+  { id: "planning", key: "5", label: "Chat" },
   { id: "roles", key: "6", label: "Roles" },
   { id: "offices", key: "O", label: "Open offices…" },
 ];

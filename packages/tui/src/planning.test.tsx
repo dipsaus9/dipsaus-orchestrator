@@ -125,38 +125,31 @@ async function open(options: Parameters<typeof mount>[0] = { columns: 120, rows:
 }
 
 describe("the planning view", () => {
-  it("starts a session, sends a multi-line message, streams the answer with its spend and ends it", async () => {
+  it("opens a thread with a multi-line message, streams the answer with its spend and ends it", async () => {
     const { ui, session } = await open();
     await ui.press("5");
-    const form = await ui.waitFor("no open planning session");
-    expect(form).toContain("[plan]  refine  triage");
-    // The Roles room starts the roles kind; the choice here does not offer it (DIPO-475).
-    expect(form).not.toContain("roles");
-    expect(form).toContain("⏎ start");
+    const form = await ui.waitFor("Chat: no thread yet");
+    // There is no kind to choose and nothing to start: the first message opens a thread (0024).
+    expect(form).not.toContain("kind");
+    expect(form).toContain("⏎ send");
 
-    await ui.press("tab");
-    await ui.waitFor("plan  [refine]  triage");
-    await ui.press("tab");
-    await ui.press("tab");
-    await ui.waitFor("[plan]");
     await ui.press("Plan the export");
     await ui.press("\u001b[13;2u");
     await ui.press("and its tests");
     await ui.waitFor("> Plan the export");
     session.commandReply = (name) =>
-      name === "planning.start"
-        ? {
-            ok: true,
-            result: { run: RUN, view: planningView({ state: "starting", turns: 0 }) },
-            changed: true,
-          }
+      name === "chat.message"
+        ? { ok: true, result: { thread: RUN, outcome: "opened" }, changed: true }
         : undefined;
     await ui.press("enter");
-    for (let i = 0; i < 100 && !session.commands.some((c) => c.name === "planning.start"); i++) {
+    for (let i = 0; i < 100 && !session.commands.some((c) => c.name === "chat.message"); i++) {
       await Bun.sleep(5);
     }
-    const start = session.commands.find((c) => c.name === "planning.start");
-    expect(start?.args).toEqual({ kind: "plan", goal: "Plan the export\nand its tests" });
+    const start = session.commands.find((c) => c.name === "chat.message");
+    expect(start?.args).toEqual({
+      text: "Plan the export\nand its tests",
+      context: { room: "chat" },
+    });
 
     // The engine's events: the session starts, an answer streams in, the turn ends with its spend.
     const stream = session.active(STREAM);
@@ -184,7 +177,7 @@ describe("the planning view", () => {
     );
     const done = await ui.waitFor("1 answer");
     expect(done).toContain("spend: in 12k · out 3k · cache write 1k · cache read 40k");
-    expect(done).toContain("/end end session");
+    expect(done).toContain("/end close thread");
 
     // A message of two lines: Option+Enter adds a line, Enter sends; Ctrl-S sends nothing.
     await ui.press("Why two?");
@@ -192,13 +185,20 @@ describe("the planning view", () => {
     await ui.press("And the order?");
     await ui.press("ctrl-s");
     await Bun.sleep(50);
-    expect(session.commands.some((c) => c.name === "planning.message")).toBe(false);
+    expect(session.commands.filter((c) => c.name === "chat.message")).toHaveLength(1);
     await ui.press("enter");
-    for (let i = 0; i < 100 && !session.commands.some((c) => c.name === "planning.message"); i++) {
+    for (
+      let i = 0;
+      i < 100 && session.commands.filter((c) => c.name === "chat.message").length < 2;
+      i++
+    ) {
       await Bun.sleep(5);
     }
-    const message = session.commands.find((c) => c.name === "planning.message");
-    expect(message?.args).toEqual({ text: "Why two?\nAnd the order?" });
+    const message = session.commands.filter((c) => c.name === "chat.message")[1];
+    expect(message?.args).toEqual({
+      text: "Why two?\nAnd the order?",
+      context: { room: "chat" },
+    });
     // The message shows once the engine's view lists it, never as a line of the TUI's own.
     await Bun.sleep(50);
     expect(ui.frame()).not.toContain("> Why two?");
@@ -238,7 +238,7 @@ describe("the planning view", () => {
         view: planningView({ state: "ended", ended: "maintainer" }),
       }),
     );
-    await ui.waitFor("no open planning session");
+    await ui.waitFor("Chat: no thread yet");
   });
 
   it("shows the open session again when the TUI opens, with its answers, and says it continued in a fresh session", async () => {
@@ -263,15 +263,16 @@ describe("the planning view", () => {
     expect(frame).toContain("goal: Plan the export feature");
     expect(frame).toContain("Earlier answer one.");
 
-    // Continue it: a message goes to the open session, not to a new start.
+    // Continue it: a message goes to the chat, which sends it to the open thread.
     await ui.press("And a third?");
     await ui.press("enter");
-    for (let i = 0; i < 100 && !session.commands.some((c) => c.name === "planning.message"); i++) {
+    for (let i = 0; i < 100 && !session.commands.some((c) => c.name === "chat.message"); i++) {
       await Bun.sleep(5);
     }
     expect(session.commands.some((c) => c.name === "planning.start")).toBe(false);
-    expect(session.commands.find((c) => c.name === "planning.message")?.args).toEqual({
+    expect(session.commands.find((c) => c.name === "chat.message")?.args).toEqual({
       text: "And a third?",
+      context: { room: "chat" },
     });
   });
 
@@ -364,7 +365,7 @@ describe("the planning view", () => {
       edited: { kind: "story", title: "Export as XML", tier: "S", why: "Shorter why." },
     });
     await ui.waitFor("proposal 2 edited");
-    expect(session.commands.some((c) => c.name === "planning.message")).toBe(false);
+    expect(session.commands.some((c) => c.name === "chat.message")).toBe(false);
   });
 
   it("shows the summary in full on the focused card and as one count line on the others (DIPO-505)", async () => {
@@ -550,7 +551,7 @@ describe("the planning view", () => {
     const sent = session.commands.filter((c) => c.name === "planning.answer");
     expect(sent).toHaveLength(1);
     expect(sent[0]?.args).toEqual({ block: 1, answers: [{ option: 0 }, { option: 1 }] });
-    expect(session.commands.some((c) => c.name === "planning.message")).toBe(false);
+    expect(session.commands.some((c) => c.name === "chat.message")).toBe(false);
   });
 
   it("asks to end on /end then Enter; y ends the session and lists each story that stayed Refined (DIPO-497)", async () => {
@@ -642,7 +643,7 @@ describe("the planning view", () => {
   it("leaves the other views and keys as they were: Esc returns to the overview", async () => {
     const { ui } = await open();
     await ui.press("5");
-    await ui.waitFor("no open planning session");
+    await ui.waitFor("Chat: no thread yet");
     // q is text in the planning view, not quit.
     await ui.press("q");
     await ui.waitFor("> q");
@@ -655,10 +656,10 @@ describe("the planning view", () => {
 });
 
 const sentMessage = async (session: Awaited<ReturnType<typeof open>>["session"]) => {
-  for (let i = 0; i < 100 && !session.commands.some((c) => c.name === "planning.message"); i++) {
+  for (let i = 0; i < 100 && !session.commands.some((c) => c.name === "chat.message"); i++) {
     await Bun.sleep(5);
   }
-  return session.commands.find((c) => c.name === "planning.message");
+  return session.commands.find((c) => c.name === "chat.message");
 };
 const openSession = async () => {
   const snapshots = new Map([[OFFICES.dipsaus, { ...golden(), planning: planningView() }]]);
@@ -679,7 +680,10 @@ describe("the keys of the planning view (DIPO-479)", () => {
     await ui.press("four");
     await ui.waitFor("four");
     await ui.press("enter");
-    expect((await sentMessage(session))?.args).toEqual({ text: "one\ntwo\nthree\nfour" });
+    expect((await sentMessage(session))?.args).toEqual({
+      text: "one\ntwo\nthree\nfour",
+      context: { room: "chat" },
+    });
   });
 
   it("asks to end on /end then Enter only, and Ctrl-E does nothing", async () => {
@@ -697,21 +701,21 @@ describe("the keys of the planning view (DIPO-479)", () => {
       await Bun.sleep(5);
     }
     expect(session.commands.some((c) => c.name === "planning.end")).toBe(true);
-    expect(session.commands.some((c) => c.name === "planning.message")).toBe(false);
+    expect(session.commands.some((c) => c.name === "chat.message")).toBe(false);
   });
 
   it("opens on 5 from every room, the card and the settings, and P opens nothing", async () => {
     const { ui } = await open();
     await ui.press("P");
     await Bun.sleep(50);
-    expect(ui.frame()).not.toContain("no open planning session");
+    expect(ui.frame()).not.toContain("Chat: no thread yet");
     for (const room of ["1", "2", "3", "4"]) {
       await ui.press(room);
       await ui.press("5");
-      await ui.waitFor("no open planning session");
+      await ui.waitFor("Chat: no thread yet");
       await ui.press("escape");
       await Bun.sleep(50);
-      expect(ui.frame()).not.toContain("no open planning session");
+      expect(ui.frame()).not.toContain("Chat: no thread yet");
     }
   });
 
@@ -949,7 +953,7 @@ describe("one conversation per planning session (DIPO-490)", () => {
     await Bun.sleep(50);
     const between = ui.frame();
     expect(between).toContain("It is two stories.");
-    expect(between).not.toContain("no open planning session");
+    expect(between).not.toContain("Chat: no thread yet");
 
     session.output.set(`${RUN2}:worker`, SECOND_OUTPUT);
     stream?.options.onEvent(
@@ -961,7 +965,7 @@ describe("one conversation per planning session (DIPO-490)", () => {
       }),
     );
     const frame = await ui.waitFor("Picking up: the second story.");
-    expect(frame).not.toContain("no open planning session");
+    expect(frame).not.toContain("Chat: no thread yet");
     const order = [
       "First idea: split it.",
       "> Why two stories?",
@@ -1000,7 +1004,7 @@ describe("one conversation per planning session (DIPO-490)", () => {
         view: continuedView({ state: "ended", ended: "maintainer" }),
       }),
     );
-    await ui.waitFor("no open planning session");
+    await ui.waitFor("Chat: no thread yet");
     session.output.set(`${OTHER}:worker`, "A new session's first answer.\n");
     stream?.options.onEvent(
       officeEvent(10, "planning.started", {

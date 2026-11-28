@@ -1,9 +1,9 @@
-// The planning view (DIPO-449, 0009, 0008): its own mode, opened with `5` beside the rooms. Without an open
-// planning session it asks for a kind (`Tab` changes it) and a goal and starts one with
-// `planning.start`; with one it is one conversation column (DIPO-487): the
-// session's head, the answers as they stream in (`planning.output`), the proposals that still need
+// The chat's full-screen view (DIPO-449, DIPO-526, 0009, 0024): its own mode, opened with `5` or with
+// `` ` `` twice. The office has one standing chat, so there is nothing to start: a message goes to
+// `chat.message` with the place it is written from, and opens a thread when none is open. The view
+// is one conversation column (DIPO-487): the thread's head, the answers as they stream in (`planning.output`), the proposals that still need
 // a decision as compact cards, one line for each proposal that was confirmed, and one input at the
-// foot for the next message (`planning.message`). The session is the engine's view
+// foot for the next message. The thread is the engine's view
 // (`OfficeStoreState.planning`, from the snapshot and the office stream), so a TUI that opens later
 // shows the open session again, with its stored answers read with `work.outputRange` and the
 // maintainer's messages the engine's view lists. The conversation is the whole planning session's,
@@ -35,8 +35,8 @@ import {
   usageTokens,
 } from "@dipsaus-orchestrator/client";
 import {
+  type ChatContext,
   type LaneProgress,
-  PLANNING_KINDS,
   type PlanningProposalView,
   type PlanningQuestionBlock,
   type PlanningSummary,
@@ -61,6 +61,7 @@ import {
   freshDialog,
 } from "./question-dialog";
 import { SpanLine } from "./spans";
+import type { ViewerStore } from "./viewer";
 import {
   conversationParts,
   foldCount,
@@ -73,9 +74,6 @@ import { clockTime, glyphs } from "./views";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
-
-/** The kinds the planning view's choice offers: the Roles room starts `roles` (DIPO-475). */
-export const PLANNING_CHOICES = PLANNING_KINDS.filter((kind) => kind !== "roles");
 
 /** The lines of the input while it holds a proposal's form (DIPO-450). */
 const FORM_ROWS = 16;
@@ -90,8 +88,10 @@ export interface PlanningArgs {
   readonly refusedOffline: () => boolean;
   /** Esc: back to home. */
   readonly leave: () => void;
-  /** Opens the planning view (the retro's `d`). */
-  readonly open: () => void;
+  /** The place a message is written from: the room and the focused item (DIPO-526). */
+  readonly context: () => ChatContext;
+  /** What the viewer keeps between runs: the draft of each office. */
+  readonly viewer: ViewerStore;
 }
 
 /** A story the session filed or edited that stayed Refined, with the gate's first message (DIPO-497). */
@@ -110,7 +110,6 @@ export interface EndStep {
 
 export interface Planning {
   readonly view: PlanningView | null;
-  readonly kind: string;
   readonly draft: string;
   readonly transcript: Transcript;
   /** What is under way: a start, a message or an end; null otherwise. */
@@ -128,14 +127,12 @@ export interface Planning {
   readonly rail: boolean;
   /** The block of questions the maintainer answers now, and the dialog's state (DIPO-455). */
   readonly dialog: { readonly block: PlanningQuestionBlock; readonly state: DialogState } | null;
-  /** The Roles room's chat has the keys: a roles session is open, or its goal is being typed. */
-  readonly chatting: boolean;
-  /** Whether this view takes the keys in the mode `mode`: the planning view, or the Roles chat. */
+  /** Whether this view takes the keys in the mode `mode`: the full-screen chat. */
   keysIn(mode: string): boolean;
-  /** The Roles room's chat key: asks for the goal of a roles session (DIPO-475). */
-  startRoles(): void;
-  /** Opens the view with `text` in the input, as the retro's `d` does (DIPO-479). */
+  /** Puts `text` in the input, as the retro's `d` does (DIPO-479, DIPO-526). */
   discuss(text: string): void;
+  /** Sends `text` as a message of the chat, from the place the context names. */
+  ask(text: string): void;
   onKey(input: string, key: Key): void;
 }
 
@@ -160,7 +157,7 @@ function continues(have: number, from: number, to: number): boolean {
   return from <= have && to > have;
 }
 
-type Sending = "start" | "message" | "end" | "proposal" | "answer";
+type Sending = "message" | "end" | "proposal" | "answer";
 
 /** Sends one command; an error stays in the footer and the draft stays. */
 function sendCommand(
@@ -471,15 +468,35 @@ function useQuestions(
   return { dialog: open ? { block, state } : null, onKey };
 }
 
-/** A new office or session closes the end prompt of the old one; another office has its own draft. */
+/** A new office or session closes the end prompt of the old one. */
 function useResets(
   run: string | null,
   office: string | null,
   setEnding: (ending: EndStep | null) => void,
-  setDraft: (draft: string) => void,
 ): void {
   useEffect(() => setEnding(null), [run, office]);
-  useEffect(() => setDraft(""), [office]);
+}
+
+/**
+ * The input's text of each office, kept by the viewer between runs (DIPO-526): it survives every
+ * mode and a restart, and an office has its own.
+ */
+function useDraft(
+  viewer: ViewerStore,
+  office: string | null,
+): readonly [string, (draft: string) => void] {
+  const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>(
+    () => viewer.load().drafts,
+  );
+  const draft = office === null ? "" : (drafts[office] ?? "");
+  const setDraft = (text: string) => {
+    if (office === null) return;
+    const next = { ...drafts, [office]: text };
+    if (text === "") delete next[office];
+    setDrafts(next);
+    viewer.save({ ...viewer.load(), drafts: next });
+  };
+  return [draft, setDraft];
 }
 
 /**
@@ -547,38 +564,19 @@ function useFolds(transcript: Transcript, session: string | null, office: string
   };
 }
 
-/** The kind of the session the form starts: the chosen one, or `roles` while the Roles chat asks for its goal. */
-function useKindChoice(args: PlanningArgs) {
-  const view = args.state.planning;
-  const [kindIndex, setKindIndex] = useState(0);
-  const [rolesGoal, setRolesGoal] = useState(false);
-  const kind = rolesGoal ? "roles" : (PLANNING_CHOICES[kindIndex] ?? PLANNING_CHOICES[0] ?? "plan");
-  const cycleKind = () => {
-    if (!rolesGoal) setKindIndex((index) => (index + 1) % PLANNING_CHOICES.length);
-  };
-  const chatting = view === null ? rolesGoal : view.kind === "roles";
-  const startRoles = () => {
-    if (view === null) {
-      if (!args.refusedOffline()) setRolesGoal(true);
-    } else if (view.kind !== "roles") args.setMessage("a planning session is open: end it first");
-  };
-  return { kind, rolesGoal, setRolesGoal, cycleKind, chatting, startRoles };
-}
-
 /** The planning view's state; always mounted, so an open draft survives a visit to another mode. */
 export function usePlanning(args: PlanningArgs): Planning {
   const { state } = args;
   const view = state.planning;
   const office = state.office;
   const session = view === null ? null : (view.session ?? view.run);
-  const [draft, setDraft] = useState("");
-  const { kind, setRolesGoal, cycleKind, chatting, startRoles } = useKindChoice(args);
+  const [draft, setDraft] = useDraft(args.viewer, office);
   const [sending, setSending] = useState<Sending | null>(null);
   const [rail, setRail] = useState(false);
   const [ending, setEnding] = useState<EndStep | null>(null);
   const transcript = useTranscript(args);
   const fold = useFolds(transcript, session, office);
-  useResets(session, office, setEnding, setDraft);
+  useResets(session, office, setEnding);
   const send: Send = (which, command, commandArgs, done) =>
     sendCommand(args, setSending, which, { command, args: commandArgs }, done);
   const cards = useCards(
@@ -589,6 +587,12 @@ export function usePlanning(args: PlanningArgs): Planning {
   const questions = useQuestions(args, send, sending !== null, cards.editing);
   const endKey = useEnd(args, send, sending !== null, ending, setEnding);
 
+  /** Sends `text` to the chat from the place the context names; the draft goes when it is the draft. */
+  const message = (text: string, then: () => void) => {
+    if (args.refusedOffline()) return;
+    send("message", "chat.message", { text, context: args.context() }, then);
+  };
+
   const submit = () => {
     const text = draft.trim();
     if (sending !== null) return;
@@ -597,7 +601,7 @@ export function usePlanning(args: PlanningArgs): Planning {
       return;
     }
     if (text === "") {
-      args.setMessage(view === null ? "write the goal first" : "write a message first");
+      args.setMessage("write a message first");
       return;
     }
     if (view !== null && text === END_COMMAND) {
@@ -605,15 +609,7 @@ export function usePlanning(args: PlanningArgs): Planning {
       setEnding({ stayed: null });
       return;
     }
-    if (args.refusedOffline()) return;
-    if (view === null) {
-      send("start", "planning.start", { kind, goal: text }, () => {
-        setDraft("");
-        setRolesGoal(false);
-      });
-      return;
-    }
-    send("message", "planning.message", { text }, () => setDraft(""));
+    message(text, () => setDraft(""));
   };
 
   const onKey = (input: string, key: Key) => {
@@ -624,15 +620,14 @@ export function usePlanning(args: PlanningArgs): Planning {
     if (questions.onKey(input, key)) return;
     if (cards.onKey(input, key)) return;
     if (key.tab) {
-      if (view === null) cycleKind();
-      else if (key.shift) fold.move(1);
+      if (view === null) return;
+      if (key.shift) fold.move(1);
       else setRail((open) => !open);
       return;
     }
     const event = composerKey(draft, input, key);
     if (event.kind === "cancel") {
-      // The session keeps running.
-      setRolesGoal(false);
+      // The thread keeps waiting.
       args.setMessage(null);
       args.leave();
     } else if (event.kind === "send" && fold.focus !== null && draft.trim() === "") {
@@ -643,7 +638,6 @@ export function usePlanning(args: PlanningArgs): Planning {
 
   return {
     view,
-    kind,
     draft,
     transcript,
     sending,
@@ -654,13 +648,9 @@ export function usePlanning(args: PlanningArgs): Planning {
     editing: cards.editing,
     rail,
     dialog: questions.dialog,
-    chatting,
-    keysIn: (mode) => mode === "planning" || (mode === "roles" && chatting),
-    startRoles,
-    discuss: (text) => {
-      setDraft(text);
-      args.open();
-    },
+    keysIn: (mode) => mode === "planning",
+    discuss: setDraft,
+    ask: (text) => message(text, () => {}),
     onKey,
   };
 }
@@ -979,7 +969,12 @@ export function endRows(step: EndStep, columns: number, display: Display): Row[]
   ];
 }
 /** The last `room` rows of the conversation; a focused fold above them pulls the window up to it. */
-function conversationRows(planning: Planning, columns: number, display: Display, room: number) {
+export function conversationRows(
+  planning: Planning,
+  columns: number,
+  display: Display,
+  room: number,
+) {
   const { dot, ellipsis, bar, live } = glyphs(display.ascii);
   const all = transcriptRows(planning.transcript, Math.max(10, columns - 2), {
     dot,
@@ -1039,19 +1034,12 @@ function Answers(props: {
   );
 }
 
-/** The lines above the conversation: the session's head, or the form that starts one. */
+/** The lines above the conversation: the thread's head, or what to do without one. */
 function viewHead(planning: Planning, columns: number, display: Display): string[] {
   const { view } = planning;
   if (view !== null)
     return [...headLines(view, columns, display), ...refusalLines(view, columns, display)];
-  if (planning.kind === "roles") {
-    return ["Roles chat: no open session", "goal (what do you want to ask about the roles?):"];
-  }
-  return [
-    "Planning: no open planning session",
-    `kind: ${PLANNING_CHOICES.map((kind) => (kind === planning.kind ? `[${kind}]` : kind)).join("  ")}`,
-    "goal (what do you want to plan?):",
-  ];
+  return ["Chat: no thread yet", "write a message to start one:"];
 }
 
 /** The planning mode's body: one conversation column and one input at the foot. */

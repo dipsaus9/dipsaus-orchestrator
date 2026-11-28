@@ -34,7 +34,7 @@ afterEach(async () => {
 const HEADER = expect.stringMatching(
   /^dipo \/ dipsaus-orchestrator .*● daemon live {4}\d\d:\d\d$/,
 ) as unknown as string;
-const ROOMS = expect.stringMatching(/^1 Desk .*6 Roles$/) as unknown as string;
+const ROOMS = expect.stringMatching(/^1 Desk .*4 Retro$/) as unknown as string;
 const RULE = expect.stringMatching(/^─+$/) as unknown as string;
 
 function lines(frame: string): string[] {
@@ -483,12 +483,12 @@ describe("the Floor", () => {
       for (const rows of [30, 16]) {
         const { ui } = await open(columns, rows, boardSnapshot());
         const shown = lines(ui.frame());
-        expect(shown.at(-1)).toContain("q q quit");
+        expect(shown.at(-1)).toContain("? keys");
         expect(shown.length).toBeLessThanOrEqual(rows);
         for (const line of shown) expect(line.length).toBeLessThanOrEqual(columns);
         await ui.press("3");
         await ui.waitFor("READY");
-        expect(ui.frame()).toContain("q q quit");
+        expect(ui.frame()).toContain("? keys");
       }
     }
   });
@@ -500,7 +500,7 @@ describe("the Floor", () => {
     await ui.press("j");
     const frame = await ui.waitFor("▌ ● DIPO-19");
     expect(lines(frame).length).toBeLessThanOrEqual(16);
-    expect(frame).toContain("q q quit");
+    expect(frame).toContain("? keys");
   });
 
   it("follows a work event with a new view", async () => {
@@ -592,8 +592,8 @@ describe("opening any card (DIPO-81)", () => {
     ]);
     expect(frame).toContain("model    claude-haiku");
     expect(frame).toContain("usage    in 12k out 3k");
-    expect(shown.at(-1)).toBe(
-      `v stream   ↑↓ scroll   G follow   z expand   c copy id${" ".repeat(46)}esc back   q q quit`,
+    expect(shown.at(-1)).toMatch(
+      /^v stream {3}↑↓ scroll {3}G follow {3}z expand {3}c copy id +esc back {3}` ask {3}\\ show chat {3}\? keys$/,
     );
     expect(session.reads).toContainEqual({
       name: "story.detail",
@@ -626,7 +626,7 @@ describe("opening any card (DIPO-81)", () => {
     await recent.ui.press("enter");
     frame = await recent.ui.waitFor(" no output stored");
     expect(frame).toContain(" run ended 2h ago (completed)  role developer");
-    expect(lines(frame).at(-1)).toContain("q q quit");
+    expect(lines(frame).at(-1)).toContain("? keys");
   });
 
   it("shows a run open at In Review as at In Review, not as ended (DIPO-373)", async () => {
@@ -674,7 +674,7 @@ describe("opening any card (DIPO-81)", () => {
       await ui.press("enter");
       const frame = await ui.waitFor("run ended");
       const shown = lines(frame);
-      expect(shown.at(-1)).toContain("q q quit");
+      expect(shown.at(-1)).toContain("? keys");
       expect(shown.length).toBeLessThanOrEqual(24);
       for (const line of shown) expect(line.length).toBeLessThanOrEqual(columns);
     }

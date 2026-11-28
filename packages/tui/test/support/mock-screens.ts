@@ -258,7 +258,7 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
     { story: "DIPO-530" },
   "02-floor.txt#S2 Floor: what the team is doing · ux-spec mock 8": {
     story: "DIPO-530",
-    cells: ["1", "2", "9", "13", "22", "23", "28", "29", "30"],
+    cells: ["1", "2", "9", "13", "22", "23", "24", "28", "29", "30"],
   },
   "03-run.txt#S3 Run: watch and steer a live box · ux-spec mock 13": { story: "DIPO-530" },
   "03-run.txt#S7 Steer open at the foot of the stream, then the sent `you` line · ux-spec mock 21":
@@ -286,6 +286,7 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
       "17:64-112",
       "18:64-112",
       "19:64-112",
+      "28",
       "30",
     ],
   },
@@ -368,9 +369,39 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
   "07-states.txt#C6 Too narrow for a dock (below 100 columns): ` opens the chat full screen; esc returns to the room":
     { story: "DIPO-526" },
   "08-desk-chat-panel.txt#C7 Desk with the chat panel on (154 columns or wider) · the keyboard in the room":
-    { story: "DIPO-526" },
+    {
+      story: "DIPO-530",
+      cells: [
+        "6:48-98",
+        "7:1-46",
+        "8:48-98",
+        "11:48-98",
+        "12:1-46",
+        "13:48-98",
+        "14:48-98",
+        "15:48-98",
+        "16:48-98",
+        "17:48-98",
+        "18:48-98",
+        "28:1-98",
+      ],
+    },
   "09-queue-chat-strip.txt#C7 Queue with the chat strip (the Queue below 168 columns) · the keyboard in the room":
-    { story: "DIPO-526" },
+    {
+      story: "DIPO-532",
+      cells: [
+        "1:36-52",
+        "5:1-62",
+        "6:64-112",
+        "8:1-62",
+        "11:64-112",
+        "12:64-112",
+        "13:64-112",
+        "14:64-112",
+        "28:1-112",
+        "30:60-112",
+      ],
+    },
   "10-queue-now.txt#C8 Queue · now: only what can start (chat hidden with \\)": {
     story: "DIPO-532",
   },

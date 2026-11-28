@@ -12,6 +12,7 @@ import {
   describeStartFailure,
   logsDir,
   OtherVersionError,
+  stateDir,
   startDaemon,
   systemClock,
   systemLifecycleDeps,
@@ -48,6 +49,18 @@ export function releaseStdin(stdin: { unref?: unknown }): void {
   if (typeof stdin.unref === "function") (stdin.unref as () => void).call(stdin);
 }
 
+/**
+ * What this viewer keeps between runs, in `<state>/tui.json` beside the daemon's own files; none
+ * when the state folder cannot be used, which the connect then reports (DIPO-526).
+ */
+function viewerStore<T>(file: (path: string) => T): T | undefined {
+  try {
+    return file(join(stateDir(), "tui.json"));
+  } catch {
+    return undefined;
+  }
+}
+
 /** `dipo tui` for this process. */
 export function systemTui(
   version: string,
@@ -57,7 +70,7 @@ export function systemTui(
     const clientInfo = { name: TUI_CLIENT_NAME, version };
     const lifecycle = systemLifecycleDeps({ client: clientInfo, origin: "tui" });
     // The TUI loads only for `dipo tui`, so every other command starts without it (DIPO-318).
-    const { queryBackground, runTui } = await import("@dipsaus-orchestrator/tui");
+    const { fileViewerStore, queryBackground, runTui } = await import("@dipsaus-orchestrator/tui");
     const code = await runTui(args, {
       stdin: process.stdin,
       stdout: process.stdout,
@@ -88,6 +101,7 @@ export function systemTui(
         process.kill(process.pid, "SIGTSTP");
       },
       clientInfo,
+      viewer: viewerStore(fileViewerStore),
       queryBackground: () => queryBackground(process.stdin, process.stdout, systemClock),
       // The daemon stopped screen (DIPO-458): `r` starts it as `dipo daemon start` does, `l` opens
       // its log in the system viewer.

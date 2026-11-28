@@ -126,10 +126,10 @@ describe("queue view", () => {
     const { ui } = await openQueue();
     const frame = lines(ui.frame());
     expect(frame[0]).toMatch(
-      /^dipo \/ dipsaus-orchestrator {3}\+1 elsewhere · O +● daemon live {4}\d\d:\d\d$/,
+      /^dipo \/ dipsaus-orchestrator {3}\+1 elsewhere · O +! 2 for you {4}● daemon live {4}\d\d:\d\d$/,
     );
     expect(frame.slice(1, 15)).toEqual([
-      "1 Desk 2    2 Floor 3    3 Queue 2·1    4 Retro    5 Plan    6 Roles",
+      "1 Desk 2    2 Floor 3    3 Queue 2·1    4 Retro",
       "─".repeat(119),
       "READY                                                      2  │  READY · tier S · offered as next up",
       "▌ → DIPO-30   Add park reasons to digest      S  next up      │  DIPO-30 Add park reasons to digest",
@@ -148,7 +148,7 @@ describe("queue view", () => {
     expect(ui.frame()).not.toContain("DIPO-24");
     expect(ui.frame()).not.toContain("DRAFT");
     expect(frame.at(-1)).toBe(
-      `p park   X drop   ↑↓ move   ⏎ story   r run   space mark   . show done${" ".repeat(7)}: commands   ? keys   O offices   q q quit`,
+      `↑↓ move   r run now   p park   X drop   ⏎ story   . done${" ".repeat(22)}\` ask   \\ show chat   : commands   ? keys`,
     );
   });
 
@@ -299,7 +299,7 @@ describe("queue view", () => {
       const shown = lines(ui.frame());
       expect(ui.frame()).not.toContain("Gate ");
       for (const line of shown) expect(line.length).toBeLessThanOrEqual(columns);
-      expect(shown.at(-1)).toContain("q q quit");
+      expect(shown.at(-1)).toContain("? keys");
     }
   });
 });

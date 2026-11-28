@@ -37,7 +37,11 @@ afterEach(async () => {
 const HEADER = expect.stringMatching(
   /^dipo \/ dipsaus-orchestrator .*● daemon live {4}\d\d:\d\d$/,
 ) as unknown as string;
-const ROOMS = expect.stringMatching(/^1 Desk .*6 Roles$/) as unknown as string;
+const ROOMS = expect.stringMatching(/^1 Desk .*4 Retro$/) as unknown as string;
+/** The chat line above the footer while the chat is hidden (DIPO-526). */
+const CHAT_LINE = expect.stringMatching(
+  /^ > ask about Run · DIPO-24 +` chat$/,
+) as unknown as string;
 const RULE = expect.stringMatching(/^─+$/) as unknown as string;
 const keys = (pattern: RegExp) => expect.stringMatching(pattern) as unknown as string;
 
@@ -108,24 +112,24 @@ describe("live agent detail", () => {
       "setup ━━ ● build ┄┄ review ┄┄ test ┄┄ merge                                                            loop 2 of 3 · 22m",
       RULE,
       "PHASE     build             │  all   worker   reviewer   verify   prompt                                     following ↓",
-      "HEALTH    ● looping @       │         read   src/notice.ts (step 34)",
-      "CRITERIA  2/3               │         edit   src/retry.ts (step 35)",
-      "REVIEW    round 0           │         says   Step 36: retries now stop at the cap in src/verify.ts.",
-      "                            │         read   test/retry.test.ts (step 37)",
-      "USAGE                       │         edit   src/log.ts (step 38)",
-      "in        1k                │         says   Step 39: retries now stop at the cap in src/notice.ts.",
-      "out       100               │         bash",
-      "cache w   0                 │         edit   src/retry.ts (live)",
-      "cache r   0                 │  ── verify ───────────────────────────────────────────────────────────────────────────────",
-      "turns     22                │                $ bun run verify",
-      "                            │                oxfmt --check: ok",
-      "BUDGET    78% of 300k       │                oxlint: ok",
-      "━━━━━━━━━━━━━━━━━━━━━━━━━   │                tsc -b: ok",
-      "                            │                FAIL test/retry.test.ts > caps at 3 retries",
-      "MODEL     claude-sonnet     │                  expected 3, received 4",
+      "HEALTH    ● looping @       │         edit   src/retry.ts (step 35)",
+      "CRITERIA  2/3               │         says   Step 36: retries now stop at the cap in src/verify.ts.",
+      "REVIEW    round 0           │         read   test/retry.test.ts (step 37)",
+      "                            │         edit   src/log.ts (step 38)",
+      "USAGE                       │         says   Step 39: retries now stop at the cap in src/notice.ts.",
+      "in        1k                │         bash",
+      "out       100               │         edit   src/retry.ts (live)",
+      "cache w   0                 │  ── verify ───────────────────────────────────────────────────────────────────────────────",
+      "cache r   0                 │                $ bun run verify",
+      "turns     22                │                oxfmt --check: ok",
+      "                            │                oxlint: ok",
+      "BUDGET    78% of 300k       │                tsc -b: ok",
+      "━━━━━━━━━━━━━━━━━━━━━━━━━   │                FAIL test/retry.test.ts > caps at 3 retries",
+      "                            │                  expected 3, received 4",
+      CHAT_LINE,
       RULE,
       keys(
-        /^p park {3}s steer {3}v stream {3}↑↓ scroll {3}G follow {3}z expand {3}c copy id +esc back {3}q q quit$/,
+        /^p park {3}s steer {3}v stream {3}↑↓ scroll {3}G follow {3}z expand {3}c copy id +esc back {3}` ask {3}\\ show chat {3}\? keys$/,
       ),
     ]);
     // The tail came from work.outputRange reads to the end; the live text came from the stream.
@@ -262,16 +266,16 @@ describe("live agent detail", () => {
     }
     const expanded = ui.frame();
     expect(expanded).not.toContain("dipo / ");
-    expect(expanded).not.toContain("q q quit");
+    expect(expanded).not.toContain("? keys");
     expect(expanded).toContain("following");
     expect(lines(expanded).length).toBeLessThanOrEqual(24);
     await ui.press("escape");
-    await ui.waitFor("q q quit");
+    await ui.waitFor("? keys");
     // Esc closed only the expansion: the detail is still open.
     await ui.waitFor("following");
     await ui.press("z");
     await ui.press("z");
-    await ui.waitFor("q q quit");
+    await ui.waitFor("? keys");
   });
 
   it("reads the gap when a work.output range was missed", async () => {
