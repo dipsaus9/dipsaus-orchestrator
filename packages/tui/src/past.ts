@@ -15,7 +15,7 @@ export function recordHeaderLine(
   dot: string,
 ): string {
   const title = story === undefined ? "" : `${story.story} ${story.title}`;
-  return [title, record.role, record.tier, record.model, String(record.run)]
+  return [title, record.role, record.tier, shortModel(record.model), String(record.run)]
     .filter((part) => part !== "")
     .join(` ${dot} `);
 }

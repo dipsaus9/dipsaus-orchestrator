@@ -57,7 +57,11 @@ function goldenStory(key: string): StoryView {
  * As a daemon restart looks to the store: the re-sent office subscription is refused while the
  * daemon recovers, then the software stream reports `running`.
  */
-async function restart(session: FakeSession, ui: { waitFor(text: string): Promise<string> }) {
+async function restart(
+  session: FakeSession,
+  ui: { waitFor(text: string): Promise<string> },
+  live = "daemon live",
+) {
   const office = session.active(STREAM);
   if (office === undefined) throw new Error("the office stream is not followed");
   office.active = false;
@@ -69,7 +73,7 @@ async function restart(session: FakeSession, ui: { waitFor(text: string): Promis
     type: "daemon.state",
     data: { from: "recovering", to: "running" },
   } as Event);
-  await ui.waitFor("daemon live");
+  await ui.waitFor(live);
   // Subscribed again after the last cursor the store applied, not from the head.
   expect(session.active(STREAM)?.after).toEqual(LAST);
 }
@@ -121,7 +125,8 @@ describe("an open TUI after a daemon restart", () => {
     await ui.waitFor("▌ ● DIPO-24");
     await ui.press("enter");
     await ui.waitFor("following");
-    await restart(session, ui);
+    // A level's header reads `● live`.
+    await restart(session, ui, "● live");
 
     const parked = {
       ...goldenStory(KEY_24),

@@ -168,27 +168,40 @@ export interface HeaderText {
   readonly right: string;
 }
 
+/** A level below a room: the path `dipo / office / Floor / DIPO-447` (spec.md, The frame). */
+export interface HeaderLevel {
+  readonly room: string;
+  readonly leaf: string;
+}
+
 export function headerText(
   state: OfficeStoreState,
   ascii: boolean,
   now: number,
-  title?: string,
-  planOpen = false,
+  place: {
+    readonly title?: string;
+    readonly planOpen?: boolean;
+    readonly level?: HeaderLevel;
+  } = {},
 ): HeaderText {
+  const { title, level } = place;
+  const planOpen = place.planOpen === true;
   const g = glyphs(ascii);
   const offices = title !== undefined;
-  const place = title ?? officeName(state) ?? "no office";
-  const others = offices ? 0 : elsewhere(state);
+  const office = title ?? officeName(state) ?? "no office";
+  const others = offices || level !== undefined ? 0 : elsewhere(state);
   const chip = daemonChip(state, ascii);
-  const spend = spendText(state, offices);
+  // A level reads `● live`, with no spend: the chip's word shortens where the daemon is live.
+  const word = level !== undefined && chip.word === "daemon live" ? "live" : chip.word;
+  const spend = level === undefined ? spendText(state, offices) : null;
   // Offline the chip says when the view froze; spend and time would read as live.
   const offline = isOffline(state);
   return {
-    left: `dipo / ${place}`,
+    left: `dipo / ${office}${level === undefined ? "" : ` / ${level.room} / ${level.leaf}`}`,
     elsewhere: others === 0 ? "" : `   +${others} elsewhere ${g.dot} O`,
-    plan: planOpen && !offline ? `${g.live} plan open    ` : "",
+    plan: planOpen && !offline && level === undefined ? `${g.live} plan open    ` : "",
     right: [
-      `${chip.glyph} ${chip.word}`,
+      `${chip.glyph} ${word}`,
       ...(offline || spend === null ? [] : [spend]),
       ...(offline ? [] : [clockTime(now)]),
     ].join("    "),
@@ -232,18 +245,27 @@ export function Header(props: {
   readonly title?: string;
   /** On the Desk while a planning session is open: `● plan open` at the right. */
   readonly planOpen?: boolean;
+  /** A level below a room: the path is dim and ends in the leaf. */
+  readonly level?: HeaderLevel;
 }) {
   const { state, display, now, columns } = props;
   const chip = daemonChip(state, display.ascii);
   const g = glyphs(display.ascii);
-  const chipText = `${chip.glyph} ${chip.word}`;
+  const word = props.level !== undefined && chip.word === "daemon live" ? "live" : chip.word;
+  const chipText = `${chip.glyph} ${word}`;
   const text = fitHeader(
-    headerText(state, display.ascii, now, props.title, props.planOpen === true),
+    headerText(state, display.ascii, now, {
+      ...(props.title === undefined ? {} : { title: props.title }),
+      planOpen: props.planOpen === true,
+      ...(props.level === undefined ? {} : { level: props.level }),
+    }),
     chipText,
     columns,
     g.ellipsis,
   );
   const place = text.left.slice("dipo / ".length);
+  const leaf = props.level === undefined ? "" : props.level.leaf;
+  const path = props.level === undefined ? place : place.slice(0, place.length - leaf.length);
   const others = text.elsewhere === "" ? 0 : elsewhere(state);
   const tail = text.right.slice(chipText.length);
   const used = text.left.length + text.elsewhere.length + text.plan.length + text.right.length;
@@ -255,7 +277,16 @@ export function Header(props: {
       <Colored display={display} role="dim">
         {" / "}
       </Colored>
-      {place}
+      {props.level === undefined ? (
+        place
+      ) : (
+        <>
+          <Colored display={display} role="dim">
+            {path}
+          </Colored>
+          {leaf}
+        </>
+      )}
       {others === 0 ? null : (
         <>
           {"   "}
@@ -283,7 +314,7 @@ export function Header(props: {
         {chip.glyph}
       </Colored>
       <Colored display={display} role={chip.wordRole}>
-        {` ${chip.word}`}
+        {` ${word}`}
       </Colored>
       <Colored display={display} role="dim">
         {tail}

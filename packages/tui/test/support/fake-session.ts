@@ -232,9 +232,10 @@ export class FakeSession implements TuiSession {
       };
     }
     if (definition.name === "work.outputRange") {
-      const text = this.output.get(`${args.run}:${args.source}`) ?? "";
-      const from = Math.min(args.from ?? 0, text.length);
-      const to = Math.min(args.to ?? text.length, text.length, from + this.rangeMax);
+      // Ranges are bytes, as the engine stores them.
+      const stored = Buffer.from(this.output.get(`${args.run}:${args.source}`) ?? "");
+      const from = Math.min(args.from ?? 0, stored.length);
+      const to = Math.min(args.to ?? stored.length, stored.length, from + this.rangeMax);
       const markers = (this.markers.get(`${args.run}:${args.source}`) ?? []).filter(
         (marker) => marker.from < to && marker.to > from,
       );
@@ -245,7 +246,7 @@ export class FakeSession implements TuiSession {
           source: args.source,
           from,
           to,
-          text: text.slice(from, to),
+          text: stored.subarray(from, to).toString(),
           ...(markers.length === 0 ? {} : { markers }),
         },
       };

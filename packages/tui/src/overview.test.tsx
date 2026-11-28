@@ -30,11 +30,6 @@ afterEach(async () => {
   for (const ui of mounted.splice(0)) await ui.unmount();
 });
 
-/** The Frame's bands (DIPO-458): header, rooms and a rule above the body; a rule and the keys under it. */
-const HEADER = expect.stringMatching(
-  /^dipo \/ dipsaus-orchestrator .*● daemon live {4}\d\d:\d\d$/,
-) as unknown as string;
-const ROOMS = expect.stringMatching(/^1 Desk .*4 Retro$/) as unknown as string;
 const RULE = expect.stringMatching(/^─+$/) as unknown as string;
 
 function lines(frame: string): string[] {
@@ -625,16 +620,17 @@ describe("opening any card (DIPO-81)", () => {
     await ui.press("enter");
     let frame = await ui.waitFor("Done.");
     const shown = lines(frame);
-    expect(shown.slice(0, 8)).toEqual([
-      HEADER,
-      ROOMS,
-      RULE,
-      `DIPO-28 Show the merge queue · developer · L · claude-haiku · ${RUN_28}`,
+    expect(shown.slice(0, 6)).toEqual([
+      expect.stringMatching(
+        /^dipo \/ dipsaus-orchestrator \/ Floor \/ DIPO-28 .*● live {4}\d\d:\d\d$/,
+      ),
+      `DIPO-28 Show the merge queue · developer · L · haiku · ${RUN_28}`,
       RULE,
       " run ended · DIPO-28 is In Review",
       expect.stringMatching(/^run      ended 2h ago \(completed\)   │ +all   worker/),
-      expect.stringMatching(/^role     developer                  │ +says +Reading the story\./),
+      expect.stringMatching(/^role     developer                  │ *$/),
     ]);
+    expect(shown[6]).toMatch(/^model    haiku                      │ +says +Reading the story\./);
     expect(frame).toContain("model    haiku");
     expect(frame).toContain("usage    in 12k out 3k");
     expect(shown.at(-1)).toBe(

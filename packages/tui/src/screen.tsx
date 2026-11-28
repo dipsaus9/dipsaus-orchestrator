@@ -34,7 +34,7 @@ import {
   OfflineLines,
 } from "./states";
 import { type TickerEvent, tickerLine } from "./ticker";
-import { glyphs, Header, isOffline, type Room, Rooms } from "./views";
+import { glyphs, Header, type HeaderLevel, isOffline, type Room, Rooms } from "./views";
 
 export interface ScreenProps {
   readonly mode: Mode;
@@ -85,6 +85,37 @@ function tickerOf(
     separator,
   );
   return notice === null ? line : line === null ? notice : `${notice}${separator}${line}`;
+}
+
+/** The path below a room, or the room the rooms band marks; neither on a daemon screen. */
+function placeOf(
+  props: ScreenProps,
+  shown: boolean,
+): { level: HeaderLevel | null; room: Room | null } {
+  const level = shown && props.mode.kind === "home" ? levelOf(props.state, props.home) : null;
+  const room = shown && level === null ? currentRoom(props.mode, props.home) : null;
+  return { level, room };
+}
+
+const VIEW_ROOMS: Readonly<Record<string, string>> = {
+  overview: "Floor",
+  queue: "Queue",
+  desk: "Desk",
+};
+
+/** Where the open run or story reader sits in the path of the header, or null in a room. */
+function levelOf(state: OfficeStoreState, home: Home): HeaderLevel | null {
+  const { detail, card } = home;
+  if (detail !== null) {
+    const story =
+      state.work.find((candidate) => candidate.work.run === detail.target.run)?.work.story ??
+      state.stories.find((candidate) => candidate.key === detail.target.key)?.story;
+    return { room: VIEW_ROOMS[detail.back] ?? "Desk", leaf: String(story ?? detail.target.run) };
+  }
+  if (card !== null) {
+    return { room: "Desk", leaf: String(card.item.story ?? card.item.kind) };
+  }
+  return null;
 }
 
 /** The footer keys: a daemon screen's own, else the mode's from the registry. */
@@ -181,29 +212,41 @@ function RolesRoom(props: { props: ScreenProps; columns: number; height: number 
   );
 }
 
+/** The ticker: a message that needs the maintainer now, else the notice and the latest events. */
+function tickerFor(props: ScreenProps, columns: number): string | null {
+  const { state, home, acts, display } = props;
+  return (
+    props.message ??
+    acts.statusLine() ??
+    home.refusal ??
+    home.failure ??
+    home.runSummary ??
+    tickerOf(state.notice, home.ticker, columns - 1, display.ascii)
+  );
+}
+
 export function Screen(props: ScreenProps) {
   const { mode, state, clock, display, home, acts, planning, retro } = props;
   const { columns, rows } = useWindowSize();
   const offline = isOffline(state);
   const inSwitcher = inSwitcherMode(mode);
   const screen = daemonScreen(state);
-  const ticker =
-    props.message ??
-    acts.statusLine() ??
-    home.refusal ??
-    home.failure ??
-    home.runSummary ??
-    tickerOf(state.notice, home.ticker, columns - 1, display.ascii);
+  const ticker = tickerFor(props, columns);
 
   const keys = screenKeys(props, columns);
-  const room = screen === null ? currentRoom(mode, home) : null;
+  const { level, room } = placeOf(props, screen === null);
   const bare = home.expanded && home.detail !== null && screen === null;
   const panel = panelRows(props, columns);
   // The bands and the lines under the body stay on screen; the view gets the rest.
+  const bands = frameRows(
+    room !== null,
+    ticker === null ? 0 : tickerLines(ticker, columns - 1).length,
+    level === null,
+  );
   const height = bare
     ? rows - 1
     : rows -
-      frameRows(room !== null, ticker === null ? 0 : tickerLines(ticker, columns - 1).length) -
+      bands -
       panel.length -
       promptHeight(mode, columns) -
       (offline && screen === null ? OFFLINE_LINES : 0);
@@ -263,11 +306,13 @@ export function Screen(props: ScreenProps) {
           now={clock.now()}
           columns={columns - 1}
           planOpen={room === "desk" && state.planning !== null}
+          {...(level === null ? {} : { level })}
           {...(inSwitcher ? { title: "Offices" } : {})}
         />
       }
       rooms={room === null ? undefined : <Rooms state={state} display={display} current={room} />}
       ticker={ticker}
+      topRule={level === null}
       keys={keys}
       bare={bare}
     >

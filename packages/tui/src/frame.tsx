@@ -26,9 +26,12 @@ export function bodyTop(rooms: boolean): number {
   return 3 + (rooms ? 1 : 0);
 }
 
-/** The rows the Frame takes around the body: header, the two rules and the keys, rooms and the ticker's rows. */
-export function frameRows(rooms: boolean, tickerRows: number): number {
-  return 4 + (rooms ? 1 : 0) + tickerRows;
+/**
+ * The rows the Frame takes around the body: header, the two rules and the keys, rooms and the
+ * ticker's rows. A level (the Run, the story reader) has no rule under its header: the body draws it.
+ */
+export function frameRows(rooms: boolean, tickerRows: number, topRule = true): number {
+  return 3 + (topRule ? 1 : 0) + (rooms ? 1 : 0) + tickerRows;
 }
 
 export interface FrameProps {
@@ -41,6 +44,8 @@ export interface FrameProps {
   readonly ticker: string | null;
   /** The footer keys, fitted to the width by the caller. */
   readonly keys: readonly Hint[];
+  /** False at a level: the body draws the rule under its own head. */
+  readonly topRule?: boolean;
   /** Only the body, for the expanded run stream. */
   readonly bare?: boolean;
   /** The body: the mode that shows. */
@@ -127,7 +132,7 @@ export function Frame(props: FrameProps) {
     <Box flexDirection="column" height={rows}>
       {props.header}
       {props.rooms ?? null}
-      <Rule display={props.display} columns={width} />
+      {props.topRule === false ? null : <Rule display={props.display} columns={width} />}
       <Box flexDirection="column" flexGrow={1} flexShrink={1} overflow="hidden">
         {props.children}
       </Box>
