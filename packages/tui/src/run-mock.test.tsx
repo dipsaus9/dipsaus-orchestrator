@@ -3,9 +3,11 @@
 
 import { afterEach, describe, it } from "bun:test";
 
+import { DeskItem } from "@dipsaus-orchestrator/contract";
 import type {
   OfficeSnapshot,
   OutputMarker,
+  RunRecord,
   StoryView,
   WorkView,
 } from "@dipsaus-orchestrator/contract";
@@ -125,5 +127,137 @@ describe("the Run", () => {
     await view.ui.press("enter");
     await view.ui.waitFor("following");
     expectScreen(view.ui, "03-run.txt", "S3 Run");
+  });
+});
+
+const KEY_444 = "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0D44";
+const TITLE_444 =
+  "Say “refused” in daemon status, remove code for older dipo versions, explain the Claude minimum";
+
+const ZERO = {
+  inputTokens: 0,
+  outputTokens: 0,
+  cacheCreateTokens: 0,
+  cacheReadTokens: 0,
+  turns: 0,
+  elapsedMs: 0,
+};
+
+const criterion = (n: number, evidence: string) => ({ n, status: "met", evidence });
+
+const reviewRound = (n: number, commit: string, at: string, extra: object) => ({
+  gate: `gat_01J9ZK5Q8W3V4X6Y7Z8A9B0G0${n}`,
+  run: "run_01J9ZK5Q8W3V4X6Y7Z8A9B0R44",
+  kind: "review",
+  decision: "approved",
+  by: "reviewer",
+  at: `2026-10-14T${at}:00.000Z`,
+  review: {
+    round: n,
+    commit,
+    codeTreeKey: "tree",
+    summary: "ok",
+    model: "opus-5.5",
+    usage: ZERO,
+    verdict: "approved",
+    ...extra,
+  },
+});
+
+/** The two review rounds of DIPO-444: round 1 folded, round 2 open with its advisory. */
+function reviews(): unknown[] {
+  const advisory = {
+    severity: "advisory",
+    kind: "maintainability",
+    file: "db/migrations/0001-base.ts",
+    line: 790,
+    text: "The signal_stop column is still in the base migration (default 0, never read).",
+    quote: "signal_stop integer not null default 0 check (signal_stop in (0, 1)),",
+  };
+  return [
+    reviewRound(1, "975b20c1111111111111111111111111111111111", "10:09", {
+      criteria: [criterion(1, "a"), criterion(2, "b"), criterion(3, "c")],
+      findings: [advisory],
+    }),
+    reviewRound(2, "5cdb3871111111111111111111111111111111111", "10:19", {
+      criteria: [
+        criterion(
+          1,
+          "formatRunning in `daemon-commands.ts` prints `refused` when status.databaseUnavailable is set, with stateReason after it. The protocol state stays unchanged.",
+        ),
+        criterion(
+          2,
+          "The signalStop field, the branch in verifyHostForSignal, the daily-copy deletion (removeDailyBackups, DAILY) and the older-steps hand-off test are removed.",
+        ),
+        criterion(
+          3,
+          "`probe.ts` has one comment on MIN_CLAUDE_VERSION that says what set it and why it is not lowered; the value is unchanged.",
+        ),
+      ],
+      findings: [advisory],
+      commentUrl: "https://github.com/o/r/pull/444#issuecomment-2",
+    }),
+  ];
+}
+
+describe("the story reader", () => {
+  it("matches the ux-spec's S4 (DIPO-530)", async () => {
+    const base = goldenSnapshots.get(OFFICES.dipsaus)!;
+    const story = {
+      key: KEY_444,
+      story: "DIPO-444",
+      provisional: false,
+      title: TITLE_444,
+      lifecycle: "Done",
+      tier: "M",
+      column: "done",
+    } as StoryView;
+    const view = await mount({
+      columns: 113,
+      rows: 30,
+      snapshots: new Map([[OFFICES.dipsaus, { ...base, work: [], stories: [story] }]]),
+      now: "2026-10-14T10:42:00.000Z",
+    });
+    mounted.push(view.ui);
+    view.session.verdicts.set(KEY_444, reviews());
+    view.session.runs.set(KEY_444, [
+      {
+        run: "run_01J9ZK5Q8W3V4X6Y7Z8A9B0R44",
+        agents: [],
+        role: "developer",
+        tier: "M",
+        model: "claude-opus-5-5",
+        startedAt: "2026-10-14T09:40:00.000Z",
+        endedAt: "2026-10-14T10:21:00.000Z",
+        outcome: "done",
+        usage: { ...ZERO, elapsedMs: 41 * 60_000, estimatedCost: 3.2 },
+        doneReport: {
+          status: "done",
+          summary: "s",
+          notes: undefined,
+          proposals: [{ title: "Drop signal_stop" }],
+        },
+      } as unknown as RunRecord,
+    ]);
+    view.session.desk = [
+      DeskItem.parse({
+        kind: "MERGE",
+        story: "DIPO-444",
+        key: KEY_444,
+        detail: "merged",
+        since: "2026-10-14T10:21:00.000Z",
+        blocks: [],
+        actions: [],
+      }),
+    ];
+    await view.ui.waitFor("daemon live");
+    await view.ui.press("1");
+    await view.ui.waitFor("DIPO-444");
+    await view.ui.press("enter");
+    await view.ui.waitFor("Reviews 2");
+    await view.ui.press("right");
+    await view.ui.press("right");
+    await view.ui.waitFor("ROUND 2");
+    expectScreen(view.ui, "04-story-reader.txt", "S4 Story");
   });
 });

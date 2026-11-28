@@ -65,6 +65,7 @@ import {
   type CardOutcome,
   type DiffOutcome,
   nextOpen,
+  reviewRounds,
   SECTIONS,
   type Section,
   StoryCard,
@@ -83,6 +84,8 @@ interface CardState {
   readonly section: Section;
   readonly open: readonly number[];
   readonly diff: DiffOutcome | null;
+  /** The advisory findings of the newest round that `f` raised as proposals so far. */
+  readonly raised?: number;
 }
 
 /** The live agent detail and the view Esc returns to. */
@@ -624,6 +627,22 @@ export function useHome(args: HomeArgs) {
     }
     if (key.return && open.section === "Reviews" && open.outcome?.ok === true) {
       setCard({ ...open, open: nextOpen(open.outcome.verdicts, open.open), top: 0 });
+      return true;
+    }
+    if (input === "f" && open.section === "Reviews" && open.outcome?.ok === true) {
+      const newest = reviewRounds(open.outcome.verdicts)[0]?.review;
+      const raised = open.raised ?? 0;
+      const finding = newest?.findings.filter((found) => found.severity === "advisory")[raised];
+      if (finding === undefined) {
+        setMessage("no advisory left to raise as a proposal");
+        return true;
+      }
+      const story = open.item.story;
+      act("idea", {
+        ...(story === undefined ? {} : { story: String(story) }),
+        prefill: finding.text,
+      });
+      setCard({ ...open, raised: raised + 1 });
       return true;
     }
     if (input === "o" && open.section === "Reviews" && open.outcome?.ok === true) {
@@ -1366,6 +1385,7 @@ export function HomeMode(props: HomeModeProps) {
         section={card.section}
         open={card.open}
         diff={card.diff}
+        raised={card.raised ?? 0}
       />
     );
   }

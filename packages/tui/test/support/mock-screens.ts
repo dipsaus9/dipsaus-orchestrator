@@ -264,6 +264,8 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
     { story: "DIPO-530" },
   "04-story-reader.txt#S4 Story: read the reviews (Reviews tab) · ux-spec mock 14": {
     story: "DIPO-530",
+    // The mock opened the story from Retro, whose rows open no story yet (DIPO-531).
+    cells: ["1:31-46"],
   },
   "03-run.txt#S3 Run: watch and steer a live box · ux-spec mock 13": {
     story: "DIPO-530",

@@ -432,7 +432,7 @@ export function requestOf(flow: Flow, requestId: RequestId): CommandRequest {
       args = { note: target.note };
       break;
     case "idea":
-      args = { text: values.text ?? "" };
+      args = { text: values.text ?? "", ...(target.story === undefined ? {} : story) };
       break;
     case "resume":
       args = {
