@@ -71,6 +71,7 @@ export function systemTui(
     const lifecycle = systemLifecycleDeps({ client: clientInfo, origin: "tui" });
     // The TUI loads only for `dipo tui`, so every other command starts without it (DIPO-318).
     const { fileViewerStore, queryBackground, runTui } = await import("@dipsaus-orchestrator/tui");
+    const viewer = viewerStore(fileViewerStore);
     const code = await runTui(args, {
       stdin: process.stdin,
       stdout: process.stdout,
@@ -101,7 +102,7 @@ export function systemTui(
         process.kill(process.pid, "SIGTSTP");
       },
       clientInfo,
-      viewer: viewerStore(fileViewerStore),
+      ...(viewer === undefined ? {} : { viewer }),
       queryBackground: () => queryBackground(process.stdin, process.stdout, systemClock),
       // The daemon stopped screen (DIPO-458): `r` starts it as `dipo daemon start` does, `l` opens
       // its log in the system viewer.

@@ -70,6 +70,51 @@ function deskPlace(item: DeskItem | null): ChatPlace {
   return place("desk", id, item.kind, DESK_QUESTIONS[item.kind] ?? []);
 }
 
+function rolesPlace(roles: Roles): ChatPlace {
+  const role = roles.result?.roles[Math.min(roles.selected, (roles.result?.roles.length ?? 1) - 1)];
+  return place("roles", role?.name ?? null, null);
+}
+
+function runPlace(detail: NonNullable<Home["detail"]>, state: OfficeStoreState): ChatPlace {
+  const story = state.stories.find((candidate) => candidate.key === detail.target.key);
+  const work = state.work.find((candidate) => candidate.work.run === detail.target.run);
+  return place(
+    "run",
+    story === undefined ? null : String(story.story),
+    work?.health === undefined ? null : String(work.health),
+  );
+}
+
+function queuePlace(home: Home): ChatPlace {
+  const row = home.queue[home.queueSelected];
+  if (row === undefined) return place("queue", null, null);
+  const failure = row.view.gateFailures?.[0];
+  const lifecycle = String(row.view.lifecycle);
+  const words = failure === undefined ? lifecycle : `${lifecycle}, gate ✗ ${failure.rule}`;
+  return place("queue", String(row.view.story), words, QUEUE_QUESTIONS[lifecycle] ?? []);
+}
+
+function homePlace(home: Home): ChatPlace {
+  switch (home.view) {
+    case "queue":
+      return queuePlace(home);
+    case "overview": {
+      const entry = home.overviewEntry;
+      return place("floor", entry === null ? null : String(entry.story), null);
+    }
+    case "desk":
+      return home.card === null
+        ? deskPlace(home.deskItem)
+        : place(
+            "story",
+            home.card.item.story === undefined ? null : String(home.card.item.story),
+            null,
+          );
+    default:
+      return deskPlace(home.deskItem);
+  }
+}
+
 /**
  * The chat's place for the screen: the room from the mode and the home view, the item from what
  * the room has in focus.
@@ -82,41 +127,8 @@ export function chatPlace(
 ): ChatPlace {
   if (mode.kind === "planning") return place("chat", null, null);
   if (mode.kind === "retro") return place("retro", null, null);
-  if (mode.kind === "roles") {
-    const role =
-      roles.result?.roles[Math.min(roles.selected, (roles.result?.roles.length ?? 1) - 1)];
-    return place("roles", role?.name ?? null, null);
-  }
-  const { detail, card } = home;
-  if (detail !== null) {
-    const story = state.stories.find((candidate) => candidate.key === detail.target.key);
-    const work = state.work.find((candidate) => candidate.work.run === detail.target.run);
-    return place(
-      "run",
-      story === undefined ? null : String(story.story),
-      work?.health === undefined ? null : String(work.health),
-    );
-  }
-  switch (home.view) {
-    case "queue": {
-      const row = home.queue[home.queueSelected];
-      if (row === undefined) return place("queue", null, null);
-      const failure = row.view.gateFailures?.[0];
-      const lifecycle = String(row.view.lifecycle);
-      const words = failure === undefined ? lifecycle : `${lifecycle}, gate ✗ ${failure.rule}`;
-      return place("queue", String(row.view.story), words, QUEUE_QUESTIONS[lifecycle] ?? []);
-    }
-    case "overview": {
-      const entry = home.overviewEntry;
-      return place("floor", entry === null ? null : String(entry.story), null);
-    }
-    case "desk":
-      return card === null
-        ? deskPlace(home.deskItem)
-        : place("story", card.item.story === undefined ? null : String(card.item.story), null);
-    default:
-      return deskPlace(home.deskItem);
-  }
+  if (mode.kind === "roles") return rolesPlace(roles);
+  return home.detail === null ? homePlace(home) : runPlace(home.detail, state);
 }
 
 /** The context `chat.message` carries: the room and the focused item. */

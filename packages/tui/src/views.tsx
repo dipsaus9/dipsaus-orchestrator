@@ -155,25 +155,6 @@ export function elsewhere(state: OfficeStoreState): number {
     .reduce((sum, entry) => sum + (entry.summary?.waitingOnMaintainer ?? 0), 0);
 }
 
-/** What waits on the maintainer in the open office: the number on the Desk, `! 2 for you`. */
-export function forYou(state: OfficeStoreState): number {
-  return (
-    state.offices.find((entry) => entry.office === state.office)?.summary?.waitingOnMaintainer ?? 0
-  );
-}
-
-/** The background chip (DIPO-526, 0024): failed items first, else what is not done; null for none. */
-export function backgroundChip(
-  state: OfficeStoreState,
-  ascii: boolean,
-): { readonly glyph: string; readonly role: Role; readonly word: string } | null {
-  const g = glyphs(ascii);
-  const failed = state.background.filter((item) => item.state === "failed").length;
-  if (failed > 0) return { glyph: g.failed, role: "err", word: `${failed} failed in background` };
-  const open = state.background.filter((item) => item.state !== "done").length;
-  return open === 0 ? null : { glyph: g.pending, role: "acc", word: `${open} in background` };
-}
-
 /** The header's parts as plain text. */
 export interface HeaderText {
   /** `dipo / dipsaus-orchestrator`. */
@@ -182,16 +163,19 @@ export interface HeaderText {
   readonly elsewhere: string;
   /** `● plan open` and four spaces, or "". */
   readonly plan: string;
-<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
   /** `! 2 for you` and four spaces, or "". */
   readonly forYou: string;
-  /** `◌ 2 in background` and four spaces, or "". */
-=======
   /** `◌ 3 in background` or `✗ 1 failed in background` and four spaces, or "". */
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
   readonly background: string;
   /** The daemon chip, then spend today and the time, four spaces apart. */
   readonly right: string;
+}
+
+/** What waits on the maintainer in the open office: the number on the Desk, `! 2 for you`. */
+export function forYou(state: OfficeStoreState): number {
+  return (
+    state.offices.find((entry) => entry.office === state.office)?.summary?.waitingOnMaintainer ?? 0
+  );
 }
 
 /** The background chip: what is going and not done, or the failed ones when one failed (DIPO-528). */
@@ -233,23 +217,14 @@ export function headerText(
     left: `dipo / ${place}`,
     elsewhere: others === 0 ? "" : `   +${others} elsewhere ${g.dot} O`,
     plan: planOpen && !offline ? `${g.live} plan open    ` : "",
-<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
     forYou: offices || offline || forYou(state) === 0 ? "" : `! ${forYou(state)} for you    `,
-    background: offices || offline ? "" : chipWords(backgroundChip(state, ascii)),
-=======
     background: background === null ? "" : `${background.glyph} ${background.words}    `,
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
     right: [
       `${chip.glyph} ${chip.word}`,
       ...(offline || spend === null ? [] : [spend]),
       ...(offline ? [] : [clockTime(now)]),
     ].join("    "),
   };
-}
-
-/** A chip's text and four spaces, or "". */
-function chipWords(chip: { readonly glyph: string; readonly word: string } | null): string {
-  return chip === null ? "" : `${chip.glyph} ${chip.word}    `;
 }
 
 /** The minimum gap between the header's left and right parts. */
@@ -265,20 +240,14 @@ export function fitHeader(text: HeaderText, chip: string, columns: number, ellip
     t.elsewhere.length +
     HEADER_GAP +
     t.plan.length +
-<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
     t.forYou.length +
-=======
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
     t.background.length +
     t.right.length;
   let fitted = text;
   if (width(fitted) > columns) fitted = { ...fitted, right: chip };
   if (width(fitted) > columns) fitted = { ...fitted, plan: "" };
-  if (width(fitted) > columns) fitted = { ...fitted, background: "" };
-<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
   if (width(fitted) > columns) fitted = { ...fitted, forYou: "" };
-=======
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
+  if (width(fitted) > columns) fitted = { ...fitted, background: "" };
   const over = width(fitted) - columns;
   if (over > 0) {
     const keep = Math.max("dipo / ".length + 4, fitted.left.length - over - ellipsis.length);
@@ -294,16 +263,10 @@ export function headerLine(text: HeaderText, columns: number): string {
     text.left.length +
     text.elsewhere.length +
     text.plan.length +
-<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
     text.forYou.length +
     text.background.length +
     text.right.length;
   return `${text.left}${text.elsewhere}${" ".repeat(Math.max(HEADER_GAP, columns - used))}${text.plan}${text.forYou}${text.background}${text.right}`;
-=======
-    text.background.length +
-    text.right.length;
-  return `${text.left}${text.elsewhere}${" ".repeat(Math.max(HEADER_GAP, columns - used))}${text.plan}${text.background}${text.right}`;
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
 }
 
 export function Header(props: {
@@ -333,10 +296,7 @@ export function Header(props: {
     text.left.length +
     text.elsewhere.length +
     text.plan.length +
-<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
     text.forYou.length +
-=======
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
     text.background.length +
     text.right.length;
   const background = text.background === "" ? null : backgroundChip(state, display.ascii);
@@ -372,7 +332,6 @@ export function Header(props: {
           {text.plan.slice(g.live.length)}
         </>
       )}
-<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
       {text.forYou === "" ? null : (
         <>
           <Colored display={display} role="acc">
@@ -383,18 +342,10 @@ export function Header(props: {
       )}
       {background === null ? null : (
         <>
-          <Colored display={display} role={background.role}>
-            {background.glyph}
-          </Colored>
-          {` ${background.word}    `}
-=======
-      {background === null ? null : (
-        <>
           <Colored display={display} role={background.failed ? "err" : "acc"}>
             {background.glyph}
           </Colored>
           {` ${background.words}    `}
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
         </>
       )}
       <Colored display={display} role={chip.glyphRole}>

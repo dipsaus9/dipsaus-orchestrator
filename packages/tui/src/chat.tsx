@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { ChatPlace } from "./chat-context";
 import { type ChatPlacement, type ChatRoom, PANEL_WIDTH } from "./chat-layout";
-import { chatRows, latestAnswerLine } from "./chat-rows";
+import { latestAnswerLine } from "./chat-rows";
 import { Colored } from "./colour";
 import type { Display } from "./options";
 import type { Planning } from "./planning";
@@ -245,6 +245,30 @@ function idle(planning: Planning): boolean {
   );
 }
 
+/** The arrows and Enter that pick one of the questions under `ask about this`; true when a key was taken. */
+function pickKey(chat: Chat, planning: Planning, asks: readonly string[], key: Key): boolean {
+  const cards = (planning.view?.proposals ?? []).some(
+    (card) => card.state === "open" || card.state === "failed",
+  );
+  if (planning.draft !== "" || cards || asks.length === 0) return false;
+  const pick = chat.pick;
+  if (key.upArrow) {
+    chat.setPick(pick === null ? asks.length - 1 : Math.max(0, pick - 1));
+    return true;
+  }
+  if (key.downArrow && pick !== null) {
+    chat.setPick(pick + 1 >= asks.length ? null : pick + 1);
+    return true;
+  }
+  if (key.return && pick !== null) {
+    const question = asks[pick];
+    chat.setPick(null);
+    if (question !== undefined) planning.ask(question);
+    return true;
+  }
+  return false;
+}
+
 /**
  * A key while the chat has the keyboard (DIPO-526): `` ` `` again opens Chat full screen, Esc and
  * Tab give the keyboard back to the room, and with an empty input and no card the arrows pick one
@@ -275,27 +299,7 @@ export function chatKey(options: {
     chat.blur();
     return;
   }
-  const asks = place.questions;
-  const cards = (planning.view?.proposals ?? []).some(
-    (card) => card.state === "open" || card.state === "failed",
-  );
-  if (free && planning.draft === "" && !cards && asks.length > 0) {
-    const pick = chat.pick;
-    if (key.upArrow) {
-      chat.setPick(pick === null ? asks.length - 1 : Math.max(0, pick - 1));
-      return;
-    }
-    if (key.downArrow && pick !== null) {
-      chat.setPick(pick + 1 >= asks.length ? null : pick + 1);
-      return;
-    }
-    if (key.return && pick !== null) {
-      const question = asks[pick];
-      chat.setPick(null);
-      if (question !== undefined) planning.ask(question);
-      return;
-    }
-  }
+  if (free && pickKey(chat, planning, place.questions, key)) return;
   if (chat.pick !== null) chat.setPick(null);
   planning.onKey(input, key);
 }

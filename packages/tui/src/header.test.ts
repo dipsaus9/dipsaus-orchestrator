@@ -59,7 +59,7 @@ function state(patch: Partial<OfficeStoreState> = {}): OfficeStoreState {
     planning: null,
     background: [],
     cursor: null,
-    background: [],
+    backgroundLines: [],
     snapshots: 0,
     notice: null,
     error: null,
@@ -76,10 +76,7 @@ describe("the header", () => {
       left: "dipo / dipsaus-orchestrator",
       elsewhere: "   +2 elsewhere · O",
       plan: "",
-<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
       forYou: "! 6 for you    ",
-=======
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
       background: "",
       right: "● daemon live    $19.14 today    10:42",
     });
@@ -118,10 +115,7 @@ describe("the header", () => {
       left: "dipo / Offices",
       elsewhere: "",
       plan: "",
-<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
       forYou: "",
-=======
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
       background: "",
       right: "● daemon live    $27.10 today, all offices    10:42",
     });

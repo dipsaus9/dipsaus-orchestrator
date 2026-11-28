@@ -532,16 +532,11 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "planningSave",
     key: "⏎",
     label: "save proposal",
-<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
-    text: (ctx) => `save proposal ${ctx.planning.editing}`,
-    views: ["planning", "dock"],
-=======
     text: (ctx) =>
       ctx.planning.editingCard == null
         ? `save proposal ${ctx.planning.editing}`
         : `save card ${ctx.planning.editingCard}`,
-    views: ["planning"],
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
+    views: ["planning", "dock"],
     when: saving,
     priority: NEVER,
   },
@@ -573,7 +568,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "planningRail",
     key: "tab",
     label: "stories",
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: (ctx) => free(ctx) && ctx.planning.session,
     priority: 60,
   },
@@ -589,15 +584,11 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "cardConfirm",
     key: "c",
     label: "confirm",
-<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
-    views: ["planning", "dock"],
-=======
     text: (ctx) => {
       const card = chatCard(ctx);
       return card === null ? "confirm" : card.kind === "command" ? "copy" : "send";
     },
-    views: ["planning"],
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
+    views: ["planning", "dock"],
     when: carding,
     priority: NEVER,
   },
@@ -605,25 +596,16 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "cardEdit",
     key: "e",
     label: "edit",
-<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
     views: ["planning", "dock"],
-    when: carding,
-=======
-    views: ["planning"],
     when: (ctx) => carding(ctx) && chatCard(ctx)?.kind !== "command",
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
     priority: 90,
   },
   {
     id: "cardDecline",
     key: "x",
     label: "decline",
-<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
-    views: ["planning", "dock"],
-    when: carding,
-=======
     text: (ctx) => (chatCard(ctx) === null ? "decline" : "drop"),
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: (ctx) =>
       carding(ctx) && !(chatCard(ctx)?.kind === "command" && chatCard(ctx)?.prompt !== null),
     priority: 88,
@@ -632,7 +614,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "cardDropStory",
     key: "X",
     label: "drop",
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: (ctx) => carding(ctx) && chatCard(ctx)?.prompt === "drop",
     priority: 88,
   },
@@ -640,9 +622,8 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "cardDiscardStory",
     key: "D",
     label: "discard",
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: (ctx) => carding(ctx) && chatCard(ctx)?.prompt === "discard",
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
     priority: 88,
   },
   {
@@ -730,7 +711,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "planningBack",
     key: "esc",
     label: "back",
-    views: ["planning"],
+    views: ["planning", "dock"],
     when: free,
     priority: 85,
     side: "right",

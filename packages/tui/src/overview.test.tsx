@@ -431,6 +431,7 @@ describe("the Floor", () => {
     summary(90, {
       ...goldenHello.offices[0],
       slots: 3,
+      waitingOnMaintainer: 0,
       dayUsage: { tokens: 1200, alert: false, estimatedCost: 5.12 },
     });
     summary(91, {

@@ -157,12 +157,11 @@ export function footerKeys(
   const registry = footerHints(shown, {
     offline,
     office: state.office !== null,
-    hasRow:
-      shown === "desk" ? extras.desk : shown === "queue" ? true : boardEntries(state).length > 0,
+    hasRow: shown === "desk" ? extras.desk : shown === "queue" ? true : floorHasRow(state),
     planningOpen: state.planning !== null,
     planning: extras.planning,
     chat: extras.chat === null ? null : { ...extras.chat },
-    narrow: width < 98,
+    narrow: width < 99,
   });
   // The moves come first, then the focused item's verbs, then the rest of the view's keys.
   const hints: Hint[] = registry.filter((hint) => hint.lead === true);
@@ -172,20 +171,7 @@ export function footerKeys(
     }
     hints.push(...extras.row);
   }
-<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
   hints.push(...registry.filter((hint) => hint.lead !== true));
-=======
-  hints.push(
-    ...footerHints(shown, {
-      offline,
-      office: state.office !== null,
-      hasRow: shown === "desk" ? extras.desk : shown === "queue" ? true : floorHasRow(state),
-      planningOpen: state.planning !== null,
-      planning: extras.planning,
-      narrow: width < 99,
-    }),
-  );
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
   if (!offline) return fit(hints);
   // Offline the keys read as one line: `↑↓ move   ⏎ read   q q quit   actions off while offline`.
   const reading = hints.map((hint): Hint => ({

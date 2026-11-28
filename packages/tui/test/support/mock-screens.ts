@@ -262,11 +262,7 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
     { story: "DIPO-530" },
   "02-floor.txt#S2 Floor: what the team is doing · ux-spec mock 8": {
     story: "DIPO-530",
-<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
-    cells: ["1", "2", "9", "13", "22", "23", "24", "28", "29", "30"],
-=======
-    cells: ["1", "2", "9", "13", "20", "21", "28", "29", "30"],
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
+    cells: ["1", "2", "9", "13", "20", "21", "22", "28", "29", "30"],
   },
   "03-run.txt#S3 Run: watch and steer a live box · ux-spec mock 13": { story: "DIPO-530" },
   "03-run.txt#S7 Steer open at the foot of the stream, then the sent `you` line · ux-spec mock 21":

@@ -35,12 +35,9 @@ import {
   usageTokens,
 } from "@dipsaus-orchestrator/client";
 import {
-<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
-  type ChatContext,
-=======
   type ChatCardView,
+  type ChatContext,
   type Clock,
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
   type LaneProgress,
   type PlanningProposalView,
   type PlanningQuestionBlock,
@@ -67,12 +64,8 @@ import {
   type DialogState,
   freshDialog,
 } from "./question-dialog";
-<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
-import { SpanLine } from "./spans";
-import type { ViewerStore } from "./viewer";
-=======
 import { type Span, SpanLine } from "./spans";
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
+import type { ViewerStore } from "./viewer";
 import {
   conversationParts,
   foldCount,
@@ -99,19 +92,14 @@ export interface PlanningArgs {
   readonly refusedOffline: () => boolean;
   /** Esc: back to home. */
   readonly leave: () => void;
-<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
   /** The place a message is written from: the room and the focused item (DIPO-526). */
   readonly context: () => ChatContext;
   /** What the viewer keeps between runs: the draft of each office. */
   readonly viewer: ViewerStore;
-=======
-  /** Opens the planning view (the retro's `d`). */
-  readonly open: () => void;
   /** The clock the cards' result lines read the time from (DIPO-525). */
   readonly clock: Clock;
   /** Opens the existing drop or discard prompt for a story, leaving the view (DIPO-525). */
   readonly startPrompt: (action: "drop" | "discard", story: string) => boolean;
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
 }
 
 /** A story the session filed or edited that stayed Refined, with the gate's first message (DIPO-497). */
@@ -749,7 +737,6 @@ export function usePlanning(args: PlanningArgs): Planning {
   );
   const questions = useQuestions(args, send, sending !== null, cards.editing);
   const endKey = useEnd(args, send, sending !== null, ending, setEnding);
-<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
 
   /** Sends `text` to the chat from the place the context names; the draft goes when it is the draft. */
   const message = (text: string, then: () => void) => {
@@ -757,8 +744,6 @@ export function usePlanning(args: PlanningArgs): Planning {
     send("message", "chat.message", { text, context: args.context() }, then);
   };
 
-=======
->>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
   const submit = () => {
     const text = draft.trim();
     if (sending !== null) return;

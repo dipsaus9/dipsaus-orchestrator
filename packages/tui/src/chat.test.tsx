@@ -2,7 +2,7 @@
 // the room keeping the keyboard until the chat takes it, the draft kept across steps and restarts,
 // and the screens of `docs/design/chat-and-activity/screens/` cell for cell.
 
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, it } from "bun:test";
 
 import {
   DeskItem,
