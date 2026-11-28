@@ -4,6 +4,7 @@
 // body stays, frozen in shade, with what happened under it.
 
 import type { OfficeStoreState } from "@dipsaus-orchestrator/client";
+<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
 import type { Clock } from "@dipsaus-orchestrator/contract";
 import { Box, useWindowSize } from "ink";
 import type { ReactNode } from "react";
@@ -12,6 +13,14 @@ import type { useActions } from "./actions";
 import { ChatBlock, type ChatView, ChatPanel, lineRow, stripRows, useSeen } from "./chat";
 import { chatRows } from "./chat-rows";
 import { PANEL_WIDTH, STRIP_ROWS } from "./chat-layout";
+=======
+import type { BackgroundItem, Clock } from "@dipsaus-orchestrator/contract";
+import { useWindowSize } from "ink";
+import type { ReactNode } from "react";
+
+import type { useActions } from "./actions";
+import { dropTarget } from "./chat-cards";
+>>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
 import { Shaded } from "./colour";
 import { footerKeys, type Hint } from "./footer";
 import { Frame, frameRows } from "./frame";
@@ -35,8 +44,18 @@ import {
   OFFLINE_LINES,
   OfflineLines,
 } from "./states";
+<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
 import { SpanLine } from "./spans";
 import { Header, isOffline, type Room, Rooms } from "./views";
+=======
+import { backgroundTicker, Header, isOffline, officeName, type Room, Rooms } from "./views";
+import {
+  BackgroundDetailBody,
+  BackgroundHeader,
+  BackgroundTitle,
+  itemStory,
+} from "./background-detail";
+>>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
 
 export interface ScreenProps {
   readonly mode: Mode;
@@ -54,6 +73,9 @@ export interface ScreenProps {
   readonly message: string | null;
   readonly outputTailBytes?: number;
 }
+
+/** The rows the story line and the Pipeline of a background level take above its rule. */
+const LEVEL_ROWS = 2;
 
 const overlaid = (mode: Mode) => mode.kind === "palette" || mode.kind === "help";
 
@@ -73,6 +95,13 @@ function currentRoom(mode: Mode, home: Home): Room | null {
     default:
       return null;
   }
+}
+
+/** The focused chat card, as the footer's keys read it (DIPO-525). */
+function chatCardOf(planning: Planning) {
+  const focused = planning.chatCards.open.find((card) => card.n === planning.focusedCard);
+  if (focused === undefined) return null;
+  return { kind: focused.card.kind, prompt: dropTarget(focused.card)?.action ?? null };
 }
 
 /** The footer keys: a daemon screen's own, else the mode's from the registry. */
@@ -99,11 +128,13 @@ function screenKeys(props: ScreenProps, columns: number): Hint[] {
       session: planning.view !== null,
       sending: planning.sending !== null,
       ending: endingKind(planning),
-      card: planning.focused !== null,
+      card: planning.focused !== null || planning.focusedCard !== null,
       editing: planning.editing,
-      cards: (planning.view?.proposals ?? []).some(
-        (p) => p.state === "open" || p.state === "failed",
-      ),
+      editingCard: planning.editingCard,
+      chatCard: chatCardOf(planning),
+      cards:
+        (planning.view?.proposals ?? []).some((p) => p.state === "open" || p.state === "failed") ||
+        planning.chatCards.open.length > 0,
       dialog:
         planning.dialog === null
           ? null
@@ -157,6 +188,7 @@ function RolesRoom(props: { props: ScreenProps; columns: number; height: number 
   );
 }
 
+<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
 /** The rows of the dock: what its content takes, up to the share of the body it may have. */
 const DOCK_SHARE = 0.55;
 const DOCK_MIN_ROWS = 6;
@@ -173,12 +205,91 @@ export function Screen(props: ScreenProps) {
   const width = columns - 1;
   const roomColumns = panelOn ? columns - PANEL_WIDTH : columns;
   const ticker =
+=======
+/** The keys of a background item's level (DIPO-528). */
+function levelKeys(item: BackgroundItem): Hint[] {
+  return [
+    { key: "↑↓", label: "check", priority: 90 },
+    ...(item.url === undefined ? [] : [{ key: "o", label: "PR", priority: 80 }]),
+    { key: "c", label: "copy id", priority: 60 },
+    { key: "esc", label: "back", priority: 100, side: "right" as const },
+    { key: "?", label: "keys", priority: 100, side: "right" as const },
+  ];
+}
+
+/** The ticker's line of the moment: a message, an action's status, a refusal, a notice, else the background's. */
+function tickerOf(props: ScreenProps): string | null {
+  const { state, acts, home } = props;
+  return (
+>>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
     props.message ??
     acts.statusLine() ??
     home.refusal ??
     home.failure ??
     home.runSummary ??
-    state.notice;
+    state.notice ??
+    backgroundTicker(state)
+  );
+}
+
+/** A background item's level (DIPO-528): the Frame around the item's header, title and checks. */
+function LevelScreen(props: { readonly props: ScreenProps; readonly item: BackgroundItem }) {
+  const { state, clock, display, home } = props.props;
+  const { item } = props;
+  const ticker = tickerOf(props.props);
+  const { columns, rows } = useWindowSize();
+  const width = columns - 1;
+  const height =
+    rows - frameRows(false, ticker === null ? 0 : tickerLines(ticker, width).length) - LEVEL_ROWS;
+  const title = state.stories.find((story) => String(story.story) === itemStory(item))?.title;
+  return (
+    <Frame
+      display={display}
+      header={
+        <BackgroundHeader
+          office={officeName(state) ?? "no office"}
+          item={item}
+          live={!isOffline(state)}
+          now={clock.now()}
+          width={width}
+          display={display}
+        />
+      }
+      rooms={<BackgroundTitle item={item} title={title ?? ""} width={width} display={display} />}
+      ticker={ticker}
+      keys={levelKeys(item)}
+    >
+      <BackgroundDetailBody
+        item={item}
+        focus={home.backgroundCheck}
+        width={width}
+        height={height}
+        display={display}
+      />
+    </Frame>
+  );
+}
+
+export function Screen(props: ScreenProps) {
+  const { mode, state, home } = props;
+  // A background item's level replaces the Floor under its header (DIPO-528).
+  const level =
+    daemonScreen(state) === null &&
+    mode.kind === "home" &&
+    home.view === "overview" &&
+    home.detail === null
+      ? home.levelItem
+      : null;
+  return level === null ? <RoomScreen {...props} /> : <LevelScreen props={props} item={level} />;
+}
+
+function RoomScreen(props: ScreenProps) {
+  const { mode, state, clock, display, home, acts, planning, retro } = props;
+  const { columns, rows } = useWindowSize();
+  const offline = isOffline(state);
+  const inSwitcher = inSwitcherMode(mode);
+  const screen = daemonScreen(state);
+  const ticker = tickerOf(props);
 
   const keys = screenKeys(props, columns);
   const room = screen === null ? currentRoom(mode, home) : null;

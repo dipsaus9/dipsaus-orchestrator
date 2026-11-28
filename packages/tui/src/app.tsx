@@ -60,7 +60,11 @@ import { useKeys, useQuitKey } from "./input";
 import { type MouseEvent, useMouse } from "./mouse";
 import { type ReadDigest } from "./digest";
 import type { ActionId } from "./keys";
+<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
 import { initialMode, type Mode, modeReducer, typesText } from "./mode";
+=======
+import { initialMode, type ModeAction, modeReducer, typesText } from "./mode";
+>>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
 import { useOverlays } from "./overlays";
 import { usePlanning } from "./planning";
 import { type ReadRetro, useRetro } from "./retro";
@@ -282,6 +286,26 @@ function useDeskMouse(state: OfficeStoreState, free: boolean, home: Home): void 
   });
 }
 
+/**
+ * What the planning view needs of the app besides the store: its way home and to itself, and for the
+ * chat's cards the clock and the drop and discard prompts (DIPO-525).
+ */
+function planningArgs(
+  clock: Clock,
+  dispatch: (action: ModeAction) => void,
+  acts: ReturnType<typeof useActions>,
+) {
+  return {
+    leave: () => dispatch({ type: "home" }),
+    open: () => dispatch({ type: "planning" }),
+    clock,
+    startPrompt: (action: "drop" | "discard", story: string) => {
+      dispatch({ type: "home" });
+      return acts.start(action, { story });
+    },
+  };
+}
+
 export function App(props: AppProps) {
   const { store, clock, display, actions } = props;
   const state = useBatchedState(store, clock);
@@ -309,6 +333,7 @@ export function App(props: AppProps) {
   });
   const shared = { store, actions, state, setMessage, refusedOffline };
   useDeskMouse(state, mode.kind === "home" && acts.flow === null, home);
+<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
   // What the viewer keeps between runs; a TUI run without a file keeps it until it closes.
   const [viewer] = useState(() => actions.viewer ?? memoryViewerStore());
   const chat = useChat(viewer);
@@ -327,6 +352,9 @@ export function App(props: AppProps) {
     if (columns - 1 < STRIP_MIN_WIDTH) fullScreen();
     else chat.focus();
   };
+=======
+  const planning = usePlanning({ ...shared, ...planningArgs(clock, dispatch, acts) });
+>>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
   const ro = { store, actions, state, leave: goHome };
   const retro = useRetro({
     ...ro,

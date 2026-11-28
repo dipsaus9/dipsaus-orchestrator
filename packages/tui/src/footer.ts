@@ -10,7 +10,7 @@ import type { ChatPlacement } from "./chat-layout";
 import type { RunAction, View } from "./home";
 import { type FooterContext, type FooterView, footerHints, type Hint, hintText } from "./keys";
 import type { Mode } from "./mode";
-import { boardEntries } from "./overview";
+import { floorHasRow } from "./overview";
 
 export type { Hint } from "./keys";
 
@@ -172,7 +172,20 @@ export function footerKeys(
     }
     hints.push(...extras.row);
   }
+<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
   hints.push(...registry.filter((hint) => hint.lead !== true));
+=======
+  hints.push(
+    ...footerHints(shown, {
+      offline,
+      office: state.office !== null,
+      hasRow: shown === "desk" ? extras.desk : shown === "queue" ? true : floorHasRow(state),
+      planningOpen: state.planning !== null,
+      planning: extras.planning,
+      narrow: width < 99,
+    }),
+  );
+>>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
   if (!offline) return fit(hints);
   // Offline the keys read as one line: `↑↓ move   ⏎ read   q q quit   actions off while offline`.
   const reading = hints.map((hint): Hint => ({

@@ -65,12 +65,17 @@ export interface MountOptions extends RenderSize {
   readonly gates?: ReadonlyMap<string, unknown>;
   /** Stored output by `<run>:<source>`, there before the office opens (a session left open). */
   readonly output?: ReadonlyMap<string, string>;
+<<<<<<< 86ff49bb7f7193c1d2b05b515ec79d62454685e2
   /** Whether the chat shows at the start; the rooms' own tests leave it off, the chat's turn it on. */
   readonly chat?: boolean;
   /** The clock's start, in milliseconds; 2026-10-14 10:04 UTC by default. */
   readonly now?: number;
   /** The viewer's store, to restart the TUI over the same one; else one in memory. */
   readonly viewer?: ViewerStore;
+=======
+  /** The test clock's start in ms; 10:04 on 2026-10-14 (UTC) by default. */
+  readonly now?: number;
+>>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
 }
 
 export async function mount(options: MountOptions = {}) {
@@ -149,6 +154,7 @@ export async function mount(options: MountOptions = {}) {
         office: request.office,
         requestId: request.requestId,
         confirmed: request.confirmed,
+        ...(request.origin === undefined ? {} : { origin: request.origin }),
       })) as CommandOutcome,
     readLosses: async (request) =>
       (await session.read(
