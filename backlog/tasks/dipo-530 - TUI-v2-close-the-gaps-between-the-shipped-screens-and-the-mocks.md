@@ -1,10 +1,10 @@
 ---
 id: DIPO-530
 title: 'TUI v2: close the gaps between the shipped screens and the mocks'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-28 22:16'
+updated_date: '2026-11-28 22:18'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -24,6 +24,49 @@ references:
   - docs/design/tui-v2/screens/02-floor.txt
   - docs/design/tui-v2/screens/03-run.txt
   - docs/design/tui-v2/screens/04-story-reader.txt
+modified_files:
+  - docs/design/tui-v2/screens/03-run.txt
+  - packages/tui/src/actions.ts
+  - packages/tui/src/app.test.tsx
+  - packages/tui/src/app.tsx
+  - packages/tui/src/desk-preview.ts
+  - packages/tui/src/desk.test.tsx
+  - packages/tui/src/detail.test.tsx
+  - packages/tui/src/detail.tsx
+  - packages/tui/src/filter.test.tsx
+  - packages/tui/src/filter.ts
+  - packages/tui/src/footer.test.ts
+  - packages/tui/src/footer.ts
+  - packages/tui/src/format.test.ts
+  - packages/tui/src/format.ts
+  - packages/tui/src/frame-fill.test.tsx
+  - packages/tui/src/frame.tsx
+  - packages/tui/src/header.test.ts
+  - packages/tui/src/home.tsx
+  - packages/tui/src/keys.test.ts
+  - packages/tui/src/keys.ts
+  - packages/tui/src/live.test.tsx
+  - packages/tui/src/mode.ts
+  - packages/tui/src/modes.tsx
+  - packages/tui/src/overview.test.tsx
+  - packages/tui/src/overview.tsx
+  - packages/tui/src/past.ts
+  - packages/tui/src/queue.test.tsx
+  - packages/tui/src/queue.tsx
+  - packages/tui/src/retro.test.tsx
+  - packages/tui/src/roles.test.tsx
+  - packages/tui/src/run-mock.test.tsx
+  - packages/tui/src/run.test.ts
+  - packages/tui/src/screen.tsx
+  - packages/tui/src/story-card.tsx
+  - packages/tui/src/stream.test.ts
+  - packages/tui/src/stream.ts
+  - packages/tui/src/ticker.ts
+  - packages/tui/src/views.tsx
+  - packages/tui/test/support/fake-session.ts
+  - packages/tui/test/support/mock-screens.ts
+  - packages/tui/test/support/setup.tsx
+  - test/lint-boundaries/claude-files.txt
 priority: high
 type: bug
 ordinal: 491000
@@ -101,3 +144,20 @@ Parked 2026-11-28 19:59 UTC: budget-exceeded
 
 Resumed 2026-11-28 21:47 UTC; grants: budget +800,000 tokens, +200 turns, +90 minutes; note: Continue
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-11-28 22:18 UTC
+- Criteria met: 10 of 10 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 1
+- Budget used: 848,897 of 1,600,000 tokens
+- Runs: 1; resumes: 1
+- Parks: 1
+  - 2026-11-28 19:59 UTC budget-exceeded: turn cap (--max-turns) after 201 turns
+- Grants: 1
+  - 2026-11-28 21:47 UTC budget +800,000 tokens, +200 turns, +90 minutes
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 1
+<!-- SECTION:FINAL_SUMMARY:END -->
