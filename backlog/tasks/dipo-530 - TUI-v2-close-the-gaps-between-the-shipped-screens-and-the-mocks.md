@@ -1,10 +1,10 @@
 ---
 id: DIPO-530
 title: 'TUI v2: close the gaps between the shipped screens and the mocks'
-status: In Review
+status: In Progress
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-28 22:02'
+updated_date: '2026-11-28 22:10'
 labels:
   - 'tier:M'
   - 'role:developer'
