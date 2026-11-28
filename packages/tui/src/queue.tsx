@@ -65,6 +65,27 @@ export function doneCount(stories: readonly StoryView[]): number {
 /** Marked Refined rows, by story key: the stories `Y` sets Ready (DIPO-482). */
 export type Marks = ReadonlySet<string>;
 
+/**
+ * A Refined story as its row shows it once its gate is read: the read decides the row's mark and
+ * step, as it decides the preview's Gate line, so the two never differ (DIPO-530).
+ */
+function withGate(view: StoryView, gate: GateFacts | null | undefined): StoryView {
+  if (gate === null || gate === undefined) return view;
+  if (gate.passed) {
+    return { ...view, gatePasses: true, gateFailures: [], gateMessages: [] };
+  }
+  const failures = gate.failures.map((failure) => {
+    const own = view.gateFailures?.find((entry) => entry.rule === failure.rule);
+    return { rule: failure.rule, message: failure.message, text: own?.text ?? failure.message };
+  });
+  const { gatePasses: _passes, ...rest } = view;
+  return {
+    ...rest,
+    gateFailures: failures,
+    gateMessages: failures.map((failure) => failure.message),
+  };
+}
+
 /** The first failed Ready gate rule's text of a Refined story; the message when no rule gave one. */
 function gateReason(view: StoryView): string {
   const failure = view.gateFailures?.[0];
@@ -409,7 +430,12 @@ export function Queue(props: {
   /** What `story.ready` answered, one line per story, under the list. */
   result: readonly ReadyLine[];
 }) {
-  const { rows, selected, display, chain, gate } = props;
+  const { selected, display, chain, gate } = props;
+  const rows = props.rows.map((row, index) =>
+    index === selected && row.group === "refined"
+      ? { ...row, view: withGate(row.view, gate) }
+      : row,
+  );
   const width = props.columns - 1;
   const split = props.columns >= SPLIT_COLUMNS;
   const layout = layoutOf(rows, split ? LIST_WIDTH : width, split);

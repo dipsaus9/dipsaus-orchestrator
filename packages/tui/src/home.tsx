@@ -39,6 +39,14 @@ import { Detail, type DetailTarget } from "./detail";
 import { useSteering } from "./steering";
 import { useTickerLog } from "./ticker";
 import { useChain, useGate } from "./chain";
+import {
+  type Filter,
+  filterDesk,
+  filterLine,
+  filterState,
+  stepWrapped,
+  typeFilter,
+} from "./filter";
 import { skipReason } from "./format";
 import { useDigest } from "./digest";
 import { NO_KEY } from "./input";
@@ -65,6 +73,7 @@ import {
   type CardOutcome,
   type DiffOutcome,
   nextOpen,
+  readerLines,
   reviewRounds,
   SECTIONS,
   type Section,
@@ -72,6 +81,9 @@ import {
 } from "./story-card";
 import { glyphs } from "./views";
 import { Shaded } from "./colour";
+
+/** The views `/` filters. */
+const FILTERED: readonly string[] = ["overview", "queue", "desk"];
 
 export type View = "overview" | "queue" | "settings" | "desk" | "checklist";
 
@@ -217,9 +229,16 @@ export interface HomeArgs {
 
 /** The state, the keys and the footer facts of the home mode. */
 export function useHome(args: HomeArgs) {
-  const { store, clock, display, actions, state, ellipsis, acts, act, setMessage } = args;
+  const { store, clock, display, actions, ellipsis, acts, act, setMessage } = args;
   const { columns } = useWindowSize();
   const [view, setView] = useState<View>("overview");
+  // The `/` filter of the Desk, the Queue and the Floor (keymap.json); the rows below are the
+  // matching ones, and `state` is the office state as the Floor and the Queue show it.
+  const [filter, setFilter] = useState<Filter | null>(null);
+  useEffect(() => setFilter(null), [view]);
+  const filtering = filter !== null && FILTERED.includes(view);
+  const whole = args.state;
+  const state = filtering ? filterState(whole, filter.text) : whole;
   // `z` on the run stream: the stream takes the whole screen (DIPO-458).
   const [expanded, setExpanded] = useState(false);
   // The selected queue row by story key, so it follows the story when the queue changes.
@@ -232,7 +251,7 @@ export function useHome(args: HomeArgs) {
   const [refusal, setRefusal] = useState<string | null>(null);
   const [detail, setDetail] = useState<DetailState | null>(null);
   // The steer Composer in the stream and the `you` lines it sent (DIPO-461).
-  const steering = useSteering({ actions, state, clock });
+  const steering = useSteering({ actions, state: whole, clock });
   // The selected overview row by story key, so it follows the story when rows come and go.
   const [overviewKey, setOverviewKey] = useState<string | null>(null);
   // The selected privacy setting, and whether one was written (the comments warning is then gone).
@@ -251,9 +270,9 @@ export function useHome(args: HomeArgs) {
     store,
     clock,
     readOutput: actions.readOutput,
-    office: state.office,
-    runs: state.work.map((candidate) => candidate.work.run),
-    snapshots: state.snapshots,
+    office: whole.office,
+    runs: whole.work.map((candidate) => candidate.work.run),
+    snapshots: whole.snapshots,
   });
   // Every board row is selectable: running stories first, then needs you, in review and Ready.
   const board = boardEntries(state, clock.now());
@@ -294,7 +313,7 @@ export function useHome(args: HomeArgs) {
   const chain = useChain({
     readChain: actions.readChain,
     office: state.office,
-    stories: state.stories,
+    stories: whole.stories,
     active: view === "overview" || view === "queue",
   });
   const gate = useGate({
@@ -326,7 +345,7 @@ export function useHome(args: HomeArgs) {
   const pressed = useRef<MouseEvent | null>(null);
   // The digest whose Since band any key dismissed, by its `since`.
   const [sinceDismissed, setSinceDismissed] = useState<string | null>(null);
-  const desk = useDesk({
+  const deskRead = useDesk({
     store,
     clock,
     readDesk: actions.readDesk,
@@ -334,6 +353,10 @@ export function useHome(args: HomeArgs) {
     active: view === "desk" && detail === null,
     snapshots: state.snapshots,
   });
+  const desk =
+    filtering && deskRead.items !== null && view === "desk"
+      ? { ...deskRead, items: filterDesk(deskRead.items, filter.text) }
+      : deskRead;
   const deskAll = desk.items === null ? [] : deskGroups(desk.items).all;
   const deskIndex = selectedRow(deskAll, deskSelection);
   const deskItem = deskAll[deskIndex] ?? null;
@@ -651,6 +674,26 @@ export function useHome(args: HomeArgs) {
         .toSorted((a, b) => b.round - a.round)[0]?.commentUrl;
       if (url === undefined) setMessage("the latest round has no comment on GitHub");
       else void args.openUrl(url).then((failure) => setMessage(failure ?? `opened ${url}`));
+      return true;
+    }
+    if (input === "g") {
+      setCard({ ...open, top: 0 });
+      return true;
+    }
+    if (input === "G") {
+      setCard({
+        ...open,
+        top: readerLines({
+          item: open.item,
+          outcome: open.outcome,
+          now: clock.now(),
+          display,
+          section: open.section,
+          open: open.open,
+          diff: open.diff,
+          raised: open.raised ?? 0,
+        }).length,
+      });
       return true;
     }
     if (key.downArrow || input === "j") {
@@ -1048,6 +1091,60 @@ export function useHome(args: HomeArgs) {
       ? null
       : (state.tests.find((test) => String(test.key) === String(item.key)) ?? null);
 
+  /** `n` and `N` step to the next and previous match of the open filter, wrapping round. */
+  const stepMatch = (step: 1 | -1) => {
+    if (view === "overview") {
+      const entry = board[stepWrapped(overviewIndex, step, board.length)];
+      if (entry !== undefined) setOverviewKey(String(entry.key));
+    } else if (view === "queue") {
+      selectQueue(stepWrapped(queueSelected, step, queue.length));
+    } else {
+      selectDesk(stepWrapped(deskIndex, step, deskAll.length));
+    }
+  };
+
+  /** `g` and `G`: the first and the last row of the list in focus. */
+  const jump = (last: boolean) => {
+    if (view === "overview") {
+      const entry = board[last ? board.length - 1 : 0];
+      if (entry !== undefined) setOverviewKey(String(entry.key));
+    } else if (view === "queue") {
+      selectQueue(last ? queue.length - 1 : 0);
+    } else {
+      setDeskPreview(false);
+      setDeskScroll(0);
+      selectDesk(last ? deskAll.length - 1 : 0);
+    }
+  };
+
+  /** The `/` filter and the list motions `g G` `n N`; true when the key was theirs. */
+  const onFilterKey = (input: string, key: Key): boolean => {
+    if (filter !== null && filter.editing) {
+      setFilter(typeFilter(filter, input, key));
+      return true;
+    }
+    if (input === "g" || input === "G") {
+      jump(input === "G");
+      return true;
+    }
+    if (input === "/") {
+      setFilter({ text: filter?.text ?? "", editing: true });
+      return true;
+    }
+    if (filter === null) return false;
+    if (key.escape) {
+      setFilter(null);
+      return true;
+    }
+    if (input === "n" || input === "N") {
+      stepMatch(input === "n" ? 1 : -1);
+      return true;
+    }
+    // Enter opens the row, and the filter has done its work.
+    if (key.return) setFilter(null);
+    return false;
+  };
+
   /** An open detail or card first, then Ctrl-R, the shared view keys and the view's own. */
   const onKey = (input: string, key: Key) => {
     if (sinceShown && digest !== null) {
@@ -1056,6 +1153,15 @@ export function useHome(args: HomeArgs) {
       return;
     }
     if (detail !== null && onDetailKey(detail, input, key)) return;
+    if (
+      detail === null &&
+      card === null &&
+      levelItem === null &&
+      FILTERED.includes(view) &&
+      onFilterKey(input, key)
+    ) {
+      return;
+    }
     if (key.ctrl && input === "r") {
       onRetryKey();
       return;
@@ -1267,6 +1373,8 @@ export function useHome(args: HomeArgs) {
     failure,
     /** The view the footer names. */
     footerView,
+    /** The open `/` filter as the ticker's line, or null. */
+    filterLine: filtering ? filterLine(filter, glyphs(display.ascii).dot, "▍") : null,
     /** The maintainer switched office: what was selected there is gone. */
     reset() {
       setQueueKey(null);
@@ -1461,7 +1569,7 @@ export function HomeMode(props: HomeModeProps) {
   }
   return (
     <Overview
-      state={state}
+      state={home.state}
       display={display}
       columns={columns}
       height={height}

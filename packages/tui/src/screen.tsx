@@ -245,6 +245,7 @@ function tickerFor(props: ScreenProps, columns: number): string | null {
   const { state, home, acts, display } = props;
   return (
     props.message ??
+    home.filterLine ??
     acts.statusLine() ??
     home.refusal ??
     home.failure ??
