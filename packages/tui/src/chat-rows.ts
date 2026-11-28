@@ -127,7 +127,7 @@ export function chatRows(input: ChatRowsInput): Span[][] {
           ...proposalBlocks(view, planning.focused, width + 4, display, lane).flatMap((block) =>
             block.rows.map((row) => rowSpans(row, block.focused === true, bar)),
           ),
-          ...chatBlocksOf(planning, width + 2, display).flatMap((block) => block.rows),
+          ...chatBlocksOf(planning, width + 2, display, 0).flatMap((block) => block.rows),
         ];
   // While a card waits, its keys are what the footer offers: no questions beside it.
   const asks = planning.chatCards.open.length > 0 ? [] : askRows(input);

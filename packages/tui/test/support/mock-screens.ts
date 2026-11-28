@@ -344,11 +344,11 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
   "17-themes.txt#S10 16 colours, light · ux-spec mock 29": { story: "DIPO-530" },
   "17-themes.txt#S10 16 colours, dark · ux-spec mock 30": { story: "DIPO-530" },
   "17-themes.txt#S10 NO_COLOR · ux-spec mock 31": { story: "DIPO-530" },
-  // Only the focused command card's rows (22 to 24) are held (DIPO-525); the dock around it is DIPO-526's.
+  // The Queue's own rows (DIPO-532), the answer's fold line, which 07-plan draws on two rows (DIPO-521), and the draft beside a focused card, which the keys do not allow.
   "01-queue-with-dock.txt#C1 Queue with the chat docked (too narrow for the panel, after `) · a command card in focus":
     {
-      story: "DIPO-526",
-      cells: [...rowsOf(1, 15), "17", "19", "20", "21", ...rowsOf(27, 30)],
+      story: "DIPO-532",
+      cells: ["1", "2", "5", "6", "8", "10", "11", "12", "13", "16", "17", "18", "19", "27"],
     },
   "02-chat-room.txt#C2 Chat, full screen (5): one conversation in threads, led by context · changes 07-plan.txt":
     { story: "DIPO-523" },
@@ -356,10 +356,10 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
     { story: "DIPO-526", cells: ["2", "26", "27", "28", "29", "30"] },
   "04-background-detail.txt#C3 Floor › a background item: a story PR's checks (chat hidden with \\)":
     { story: "DIPO-526", cells: ["27", "30"] },
-  // Only the focused steer card's cells (rows 13 to 17, from the dock's `│`) are held (DIPO-525); the room and the dock around it are DIPO-526's and DIPO-530's.
+  // Only the focused steer card's cells (rows 13 to 17, from the dock's `│`) are held (DIPO-525); the Run's own chrome of the mock (a breadcrumb header, no rooms band, the pipeline above a full-width rule) is DIPO-530's, and the panel cannot line up with it before that.
   "05-run-with-dock-wide.txt#C1 Run with the chat docked on the right (152 columns or wider) · a steer card in focus":
     {
-      story: "DIPO-526",
+      story: "DIPO-530",
       cells: [...rowsOf(1, 12), ...rowsOf(13, 17).map((row) => `${row}:1-96`), ...rowsOf(18, 30)],
     },
   "06-desk-jump-and-line.txt#C4 Desk: the attention count, a question and the chat line (chat hidden with \\)":

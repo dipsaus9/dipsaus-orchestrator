@@ -112,7 +112,12 @@ export function ChatBlock(props: {
         {rule.repeat(Math.max(0, width))}
       </Colored>
       {rows.map((row, i) => (
-        <SpanLine key={i} display={display} spans={[{ text: " " }, ...row]} />
+        // A selected row (a focused card) has its shade start at the margin.
+        <SpanLine
+          key={i}
+          display={display}
+          spans={[{ text: " ", ...(row[0]?.sel === true ? { sel: true } : {}) }, ...row]}
+        />
       ))}
     </Box>
   );
@@ -251,6 +256,8 @@ function pickKey(chat: Chat, planning: Planning, asks: readonly string[], key: K
     (card) => card.state === "open" || card.state === "failed",
   );
   if (planning.draft !== "" || cards || asks.length === 0) return false;
+  // An open card takes the arrows: they move between the cards.
+  if (planning.chatCards.open.length > 0) return false;
   const pick = chat.pick;
   if (key.upArrow) {
     chat.setPick(pick === null ? asks.length - 1 : Math.max(0, pick - 1));

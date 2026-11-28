@@ -1200,14 +1200,14 @@ function viewHead(planning: Planning, columns: number, display: Display): string
 }
 
 /** The chat's action cards as blocks of rows, the focused one with its keys (DIPO-525). */
-export function chatBlocksOf(planning: Planning, columns: number, display: Display) {
+export function chatBlocksOf(planning: Planning, columns: number, display: Display, gutter = 1) {
   if (planning.view === null) return [];
   const { chatCards } = planning;
   return chatCards.views.map((card) => ({
     rows: cardRows(card, {
       focused: card.n === planning.focusedCard,
       width: Math.max(10, columns - 2),
-      gutter: 1,
+      gutter,
       gutterInside: true,
       ascii: display.ascii,
       send: chatCards.sends.get(card.n),

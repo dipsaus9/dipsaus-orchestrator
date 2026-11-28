@@ -410,16 +410,29 @@ async function openDock() {
     output: new Map([
       [
         `${RUN}:worker`,
-        "It fails R15: its field block has no unknowns list (backlog/lane/stories.ts:13). Its work moved to\nDIPO-519, which merged at 10:11, and DIPO-518 now waits on 519. Nothing needs DIPO-116 any more.\n",
+        "[thinking] 4.1s ~900 tokens\n[tool] Read a.ts\n[tool] Read b.ts\n[tool] Grep x\nIt fails R15: its field block has no `unknowns` list (`backlog/lane/stories.ts:13`). Its work moved to\nDIPO-519, which merged at 10:11, and DIPO-518 now waits on 519. Nothing needs DIPO-116 any more.\n",
       ],
     ]),
   });
   mounted.push(view.ui);
   await view.ui.waitFor("daemon live");
   const office = view.session.active(STREAM);
-  office?.options.onEvent(backgroundEvent(50, "#698", "running"));
-  office?.options.onEvent(backgroundEvent(51, "#702", "waiting"));
-  office?.options.onEvent(backgroundEvent(52, "#703", "waiting"));
+  const lines = [
+    ["#698", "running", 9, "dipo answered in Chat"],
+    ["#702", "waiting", 10, "backlog PR #702 CI passed"],
+    ["#703", "waiting", 11, "merged DIPO-519"],
+  ] as const;
+  lines.forEach(([ref, state, minute, line], i) => {
+    office?.options.onEvent({
+      cursor: { stream: STREAM, seq: 50 + i },
+      at: new Date(2026, 10, 28, 10, minute).toISOString(),
+      type: "background.changed",
+      data: {
+        item: { kind: "pr", ref, subject: `PR ${ref}`, state, since: ago(1) },
+        line,
+      },
+    } as Event);
+  });
   await view.ui.waitFor("3 in background");
   await view.ui.press("3");
   await view.ui.waitFor("DIPO-116");
@@ -435,6 +448,18 @@ describe("the chat dock (DIPO-526)", () => {
     expect(frame).toContain("in Queue · on DIPO-116 · Refined, gate ✗ R15");
     expect(frame).toContain("Archives DIPO-116 and releases its claim.");
     expect(frame).not.toContain("ask about this");
+  });
+});
+
+describe("the chat dock against its mock (DIPO-526)", () => {
+  it("matches screens/01-queue-with-dock.txt at 113 columns", async () => {
+    const { ui } = await openDock();
+    await ui.press("j");
+    await ui.press("`");
+    await Bun.sleep(50);
+    await ui.press("up");
+    await Bun.sleep(100);
+    expectScreen(ui, "01-queue-with-dock.txt", "C1 Queue with the chat docked");
   });
 });
 
