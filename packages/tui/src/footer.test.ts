@@ -176,8 +176,25 @@ describe("the footer registry", () => {
     ]);
   });
 
-  it("gives the retro view scroll, back and quit (DIPO-453)", () => {
-    expect(texts("retro")).toEqual(["↑↓ scroll", "d discuss in a plan", "esc back", "q q quit"]);
+  it("gives the retro room period, table, stories and discuss, as 06-retro.txt does (DIPO-531)", () => {
+    expect(texts("retro")).toEqual([
+      "←→ period",
+      "tab tier · type",
+      "⏎ stories behind a row",
+      "d discuss in a plan",
+      ": commands",
+      "? keys",
+    ]);
+  });
+
+  it("gives the list of the stories behind a retro row move, open, discuss and back (DIPO-531)", () => {
+    expect(texts("retroList")).toEqual([
+      "d discuss in a plan",
+      "↑↓ move",
+      "⏎ open the story",
+      "esc back",
+      "q q quit",
+    ]);
   });
 
   it("fits the width by dropping the lowest priority and keeps quit", () => {

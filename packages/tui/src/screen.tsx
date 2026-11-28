@@ -100,6 +100,7 @@ function screenKeys(props: ScreenProps, columns: number): Hint[] {
     retry: acts.retryable,
     desk: home.deskItem !== null,
     ascii: display.ascii,
+    retroList: props.retro.list !== null,
     planning: {
       session: planning.view !== null,
       sending: planning.sending !== null,
@@ -280,7 +281,7 @@ function RoomScreen(props: ScreenProps) {
       promptHeight(mode, columns) -
       (offline && screen === null ? OFFLINE_LINES : 0);
 
-  const retroBody = <RetroMode retro={retro} height={height} />;
+  const retroBody = <RetroMode retro={retro} state={state} display={display} height={height} />;
   const rolesBody = <RolesRoom props={props} columns={columns} height={height} />;
   const homeBody = (
     <HomeMode
@@ -338,7 +339,17 @@ function RoomScreen(props: ScreenProps) {
           {...(inSwitcher ? { title: "Offices" } : {})}
         />
       }
-      rooms={room === null ? undefined : <Rooms state={state} display={display} current={room} />}
+      rooms={
+        room === null ? undefined : (
+          <Rooms
+            state={state}
+            display={display}
+            current={room}
+            width={columns - 1}
+            {...(room === "retro" ? { period: retro.period } : {})}
+          />
+        )
+      }
       ticker={ticker}
       keys={keys}
       bare={bare}

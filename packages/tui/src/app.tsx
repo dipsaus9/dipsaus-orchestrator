@@ -52,7 +52,7 @@ import { type ReadDigest } from "./digest";
 import type { ActionId } from "./keys";
 import { initialMode, type ModeAction, modeReducer, typesText } from "./mode";
 import { useOverlays } from "./overlays";
-import { usePlanning } from "./planning";
+import { type Planning, usePlanning } from "./planning";
 import { type ReadRetro, useRetro } from "./retro";
 import { type ReadRoles, useRoles } from "./roles";
 import {
@@ -267,6 +267,11 @@ function planningArgs(
   };
 }
 
+/** What the retro room hands to the rest: its numbers to a planning session, a story to the reader. */
+function retroHands(planning: Planning, home: Home) {
+  return { discuss: planning.discuss, openStory: home.openStoryCard };
+}
+
 export function App(props: AppProps) {
   const { store, clock, display, actions } = props;
   const state = useBatchedState(store, clock);
@@ -296,7 +301,7 @@ export function App(props: AppProps) {
   useDeskMouse(state, mode.kind === "home" && acts.flow === null, home);
   const planning = usePlanning({ ...shared, ...planningArgs(clock, dispatch, acts) });
   const ro = { store, actions, state, leave: goHome };
-  const retro = useRetro({ ...ro, active: mode.kind === "retro", discuss: planning.discuss });
+  const retro = useRetro({ ...ro, active: mode.kind === "retro", ...retroHands(planning, home) });
   const roles = useRoles({ ...ro, active: mode.kind === "roles", chat: planning.startRoles });
   const modeKeys: ModeKeys = {
     store,

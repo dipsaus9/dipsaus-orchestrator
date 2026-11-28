@@ -1263,6 +1263,25 @@ export const RetroGroup = z.object({
 });
 export type RetroGroup = z.infer<typeof RetroGroup>;
 
+// The origins a story keeps, then `unknown` for the ones from before dipo kept it, and the words
+// the retro says them in (DIPO-531).
+export const RETRO_ORIGINS = [
+  "planned",
+  "proposal",
+  "finding",
+  "quick",
+  "aside",
+  "unknown",
+] as const;
+export const RETRO_ORIGIN_WORDS: Readonly<Record<(typeof RETRO_ORIGINS)[number], string>> = {
+  planned: "planned",
+  proposal: "worker proposal",
+  finding: "reviewer advisory",
+  quick: "quick idea",
+  aside: "session aside",
+  unknown: "unknown",
+};
+
 // Where the stories came from, by origin (planned, proposal, finding, quick, aside, unknown).
 export const RetroOrigins = z.record(z.string(), Count);
 

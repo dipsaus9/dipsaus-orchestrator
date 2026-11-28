@@ -7,7 +7,13 @@
 // Rework (the maintainer's rule, 2026-11-05): a merged story is rework when more than half of the
 // files it changed were changed by another story merged in the 14 days before it.
 
-import type { officeRetro, RetroColumn, RetroPeriod } from "@dipsaus-orchestrator/contract";
+import {
+  type officeRetro,
+  RETRO_ORIGIN_WORDS,
+  RETRO_ORIGINS,
+  type RetroColumn,
+  type RetroPeriod,
+} from "@dipsaus-orchestrator/contract";
 import type { z } from "zod";
 
 import type { OfficeHandle } from "../db/office";
@@ -41,25 +47,6 @@ export const HIGH_FACTOR = 2;
 
 /** The tiers in their order; any other tier follows, then `none`. */
 const TIER_ORDER = ["S", "M", "L"];
-
-/** The origins a story keeps, then `unknown` for the ones from before dipo kept it. */
-export const RETRO_ORIGINS = [
-  "planned",
-  "proposal",
-  "finding",
-  "quick",
-  "aside",
-  "unknown",
-] as const;
-
-const ORIGIN_WORDS: Readonly<Record<(typeof RETRO_ORIGINS)[number], string>> = {
-  planned: "planned",
-  proposal: "worker proposal",
-  finding: "reviewer advisory",
-  quick: "quick idea",
-  aside: "session aside",
-  unknown: "unknown",
-};
 
 interface OutcomeRow {
   story_key: string;
@@ -493,7 +480,7 @@ export function retroLines(
     );
   }
   lines.push(
-    `Where stories came from: ${RETRO_ORIGINS.map((origin) => `${ORIGIN_WORDS[origin]} ${parts.origins[origin] ?? 0}`).join(", ")}`,
+    `Where stories came from: ${RETRO_ORIGINS.map((origin) => `${RETRO_ORIGIN_WORDS[origin]} ${parts.origins[origin] ?? 0}`).join(", ")}`,
   );
   const { merged, rework } = parts.rework;
   lines.push(

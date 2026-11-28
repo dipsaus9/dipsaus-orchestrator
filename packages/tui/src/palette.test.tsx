@@ -220,6 +220,6 @@ describe("the palette in the TUI", () => {
     await ui.press(":");
     await ui.press("retro");
     await ui.press("enter");
-    await ui.waitFor("↑↓ scroll");
+    await ui.waitFor("⏎ stories behind a row");
   });
 });

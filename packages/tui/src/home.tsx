@@ -1190,6 +1190,26 @@ export function useHome(args: HomeArgs) {
       setView("settings");
     },
     steering,
+    /** A story named by another room (the retro's list): its reader, with Esc back to the desk. */
+    openStoryCard(key: StoryKey) {
+      const found = state.stories.find((candidate) => candidate.key === key);
+      if (found === undefined) {
+        setMessage("that story is not in the office's list");
+        return;
+      }
+      setDetail(null);
+      setView("desk");
+      openCard({
+        kind: "STORY",
+        story: found.story,
+        key,
+        detail: found.title,
+        fullDetail: found.title,
+        since: new Date(clock.now()).toISOString(),
+        blocks: [],
+        actions: [],
+      });
+    },
     /** A key while the steer Composer is open on the detail's live run; true when it took it. */
     onSteerKey(input: string, key: Key): boolean {
       if (detail === null || steering.draft === null) return false;
