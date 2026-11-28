@@ -9,7 +9,11 @@
 // 13:40 · view frozen`, `✗ daemon stopped`.
 
 import { type OfficeEntry, type OfficeStoreState, percent } from "@dipsaus-orchestrator/client";
-import type { OfficeSummary } from "@dipsaus-orchestrator/contract";
+import {
+  type OfficeSummary,
+  RETRO_PERIODS,
+  type RetroPeriod,
+} from "@dipsaus-orchestrator/contract";
 import { Box, Text } from "ink";
 
 import { Colored, type Role } from "./colour";
@@ -412,9 +416,18 @@ export function Rooms(props: {
   readonly state: OfficeStoreState;
   readonly display: Display;
   readonly current: Room | null;
+  /** The band's width, for what sits at its right end. */
+  readonly width?: number;
+  /** The retro room's period, `7d  30d  all` at the right end with the current one hi and underlined. */
+  readonly period?: RetroPeriod;
 }) {
-  const { state, display, current } = props;
+  const { state, display, current, period } = props;
   const counts = roomCounts(state, display.ascii);
+  const switcher = period === undefined ? "" : RETRO_PERIODS.join("  ");
+  const gap = Math.max(
+    1,
+    (props.width ?? 0) - roomsText(state, display.ascii).length - switcher.length,
+  );
   return (
     <Text wrap="truncate-end">
       {ROOMS.map(({ room, key, name }, i) => {
@@ -434,6 +447,23 @@ export function Rooms(props: {
           </Text>
         );
       })}
+      {period === undefined ? null : (
+        <>
+          {" ".repeat(gap)}
+          {RETRO_PERIODS.map((each, i) => (
+            <Text key={each}>
+              {i === 0 ? "" : "  "}
+              <Colored
+                display={display}
+                role={each === period ? "hi" : "dim"}
+                underline={each === period}
+              >
+                {each}
+              </Colored>
+            </Text>
+          ))}
+        </>
+      )}
     </Text>
   );
 }

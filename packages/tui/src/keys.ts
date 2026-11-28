@@ -353,6 +353,7 @@ export type FooterView =
   | "switcher"
   | "planning"
   | "retro"
+  | "retroList"
   | "roles"
   | "palette"
   | "help"
@@ -706,14 +707,24 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
   { id: "paletteChoose", key: "↑↓", label: "choose", views: ["palette"], priority: 70 },
   { id: "helpPalette", key: "⏎", label: "in the palette", views: ["help"], priority: 60 },
   { id: "paletteClose", key: "esc", label: "close", views: ["palette", "help"], priority: 90 },
+  { id: "retroPeriod", key: "←→", label: "period", views: ["retro"], priority: 60 },
+  { id: "retroTable", key: "tab", label: "tier · type", views: ["retro"], priority: 40 },
   {
-    id: "retroScroll",
-    key: "↑↓",
-    label: "scroll",
+    id: "retroOpen",
+    key: "⏎",
+    label: "stories behind a row",
     views: ["retro"],
-    priority: 30,
+    priority: 50,
   },
-  { id: "retroDiscuss", key: "d", label: "discuss in a plan", views: ["retro"], priority: 50 },
+  {
+    id: "retroDiscuss",
+    key: "d",
+    label: "discuss in a plan",
+    views: ["retro", "retroList"],
+    priority: 45,
+  },
+  { id: "retroMove", key: "↑↓", label: "move", views: ["retroList"], priority: 30 },
+  { id: "retroStory", key: "⏎", label: "open the story", views: ["retroList"], priority: 60 },
   { id: "rolesMove", key: "↑↓", label: "move", views: ["roles"], priority: 30 },
   { id: "rolesScroll", key: "PgUp PgDn", label: "scroll", views: ["roles"], priority: 25 },
   { id: "rolesChat", key: "c", label: "chat", views: ["roles"], priority: 50 },
@@ -835,7 +846,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "back",
     key: "esc",
     label: "back",
-    views: ["switcher", "card", "detail", "settings", "checklist", "retro", "roles"],
+    views: ["switcher", "card", "detail", "settings", "checklist", "retroList", "roles"],
     when: (ctx) => ctx.office,
     priority: 90,
     side: "right",
@@ -853,7 +864,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "palette",
     key: ":",
     label: "commands",
-    views: ["overview", "desk", "queue"],
+    views: ["overview", "desk", "queue", "retro"],
     priority: 35,
     side: "right",
   },
@@ -861,8 +872,13 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "help",
     key: "?",
     label: "keys",
+<<<<<<< 1b963c110549194963efb507bf9c2a8272a95566
     views: ["overview", "desk", "queue", "detail", "card"],
     priority: 95,
+=======
+    views: ["overview", "desk", "queue", "retro"],
+    priority: 32,
+>>>>>>> 9865c7f360dd9e2f8a89ec7f4b7f0596e92d8363
     side: "right",
   },
   {
@@ -887,7 +903,11 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "quit",
     key: "q q",
     label: "quit",
+<<<<<<< 1b963c110549194963efb507bf9c2a8272a95566
     views: ["switcher", "retro", "roles", "desk", "queue", "settings", "checklist"],
+=======
+    views: ["switcher", "card", "detail", "retroList", "roles", ...HOME_VIEWS],
+>>>>>>> 9865c7f360dd9e2f8a89ec7f4b7f0596e92d8363
     priority: NEVER,
     side: "right",
   },
@@ -908,7 +928,11 @@ const OFFLINE_KEYS: ReadonlySet<string> = new Set([
   "detailStreams",
   "settingsMove",
   "checklistStep",
-  "retroScroll",
+  "retroPeriod",
+  "retroTable",
+  "retroOpen",
+  "retroMove",
+  "retroStory",
   "rolesMove",
   "rolesScroll",
   "back",

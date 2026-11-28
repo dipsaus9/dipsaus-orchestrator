@@ -669,9 +669,32 @@ const officeReadFixtures: Record<string, { args: unknown; result: unknown }> = {
     },
   },
   "office.retro": {
-    args: { office: ids.office },
+    args: { office: ids.office, period: "30d" },
     result: {
       office: ids.office,
+      period: "30d",
+      headline: {
+        merged: 4,
+        costMicros: 12_300_000,
+        perStoryMicros: 3_075_000,
+        medianReadyToMergedMinutes: 306,
+      },
+      byTier: [
+        {
+          name: "M",
+          stories: 5,
+          costPerStoryMicros: 2_460_000,
+          rounds: 0.6,
+          loops: 0.8,
+          readyToMergedMinutes: 306,
+          high: [],
+          behind: [{ story: "DIPO-21", key: ids.storyKey }],
+        },
+      ],
+      byType: [],
+      parks: [{ reason: "verify-failing", count: 2 }],
+      parkRest: { reasons: 0, stories: 0 },
+      unknownBefore: 20,
       groups: [
         {
           tier: "M",

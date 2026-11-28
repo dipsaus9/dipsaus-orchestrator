@@ -308,8 +308,10 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
       "30",
     ],
   },
+  // The header's spend and clock and the rooms row's counts and last two rooms are DIPO-530's; the period at the right end is held.
   "06-retro.txt#S2c Retro: how to prepare work better (30d) · ux-spec mock 10": {
-    story: "DIPO-531",
+    story: "DIPO-530",
+    cells: ["1", "2:1-100"],
   },
   "07-plan.txt#S2d Plan: a conversation with the planner · ux-spec mock 11, changed by DIPO-487": {
     story: "DIPO-530",

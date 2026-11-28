@@ -75,6 +75,8 @@ export interface FooterExtras {
   readonly planning: FooterContext["planning"];
   /** `--ascii`: the keys and labels in ASCII. */
   readonly ascii: boolean;
+  /** True while the retro room lists the stories behind a row (DIPO-531). */
+  readonly retroList?: boolean;
 }
 
 /** The ASCII twins of the footer's key glyphs. */
@@ -131,12 +133,14 @@ export function footerKeys(
   const fit = (hints: readonly Hint[]) =>
     fitHints(extras.ascii ? hints.map(asciiHint) : hints, width);
   if (extras.prompt !== null) return fit(extras.prompt);
-  const shown = footerView(mode, view);
+  const shown =
+    mode.kind === "retro" && extras.retroList === true ? "retroList" : footerView(mode, view);
   const hints: Hint[] = [];
   const ownKeys: readonly FooterView[] = [
     "path",
     "planning",
     "retro",
+    "retroList",
     "roles",
     "palette",
     "help",
