@@ -10,9 +10,9 @@ import { retro } from "../records/retro";
 export function registerRetro(registry: FeatureRegistry): void {
   registry.addRead({
     definition: officeRetro,
-    handle: (ctx: ReadContext) => {
+    handle: (ctx: ReadContext, args) => {
       if (ctx.office === undefined) throw new Error("office.retro runs with its office");
-      return retro(ctx.office);
+      return retro(ctx.office, { period: args.period ?? "30d", now: ctx.clock.now() });
     },
   });
 }

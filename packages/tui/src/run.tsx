@@ -400,9 +400,9 @@ async function runTuiScreen(args: readonly string[], deps: TuiDeps, mouse: Mouse
           };
         }
       },
-      readRetro: async (office) => {
+      readRetro: async (office, period) => {
         try {
-          return await connected.read(officeRetro, { office });
+          return await connected.read(officeRetro, { office, period });
         } catch (error) {
           return {
             ok: false,

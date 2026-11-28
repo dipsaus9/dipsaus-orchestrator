@@ -151,9 +151,10 @@ File: `06-retro.txt`. Every number from code.
 - Period `7d  30d  all` on the rooms row (selected one hi, underlined), switched with ←→.
 - `tab` switches the table between BY TIER and BY TYPE, where type is the story type (feature, bug, chore, spike…).
 - Three headline numbers (bold hi, label dim): `38 merged`, `$214 spent · $5.63 per story`, `4h 10m median Ready → merged`. Rework and "Worth a look" are not part of M6 (the retro, DIPO-453, may add them later).
-- **BY TIER** table (stories, cost/st, rounds, loops, Ready→merged). A value that is double the median turns err. ⏎ on any row lists the stories behind it; the focused row is on sel.
+- **BY TIER** table (stories, cost/st, rounds, loops, Ready→merged). A rounds, loops or Ready→merged value that is double the median of the table's rows turns err (the engine marks it in the row's `high`; cost/st is a size and never turns err, as in the mock). ⏎ on a row lists the stories behind it (`STORIES · L`, ↑↓ move, ⏎ opens one in the story reader, Esc back to the table); the focused row is on sel.
 - Bars for **WHY STORIES PARKED** and **WHERE STORIES CAME FROM**, the same `━` as the pipeline and budget (one visual word for "amount"), acc, with the small rest in faint and dim.
-- `d` starts a planning session that gets these numbers as text in its first message (DIPO-453 criterion #4).
+- `d` starts a planning session that gets the period's numbers as text in its first message (DIPO-453 criterion #4), until the chat takes them (DIPO-526).
+- `office.retro` takes the period (`7d`, `30d`, default `30d`, or `all`) and returns the numbers as data: headline, `byTier`, `byType`, the park reasons (the top four, then the rest as one line) and the origins; the footer is `←→ period   tab tier · type   ⏎ stories behind a row   d discuss in a plan`, then `: commands   ? keys`.
 
 ## Plan (S2d, DIPO-447 to 452, DIPO-487)
 File: `07-plan.txt`. The text mock wins over the ux-spec's mock 11 (decision of 2026-11-10, DIPO-487): the maintainer's hand test asked for a planning session like the Claude CLI, so the centred script with a side rail and a boxed input is replaced by one conversation column.

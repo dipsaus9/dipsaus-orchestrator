@@ -170,10 +170,10 @@ export async function mount(options: MountOptions = {}) {
         { name: "office.digest" } as never,
         { office: opened, since } as never,
       )) as DigestOutcome,
-    readRetro: async (opened) =>
+    readRetro: async (opened, period) =>
       (await session.read(
         { name: "office.retro" } as never,
-        { office: opened } as never,
+        { office: opened, period } as never,
       )) as RetroOutcome,
     readRoles: async (opened) =>
       (await session.read(

@@ -65,13 +65,14 @@ function outcome(
     ci?: number;
     cost?: number | null;
     id: string;
+    at?: number;
   },
 ): void {
   office.run(
     `insert into run_outcomes (office_id, run_id, story_id, tier, role, model, outcome, park_reasons,
        loops, review_rounds, verify_failures, budget_tokens, minutes, ended_at, review_rounds_failed,
        ci_attempts, story_key, cost_micros)
-     values ($office_id, $id, 's', $tier, 'developer', 'm', 'done', $reasons, $loops, $rounds, 0, 0, 1, 1,
+     values ($office_id, $id, 's', $tier, 'developer', 'm', 'done', $reasons, $loops, $rounds, 0, 0, 1, $at,
        $failed, $ci, $key, $cost)`,
     {
       id: fields.id,
@@ -83,6 +84,7 @@ function outcome(
       ci: fields.ci ?? 0,
       key,
       cost: fields.cost ?? null,
+      at: fields.at ?? 1,
     },
   );
 }
@@ -106,6 +108,145 @@ function idea(
     },
   );
 }
+
+describe("retro per period (DIPO-531)", () => {
+  const NOW = 100 * DAY;
+
+  /** Four stories: S one run long ago, M two recent, L one recent with a long time to merge. */
+  function setup(t: TestState, office: OfficeHandle): void {
+    pass(t, office, [
+      task("DIPO-1", { status: "Done", tier: "S", storyType: "feature" }),
+      task("DIPO-2", { status: "Done", tier: "M", storyType: "feature" }),
+      task("DIPO-3", { status: "Done", tier: "M", storyType: "bug" }),
+      task("DIPO-4", { status: "Done", tier: "L", storyType: "feature" }),
+    ]);
+    const [k1, k2, k3, k4] = ["DIPO-1", "DIPO-2", "DIPO-3", "DIPO-4"].map((s) =>
+      keyOf(office, s),
+    ) as [StoryKey, StoryKey, StoryKey, StoryKey];
+    office.immediate(() => {
+      for (const [key, readyAt] of [
+        [k1, 0],
+        [k2, NOW - 3 * DAY],
+        [k3, NOW - 2 * DAY],
+        [k4, NOW - 5 * DAY],
+      ] as const) {
+        office.run(
+          "update stories set ready_at = $at where office_id = $office_id and key = $key",
+          { key, at: readyAt },
+        );
+      }
+      outcome(office, k1, { id: "r1", tier: "S", rounds: 1, cost: 1_000_000, at: 10 * DAY });
+      outcome(office, k2, {
+        id: "r2",
+        tier: "M",
+        rounds: 1,
+        loops: 1,
+        cost: 4_000_000,
+        reasons: ["verify-failing", "ambiguous-spec"],
+        at: NOW - 2 * DAY,
+      });
+      outcome(office, k3, {
+        id: "r3",
+        tier: "M",
+        rounds: 1,
+        loops: 1,
+        cost: 6_000_000,
+        reasons: ["verify-failing"],
+        at: NOW - DAY,
+      });
+      outcome(office, k4, {
+        id: "r4",
+        tier: "L",
+        rounds: 3,
+        loops: 5,
+        cost: 20_000_000,
+        reasons: ["budget-exceeded"],
+        at: NOW - DAY,
+      });
+    });
+    merge(t, office, "DIPO-1", 12 * DAY, ["a.ts"]);
+    merge(t, office, "DIPO-2", NOW - 3 * DAY + 60 * MINUTE, ["b.ts"]);
+    merge(t, office, "DIPO-3", NOW - 2 * DAY + 120 * MINUTE, ["c.ts"]);
+    merge(t, office, "DIPO-4", NOW - 5 * DAY + 600 * MINUTE, ["d.ts"]);
+  }
+
+  it("counts the headline, the tiers, the types and the parks over the period", () =>
+    withOffice((t, office) => {
+      setup(t, office);
+      const month = retro(office, { period: "30d", now: NOW });
+      expect(month.period).toBe("30d");
+      // DIPO-1 ran and merged long before the period.
+      expect(month.headline).toEqual({
+        merged: 3,
+        costMicros: 30_000_000,
+        perStoryMicros: 10_000_000,
+        medianReadyToMergedMinutes: 120,
+      });
+      expect(month.byTier.map((row) => [row.name, row.stories])).toEqual([
+        ["M", 2],
+        ["L", 1],
+      ]);
+      expect(month.byTier[0]).toMatchObject({
+        costPerStoryMicros: 5_000_000,
+        rounds: 1,
+        loops: 1,
+        readyToMergedMinutes: 90,
+        behind: [{ story: "DIPO-2" }, { story: "DIPO-3" }],
+      });
+      expect(month.byType.map((row) => [row.name, row.stories])).toEqual([
+        ["bug", 1],
+        ["feature", 2],
+      ]);
+      expect(month.parks).toEqual([
+        { reason: "verify-failing", count: 2 },
+        { reason: "ambiguous-spec", count: 1 },
+        { reason: "budget-exceeded", count: 1 },
+      ]);
+      expect(month.parkRest).toEqual({ reasons: 0, stories: 0 });
+      expect(month.lines[0]).toBe("Period: the last 30d");
+
+      // Six days on, the 7 days begin a day before NOW: DIPO-2's run ended before, none merged since.
+      const week = retro(office, { period: "7d", now: NOW + 6 * DAY });
+      expect(week.byTier.map((row) => [row.name, row.stories])).toEqual([
+        ["M", 1],
+        ["L", 1],
+      ]);
+      expect(week.headline.merged).toBe(0);
+      const all = retro(office, { period: "all", now: NOW });
+      expect(all.byTier.map((row) => row.name)).toEqual(["S", "M", "L"]);
+      expect(all.headline.merged).toBe(4);
+      expect(retro(office).byTier.map((row) => row.name)).toEqual(["S", "M", "L"]);
+    }));
+
+  it("marks a value that is twice the median of the table's rows or more, and no other", () =>
+    withOffice((t, office) => {
+      setup(t, office);
+      const rows = retro(office, { period: "all", now: NOW }).byTier;
+      // Rounds S 1, M 1, L 3 and loops 0, 1, 5 (median 1): only L is twice it. Ready to merged
+      // S 12 days, M 90 min, L 600 min (median 600): only S is twice it. M is below in each.
+      expect(rows.map((row) => [row.name, row.high])).toEqual([
+        ["S", ["readyToMerged"]],
+        ["M", []],
+        ["L", ["rounds", "loops"]],
+      ]);
+    }));
+
+  it("counts the parks beyond the top four as a rest, in reasons and stories", () =>
+    withOffice((t, office) => {
+      pass(t, office, [
+        task("DIPO-1", { status: "Parked", tier: "S" }),
+        task("DIPO-2", { status: "Parked", tier: "S" }),
+      ]);
+      const [k1, k2] = ["DIPO-1", "DIPO-2"].map((s) => keyOf(office, s)) as [StoryKey, StoryKey];
+      office.immediate(() => {
+        outcome(office, k1, { id: "r1", tier: "S", reasons: ["a", "b", "c", "d"] });
+        outcome(office, k2, { id: "r2", tier: "S", reasons: ["a", "b", "c", "d", "e", "f"] });
+      });
+      const result = retro(office, { period: "all", now: NOW });
+      expect(result.parks.map((p) => p.reason)).toEqual(["a", "b", "c", "d"]);
+      expect(result.parkRest).toEqual({ reasons: 2, stories: 1 });
+    }));
+});
 
 describe("retro", () => {
   it("counts parks, rounds, loops, cost, time, origins, rework, rejections and dismissals", () =>
