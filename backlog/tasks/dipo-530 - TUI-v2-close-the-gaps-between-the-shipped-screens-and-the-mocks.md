@@ -1,10 +1,10 @@
 ---
 id: DIPO-530
 title: 'TUI v2: close the gaps between the shipped screens and the mocks'
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-28 19:59'
+updated_date: '2026-11-28 21:47'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -70,10 +70,6 @@ test_plan:
       check: "(unit) on a 40-row terminal the keys are on row 40 for every room and level"
     - kind: "automated"
       check: "(unit) / filters the Floor list and n N move between matches"
-park:
-  reason: "budget-exceeded"
-  from: "In Progress"
-  note: "turn cap (--max-turns) after 201 turns"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -102,4 +98,6 @@ Parked 2026-11-28 19:59 UTC: budget-exceeded
 - Review rounds: 0, failed 0 of 3
 - Budget used: 465,529 of 800,000 tokens; 201 of 200 turns; 24 of 90 minutes
 - Last good commit: 4a819a47a5794ddb340dead5a902b16d71db5866
+
+Resumed 2026-11-28 21:47 UTC; grants: budget +800,000 tokens, +200 turns, +90 minutes; note: Continue
 <!-- SECTION:NOTES:END -->
