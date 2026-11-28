@@ -64,8 +64,13 @@ export interface MountOptions extends RenderSize {
   readonly gates?: ReadonlyMap<string, unknown>;
   /** Stored output by `<run>:<source>`, there before the office opens (a session left open). */
   readonly output?: ReadonlyMap<string, string>;
+<<<<<<< 1e3015c840bdea34a255a442885d1fca702bf333
   /** The test clock's start, an ISO time; 10:04 on 2026-10-14 by default. */
   readonly now?: string;
+=======
+  /** The test clock's start in ms; 10:04 on 2026-10-14 (UTC) by default. */
+  readonly now?: number;
+>>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
 }
 
 export async function mount(options: MountOptions = {}) {
@@ -75,7 +80,11 @@ export async function mount(options: MountOptions = {}) {
   for (const [key, text] of options.output ?? []) session.output.set(key, text);
   if (options.chain !== undefined) session.chain = options.chain;
   for (const [story, gate] of options.gates ?? []) session.gates.set(story, gate);
+<<<<<<< 1e3015c840bdea34a255a442885d1fca702bf333
   const clock = new TestClock(options.now === undefined ? undefined : Date.parse(options.now));
+=======
+  const clock = new TestClock(options.now);
+>>>>>>> bdd4b23874a8da08c16336ce2de93f70a2fd6ec2
   const store = new OfficeStore({
     client: session,
     clock,
@@ -143,6 +152,7 @@ export async function mount(options: MountOptions = {}) {
         office: request.office,
         requestId: request.requestId,
         confirmed: request.confirmed,
+        ...(request.origin === undefined ? {} : { origin: request.origin }),
       })) as CommandOutcome,
     readLosses: async (request) =>
       (await session.read(
