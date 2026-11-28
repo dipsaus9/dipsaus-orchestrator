@@ -1,10 +1,10 @@
 ---
 id: DIPO-530
 title: 'TUI v2: close the gaps between the shipped screens and the mocks'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-28 21:47'
+updated_date: '2026-11-28 22:02'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -75,16 +75,16 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The footers of the Floor, Run and story reader match their mocks in order, labels and right side, and steer and park work on the Floor
-- [ ] #2 Every key hint has one space between key and label
-- [ ] #3 Every rule is faint, the Run and Plan rules included
-- [ ] #4 The Frame fills the terminal height in every room and level
-- [ ] #5 The ticker shows the latest events with their times and the run result is one of them
-- [ ] #6 The story reader's head matches 04-story-reader.txt, with a status line for every story state
-- [ ] #7 / filter, n N, g G and f work as keymap.json binds them
-- [ ] #8 A Refined row and its preview never show different gate states
-- [ ] #9 Model names show in the short form of the mocks
-- [ ] #10 The rooms row shows rooms 1 to 4 only, and every underline takes its text's colour
+- [x] #1 The footers of the Floor, Run and story reader match their mocks in order, labels and right side, and steer and park work on the Floor
+- [x] #2 Every key hint has one space between key and label
+- [x] #3 Every rule is faint, the Run and Plan rules included
+- [x] #4 The Frame fills the terminal height in every room and level
+- [x] #5 The ticker shows the latest events with their times and the run result is one of them
+- [x] #6 The story reader's head matches 04-story-reader.txt, with a status line for every story state
+- [x] #7 / filter, n N, g G and f work as keymap.json binds them
+- [x] #8 A Refined row and its preview never show different gate states
+- [x] #9 Model names show in the short form of the mocks
+- [x] #10 The rooms row shows rooms 1 to 4 only, and every underline takes its text's colour
 <!-- AC:END -->
 
 ## Implementation Notes
