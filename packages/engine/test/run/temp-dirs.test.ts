@@ -196,21 +196,21 @@ describe("removeRunTempDir", () => {
     }));
 });
 
-describe("prepareRunTempDir refuses what is not this user's directory (DIPO-437)", () => {
-  /** A planted target folder of the same user, with a mode the refusal must leave alone. */
-  function target(dir: string): string {
-    const path = join(dir, "target");
-    mkdirSync(path, { mode: 0o755 });
-    return path;
-  }
-  const untouched = (path: string): void => {
-    expect(statSync(path).mode & 0o777).toBe(0o755);
-    expect(existsSync(join(path, RUN_TEMP_OWNER_FILE))).toBe(false);
-  };
+/** A planted target folder of the same user, with a mode the refusal must leave alone. */
+function plantedTarget(dir: string): string {
+  const path = join(dir, "target");
+  mkdirSync(path, { mode: 0o755 });
+  return path;
+}
+const untouched = (path: string): void => {
+  expect(statSync(path).mode & 0o777).toBe(0o755);
+  expect(existsSync(join(path, RUN_TEMP_OWNER_FILE))).toBe(false);
+};
 
+describe("prepareRunTempDir refuses what is not this user's directory (DIPO-437)", () => {
   it("throws on a link, a link to a link and a relative link, and leaves the target as it was", () =>
     withTempDir((dir) => {
-      const path = target(dir);
+      const path = plantedTarget(dir);
       const direct = runTempDir(dir, "run_direct");
       symlinkSync(path, direct);
       const middle = join(dir, "middle");

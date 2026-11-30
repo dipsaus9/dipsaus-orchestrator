@@ -291,6 +291,24 @@ describe("workspace reads on a repository", () => {
       { fixture: { ".env": "PASSWORD=hunter2\n", "src/a.ts": "a\n" } },
     ));
 
+  it("never reads a tracked .yarnrc.yml, also in another case or a subfolder (DIPO-437)", () =>
+    withTempRepo(
+      async (repo) => {
+        await repo.commitAll("first");
+        const ws = workspaceOf(repo);
+        for (const path of [".yarnrc.yml", "app/.YarnRC.yml", "app/.yarnrc.yaml"]) {
+          expect([path, await ws.readFile(path)]).toEqual([path, { refused: "secret path" }]);
+        }
+      },
+      {
+        fixture: {
+          ".yarnrc.yml": "npmAuthToken: hunter2\n",
+          "app/.YarnRC.yml": "npmAuthToken: hunter2\n",
+          "app/.yarnrc.yaml": "npmAuthToken: hunter2\n",
+        },
+      },
+    ));
+
   it("refuses a file under a secret directory and a link that resolves to a secret", () =>
     withTempRepo(
       async (repo) => {

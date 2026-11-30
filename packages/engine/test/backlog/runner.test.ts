@@ -24,6 +24,7 @@ import {
   waitAtGate,
 } from "../../src/backlog/runner";
 import { CALL_DEADLINE_MS, KILL_GRACE_MS } from "../../src/platform/deadline";
+import { stateOwnerOf } from "../../src/platform/paths";
 import { hangingSpawn, settle } from "../platform/hanging";
 import { readManifest, stubSpawn } from "./helpers";
 
@@ -177,7 +178,12 @@ describe("running the CLI", () => {
     ]);
     expect(out.stdout).toBe("1.53.0\n");
     // The CLI's output goes to files under the temp root, never a pipe (DIPO-333).
-    const output = { to: "file" as const, tempRoot: process.env["DIPO_TMP"] || tmpdir() };
+    // The folder is marked with the state folder's owner, for the sweep of left-over folders (DIPO-437).
+    const output = {
+      to: "file" as const,
+      tempRoot: process.env["DIPO_TMP"] || tmpdir(),
+      owner: stateOwnerOf(env),
+    };
     expect(stub.calls).toEqual([
       { cmd: ["bun", "cli.js", "--version"], cwd: "/w", env, output, detached: true },
     ]);

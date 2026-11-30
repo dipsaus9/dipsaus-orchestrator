@@ -446,6 +446,7 @@ describe("default provider: secret files", () => {
       "app/.env.local",
       ".envrc",
       "a/.npmrc",
+      "a/.yarnrc.yml",
       ".netrc",
       ".git-credentials",
       "certs/server.pem",
@@ -465,6 +466,7 @@ describe("default provider: secret files", () => {
       ".env": "TOKEN=scope-secret\n",
       "cfg/.env.local": "TOKEN=input-secret\n",
       "cfg/.npmrc": "//registry/:_authToken=npm-secret\n",
+      "cfg/.yarnrc.yml": "npmAuthToken: yarn-secret\n",
       "cfg/app.json": "{}\n",
       "cfg/server.pem": "-----BEGIN PRIVATE KEY-----\n",
     });
@@ -490,6 +492,7 @@ describe("default provider: secret files", () => {
     ).toEqual([
       ["cfg/.env.local", "", "input-file", "secret"],
       ["cfg/.npmrc", "", "input-file", "secret"],
+      ["cfg/.yarnrc.yml", "", "input-file", "secret"],
       ["cfg/app.json", "{}\n", "input-file", "text"],
       ["cfg/server.pem", "", "input-file", "secret"],
     ]);
