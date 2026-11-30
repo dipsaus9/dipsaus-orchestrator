@@ -3,10 +3,10 @@ id: DIPO-532
 title: >-
   Queue: a now view of what can start and a plan view of every open story by
   milestone
-status: Parked
+status: In Review
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-30 10:37'
+updated_date: '2026-11-30 10:38'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -53,10 +53,6 @@ test_plan:
       check: "(unit) the arrow keys switch the view and the choice survives a restart"
     - kind: "automated"
       check: "(unit) Enter on a milestone head folds and unfolds it, and a milestone with more than four open stories folds the rest"
-park:
-  reason: "worker-failed"
-  from: "In Progress"
-  note: "dipo could not take the box's work as a part before merging main into the story branch, so it merged nothing and the box keeps its files: container list --all failed: Error: failed to list containers (cause: \"internalError: \"XPC timeout for request to com.apple.container.apiserver/containerList\"\")"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -81,4 +77,6 @@ Parked 2026-11-30 10:37 UTC: worker-failed
 - Review rounds: 1, failed 1 of 3
 - Budget used: 505,804 of 800,000 tokens; 174 of 200 turns; 25 of 90 minutes
 - Last good commit: d3c35f10308212abfb5126ec71191d83e9858e5e
+
+Resumed 2026-11-30 10:37 UTC; grants: none; note: dipo could not take the box's work as a part before merging main into the story branch, so it merged nothing and the box keeps its files: container list --all failed: Error: failed to list containers…
 <!-- SECTION:NOTES:END -->
