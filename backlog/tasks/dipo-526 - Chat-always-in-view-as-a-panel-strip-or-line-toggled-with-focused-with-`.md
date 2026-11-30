@@ -1,10 +1,10 @@
 ---
 id: DIPO-526
 title: 'Chat: always in view as a panel, strip or line, toggled with \, focused with `'
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-30 10:26'
+updated_date: '2026-11-30 10:37'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -51,6 +51,10 @@ test_plan:
       check: "(unit) the Desk shows the panel at 154 columns and the strip at 153, the Queue at 168 and 167, every room the line at 99; the hide key survives a restart"
     - kind: "automated"
       check: "(unit) keymap.json holds every entry of keymap-additions.json and footer.test reads them"
+park:
+  reason: "conflict"
+  from: "In Progress"
+  note: "2 conflict hand-offs failed (the conflict cap is 2); conflict markers or unresolved paths remain in packages/client/src/store/office-store.ts, packages/tui/src/app.tsx, packages/tui/src/detail.test.tsx, packages/tui/src/footer.test.ts, packages/tui/src/footer.ts, packages/tui/src/frame.tsx, packages/tui/src/header.test.ts, packages/tui/src/keys.ts, packages/tui/src/overview.test.tsx, packages/tui/src/planning.tsx, packages/tui/src/retro.test.tsx, packages/tui/src/roles.test.tsx, packages/tui/src/screen.tsx, packages/tui/src/views.tsx, packages/tui/test/support/mock-screens.ts, packages/tui/test/support/setup.tsx. dipo's merge of the base stays on the branch and in the box for the worker to finish."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -100,4 +104,13 @@ Parked 2026-11-30 10:08 UTC: budget-exceeded
 - Last good commit: dc1208d219e8c076f3651a81e8d131ae8a8997ab
 
 Resumed 2026-11-30 10:26 UTC; grants: budget +400,000 tokens, +100 turns, +45 minutes; note: Large story: five screens plus the 07 C5 states, 06 and 02 from the gap list. Finish those; if it runs short again, open the PR with what passes and list the remaining screens.
+
+Parked 2026-11-30 10:37 UTC: conflict
+- Detail: 2 conflict hand-offs failed (the conflict cap is 2); conflict markers or unresolved paths remain in packages/client/src/store/office-store.ts, packages/tui/src/app.tsx, packages/tui/src/detail.test.t…
+- Run: run_01M8HVTVH3GCF9MTK4X271TYW6
+- Criteria met: 6 of 7 (as the worker reported them)
+- Loops: 1 of 5; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 1,197,588 of 2,000,000 tokens; 463 of 500 turns; 63 of 225 minutes
+- Last good commit: 90273209377e48b6790a7ce151bef026df72a001
 <!-- SECTION:NOTES:END -->
