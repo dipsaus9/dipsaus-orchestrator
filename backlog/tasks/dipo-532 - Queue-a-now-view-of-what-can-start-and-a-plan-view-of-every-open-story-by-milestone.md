@@ -3,10 +3,10 @@ id: DIPO-532
 title: >-
   Queue: a now view of what can start and a plan view of every open story by
   milestone
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-30 10:01'
+updated_date: '2026-11-30 10:26'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -58,10 +58,10 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The arrow keys switch the Queue between now and plan, shown on the rooms row; the choice is remembered
-- [ ] #2 now lists only stories that can start, in next-up order, with the slots and a count of what it leaves out
-- [ ] #3 plan groups every open story by milestone in the backlog's order with a progress bar, chain order and folding
-- [ ] #4 A milestone's preview shows description, progress, Ready, why the rest waits, the next story, its chain and blocker
-- [ ] #5 The engine's new read office.milestones carries every number and order the views show
-- [ ] #6 Both screens pass expectScreen and keymap.json carries the two new keys
+- [x] #1 The arrow keys switch the Queue between now and plan, shown on the rooms row; the choice is remembered
+- [x] #2 now lists only stories that can start, in next-up order, with the slots and a count of what it leaves out
+- [x] #3 plan groups every open story by milestone in the backlog's order with a progress bar, chain order and folding
+- [x] #4 A milestone's preview shows description, progress, Ready, why the rest waits, the next story, its chain and blocker
+- [x] #5 The engine's new read office.milestones carries every number and order the views show
+- [x] #6 Both screens pass expectScreen and keymap.json carries the two new keys
 <!-- AC:END -->
