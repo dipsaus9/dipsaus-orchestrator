@@ -12,6 +12,7 @@ import {
   conversationRows,
   type Planning,
   proposalBlocks,
+  rowSpans,
   type Row,
 } from "./planning";
 import { inlineSpans } from "./markdown";
@@ -43,24 +44,6 @@ export interface ChatRowsInput {
 }
 
 const BLANK: Span[] = [];
-
-/** A card's rows as spans: the bar in acc, the rest in the row's role; a focused card is on sel. */
-function rowSpans(row: Row, focused: boolean, bar: string): Span[] {
-  const sel = focused ? { sel: true } : {};
-  const role = row.role;
-  const style = {
-    ...(role === undefined ? {} : { role }),
-    ...(row.bold === true ? { bold: true } : {}),
-    ...sel,
-  };
-  if (row.text.startsWith(`${bar} `)) {
-    return [
-      { text: bar, role: "acc", ...sel },
-      { text: row.text.slice(bar.length), ...style },
-    ];
-  }
-  return [{ text: row.text, ...style }];
-}
 
 /** The input as rows: the prompt, the draft and, with the keyboard, the cursor. */
 function inputSpans(input: ChatRowsInput): Span[][] {

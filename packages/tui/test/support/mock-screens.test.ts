@@ -82,7 +82,7 @@ describe("mockCells", () => {
     expect(at(floor, 9, 32)).toMatchObject({ ch: "·", role: "dim" });
     // **bold** and __underline__, in the role's own colour.
     expect(at(floor, 1, 1)).toMatchObject({ ch: "d", role: "acc", bold: true, underline: false });
-    expect(at(floor, 2, 21)).toMatchObject({ ch: "2", role: "hi", underline: true, bold: false });
+    expect(at(floor, 2, 21)).toMatchObject({ ch: "2", role: "acc", underline: true, bold: false });
     expect(at(floor, 2, 20)).toMatchObject({ ch: " ", underline: true });
     expect(at(floor, 2, 12)).toMatchObject({ ch: " ", underline: false });
     // An unmarked rule is faint; unmarked text is fg.
