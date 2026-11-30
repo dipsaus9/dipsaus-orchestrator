@@ -1,10 +1,10 @@
 ---
 id: DIPO-535
 title: Check that each mock gap names a story that is open and names the screen
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-11-30 10:28'
-updated_date: '2026-11-30 17:34'
+updated_date: '2026-11-30 17:36'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -47,6 +47,10 @@ test_plan:
       check: "(unit) the guard over the real KNOWN_GAPS and backlog/tasks passes, with each entry the maintainer re-owned"
     - kind: "automated"
       check: "(unit) check-ready-gate fails a checkout whose KNOWN_GAPS entry names a Done or archived story, with the entry and the story"
+park:
+  reason: "ambiguous-spec"
+  from: "In Progress"
+  note: "The maintainer's answer names owners DIPO-539, 540, 541, 542, 543 and 546, filed on main in PR #808, but this checkout has no task files for them and the merge dipo copied in changed none of them. Are those stories on main, so that dipo should merge main into this branch again, or is the owner list wrong?"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -83,4 +87,13 @@ Parked 2026-11-30 15:32 UTC: ambiguous-spec
 - Last good commit: b97c60b3f863a4504de85d228940732f281c01b7
 
 Resumed 2026-11-30 17:34 UTC; grants: none; note: Owners are filed on main (PR #808). Re-own each KNOWN_GAPS entry by its screen file: 01-desk, 02-floor, 03-run, 04-story-reader, 06-retro, 07-plan, 08-offices → DIPO-539; 09-palette, 10-test-overlay,…
+
+Parked 2026-11-30 17:36 UTC: ambiguous-spec
+- Detail: The maintainer's answer names owners DIPO-539, 540, 541, 542, 543 and 546, filed on main in PR #808, but this checkout has no task files for them and the merge dipo copied in changed none of them. Ar…
+- Run: run_01M8PDXSR41VHTNCE64BBR8574
+- Criteria met: 2 of 5 (as the worker reported them)
+- Loops: 0 of 3; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 184,500 of 300,000 tokens; 58 of 90 turns; 6 of 45 minutes
+- Last good commit: f25c8f8affba793734004a083ae362308c271fa7
 <!-- SECTION:NOTES:END -->
