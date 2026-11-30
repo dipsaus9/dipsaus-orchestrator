@@ -258,6 +258,21 @@ const rowsOf = (from: number, to: number): string[] =>
  * still hide a difference, so the list only shrinks.
  */
 export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readonly string[] }>> = {
+  // The chat line and its keys, the "! n for you" chip and the rooms row of the chat (DIPO-526) are not in this older mock.
+  "04-story-reader.txt#S4 Story: read the reviews (Reviews tab) · ux-spec mock 14": {
+    story: "DIPO-526",
+    cells: ["1:83-93", "28:2-112", "30:74-103"],
+  },
+  // The chat line and its keys, the "! n for you" chip and the rooms row of the chat (DIPO-526) are not in this older mock.
+  "03-run.txt#S3 Run: watch and steer a live box · ux-spec mock 13": {
+    story: "DIPO-526",
+    cells: ["1:83-93", "28:2-112", "30:74-103"],
+  },
+  // The chat line and its keys, the "! n for you" chip and the rooms row of the chat (DIPO-526) are not in this older mock.
+  "02-floor.txt#S2 Floor: what the team is doing · ux-spec mock 8": {
+    story: "DIPO-526",
+    cells: ["1:60-70", "2:21-36", "27:2-112", "30:72-90"],
+  },
   "01-desk.txt#S1b Desk: a full day, every kind (setup first, then engine order; MERGE in focus; a planning session open) · ux-spec mock 2":
     { story: "DIPO-530" },
   "03-run.txt#S7 Steer open at the foot of the stream, then the sent `you` line · ux-spec mock 21":
@@ -287,9 +302,10 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
     ],
   },
   // The header's spend and clock and the rooms row's counts and last two rooms are DIPO-530's; the period at the right end is held.
+  // The chat line and its keys, the "! n for you" chip and the rooms row of the chat (DIPO-526) are not in this older mock.
   "06-retro.txt#S2c Retro: how to prepare work better (30d) · ux-spec mock 10": {
-    story: "DIPO-530",
-    cells: ["1", "2:1-100"],
+    story: "DIPO-526",
+    cells: ["1:31-112", "2:8-36", "28:2-112", "30:80-90"],
   },
   "07-plan.txt#S2d Plan: a conversation with the planner · ux-spec mock 11, changed by DIPO-487": {
     story: "DIPO-530",
@@ -342,7 +358,23 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
   "01-queue-with-dock.txt#C1 Queue with the chat docked (too narrow for the panel, after `) · a command card in focus":
     {
       story: "DIPO-532",
-      cells: ["1", "2", "5", "6", "8", "10", "11", "12", "13", "16", "17", "18", "19", "27"],
+      cells: [
+        "1:31-103",
+        "2:8-34",
+        "5:24-112",
+        "6:66-104",
+        "8:3-108",
+        "9:24-61",
+        "10:24-105",
+        "11:66-75",
+        "12:66-70",
+        "13:66-112",
+        "16:2-55",
+        "17:2-55",
+        "18:2-2",
+        "19:2-54",
+        "27:4-40",
+      ],
     },
   "02-chat-room.txt#C2 Chat, full screen (5): one conversation in threads, led by context · changes 07-plan.txt":
     { story: "DIPO-523" },
@@ -376,18 +408,19 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
     {
       story: "DIPO-530",
       cells: [
-        "6:48-98",
-        "7:1-46",
-        "8:48-98",
-        "11:48-98",
-        "12:1-46",
-        "13:48-98",
-        "14:48-98",
-        "15:48-98",
-        "16:48-98",
-        "17:48-98",
-        "18:48-98",
-        "28:1-98",
+        "6:65-96",
+        "7:28-39",
+        "8:50-88",
+        "11:50-76",
+        "12:5-12",
+        "13:83-95",
+        "14:50-57",
+        "15:50-72",
+        "16:50-91",
+        "17:50-64",
+        "18:50-72",
+        "28:4-63",
+        "30:58-154",
       ],
     },
   "09-queue-chat-strip.txt#C7 Queue with the chat strip (the Queue below 168 columns) · the keyboard in the room":
