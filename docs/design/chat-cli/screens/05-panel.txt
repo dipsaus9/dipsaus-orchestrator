@@ -3,8 +3,8 @@
 
 [subtle]>[/] What does it need from me?
 
-[success]⏺[/] **dipo - story** (MCP)(id: "DIPO-512")
-[subtle]  ⎿  Parked · ambiguous-spec · 12m[/]
+[success]⏺[/] **Search**(pattern: "DIPO-512", path: "backlog")
+[subtle]  ⎿  Found 2 files[/]
 
 [success]⏺[/] **Read**(packages/daemon/src/lock.ts)
 [subtle]  ⎿  Read 188 lines[/]
@@ -14,7 +14,7 @@
   lock file names the pid, and the check at
   lock.ts:142 already reads it.
 
-[brand]⏺[/] **dipo - run tail** (MCP)(id: "DIPO-512")
+[brand]⏺[/] **Read**(packages/daemon/test/lock.test.ts)
 
 [brand]✢ Checking…[/] [subtle](6s · ↑ 2.1k · esc)[/]
 

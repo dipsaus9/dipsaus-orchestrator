@@ -7,8 +7,8 @@
 
 [subtle]>[/] How about now?
 
-[success]⏺[/] **dipo - story** (MCP)(id: "DIPO-519")
-[subtle]  ⎿  Done · merged 10:11 · #770[/]
+[success]⏺[/] **Search**(pattern: "DIPO-519", path: "backlog")
+[subtle]  ⎿  Found 3 files[/]
 
 ⏺ DIPO-519 merged at 10:11. DIPO-518 waits on it and starts by itself once a slot frees. One thing is
   left: DIPO-116 will never run, because its work moved to 519 and 518.
@@ -30,6 +30,6 @@
 
 
 --- notes ---
-A card (DIPO-525) is asked as the CLI asks before a tool runs: a rule in suggest, the card's kind bold (`dipo command`, `steer DIPO-512`, `answer DIPO-512's question`, `resume DIPO-514`, `ready DIPO-437`), the exact command or text indented, the engine's one dim line on what it does, the question, and three numbered choices.
+A card (DIPO-525) is asked as the CLI asks before a tool runs: a rule in suggest, the card's kind bold (`dipo command`, `steer DIPO-512`, `answer DIPO-512's question`, `resume DIPO-514`, `ready DIPO-437`), the exact command or text indented, the engine's one subtle line on what it does, the question, and three numbered choices.
 While a card asks, it takes the place of the input: ↑↓ or the digit picks, ⏎ confirms. 1 sends the command as the maintainer's own (origin `chat`), as `c` did. 2 copies it (DIPO-537). 3 or esc declines it and puts the cursor in the input, so the next message says why. A capital (a drop or discard) keeps its asks-first step after 1, as the Desk's `X`.
 Several cards in one answer ask one after the other, in the answer's order.
