@@ -46,7 +46,7 @@ The chat copies the CLI's colours as six new roles, used only inside the chat (d
 
 dipo's default theme paints the terminal's ANSI slots, and the tui-v2 roles take the 16 base colours. The chat roles take the 256-colour codes above, which no tui-v2 role uses, so the CLI's colours show in the default theme and `mock-screens.ts` tells every role apart: story B teaches `readRow` the `38;5;n` form and adds the six to `PAINTS`.
 
-The values are read from the CLI's own dark and light themes as the maintainer's terminal shows them. **The maintainer confirms them** against the CLI before the build story starts; a value that differs is changed here, not in code. In 16 colours and NO_COLOR each role takes the tui-v2 role in the last column, so those themes keep working (0001).
+The values are read from the CLI's own dark and light themes as the maintainer's terminal shows them. The maintainer said OK to the screens on 2026-11-30; a value that looks off once built is changed here, not in code. In a light terminal, `subtle` (246) and `suggest` (147) may read faint: story B shows both on a light background in its PR so the maintainer can check them.
 
 ## Behaviour
 
@@ -59,7 +59,6 @@ The values are read from the CLI's own dark and light themes as the maintainer's
 - **Slash commands:** `/model`, `/effort`, `/context` (with `general` and `here`), `/clear`, `/resume`, `/compact`, `/cost`, `/new`, `/end` and `/help`. `/general`, `/here` and `/threads` fold into `/context` and `/resume`.
 - **`@` mentions** list the base copy's files. The engine adds the chosen file to the message within the 0014 budget.
 - **Settings.** `/model` and `/effort` are stored per thread and used from the thread's next answer, which starts a fresh model session when they changed. The office defaults move from `planning.model` and `planning.effort` to `chat.model` and `chat.effort`, with the old keys kept as an alias for one release. This is a new office key, so the pinned binary is rebuilt right after the merge.
-
 - **Keys.** `docs/design/tui-v2/keymap.json` gains esc (interrupt), esc twice (rewind), ↑ (recall), `?` (shortcuts) and the empty-input rule for `` ` `` and the digits; the `?` overlay reads it. The old Chat footer's `↑ cards` gives way to the cards' numbered choices; `tab links` (DIPO-529) stays: tab moves between the links of an answer while no list is open.
 
 Left out on purpose: `!` shell mode, permission modes and `#` memory (the chat runs no commands and writes nothing), and Ctrl+O's transcript toggle (the maintainer's answer).
@@ -85,6 +84,6 @@ Left out on purpose: `!` shell mode, permission modes and `#` memory (the chat r
 | C | Slash commands, `/model`, `/effort`, `/context`, `/cost`, `/clear`, `/resume`, `/compact`, `/help`; `chat.settings`; 03 and 04 | M | B |
 | D | `@` file mentions | S | B |
 | E | Esc twice rewinds (`chat.rewind`) | M | B |
-| F | Build the read-only dipo tools of ADR 0025 | M | S |
+| F | Build the read-only dipo tools of 0025: written after 0025 is accepted (CLAUDE.md) | M | S |
 
 Each story names the captions it must pass and ends the KNOWN_GAPS entries it owns (DIPO-535). A story that runs short of budget hands what passes and lists the rest (DIPO-534).
