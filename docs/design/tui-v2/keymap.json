@@ -1232,15 +1232,68 @@
       "priority": 4
     },
     {
-      "id": "chatCards",
-      "key": "↑",
-      "label": "cards",
+      "id": "chatPick",
+      "key": "1-3",
+      "label": "choose",
       "views": [
         "chat",
         "dock"
       ],
-      "when": "the input is empty and a card is open",
+      "when": "a card or a proposal asks in the place of the input, as the CLI asks before a tool: 1 sends it as the maintainer's own (a drop or a discard opens its own prompt, which asks first), 2 copies the text or the command, or edits a proposal, 3 or esc declines; ↑↓ moves and ⏎ confirms the cursor's choice (chat-cli 02)",
+      "priority": 1
+    },
+    {
+      "id": "chatInterrupt",
+      "key": "esc",
+      "label": "stop",
+      "views": [
+        "chat",
+        "dock"
+      ],
+      "when": "an answer is in progress: stops it (chat.interrupt) and keeps what came; the messages it held come back to the input. Nothing runs: in the panel and the dock it gives the keyboard back to the room, in full screen it does nothing and Chat stays open",
+      "priority": 2
+    },
+    {
+      "id": "chatRewind",
+      "key": "esc esc",
+      "label": "rewind",
+      "views": [
+        "chat"
+      ],
+      "when": "full screen: opens the picker of the thread's own messages; built by DIPO-549",
+      "priority": 6
+    },
+    {
+      "id": "chatHistory",
+      "key": "↑",
+      "label": "earlier messages",
+      "views": [
+        "chat",
+        "dock"
+      ],
+      "when": "the input is empty or holds a recalled message: recalls the office's earlier messages, newest first (chat.history); ↓ goes forward, esc clears",
       "priority": 3
+    },
+    {
+      "id": "chatShortcuts",
+      "key": "?",
+      "label": "shortcuts",
+      "views": [
+        "chat",
+        "dock"
+      ],
+      "when": "on an empty input: the keys of the chat; built by DIPO-547",
+      "priority": 7
+    },
+    {
+      "id": "chatLeave",
+      "key": "` 1-4 6",
+      "label": "to a room",
+      "views": [
+        "chat"
+      ],
+      "when": "full screen, on an empty input: leaves Chat for the room; with text in the input they are typed. Esc no longer leaves",
+      "priority": 4
     },
     {
       "id": "chatLinks",
@@ -1304,83 +1357,6 @@
       "priority": 9
     },
     {
-      "id": "cardSend",
-      "key": "c",
-      "label": "send",
-      "views": [
-        "chat",
-        "dock"
-      ],
-      "when": "a steer, answer, resume or ready card",
-      "priority": 1
-    },
-    {
-      "id": "cardCopy",
-      "key": "c",
-      "label": "copy",
-      "views": [
-        "chat",
-        "dock"
-      ],
-      "when": "a command card",
-      "priority": 1
-    },
-    {
-      "id": "cardCopyText",
-      "key": "y",
-      "label": "copy text",
-      "views": [
-        "chat",
-        "dock"
-      ],
-      "when": "a steer, answer, resume or ready card; copies its text, nothing is sent",
-      "priority": 1
-    },
-    {
-      "id": "cardEdit",
-      "key": "e",
-      "label": "edit",
-      "views": [
-        "chat",
-        "dock"
-      ],
-      "when": "any card but command",
-      "priority": 1
-    },
-    {
-      "id": "cardDrop",
-      "key": "x",
-      "label": "drop",
-      "views": [
-        "chat",
-        "dock"
-      ],
-      "when": "any card",
-      "priority": 2
-    },
-    {
-      "id": "cardDropStory",
-      "key": "X",
-      "label": "drop",
-      "views": [
-        "chat",
-        "dock"
-      ],
-      "when": "a command card for dipo drop: opens the drop prompt",
-      "priority": 2
-    },
-    {
-      "id": "cardToInput",
-      "key": "esc",
-      "label": "to the input",
-      "views": [
-        "chat",
-        "dock"
-      ],
-      "when": "a card is focused",
-      "priority": 3
-    },
-    {
       "id": "askAbout",
       "key": "`",
       "label": "ask about it",
@@ -1437,17 +1413,6 @@
         "background"
       ],
       "when": "a PR row",
-      "priority": 3
-    },
-    {
-      "id": "cardMove",
-      "key": "↑↓",
-      "label": "card",
-      "views": [
-        "chat",
-        "dock"
-      ],
-      "when": "a card is focused (07-plan.txt uses the same)",
       "priority": 3
     },
     {

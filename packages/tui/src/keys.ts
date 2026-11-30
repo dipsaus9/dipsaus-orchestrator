@@ -563,7 +563,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     key: "PgUp PgDn",
     label: "scroll",
     views: ["planning", "dock"],
-    when: inInput,
+    when: (ctx) => !ended(ctx) && ctx.planning.dialog === null,
     priority: 80,
   },
   {

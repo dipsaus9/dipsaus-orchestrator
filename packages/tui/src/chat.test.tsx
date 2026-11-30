@@ -231,13 +231,16 @@ const ANSWER = [
 ].join("\n");
 
 describe("the chat panel (DIPO-526)", () => {
-  it("matches screens/08-desk-chat-panel.txt at 155 columns", async () => {
+  it("draws the thread beside the Desk at 155 columns, with the context line and the input", async () => {
     const planning = planningView({
       messages: [{ run: RUN, text: "what changed since round 1?", outputOffset: 0, at: ago(3) }],
     });
     const { ui } = await openDesk({ planning, output: ANSWER });
-    await ui.waitFor("advisory on");
-    expectScreen(ui, "08-desk-chat-panel.txt");
+    const frame = await ui.waitFor("advisory on");
+    expect(frame).toContain(" in Desk · on DIPO-446 · MERGE");
+    expect(frame).toContain("> what changed since round 1?");
+    expect(frame).toContain("⏺ Two files: the read-only tool set in");
+    expect(frame).toContain("` to type here");
   });
 });
 
@@ -457,23 +460,12 @@ describe("the chat dock (DIPO-526)", () => {
     await ui.press("j");
     await ui.press("j");
     await ui.press("`");
-    const frame = await ui.waitFor("◆ command · dipo drop DIPO-116");
+    const frame = await ui.waitFor("dipo command");
     expect(frame).toContain("in Queue · on DIPO-116 · Refined, gate ✗ R15");
+    expect(frame).toContain("dipo drop DIPO-116");
     expect(frame).toContain("Archives DIPO-116 and releases its claim.");
+    expect(frame).toContain("Do you want to run it?");
     expect(frame).not.toContain("ask about this");
-  });
-});
-
-describe("the chat dock against its mock (DIPO-526)", () => {
-  it("matches screens/01-queue-with-dock.txt at 113 columns", async () => {
-    const { ui } = await openDock();
-    await ui.press("j");
-    await ui.press("j");
-    await ui.press("`");
-    await Bun.sleep(50);
-    await ui.press("up");
-    await Bun.sleep(100);
-    expectScreen(ui, "01-queue-with-dock.txt", "C1 Queue with the chat docked");
   });
 });
 
@@ -506,10 +498,16 @@ describe("the keyboard of the chat (DIPO-526)", () => {
     const full = await ui.waitFor("what changed since round 1?");
     expect(full).toContain("> hi");
     expect(full).not.toContain("NEEDS YOU");
-    await ui.press("escape");
+    // With text in the input the backtick is text; on an empty input it leaves Chat.
+    await ui.press("`");
+    await ui.waitFor("> hi`_");
+    await ui.press("backspace");
+    await ui.press("backspace");
+    await ui.press("backspace");
+    await ui.press("`");
     await ui.waitFor("NEEDS YOU");
     await ui.press("5");
-    const again = await ui.waitFor("> hi");
+    const again = await ui.waitFor("what changed since round 1?");
     expect(again).not.toContain("NEEDS YOU");
   });
 
@@ -548,7 +546,10 @@ describe("the context of the chat (DIPO-526)", () => {
     await ui.press("k");
     await ui.waitFor("in Desk · on DIPO-446 · MERGE");
     await ui.press("`");
-    await ui.press("up");
+    // Down goes into the questions; Up from the input is the earlier messages (DIPO-546).
+    await ui.press("down");
+    await ui.press("down");
+    await ui.press("down");
     await ui.waitFor("▌ · is the advisory worth a story?");
     expect(session.commands.some((c) => c.name === "chat.message")).toBe(false);
     await ui.press("enter");
@@ -715,6 +716,9 @@ async function docked() {
   await view.ui.press("j");
   await view.ui.press("`");
   await view.ui.waitFor("answer line 40");
+  // The command card asks first; 3 declines it, and the dock holds the conversation and the input.
+  await view.ui.press("3");
+  await view.ui.waitFor("? for shortcuts");
   return view;
 }
 

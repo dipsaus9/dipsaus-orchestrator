@@ -749,6 +749,7 @@ function useHistory(args: PlanningArgs, draft: string, setDraft: (draft: string)
       if (!key.upArrow && !key.downArrow) return false;
       if (recall === null && (draft !== "" || key.downArrow)) return false;
       void read().then((texts) => {
+        if (texts.length === 0) return;
         if (key.upArrow) {
           const at = recall === null ? 0 : Math.min(texts.length - 1, recall.at + 1);
           if (at >= 0) show(at, recall?.kept ?? draft, texts);
@@ -1286,6 +1287,8 @@ export interface PlanningModeProps {
   readonly now: number;
   /** What shows at the right of the hint row: what else runs (`◌ 2 in background · 1 run`). */
   readonly chip: string;
+  /** The keys of the form the foot holds (the dialog, a proposal's edit, the end list), or "". */
+  readonly hint: string;
 }
 
 /** The rows of the answers, or why there are none yet. */
@@ -1328,6 +1331,18 @@ export function PlanningMode(props: PlanningModeProps) {
       : dialogRows(planning.dialog.block, planning.dialog.state, columns, display);
   const asking =
     view === null ? [] : askSpans({ planning, width, ascii, proposalLines: proposalWords });
+  const editing = planning.editing;
+  const input = inputSpans({
+    draft: planning.draft,
+    width,
+    rows: editing === null ? FULL_INPUT_ROWS : FORM_ROWS,
+    focused: true,
+    recalling: planning.recalling,
+    ascii,
+    idle: "",
+    panel: false,
+    chip: props.chip,
+  });
   const foot: Span[][] =
     step !== null
       ? step.map((row): Span[] => [
@@ -1341,17 +1356,13 @@ export function PlanningMode(props: PlanningModeProps) {
         ? dialog.map((spans): Span[] => [{ text: " " }, ...spans])
         : asking.length > 0
           ? []
-          : inputSpans({
-              draft: planning.draft,
-              width,
-              rows: FULL_INPUT_ROWS,
-              focused: true,
-              recalling: planning.recalling,
-              ascii,
-              idle: "",
-              panel: false,
-              chip: props.chip,
-            });
+          : editing === null
+            ? input
+            : [[{ text: ` editing proposal ${editing}:` }], ...input.slice(0, -1)];
+  const hints: Span[][] =
+    props.hint === "" || (step === null && dialog === null && planning.editing === null)
+      ? []
+      : [[{ text: `  ${props.hint}`, role: "subtle" }]];
   const filed = [
     ...(view === null ? [] : filingRows(view, props.lane, width, display)),
     ...cardLines(planning, ascii, 1),
@@ -1367,20 +1378,24 @@ export function PlanningMode(props: PlanningModeProps) {
     ...(asking.length === 0 ? [] : [[], ...asking]),
     ...extra,
   ];
-  const room = Math.max(0, props.height - head.length - foot.length - below.length);
+  const room = Math.max(0, props.height - head.length - foot.length - hints.length - below.length);
   const rows =
     view === null
       ? []
       : conversationRows(planning, width, display, room, props.now, { draw: true }).map((row) => [
           ...row.spans,
         ]);
-  const filler = Math.max(0, props.height - head.length - rows.length - below.length - foot.length);
+  const filler = Math.max(
+    0,
+    props.height - head.length - rows.length - below.length - foot.length - hints.length,
+  );
   const all = [
     ...head,
     ...rows,
     ...below,
     ...Array.from({ length: filler }, (): Span[] => []),
     ...foot,
+    ...hints,
   ];
   return (
     <Box flexDirection="column" height={props.height}>

@@ -14,7 +14,7 @@ import { ChatBlock, type ChatView, ChatPanel, lineRow, stripRows, useSeen } from
 import { chatRows } from "./chat-rows";
 import { chatArea, PANEL_WIDTH, STRIP_ROWS } from "./chat-layout";
 import { Shaded } from "./colour";
-import { footerKeys, type Hint } from "./footer";
+import { footerKeys, footerLine, type Hint } from "./footer";
 import { bodyTop, Frame, frameRows } from "./frame";
 import { tickerLines } from "./format";
 import { type Home, HomeMode } from "./home";
@@ -450,6 +450,7 @@ function RoomBody(props: { props: ScreenProps; columns: number; height: number }
           lane={state.lane}
           now={clock.now()}
           chip={chatChip(state, display.ascii)}
+          hint={planningHint(props.props, columns)}
         />
       }
       retro={retroBody}
@@ -474,6 +475,15 @@ function RoomBody(props: { props: ScreenProps; columns: number; height: number }
 function threadSpend(planning: Planning): string | null {
   const cost = planning.view?.usage.estimatedCost;
   return cost === undefined ? null : `${dollars(cost)} this thread`;
+}
+
+/** The keys of a form the foot holds, one subtle row: the question dialog, a proposal's form, the end list. */
+function planningHint(props: ScreenProps, columns: number): string {
+  const { planning } = props;
+  const form = planning.dialog !== null || planning.editing !== null || planning.ending !== null;
+  if (!form) return "";
+  const keys = screenKeys(props, columns).filter((hint) => hint.side !== "right");
+  return footerLine(keys, columns - 3);
 }
 
 /** What else runs, at the right of the chat's hint row: `◌ 2 in background · 1 run` (chat-cli 01). */
