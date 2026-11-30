@@ -1,10 +1,10 @@
 ---
 id: DIPO-526
 title: 'Chat: always in view as a panel, strip or line, toggled with \, focused with `'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-30 11:54'
+updated_date: '2026-11-30 12:04'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -65,6 +65,7 @@ modified_files:
   - packages/tui/src/views.tsx
   - packages/tui/test/support/mock-screens.ts
   - packages/tui/test/support/setup.tsx
+  - scripts/test-timings.json
 priority: high
 type: feature
 ordinal: 487000
@@ -185,11 +186,11 @@ Resumed 2026-11-30 10:48 UTC; grants: budget +800,000 tokens, +200 turns, +90 mi
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-11-30 11:07 UTC
+Closed 2026-11-30 12:04 UTC
 - Criteria met: 7 of 7 (as the worker reported them)
 - Loops: 1; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 2, failed 1
-- Budget used: 1,408,239 of 2,800,000 tokens
+- Review rounds: 3, failed 1
+- Budget used: 1,538,962 of 2,800,000 tokens
 - Runs: 1; resumes: 6
 - Parks: 6
   - 2026-11-28 20:26 UTC budget-exceeded: no part handed; turn cap (--max-turns) after 201 turns
