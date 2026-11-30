@@ -974,3 +974,67 @@ describe("OfficeStore stream retry backoff (DIPO-327)", () => {
     expect(store.state.streamError).toBeNull();
   });
 });
+
+function helloReads(client: FakeStoreClient): number {
+  return client.reads.filter((read) => read.name === "engine.hello").length;
+}
+
+describe("OfficeStore reset backoff (DIPO-533)", () => {
+  const OFFICE_STREAM = `office:${A}`;
+  const reset = { code: "stream.resetRequired", message: "gap", retryable: false };
+
+  it("reloads at once on a first reset, and waits the backoff on a second one", async () => {
+    const { client, clock } = await setup();
+    const before = helloReads(client);
+    client.end(OFFICE_STREAM, { ...reset });
+    await settle();
+    expect(helloReads(client)).toBe(before + 1);
+    expect(subscribes(client, OFFICE_STREAM)).toBe(2);
+
+    client.end(OFFICE_STREAM, { ...reset });
+    await settle();
+    clock.advance(249);
+    await settle();
+    expect(helloReads(client)).toBe(before + 1);
+    clock.advance(1);
+    await settle();
+    expect(helloReads(client)).toBe(before + 2);
+    expect(subscribes(client, OFFICE_STREAM)).toBe(3);
+  });
+
+  it("backs off a second reset of the software stream too, and shares the count with the office", async () => {
+    const { client, clock } = await setup();
+    const before = helloReads(client);
+    client.end("software", { ...reset });
+    await settle();
+    expect(helloReads(client)).toBe(before + 1);
+
+    client.end(OFFICE_STREAM, { ...reset });
+    await settle();
+    expect(helloReads(client)).toBe(before + 1);
+    clock.advance(250);
+    await settle();
+    expect(helloReads(client)).toBe(before + 2);
+    expect(subscribes(client, OFFICE_STREAM)).toBe(2);
+    expect(subscribes(client, "software")).toBe(2);
+  });
+
+  it("starts over at once after a stream caught up", async () => {
+    const { client, clock } = await setup();
+    const before = helloReads(client);
+    client.end(OFFICE_STREAM, { ...reset });
+    await settle();
+    client.end(OFFICE_STREAM, { ...reset });
+    await settle();
+    clock.advance(250);
+    await settle();
+    expect(helloReads(client)).toBe(before + 2);
+    client.active(OFFICE_STREAM).options.onCaughtUp?.(cursor(OFFICE_STREAM, 50));
+    client.end(OFFICE_STREAM, { ...reset });
+    await settle();
+    expect(helloReads(client)).toBe(before + 3);
+    clock.advance(60_000);
+    await settle();
+    expect(helloReads(client)).toBe(before + 3);
+  });
+});
