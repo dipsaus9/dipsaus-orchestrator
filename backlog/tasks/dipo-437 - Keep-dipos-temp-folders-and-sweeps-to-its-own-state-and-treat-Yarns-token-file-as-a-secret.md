@@ -3,10 +3,10 @@ id: DIPO-437
 title: >-
   Keep dipo's temp folders and sweeps to its own state and treat Yarn's token
   file as a secret
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-03 09:54'
-updated_date: '2026-11-30 10:33'
+updated_date: '2026-11-30 10:40'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -58,10 +58,10 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The run temp folder gets the checks of the short temp folder: a path that is a link, not a directory, or owned by another user is refused with an error that names it, before any mode change or owner file
-- [ ] #2 The branch-read sweep and the output-folder sweep write an owner file naming the state folder when they make a folder, and remove only old folders whose owner file names this state folder (design choice, not a maintainer decision; the maintainer may change it before a run)
-- [ ] #3 .yarnrc.yml is a secret file name: the context pack lists it by path only, the workspace refuses to read it, and a part that adds or changes it is refused by the secret scan
-- [ ] #4 Tests show the old barrier still catches what it caught: the short temp folder's link, owner and run-file checks, the sweeps' uid and age limits and their skip of a folder with a .git entry, and every secret file name listed before this change
-- [ ] #5 Tests cover the bypass forms: a link to a link, a relative link, a link to another folder of the same user, an owner file that is a link or names another state folder, and the secret name in another case or in a subfolder
-- [ ] #6 A fail-closed test against the real path: prepareRunTempDir on a real planted link under DIPO_TMP throws and leaves the link's target unchanged, and a sweep that cannot read an owner file leaves that folder in place
+- [x] #1 The run temp folder gets the checks of the short temp folder: a path that is a link, not a directory, or owned by another user is refused with an error that names it, before any mode change or owner file
+- [x] #2 The branch-read sweep and the output-folder sweep write an owner file naming the state folder when they make a folder, and remove only old folders whose owner file names this state folder (design choice, not a maintainer decision; the maintainer may change it before a run)
+- [x] #3 .yarnrc.yml is a secret file name: the context pack lists it by path only, the workspace refuses to read it, and a part that adds or changes it is refused by the secret scan
+- [x] #4 Tests show the old barrier still catches what it caught: the short temp folder's link, owner and run-file checks, the sweeps' uid and age limits and their skip of a folder with a .git entry, and every secret file name listed before this change
+- [x] #5 Tests cover the bypass forms: a link to a link, a relative link, a link to another folder of the same user, an owner file that is a link or names another state folder, and the secret name in another case or in a subfolder
+- [x] #6 A fail-closed test against the real path: prepareRunTempDir on a real planted link under DIPO_TMP throws and leaves the link's target unchanged, and a sweep that cannot read an owner file leaves that folder in place
 <!-- AC:END -->
