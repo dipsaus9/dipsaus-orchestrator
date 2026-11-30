@@ -18,7 +18,7 @@ import { goldenSnapshots, OFFICES } from "../test/support/fake-session";
 import { expectScreen } from "../test/support/mock-screens";
 import { memoryQueueView } from "./queue-view";
 import { mount } from "../test/support/setup";
-import { memoryViewerStore } from "./viewer";
+import { DEFAULT_VIEWER, memoryViewerStore } from "./viewer";
 
 const mounted: { unmount(): Promise<void> }[] = [];
 const STREAM = `office:${OFFICES.dipsaus}`;
@@ -509,7 +509,7 @@ describe("the keyboard of the chat (DIPO-526)", () => {
   });
 
   it("remembers the hide key and the draft over a restart", async () => {
-    const viewer = memoryViewerStore({ chat: true, drafts: {} });
+    const viewer = memoryViewerStore({ ...DEFAULT_VIEWER, chat: true });
     const first = await openDesk({ viewer });
     await first.ui.press("`");
     await first.ui.press("h");
@@ -521,6 +521,8 @@ describe("the keyboard of the chat (DIPO-526)", () => {
     expect(viewer.load().chat).toBe(false);
     expect(Object.values(viewer.load().drafts)).toEqual(["hi"]);
     await first.ui.unmount();
+    // The room is kept too (focus.test.tsx); this test opens the Floor, as its helper expects.
+    viewer.save({ ...viewer.load(), room: null });
     const second = await openDesk({ viewer });
     expect(second.ui.frame()).toContain("show chat");
     await second.ui.press("\\");
@@ -682,7 +684,7 @@ describe("the header chips (DIPO-526, 07-states.txt C6)", () => {
         ],
       }),
       await open({ now: at(10, 31), waiting: 0, cost: 5.12, background: [["#698", "failed"]] }),
-      await open({ now: at(11, 5), waiting: 4, cost: 5.4, background: [["#698", "failed"]] }),
+      await open({ now: at(11, 5), waiting: 3, cost: 5.4, background: [["#698", "failed"]] }),
     ];
     const headers = views.map(({ ui }) => ui.rawFrame().split("\n")[0]);
     const rendered = { rawFrame: () => headers.join("\n") };

@@ -37,6 +37,7 @@ import { previewLines } from "./desk-preview";
 import { DOUBLE_CLICK_MS, type DeskHitMap, deskHit, type MouseEvent, WHEEL_ROWS } from "./mouse";
 import { Detail, type DetailTarget } from "./detail";
 import { useSteering } from "./steering";
+import type { ViewerRoom } from "./viewer";
 import { useTickerLog } from "./ticker";
 import { useChain, useGate } from "./chain";
 import {
@@ -50,7 +51,15 @@ import {
 import { skipReason } from "./format";
 import { useDigest } from "./digest";
 import { NO_KEY } from "./input";
-import { type ActionId, binding, type Hint, rowKeys, viewKeys } from "./keys";
+import {
+  type ActionId,
+  ASK_FIRST,
+  askFirstAt,
+  binding,
+  type Hint,
+  rowKeys,
+  viewKeys,
+} from "./keys";
 import { NO_FOCUS, type PaletteFocus } from "./palette";
 import { useLatestLines } from "./latest";
 import type { Display } from "./options";
@@ -107,14 +116,31 @@ interface CardState {
   readonly diff: DiffOutcome | null;
   /** The advisory findings of the newest round that `f` raised as proposals so far. */
   readonly raised?: number;
-  /** The room the story was opened from, when it is not the Desk. */
-  readonly from?: "retro";
+  /** The room the story was opened from, when it is not the Desk: the retro room, or a jump or link (`'`). */
+  readonly from?: "retro" | "back";
 }
 
 /** The live agent detail and the view Esc returns to. */
 interface DetailState {
   readonly target: DetailTarget;
   readonly back: View;
+}
+
+/** Where the maintainer was in home: what `'` puts back after a jump or a link (DIPO-529). */
+export interface HomePlace {
+  readonly view: View;
+  readonly detail: DetailState | null;
+  readonly card: CardState | null;
+  readonly deskSelection: DeskSelection;
+  readonly overviewKey: string | null;
+  readonly queueKey: string | null;
+}
+
+/** The selected desk row: by its id, else its story key, else its place. */
+interface DeskSelection {
+  readonly id: string | null;
+  readonly key: string | null;
+  readonly index: number;
 }
 
 /** One `work.run` the maintainer sent, from send to done. */
@@ -248,17 +274,33 @@ export interface HomeArgs {
   readonly confirmPrivacy: (key: string, value: boolean) => void;
   /** `o`: opens a PR in the browser; resolves to why it did not open, or null. */
   readonly openUrl: (url: string) => Promise<string | null>;
+  /** The room the viewer was in before a restart (DIPO-529); the Floor when it was none of home's. */
+  readonly initialView?: ViewerRoom | null;
+  /** Esc on a story that a jump or a link opened: back to where the maintainer was (DIPO-529). */
+  readonly goBack: () => void;
+  /** `\`` on a QUESTION, or its `Ask dipo first` button: the chat takes the keyboard with it. */
+  readonly askChat: () => void;
 }
 
 /** The state, the keys and the footer facts of the home mode. */
 export function useHome(args: HomeArgs) {
   const { store, clock, display, actions, ellipsis, acts, act, setMessage } = args;
   const { columns } = useWindowSize();
-  const [view, setView] = useState<View>("overview");
+  const [view, setView] = useState<View>(() =>
+    args.initialView === "desk" || args.initialView === "queue" ? args.initialView : "overview",
+  );
   // The `/` filter of the Desk, the Queue and the Floor (keymap.json); the rows below are the
   // matching ones, and `state` is the office state as the Floor and the Queue show it.
-  const [filter, setFilter] = useState<Filter | null>(null);
-  useEffect(() => setFilter(null), [view]);
+  // Each room keeps its own filter while the TUI runs (DIPO-529).
+  const [filters, setFilters] = useState<Partial<Record<View, Filter>>>({});
+  const filter = filters[view] ?? null;
+  const setFilterOf = (room: View, next: Filter | null) =>
+    setFilters((held) => {
+      const rest = { ...held };
+      delete rest[room];
+      return next === null ? rest : { ...rest, [room]: next };
+    });
+  const setFilter = (next: Filter | null) => setFilterOf(view, next);
   const filtering = filter !== null && FILTERED.includes(view);
   const whole = args.state;
   const state = filtering ? filterState(whole, filter.text) : whole;
@@ -370,11 +412,11 @@ export function useHome(args: HomeArgs) {
   };
   // The desk (DIPO-308): read while it or a story opened from it shows; the selection by row id,
   // else its story key, else its place.
-  const [deskSelection, setDeskSelection] = useState<{
-    readonly id: string | null;
-    readonly key: string | null;
-    readonly index: number;
-  }>({ id: null, key: null, index: 0 });
+  const [deskSelection, setDeskSelection] = useState<DeskSelection>({
+    id: null,
+    key: null,
+    index: 0,
+  });
   const [card, setCard] = useState<CardState | null>(null);
   // Below 100 columns Enter opens the focused item's preview full screen (spec.md, Widths).
   const [deskPreview, setDeskPreview] = useState(false);
@@ -386,12 +428,17 @@ export function useHome(args: HomeArgs) {
   const pressed = useRef<MouseEvent | null>(null);
   // The digest whose Since band any key dismissed, by its `since`.
   const [sinceDismissed, setSinceDismissed] = useState<string | null>(null);
+  const [deskWanted, setDeskWanted] = useState(false);
+  useEffect(() => {
+    if (view === "desk") setDeskWanted(true);
+  }, [view]);
   const deskRead = useDesk({
     store,
     clock,
     readDesk: actions.readDesk,
     office: state.office,
-    active: view === "desk" && detail === null,
+    // Once the Desk was shown or `!` asked for it, it stays read in every room (DIPO-529).
+    active: deskWanted || (view === "desk" && detail === null),
     snapshots: state.snapshots,
   });
   const desk =
@@ -489,7 +536,7 @@ export function useHome(args: HomeArgs) {
    * Enter on a desk row: the story with its park record and review verdicts; a proposed story's
    * card is the desk item itself, its proposed user story in full (DIPO-454).
    */
-  const openCard = (item: DeskItem, from?: "retro") => {
+  const openCard = (item: DeskItem, from?: "retro" | "back") => {
     if (item.idea !== undefined) {
       setMessage(null);
       setDeskSelection({ id: deskRowId(item), key: item.key ?? null, index: deskIndex });
@@ -697,6 +744,7 @@ export function useHome(args: HomeArgs) {
       setCard(null);
       setMessage(null);
       if (open.from === "retro") args.openRetro();
+      else if (open.from === "back") args.goBack();
       return true;
     }
     const at = SECTIONS.indexOf(open.section);
@@ -1019,6 +1067,40 @@ export function useHome(args: HomeArgs) {
     act(id, deskTarget(item, cli, id));
   };
 
+  /** A Desk item in focus, whatever the Desk showed (DIPO-529). */
+  const goDesk = (item: DeskItem) => {
+    const id = deskRowId(item);
+    setMessage(null);
+    setDetail(null);
+    setCard(null);
+    setBackgroundLevel(null);
+    setDeskPreview(false);
+    setDeskScroll(0);
+    setFilterOf("desk", null);
+    setView("desk");
+    setDeskSelection({
+      id,
+      key: item.key ?? null,
+      index: Math.max(
+        0,
+        (deskRead.items === null ? [] : deskGroups(deskRead.items).all).findIndex(
+          (candidate) => deskRowId(candidate) === id,
+        ),
+      ),
+    });
+  };
+
+  /** A BACKGROUND row in focus on the Floor. */
+  const goBackground = (rowKey: string) => {
+    setMessage(null);
+    setDetail(null);
+    setCard(null);
+    setBackgroundLevel(null);
+    setFilterOf("overview", null);
+    setView("overview");
+    setOverviewKey(rowKey);
+  };
+
   const onDeskKey = (input: string, key: Key) => {
     const resume = deskItem?.actions.find((action) => action.command === "work.resume");
     const answer = deskItem?.actions.find((action) => action.command === "work.answer");
@@ -1052,6 +1134,9 @@ export function useHome(args: HomeArgs) {
     ) {
       // A failed run starts again with a hint: the resume's note, empty (screens/15).
       act("resume", { ...deskTarget(deskItem, resume.cli, "resume"), prefill: "" });
+    } else if (input === "`" && deskItem?.kind === "QUESTION") {
+      // The button `Ask dipo first`: the chat takes the keyboard with this question.
+      args.askChat();
     } else if (input === "i") {
       // The maintainer's quick idea goes to the audit (0022, DIPO-454), whatever row is selected.
       act("idea", {});
@@ -1346,7 +1431,11 @@ export function useHome(args: HomeArgs) {
   } else if (view === "desk" && card === null) {
     if (deskItem !== null) {
       // The footer names the item's verbs; `o` for its PR and `i` for an idea work from the keys overlay.
-      for (const entry of rowKeys(deskItem).bound) rowHintList.push(hintOf(entry.binding));
+      const { bound } = rowKeys(deskItem);
+      for (const entry of bound) rowHintList.push(hintOf(entry.binding));
+      const ask = askFirstAt(deskItem, bound);
+      if (ask >= 0)
+        rowHintList.splice(ask, 0, { key: ASK_FIRST.key, label: ASK_FIRST.label, priority: 70 });
     }
   }
 
@@ -1358,6 +1447,30 @@ export function useHome(args: HomeArgs) {
       : view === "desk" && card !== null
         ? "card"
         : view;
+
+  /** The reader of a story the office lists, Esc going back to where `from` says. */
+  const openStoryOf = (key: StoryKey, from: "retro" | "back") => {
+    const found = state.stories.find((candidate) => candidate.key === key);
+    if (found === undefined) {
+      setMessage("that story is not in the office's list");
+      return;
+    }
+    setDetail(null);
+    setView("desk");
+    openCard(
+      {
+        kind: "STORY",
+        story: found.story,
+        key,
+        detail: found.title,
+        fullDetail: found.title,
+        since: new Date(clock.now()).toISOString(),
+        blocks: [],
+        actions: [],
+      },
+      from,
+    );
+  };
 
   const ticker = useTickerLog({
     store,
@@ -1383,6 +1496,10 @@ export function useHome(args: HomeArgs) {
     detail,
     card,
     desk,
+    /** The Desk's items whatever the filter, for the attention list (DIPO-529). */
+    deskItems: deskRead.items,
+    /** `!` needs the Desk's items: read them from now on, in every room. */
+    wantDesk: () => setDeskWanted(true),
     deskIndex,
     deskItem,
     queue,
@@ -1430,28 +1547,55 @@ export function useHome(args: HomeArgs) {
     },
     steering,
     /** A story named by another room (the retro's list): its reader, with Esc back to the retro room. */
-    openStoryCard(key: StoryKey) {
-      const found = state.stories.find((candidate) => candidate.key === key);
-      if (found === undefined) {
-        setMessage("that story is not in the office's list");
+    openStoryCard: (key: StoryKey) => openStoryOf(key, "retro"),
+    /** The place to come back to: the room, what is open and what is selected. */
+    place(): HomePlace {
+      return { view, detail, card, deskSelection, overviewKey, queueKey };
+    },
+    /** Puts `place` back (`'`). */
+    restore(place: HomePlace) {
+      setMessage(null);
+      setBackgroundLevel(null);
+      setView(place.view);
+      setDetail(place.detail);
+      setCard(place.card);
+      setDeskSelection(place.deskSelection);
+      setOverviewKey(place.overviewKey);
+      setQueueKey(place.queueKey);
+    },
+    /** `!` on a Desk item: the Desk with the item in focus. */
+    goDesk,
+    /** `!` on a failed background item: the Floor with its row in focus. */
+    goBackground,
+    /** A PR number in an answer: its Desk item, else its row in the background at its level. */
+    openPr(number: number) {
+      const wanted = deskRead.items?.find((item) => item.pr?.number === number);
+      if (wanted !== undefined) {
+        goDesk(wanted);
         return;
       }
-      setDetail(null);
-      setView("desk");
-      openCard(
-        {
-          kind: "STORY",
-          story: found.story,
-          key,
-          detail: found.title,
-          fullDetail: found.title,
-          since: new Date(clock.now()).toISOString(),
-          blocks: [],
-          actions: [],
-        },
-        "retro",
-      );
+      const row = boardEntries(whole, clock.now())
+        .filter(isBackgroundEntry)
+        .find((entry) => entry.item.ref === `#${number}`);
+      if (row === undefined) {
+        setMessage(`PR #${number} is not on the Desk or in the background`);
+        return;
+      }
+      goBackground(row.key);
+      openBackground(row);
     },
+    /** A story id in an answer: its reader; false when the office has no such story. */
+    openStoryLink(id: string): boolean {
+      const found = state.stories.find((candidate) => String(candidate.story) === id);
+      if (found === undefined) {
+        setMessage(`${id} is not in the office's list`);
+        return false;
+      }
+      openStoryOf(found.key, "back");
+      return true;
+    },
+    /** True while the `/` filter of this room takes the typed keys, `!` and `'` among them. */
+    filterEditing: filtering && filter.editing,
     /** A key while the steer Composer is open on the detail's live run; true when it took it. */
     onSteerKey(input: string, key: Key): boolean {
       if (detail === null || steering.draft === null) return false;
@@ -1481,6 +1625,7 @@ export function useHome(args: HomeArgs) {
     filterLine: filtering ? filterLine(filter, glyphs(display.ascii).dot, "▍") : null,
     /** The maintainer switched office: what was selected there is gone. */
     reset() {
+      setFilters({});
       setQueueKey(null);
       setOverviewKey(null);
       setDetail(null);

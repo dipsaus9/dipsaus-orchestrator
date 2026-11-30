@@ -84,6 +84,9 @@ export interface FooterExtras {
     readonly focused: boolean;
     readonly room: string;
   } | null;
+  /** The attention list has an item, and a jump or a link left a place to go back to (DIPO-529). */
+  readonly attention?: boolean;
+  readonly back?: boolean;
   /** `--ascii`: the keys and labels in ASCII. */
   readonly ascii: boolean;
   /** True while the retro room lists the stories behind a row (DIPO-531). */
@@ -171,6 +174,8 @@ export function footerKeys(
     ...(extras.queue === undefined
       ? {}
       : { queueView: extras.queue.view, queueHead: extras.queue.head }),
+    attention: extras.attention === true,
+    back: extras.back === true,
     planningOpen: state.planning !== null,
     planning: extras.planning,
     chat: extras.chat === null ? null : { ...extras.chat },

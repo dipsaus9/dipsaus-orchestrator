@@ -205,8 +205,8 @@ export function backgroundTicker(state: OfficeStoreState): string | null {
 }
 
 /** `! 2 for you`: what waits on the maintainer; none where the header is not an office's or is offline. */
-function forYouText(state: OfficeStoreState, hidden: boolean): string {
-  const count = forYou(state);
+function forYouText(state: OfficeStoreState, shown: number | undefined, hidden: boolean): string {
+  const count = shown ?? forYou(state);
   return hidden || count === 0 ? "" : `! ${count} for you    `;
 }
 
@@ -223,6 +223,8 @@ export function headerText(
     readonly title?: string;
     readonly planOpen?: boolean;
     readonly level?: HeaderLevel;
+    /** The attention list's length (DIPO-529); the office's own count of what waits when absent. */
+    readonly forYou?: number;
   } = {},
 ): HeaderText {
   const { title, level } = place;
@@ -242,7 +244,7 @@ export function headerText(
     left: `dipo / ${office}${level === undefined ? "" : ` / ${level.room} / ${level.leaf}`}`,
     elsewhere: others === 0 ? "" : `   +${others} elsewhere ${g.dot} O`,
     plan: planOpen && !offline && level === undefined ? `${g.live} plan open    ` : "",
-    forYou: forYouText(state, offices || offline),
+    forYou: forYouText(state, place.forYou, offices || offline),
     background: background === null ? "" : `${background.glyph} ${background.words}    `,
     right: rightText(
       `${chip.glyph} ${word}`,
@@ -329,6 +331,8 @@ export function Header(props: {
   readonly planOpen?: boolean;
   /** A level below a room: the path is dim and ends in the leaf. */
   readonly level?: HeaderLevel;
+  /** The attention list's length (DIPO-529). */
+  readonly forYou?: number;
 }) {
   const { state, display, now, columns } = props;
   const chip = daemonChip(state, display.ascii);
@@ -340,6 +344,7 @@ export function Header(props: {
       ...(props.title === undefined ? {} : { title: props.title }),
       planOpen: props.planOpen === true,
       ...(props.level === undefined ? {} : { level: props.level }),
+      ...(props.forYou === undefined ? {} : { forYou: props.forYou }),
     }),
     chipText,
     columns,

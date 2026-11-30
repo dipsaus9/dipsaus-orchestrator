@@ -55,6 +55,7 @@ import { Colored, type Role } from "./colour";
 import { COMPOSER_ROWS, Composer, composerKey, composerRows } from "./composer";
 import { truncate } from "./format";
 import { waitsOn } from "./lane";
+import type { Link } from "./links";
 import type { Display } from "./options";
 import { proposalForm, readProposalForm } from "./proposal-form";
 import {
@@ -69,6 +70,7 @@ import type { ViewerStore } from "./viewer";
 import {
   conversationParts,
   foldCount,
+  latestLinks,
   type Transcript,
   type TranscriptPart,
   type TranscriptRow,
@@ -100,6 +102,8 @@ export interface PlanningArgs {
   readonly clock: Clock;
   /** Opens the existing drop or discard prompt for a story, leaving the view (DIPO-525). */
   readonly startPrompt: (action: "drop" | "discard", story: string) => boolean;
+  /** Enter on a link of the latest answer: opens it at its level (DIPO-529). */
+  readonly openLink: (link: Link) => void;
 }
 
 /** A story the session filed or edited that stayed Refined, with the gate's first message (DIPO-497). */
@@ -139,6 +143,9 @@ export interface Planning {
   readonly editing: number | null;
   /** The stories fold-out is open. */
   readonly rail: boolean;
+  /** The links of the latest answer, and the one `tab` is on, or null (DIPO-529). */
+  readonly links: readonly Link[];
+  readonly link: number | null;
   /** The block of questions the maintainer answers now, and the dialog's state (DIPO-455). */
   readonly dialog: { readonly block: PlanningQuestionBlock; readonly state: DialogState } | null;
   /** Whether this view takes the keys in the mode `mode`: the full-screen chat. */
@@ -720,6 +727,35 @@ function useFolds(transcript: Transcript, session: string | null, office: string
   };
 }
 
+/**
+ * The links of the latest answer and the one `tab` is on (DIPO-529): `tab` steps to the next and,
+ * past the last, off; a new answer, session or office starts with none.
+ */
+function useLinks(
+  transcript: Transcript,
+  session: string | null,
+  office: string | null,
+  open: (link: Link) => void,
+) {
+  const links = useMemo(() => latestLinks(transcript), [transcript]);
+  const [link, setLink] = useState<number | null>(null);
+  useEffect(() => setLink(null), [links.length, session, office]);
+  const picked = link === null ? undefined : links[link];
+  return {
+    links,
+    link,
+    clear: () => setLink(null),
+    step: () => setLink((at) => (at === null ? 0 : at + 1 >= links.length ? null : at + 1)),
+    /** Esc lets go of the link, the thread and the draft staying; Enter opens it. True when taken. */
+    key(event: string): boolean {
+      if (picked === undefined || (event !== "cancel" && event !== "send")) return false;
+      setLink(null);
+      if (event === "send") open(picked);
+      return true;
+    },
+  };
+}
+
 /** The planning view's state; always mounted, so an open draft survives a visit to another mode. */
 export function usePlanning(args: PlanningArgs): Planning {
   const { state } = args;
@@ -732,6 +768,7 @@ export function usePlanning(args: PlanningArgs): Planning {
   const [ending, setEnding] = useState<EndStep | null>(null);
   const transcript = useTranscript(args);
   const fold = useFolds(transcript, session, office);
+  const linked = useLinks(transcript, session, office, args.openLink);
   useResets(session, office, setEnding);
   const send: Send = (which, command, commandArgs, done) =>
     sendCommand(args, setSending, which, { command, args: commandArgs }, done);
@@ -778,10 +815,12 @@ export function usePlanning(args: PlanningArgs): Planning {
     if (key.tab) {
       if (view === null) return;
       if (key.shift) fold.move(1);
+      else if (linked.links.length > 0) linked.step();
       else setRail((open) => !open);
       return;
     }
     const event = composerKey(draft, input, key);
+    if (linked.key(event.kind)) return;
     if (event.kind === "cancel") {
       // The thread keeps waiting.
       args.setMessage(null);
@@ -789,7 +828,10 @@ export function usePlanning(args: PlanningArgs): Planning {
     } else if (event.kind === "send" && fold.focus !== null && draft.trim() === "") {
       fold.toggle();
     } else if (event.kind === "send") submit();
-    else if (event.kind === "edit") setDraft(event.draft);
+    else if (event.kind === "edit") {
+      linked.clear();
+      setDraft(event.draft);
+    }
   };
 
   return {
@@ -806,6 +848,8 @@ export function usePlanning(args: PlanningArgs): Planning {
     chatCards: chat,
     editing: cards.editing,
     rail,
+    links: linked.links,
+    link: linked.link,
     dialog: questions.dialog,
     keysIn: (mode) => mode === "planning",
     discuss: setDraft,
@@ -1148,6 +1192,7 @@ export function conversationRows(
     bullet: live,
     open: planning.open,
     focus: planning.focus,
+    link: planning.link,
   });
   const focused = all.findIndex((row) => planning.focus !== null && row.fold === planning.focus);
   const start = Math.min(Math.max(0, all.length - room), focused < 0 ? Infinity : focused);

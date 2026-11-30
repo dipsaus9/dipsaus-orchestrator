@@ -11,7 +11,7 @@ import type { DeskAction, DeskItem } from "@dipsaus-orchestrator/contract";
 import { KNOWN_PHASES } from "@dipsaus-orchestrator/contract";
 
 import { age, shortModel, wrapWords } from "./format";
-import { type BoundAction, rowKeys } from "./keys";
+import { ASK_FIRST, askFirstAt, type BoundAction, rowKeys } from "./keys";
 import { seg, type Seg, type SegLine } from "./segments";
 import { clockTime, glyphs } from "./views";
 
@@ -371,6 +371,8 @@ export function previewLines(item: DeskItem, ctx: PreviewContext): SegLine[] {
           : (entry.binding.button ?? entry.binding.label);
       return button(entry.binding.key, label, i === 0, ctx.ascii);
     });
+    const ask = askFirstAt(item, keys.bound);
+    if (ask >= 0) buttons.splice(ask, 0, button(ASK_FIRST.key, ASK_FIRST.button, false, ctx.ascii));
     if (item.pr !== undefined) buttons.push(button("o", "PR", buttons.length === 0, ctx.ascii));
     if (buttons.length > 0) out.push(...buttonRows(buttons, width));
   }
