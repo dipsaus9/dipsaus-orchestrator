@@ -1,0 +1,85 @@
+=== K4 /model: the model of this thread · 112 cols × 11 rows ===
+[subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+ **Select model**
+[subtle] Applies to this thread from its next answer. The office's default is .dipo/office.yaml's chat.model.[/]
+
+   1. Default (recommended)    opus · the office's chat model
+[suggest] ❯ 2. Opus                     ✔[/]
+   3. Sonnet                   faster, for quick questions
+   4. Haiku                    fastest
+
+[subtle] ⏎ to confirm · esc to exit[/]
+[subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+=== K4 /effort: the effort of this thread · 112 cols × 10 rows ===
+[subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+ **Select effort**
+[subtle] How hard this thread's model thinks before it answers. Applies from its next answer.[/]
+
+   1. Low
+   2. Medium
+[suggest] ❯ 3. High                     ✔[/]
+
+[subtle] ⏎ to confirm · esc to exit[/]
+[subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+=== K4 /context: what this thread knows · 112 cols × 22 rows ===
+[subtle]>[/] /context
+[subtle]  ⎿ [/] **Context usage**
+[subtle]     [/][brand]⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛀[/][subtle] ⛶ ⛶ ⛶[/]   opus · 61k of 200k tokens (31%)
+[subtle]     [/][brand]⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛀[/][subtle] ⛶ ⛶ ⛶[/]
+[subtle]     [/][brand]⛁ ⛀[/][subtle] ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[/]   [brand]⛁[/] dipo's instructions and tools: 9.1k
+[subtle]     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[/]   [brand]⛁[/] dipo's facts of your places: 3.4k
+[subtle]     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[/]   [brand]⛁[/] messages and answers: 48.5k
+[subtle]                                ⛶ free: 139k[/]
+
+[subtle]     [/]**The facts dipo sent with your last message** [subtle](built by code, DIPO-524)[/]
+[subtle]     [/]room       Queue
+[subtle]     [/]item       DIPO-116 · Refined · gate ✗ R15 unknowns list is missing, R18 branch ""
+[subtle]     [/]around it  6 Refined, 3 Ready, 1 running (DIPO-529), next up none
+[subtle]     [/]sent       10:12, with "Can we fix 116 already?"
+
+[subtle]     [/]**What it can look up**
+[subtle]     [/]files      the base copy at 65c5122d (main) with the backlog, read only
+[subtle]     [/]web        search and fetch
+[subtle]     [/]dipo       desk, story, run tail, background, CI log (read only, ADR 0025)
+[subtle]     [/]acts       never by itself: every action is a card you confirm
+
+[subtle]     /context general drops the item from your next message · /context here adds it again[/]
+=== K4 /cost: this thread's spend · 112 cols × 7 rows ===
+[subtle]>[/] /cost
+[subtle]  ⎿ [/] Total cost:            $0.91
+[subtle]     [/]Total duration (API):  4m 12s
+[subtle]     [/]Total duration (wall): 22m 40s
+[subtle]     [/]Usage by model:
+[subtle]     [/]         opus:  56k input, 15k output, 1.7M cache read, 92k cache write ($0.91)
+[subtle]     [/]This office today: 1.1M tokens · $9.14 · this month $314.65
+=== K4 Esc twice: rewind to an earlier message · 112 cols × 12 rows ===
+[subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+ **Rewind**
+[subtle] Continue this thread from before one of your messages. The answers after it stay in the thread's record.[/]
+
+   1. (current)
+[suggest] ❯ 2. How about now?                                                                    [/][subtle]10:15[/]
+   3. Can we fix 116 already?                                                            [subtle]10:12[/]
+   4. Why is DIPO-518 waiting?                                                           [subtle]09:58[/]
+
+[subtle] Cards that were confirmed stay confirmed: a rewind never undoes a command.[/]
+[subtle] ⏎ to rewind · esc to exit[/]
+[subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+=== K4 Interrupted with esc · 112 cols × 5 rows ===
+[success]⏺[/] **Read**(docs/decisions/0023-skills-and-plugins.md)
+[subtle]  ⎿  Read 214 lines[/]
+[danger]  ⎿  Interrupted · What should dipo do instead?[/]
+
+[subtle]>[/] _
+=== K4 /compact · 112 cols × 4 rows ===
+[subtle]>[/] /compact
+[brand]✻ Compacting…[/] [subtle](8s · esc to cancel)[/]
+[subtle]  ⎿  Compacted · this thread goes on in a fresh session with a summary of the 14 messages before it[/]
+
+--- notes ---
+Pickers take the input's place, as in the CLI: a bold title, one dim line on what it changes, numbered rows, the focused one in suggest with `❯`, the current choice marked `✔`, a dim hint row. ⏎ confirms; esc closes and changes nothing.
+/model and /effort set the thread's own model and effort, stored with the thread (a new contract field) and used from its next model session; the office default is a new key chat.model and chat.effort, which replaces planning.model and planning.effort (same values, one release as an alias).
+/context: the grid and the categories come from the session's own count (the engine reads it from the stream's usage); the lower half is code's: the last `<context>` block exactly as sent, and what the thread can look up. `/context general` and `/context here` replace `/general` and `/here`.
+/cost: the thread's spend from the engine's usage, then the office's day and month as the header shows them.
+Rewind: one row per maintainer message of the thread, newest first. A rewind starts a fresh model session whose history is the thread up to before that message (as the 0024 handover does), and puts the message in the input to edit. Commands confirmed after that point stay done; the picker says so.
+Interrupt: esc while an answer runs stops its session at once (the turn is kept as far as it came), marks it `Interrupted` in danger and puts the cursor in the input. A queued message (07-states.txt C5) is kept in the input, not sent.

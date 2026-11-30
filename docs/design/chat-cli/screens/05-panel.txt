@@ -1,0 +1,34 @@
+=== K5 The chat panel at the right of a room (56 columns), while dipo works · 56 cols × 30 rows ===
+[subtle] in Desk · on DIPO-512's question[/]
+
+[subtle]>[/] What does it need from me?
+
+[success]⏺[/] **dipo - story** (MCP)(id: "DIPO-512")
+[subtle]  ⎿  Parked · ambiguous-spec · 12m[/]
+
+[success]⏺[/] **Read**(packages/daemon/src/lock.ts)
+[subtle]  ⎿  Read 188 lines[/]
+
+⏺ It asks whether a restart may take over the lock
+  of a daemon whose pid is gone. Yes is safe: the
+  lock file names the pid, and the check at
+  lock.ts:142 already reads it.
+
+[brand]⏺[/] **dipo - run tail** (MCP)(id: "DIPO-512")
+
+[brand]✢ Checking…[/] [subtle](6s · ↑ 2.1k · esc)[/]
+
+
+
+
+
+
+
+
+
+[subtle]────────────────────────────────────────────────────────[/]
+[subtle]>[/] [subtle]` to type here[/]
+[subtle]────────────────────────────────────────────────────────[/]
+--- notes ---
+The panel (DIPO-526: where the room keeps its minimum width beside 56 columns) draws the same chat in 56 columns: no thread line (the context line is row 1), tool lines with their input cut in the middle, and the working line short (`↑ 2.1k · esc`). The input is subtle and says `` ` to type here `` while the room has the keyboard; after `` ` `` it is the input of 01-chat-working.txt with the cursor, and `? for shortcuts` replaces the last rule's row.
+The strip (two rows) and the chat line keep their 07-states.txt C5 forms with the working line's words: `✻ Pondering… (15s · ↑ 9.9k tokens)` in the line while dipo answers. The dock is the panel's form at the dock's width.

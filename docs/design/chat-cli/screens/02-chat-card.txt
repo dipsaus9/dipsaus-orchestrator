@@ -1,0 +1,35 @@
+=== K2 Chat, full screen: an answer with an action card, asked as the CLI asks before it acts · 112 cols × 30 rows ===
+[acc]**dipo**[/][dim] / dipsaus-orchestrator / [/]Chat                                     [ok]●[/] dipo live[dim]    $0.91 this thread    10:16[/]
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[subtle] thread 2 of 3 · Unblock the skills-and-plugins decision · opus · high effort[/]
+
+[subtle] ── in Floor · on DIPO-519 ──[/]
+
+[subtle]>[/] How about now?
+
+[success]⏺[/] **dipo - story** (MCP)(id: "DIPO-519")
+[subtle]  ⎿  Done · merged 10:11 · #770[/]
+
+⏺ DIPO-519 merged at 10:11. DIPO-518 waits on it and starts by itself once a slot frees. One thing is
+  left: DIPO-116 will never run, because its work moved to 519 and 518.
+
+[suggest]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+[suggest] **dipo command**[/]
+
+   dipo drop DIPO-116
+[subtle]   Archives DIPO-116 and releases its claim. It has no branch or PR, so nothing is lost.[/]
+
+ Do you want to run it?
+[suggest] ❯ 1. Yes[/]
+   2. Copy the command
+   3. No, and tell dipo what to do differently [subtle](esc)[/]
+
+
+
+
+
+
+--- notes ---
+A card (DIPO-525) is asked as the CLI asks before a tool runs: a rule in suggest, the card's kind bold (`dipo command`, `steer DIPO-512`, `answer DIPO-512's question`, `resume DIPO-514`, `ready DIPO-437`), the exact command or text indented, the engine's one dim line on what it does, the question, and three numbered choices.
+While a card asks, it takes the place of the input: ↑↓ or the digit picks, ⏎ confirms. 1 sends the command as the maintainer's own (origin `chat`), as `c` did. 2 copies it (DIPO-537). 3 or esc declines it and puts the cursor in the input, so the next message says why. A capital (a drop or discard) keeps its asks-first step after 1, as the Desk's `X`.
+Several cards in one answer ask one after the other, in the answer's order.
