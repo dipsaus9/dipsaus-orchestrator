@@ -3,10 +3,10 @@ id: DIPO-536
 title: >-
   Scroll the chat: PgUp/PgDn and the wheel in the dock, panel and Chat full
   screen
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-30 12:17'
-updated_date: '2026-11-30 13:41'
+updated_date: '2026-11-30 13:43'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -25,6 +25,18 @@ references:
   - docs/design/tui-v2/keymap.json
   - packages/tui/src/planning.test.tsx
   - packages/tui/src/chat.test.tsx
+modified_files:
+  - docs/design/tui-v2/keymap.json
+  - packages/tui/src/app.tsx
+  - packages/tui/src/chat-layout.ts
+  - packages/tui/src/chat-rows.ts
+  - packages/tui/src/chat.test.tsx
+  - packages/tui/src/footer.test.ts
+  - packages/tui/src/keys.ts
+  - packages/tui/src/mouse.ts
+  - packages/tui/src/planning.test.tsx
+  - packages/tui/src/planning.tsx
+  - packages/tui/src/screen.tsx
 type: bug
 ordinal: 495000
 ---
@@ -92,3 +104,18 @@ test_plan:
 - [x] #6 The panel, the dock and Chat full screen share one scroll position per thread, and a new or switched thread starts at the bottom
 - [x] #7 The dock's and Chat full screen's footer offer PgUp PgDn scroll, and the keymap file holds the same entry
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-11-30 13:43 UTC
+- Criteria met: 7 of 7 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 1
+- Budget used: 174,248 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
