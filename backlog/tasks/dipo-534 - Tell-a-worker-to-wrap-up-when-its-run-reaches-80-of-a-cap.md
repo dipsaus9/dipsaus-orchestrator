@@ -1,10 +1,10 @@
 ---
 id: DIPO-534
 title: Tell a worker to wrap up when its run reaches 80% of a cap
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30 10:28'
-updated_date: '2026-11-30 14:32'
+updated_date: '2026-11-30 14:38'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -62,9 +62,9 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 When a run first reaches 80% of its token, turn or minute cap, the live session gets one wrap-up message (FeedbackSource wrap-up, not steer) naming that cap with used and left
-- [ ] #2 The wrap-up is sent once per cap until a --budget grant brings the run back under 80%; a cap with no limit sends none
-- [ ] #3 A session that starts at or above 80% gets the wrap-up text once in its first message
-- [ ] #4 The worker contract's 80% sentence points to the wrap-up message instead of asking the worker to watch its budget
-- [ ] #5 A wrap-up that cannot be delivered now is held and goes once with the next session, never mid-decision, and survives a daemon restart without being sent twice
+- [x] #1 When a run first reaches 80% of its token, turn or minute cap, the live session gets one wrap-up message (FeedbackSource wrap-up, not steer) naming that cap with used and left
+- [x] #2 The wrap-up is sent once per cap until a --budget grant brings the run back under 80%; a cap with no limit sends none
+- [x] #3 A session that starts at or above 80% gets the wrap-up text once in its first message
+- [x] #4 The worker contract's 80% sentence points to the wrap-up message instead of asking the worker to watch its budget
+- [x] #5 A wrap-up that cannot be delivered now is held and goes once with the next session, never mid-decision, and survives a daemon restart without being sent twice
 <!-- AC:END -->
