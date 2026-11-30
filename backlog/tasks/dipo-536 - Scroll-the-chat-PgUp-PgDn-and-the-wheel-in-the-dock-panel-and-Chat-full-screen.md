@@ -3,10 +3,10 @@ id: DIPO-536
 title: >-
   Scroll the chat: PgUp/PgDn and the wheel in the dock, panel and Chat full
   screen
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30 12:17'
-updated_date: '2026-11-30 13:22'
+updated_date: '2026-11-30 13:30'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -84,11 +84,11 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 PgUp in the dock and in Chat full screen shows the rows above the window, a page at a time, and PgDn moves back down
-- [ ] #2 The wheel over the chat panel, the dock or Chat full screen scrolls the conversation by WHEEL_ROWS rows, also while the room has the keyboard
-- [ ] #3 The wheel and PgUp/PgDn outside the chat do what they did before: the Desk list and preview, Roles
-- [ ] #4 Scrolled up, a new answer or a growing answer leaves the rows on screen unchanged and a dim line paused · PgDn to follow shows
-- [ ] #5 Scrolling back to the bottom follows new answers again and removes the paused line
-- [ ] #6 The panel, the dock and Chat full screen share one scroll position per thread, and a new or switched thread starts at the bottom
-- [ ] #7 The dock's and Chat full screen's footer offer PgUp PgDn scroll, and the keymap file holds the same entry
+- [x] #1 PgUp in the dock and in Chat full screen shows the rows above the window, a page at a time, and PgDn moves back down
+- [x] #2 The wheel over the chat panel, the dock or Chat full screen scrolls the conversation by WHEEL_ROWS rows, also while the room has the keyboard
+- [x] #3 The wheel and PgUp/PgDn outside the chat do what they did before: the Desk list and preview, Roles
+- [x] #4 Scrolled up, a new answer or a growing answer leaves the rows on screen unchanged and a dim line paused · PgDn to follow shows
+- [x] #5 Scrolling back to the bottom follows new answers again and removes the paused line
+- [x] #6 The panel, the dock and Chat full screen share one scroll position per thread, and a new or switched thread starts at the bottom
+- [x] #7 The dock's and Chat full screen's footer offer PgUp PgDn scroll, and the keymap file holds the same entry
 <!-- AC:END -->
