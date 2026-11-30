@@ -1,11 +1,12 @@
 // The attention list (DIPO-529, 0024; spec.md, Focus), pure: what waits on the maintainer, in the
 // order `!` visits it: the Desk's items as the Desk lists them, then the background items that
-// failed, then the chat's answer they have not seen. The header counts the same list.
+// failed, then the chat's answer they have not seen. The header counts the same list. The ideas in
+// the Desk's IDEAS wait on their audit, not on the maintainer, so `!` never visits them (DIPO-538).
 
 import type { OfficeStoreState } from "@dipsaus-orchestrator/client";
-import { DESK_LOADING_KIND, type DeskItem } from "@dipsaus-orchestrator/contract";
+import type { DeskItem } from "@dipsaus-orchestrator/contract";
 
-import { deskGroups, deskRowId, PARKED_BY_YOU } from "./desk";
+import { deskGroups, deskRowId, waitsOnYou } from "./desk";
 import { backgroundKey } from "./overview";
 import { forYou } from "./views";
 
@@ -29,7 +30,7 @@ export function attentionList(input: {
     ...(desk === null
       ? []
       : deskGroups(desk)
-          .all.filter((item) => item.kind !== PARKED_BY_YOU && item.kind !== DESK_LOADING_KIND)
+          .all.filter(waitsOnYou)
           .map((item): Attention => ({ kind: "desk", id: deskRowId(item), item }))),
     ...state.background
       .filter((item) => item.state === "failed")

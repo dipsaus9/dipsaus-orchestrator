@@ -7,6 +7,7 @@ import { defineCommand, defineEvent, defineRead } from "./definition";
 import { CommandName } from "./envelope";
 import {
   IdeaAnswer,
+  IdeaDecidedBy,
   IdeaId,
   IdeaRef,
   IdeaState,
@@ -317,8 +318,10 @@ export const ideaAccept = defineCommand({
 });
 
 // (DIPO-454) [`ideas`]: closes an idea that passed the audit without filing anything; it is kept
-// as dismissed by the maintainer, for retro. Dismissing a dismissed idea changes nothing. Errors as
-// `idea.accept`; `idea.notOpen` when it was accepted already.
+// as dismissed by the maintainer, for retro. (DIPO-538): it also closes a chat's aside or a quick
+// idea that was rejected, so it leaves the desk's IDEAS; a rejected worker proposal or reviewer
+// finding is never on the desk and answers `idea.notOpen`. Dismissing a dismissed idea changes
+// nothing. Errors as `idea.accept`; `idea.notOpen` when it was accepted already.
 export const ideaDismiss = defineCommand({
   name: "idea.dismiss",
   level: "office",
@@ -1154,7 +1157,8 @@ export const officeStats = defineRead({
 // with no story; DIPO-440 `NEXT UP`, a Ready story offered for a free run slot; DIPO-454
 // `PROPOSED STORY`, an idea that passed the audit, and `DECISION NOTE`, a worker's decision note;
 // DIPO-468 `MERGED WHILE PARKED`, one line with no action for a story whose PR merged while it was
-// parked, until the base says Done).
+// parked, until the base says Done; DIPO-538 `IDEA`, a chat's aside or a quick idea while its audit
+// runs, read only, or rejected with its reason until the maintainer dismisses it).
 // The order is the desk's (DIPO-459): the setup kinds (`PROFILE`) first, the stories the maintainer
 // parked after next up; clients group the items by kind in this order and never sort them.
 export const KNOWN_DESK_KINDS = [
@@ -1174,6 +1178,7 @@ export const KNOWN_DESK_KINDS = [
   "PROPOSED STORY",
   "DECISION NOTE",
   "MERGED WHILE PARKED",
+  "IDEA",
   "NEXT UP",
   "READY TO SET",
   "PARKED BY YOU",
@@ -1223,6 +1228,23 @@ export const DeskIdea = z.object({
 });
 export type DeskIdea = z.infer<typeof DeskIdea>;
 
+// The idea of an IDEA item (0022, DIPO-538): a chat's aside or the maintainer's quick idea while its
+// audit runs (`held`, with the audits that missed it and the last problem), or rejected by code or
+// the audit with its reason. Every text is cleaned of terminal sequences and kept whole.
+export const DeskIdeaAudit = z.object({
+  id: z.string(),
+  origin: z.string(),
+  title: z.string(),
+  text: z.string(),
+  state: z.enum(["held", "rejected"]),
+  decidedBy: IdeaDecidedBy.optional(),
+  reason: z.string().optional(),
+  attempts: Count,
+  lastProblem: z.string().optional(),
+  createdAt: Timestamp,
+});
+export type DeskIdeaAudit = z.infer<typeof DeskIdeaAudit>;
+
 // One thing that waits on the maintainer (0020). `detail` is one code-built line;
 // `since` is when it began to wait; `blocks` lists the active stories that depend on its story.
 // `actions` are the commands it offers; `hand` says what to do by hand when no dipo command does
@@ -1241,6 +1263,7 @@ export const DeskItem = z
     pr: StoryPr.optional(),
     note: DeskNote.optional(),
     idea: DeskIdea.optional(),
+    ideaAudit: DeskIdeaAudit.optional(),
     reason: ParkReason.optional(),
     // On a NEXT UP item: the office's `nextUp.autoStart` while it starts stories by itself (0010).
     autoStart: z.literal("no-overlap").optional(),
@@ -1739,8 +1762,39 @@ export const ideaPassed = defineEvent({
   }),
 });
 
+// (DIPO-538; 0022) [`ideas`]: a chat's aside or the maintainer's quick idea is held for its audit,
+// and shows in the desk's IDEAS while it waits. `title` is the idea's title, cleaned and on one line.
+export const ideaHeld = defineEvent({
+  type: "idea.held",
+  stream: "office",
+  derived: false,
+  data: z.object({
+    idea: IdeaId,
+    origin: z.string(),
+    story: StoryId.optional(),
+    title: z.string(),
+  }),
+});
+
+// (DIPO-538; 0022) [`ideas`]: code or the audit rejected an idea with its reason; a chat's aside or
+// a quick idea shows in the desk's IDEAS with it until the maintainer dismisses it.
+export const ideaRejected = defineEvent({
+  type: "idea.rejected",
+  stream: "office",
+  derived: false,
+  data: z.object({
+    idea: IdeaId,
+    origin: z.string(),
+    story: StoryId.optional(),
+    title: z.string(),
+    by: IdeaDecidedBy,
+    reason: z.string(),
+  }),
+});
+
 // (DIPO-454) [`ideas`]: the maintainer accepted (filed as a Backlog draft through the planning
-// lane) or dismissed an idea that passed the audit.
+// lane) or dismissed an idea that passed the audit; (DIPO-538) or dismissed a rejected aside or
+// quick idea.
 export const ideaAnswered = defineEvent({
   type: "idea.answered",
   stream: "office",
@@ -1849,6 +1903,8 @@ export const officeEvents = [
   noteClosed,
   ideaPassed,
   ideaAnswered,
+  ideaHeld,
+  ideaRejected,
   testStarted,
   testRecorded,
   testEnded,

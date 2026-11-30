@@ -65,8 +65,10 @@ function detailLines(idea: IdeaView): string[] {
     case "passed":
       return passedLines(idea);
     case "rejected":
+      // A rejected aside or quick idea dismissed from the desk's IDEAS says so (DIPO-538).
       return [
         `Rejected by ${idea.decidedBy === "code" ? "code" : "the audit"}: ${idea.reason ?? ""}`,
+        ...(idea.answer === "dismissed" ? ["Dismissed by you."] : []),
       ];
     default:
       return heldLines(idea);

@@ -3,10 +3,10 @@ id: DIPO-538
 title: >-
   Desk IDEAS section: chat asides and quick ideas while audited, and rejected
   ones with the reason
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-11-13 13:04'
-updated_date: '2026-11-30 13:33'
+updated_date: '2026-11-30 14:06'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -31,6 +31,36 @@ references:
   - docs/decisions/0022-planning-sessions.md
   - docs/decisions/0007-state-database.md
   - docs/decisions/0009-tui.md
+modified_files:
+  - docs/decisions/0007-state-database.md
+  - docs/decisions/0009-tui.md
+  - docs/decisions/0022-planning-sessions.md
+  - packages/cli/src/ideas-command.test.ts
+  - packages/cli/src/ideas-command.ts
+  - packages/contract/schema/events.schema.json
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/schema/work.schema.json
+  - packages/contract/src/office.ts
+  - packages/contract/test/fixtures.ts
+  - packages/engine/src/db/migrations/0019-dismissed-rejected-ideas.ts
+  - packages/engine/src/db/schema.ts
+  - packages/engine/src/overview/desk.ts
+  - packages/engine/src/records/ideas.ts
+  - packages/engine/src/records/retro.ts
+  - packages/engine/src/run/idea-answers.ts
+  - packages/engine/test/db/migrations.test.ts
+  - packages/engine/test/db/rejected-ideas-migration.test.ts
+  - packages/engine/test/records/retro.test.ts
+  - packages/engine/test/run/idea-answers.test.ts
+  - packages/engine/test/run/ideas.test.ts
+  - packages/tui/src/attention.ts
+  - packages/tui/src/desk-preview.test.ts
+  - packages/tui/src/desk-preview.ts
+  - packages/tui/src/desk.test.tsx
+  - packages/tui/src/desk.tsx
+  - packages/tui/src/home.tsx
+  - packages/tui/src/keys.ts
+  - packages/tui/src/retro.tsx
 type: feature
 ---
 
@@ -101,16 +131,31 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A new aside from a chat or a new quick idea shows in the Desk's IDEAS section as auditing without a restart, driven by the new idea.held event
-- [ ] #2 A held idea's preview shows its full text, origin and since when, and the missed-audit count with the last problem when an audit missed it
-- [ ] #3 A held idea in IDEAS has no action, and no key or command skips its audit
-- [ ] #4 When the audit or code rejects an aside or quick idea, it shows in IDEAS as rejected, with the reason in its preview, driven by the new idea.rejected event
-- [ ] #5 Dismissing a rejected idea from the Desk or with dipo idea dismiss removes it from IDEAS and stores it as dismissed
-- [ ] #6 dipo idea dismiss on a rejected worker proposal or reviewer finding still fails with idea.notOpen
-- [ ] #7 A passed idea leaves IDEAS and shows in PROPOSALS as today
-- [ ] #8 Worker proposals and reviewer findings never show in IDEAS, held or rejected
-- [ ] #9 IDEAS items are left out of the NEEDS YOU count and out of the ! attention list
-- [ ] #10 The retro's proposed stories you dismissed count is unchanged by dismissing a rejected idea
-- [ ] #11 After the migration, asides and quick ideas rejected before this change do not show in IDEAS
-- [ ] #12 docs/decisions/0022, 0007 and 0009 carry the rewritten lines listed in the story's summary
+- [x] #1 A new aside from a chat or a new quick idea shows in the Desk's IDEAS section as auditing without a restart, driven by the new idea.held event
+- [x] #2 A held idea's preview shows its full text, origin and since when, and the missed-audit count with the last problem when an audit missed it
+- [x] #3 A held idea in IDEAS has no action, and no key or command skips its audit
+- [x] #4 When the audit or code rejects an aside or quick idea, it shows in IDEAS as rejected, with the reason in its preview, driven by the new idea.rejected event
+- [x] #5 Dismissing a rejected idea from the Desk or with dipo idea dismiss removes it from IDEAS and stores it as dismissed
+- [x] #6 dipo idea dismiss on a rejected worker proposal or reviewer finding still fails with idea.notOpen
+- [x] #7 A passed idea leaves IDEAS and shows in PROPOSALS as today
+- [x] #8 Worker proposals and reviewer findings never show in IDEAS, held or rejected
+- [x] #9 IDEAS items are left out of the NEEDS YOU count and out of the ! attention list
+- [x] #10 The retro's proposed stories you dismissed count is unchanged by dismissing a rejected idea
+- [x] #11 After the migration, asides and quick ideas rejected before this change do not show in IDEAS
+- [x] #12 docs/decisions/0022, 0007 and 0009 carry the rewritten lines listed in the story's summary
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-11-30 14:06 UTC
+- Criteria met: 12 of 12 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 253,039 of 2,000,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->

@@ -179,6 +179,16 @@ describe("dipo ideas (DIPO-452)", () => {
     expect(lines).toContain("    Serves: milestone m-3");
   });
 
+  it("says a rejected aside was dismissed from the desk's IDEAS (DIPO-538)", () => {
+    const aside = IDEAS[2];
+    if (aside === undefined) throw new Error("no rejected aside");
+    expect(formatIdeas("shop", [{ ...aside, answer: "dismissed" }]).slice(1)).toEqual([
+      "REJECTED c1b2c3d4e5f6 aside -  Rename the desk",
+      "    Rejected by the audit: No problem in the code: it is a naming taste.",
+      "    Dismissed by you.",
+    ]);
+  });
+
   it("says when no idea is held", () => {
     expect(formatIdeas("shop", [])).toEqual([NO_IDEAS]);
   });

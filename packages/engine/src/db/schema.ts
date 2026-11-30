@@ -20,6 +20,7 @@ import { runRoleKind } from "./migrations/0015-run-role-kind";
 import { gateRosterHash } from "./migrations/0016-gate-roster-hash";
 import { storyMilestone } from "./migrations/0017-story-milestone";
 import { storyPickup } from "./migrations/0018-story-pickup";
+import { dismissedRejectedIdeas } from "./migrations/0019-dismissed-rejected-ideas";
 
 /**
  * Software-wide tables (0007). Every other table is office-scoped and has `office_id` as the first
@@ -46,4 +47,5 @@ export const MIGRATIONS: readonly Migration[] = [
   gateRosterHash,
   storyMilestone,
   storyPickup,
+  dismissedRejectedIdeas,
 ];

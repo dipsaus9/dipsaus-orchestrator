@@ -511,9 +511,12 @@ export function retro(office: OfficeHandle, options?: RetroOptions): Retro {
       origins: origins(office, since),
       rework: reworkShare(office),
       rejected: rejections(office),
+      // Proposed stories only: a rejected aside or quick idea dismissed from the desk's IDEAS was
+      // never one (DIPO-538).
       dismissed:
         office.get<{ n: number }>(
-          `select count(*) as n from ideas where office_id = $office_id and answer = 'dismissed'`,
+          `select count(*) as n from ideas
+            where office_id = $office_id and state = 'passed' and answer = 'dismissed'`,
         )?.n ?? 0,
     };
     return {

@@ -830,6 +830,14 @@ const officeEventFixtures: Record<string, unknown> = {
   "proposal.closed": { proposal: ids.proposal, key: ids.storyKey, state: "accepted" },
   "idea.passed": { idea: ids.proposal, origin: "proposal", story: "DIPO-21", title: "Split it" },
   "idea.answered": { idea: ids.proposal, state: "dismissed" },
+  "idea.held": { idea: ids.proposal, origin: "quick", title: "Split it" },
+  "idea.rejected": {
+    idea: ids.proposal,
+    origin: "aside",
+    title: "Split it",
+    by: "audit",
+    reason: "the code does this already",
+  },
   "note.closed": { note: ids.proposal, key: ids.storyKey, state: "dismissed" },
   "test.started": testView,
   "test.recorded": {

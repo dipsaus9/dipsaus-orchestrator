@@ -16,6 +16,7 @@ import { join } from "node:path";
 import {
   type DeskItem,
   type IdeaView,
+  KNOWN_DESK_KINDS,
   type ProposedStory,
   RequestId,
   RunId,
@@ -220,6 +221,7 @@ function logged(type: string): unknown[] {
 }
 
 const proposed = async () => (await readDesk()).filter((item) => item.kind === "PROPOSED STORY");
+const ideaItems = async () => (await readDesk()).filter((item) => item.kind === "IDEA");
 
 describe("a passed idea on the desk (criterion 1)", () => {
   it("is one PROPOSED STORY item whose card holds the proposed user story in full", async () => {
@@ -740,5 +742,172 @@ describe("decision notes (criterion 4, DIPO-404)", () => {
     );
     expect(findings).toEqual([]);
     expect(openNoteIds()).toHaveLength(1);
+  });
+});
+
+/** Holds an idea of `origin`; an aside or a finding has the run, a quick idea none. */
+function hold(origin: "aside" | "quick" | "proposal" | "finding", title: string, at = 0): string {
+  const id = w.office.immediate(() =>
+    holdIdea(w.office, {
+      origin,
+      key: origin === "quick" || origin === "aside" ? null : w.key,
+      runId: origin === "quick" ? null : RUN,
+      title,
+      text: `${title}, in full.\nIts second line.`,
+      at: w.t.clock.now() + at,
+    }),
+  );
+  if (id === null) throw new Error("not held");
+  return id;
+}
+
+const reject = (id: string, by: "code" | "audit", reason: string) =>
+  w.office.immediate(() => rejectIdea(w.office, id, { by, reason, auditRun: null, at: 5 }));
+
+describe("the desk's IDEAS: asides and quick ideas before they pass (DIPO-538)", () => {
+  it("lists a held aside and a held quick idea with no action, and no held proposal or finding (test 1)", async () => {
+    const aside = hold("aside", "Rename the desk", 0);
+    const quick = hold("quick", "Show the spend per tier", 1);
+    hold("proposal", "Split RunOutcomes", 2);
+    hold("finding", "The poll repeats its loop", 3);
+    const items = await ideaItems();
+    expect(items.map((item) => item.ideaAudit?.id)).toEqual([aside, quick]);
+    for (const item of items) {
+      expect(item.actions).toEqual([]);
+      expect(item.ideaAudit?.state).toBe("held");
+    }
+    expect(items[0]?.detail).toBe(`"Rename the desk" · auditing · from a planning session's aside`);
+    expect(items[1]?.detail).toBe(
+      `"Show the spend per tier" · auditing · from the maintainer's quick idea`,
+    );
+    // The preview's text is the idea's text in full, with its line break.
+    expect(items[0]?.fullDetail).toBe("Rename the desk, in full.\nIts second line.");
+    expect(items[0]?.ideaAudit).toMatchObject({
+      origin: "aside",
+      title: "Rename the desk",
+      text: "Rename the desk, in full.\nIts second line.",
+      attempts: 0,
+    });
+    // IDEAS follows the proposals and the next-up group follows it: its kind's place in the order.
+    expect(await proposed()).toEqual([]);
+  });
+
+  it("says how often an audit missed a held idea, with its last problem", async () => {
+    const id = hold("quick", "Show the spend per tier");
+    w.office.immediate(() =>
+      w.office.run(
+        `update ideas set attempts = 2, last_problem = 'the audit session failed: no answer'
+          where office_id = $office_id and idea_id = $id`,
+        { id },
+      ),
+    );
+    const [item] = await ideaItems();
+    expect(item?.ideaAudit).toMatchObject({
+      attempts: 2,
+      lastProblem: "the audit session failed: no answer",
+    });
+    expect(item?.fullDetail).toBe(
+      "Show the spend per tier, in full.\nIts second line.\n\nAudited 2 times without a decision; last problem: the audit session failed: no answer",
+    );
+    expect(item?.actions).toEqual([]);
+  });
+
+  it("refuses to accept a held idea: nothing skips its audit", async () => {
+    const id = hold("aside", "Rename the desk");
+    expect(await send("idea.accept", { idea: id })).toMatchObject({
+      ok: false,
+      error: { code: "idea.notOpen" },
+    });
+    expect(w.ops).toEqual([]);
+  });
+
+  it("shows a rejected aside with its reason and dismiss; dismissed, it leaves IDEAS (test 2)", async () => {
+    const id = hold("aside", "Rename the desk");
+    reject(id, "audit", "DIPO-30 covers it:\nits criterion 2 renames the desk.");
+    const items = await ideaItems();
+    expect(items).toHaveLength(1);
+    const [item] = items;
+    expect(item?.ideaAudit).toMatchObject({
+      id,
+      state: "rejected",
+      decidedBy: "audit",
+      reason: "DIPO-30 covers it:\nits criterion 2 renames the desk.",
+    });
+    expect(item?.detail).toBe(`"Rename the desk" · rejected by the audit`);
+    expect(item?.fullDetail).toBe("DIPO-30 covers it:\nits criterion 2 renames the desk.");
+    expect(item?.actions).toEqual([
+      {
+        command: "idea.dismiss",
+        cli: `dipo idea dismiss ${id}`,
+        consequence: DESK_CONSEQUENCES["idea.dismiss"],
+      },
+    ]);
+
+    const reply = await send("idea.dismiss", { idea: id });
+    expect(reply).toMatchObject({
+      ok: true,
+      changed: true,
+      result: { idea: id, state: "dismissed" },
+    });
+    expect(idea(id)).toMatchObject({ state: "rejected", answer: "dismissed" });
+    expect(logged("idea.answered")).toEqual([{ idea: id, state: "dismissed" }]);
+    expect(await ideaItems()).toEqual([]);
+    expect(await send("idea.dismiss", { idea: id })).toMatchObject({ ok: true, changed: false });
+    // A dismissed rejected idea is still no proposed story to accept.
+    expect(await send("idea.accept", { idea: id })).toMatchObject({
+      ok: false,
+      error: { code: "idea.notOpen" },
+    });
+  });
+
+  it("says a quick idea code rejected was rejected by code", async () => {
+    const id = hold("quick", "Show the spend per tier");
+    reject(id, "code", "it is the same as idea 0123456789ab, held already");
+    const [item] = await ideaItems();
+    expect(item?.detail).toBe(`"Show the spend per tier" · rejected by code`);
+    expect(item?.ideaAudit?.decidedBy).toBe("code");
+  });
+
+  it("refuses to dismiss a rejected finding or proposal, and a held idea, as before (test 3)", async () => {
+    const finding = hold("finding", "The poll repeats its loop");
+    const proposal = hold("proposal", "Split RunOutcomes", 1);
+    reject(finding, "audit", "covered");
+    reject(proposal, "code", "covered");
+    for (const id of [finding, proposal]) {
+      expect(await send("idea.dismiss", { idea: id })).toMatchObject({
+        ok: false,
+        error: { code: "idea.notOpen", message: expect.stringContaining("was rejected") },
+      });
+      expect(idea(id).answer).toBeUndefined();
+    }
+    const held = hold("aside", "Rename the desk", 2);
+    expect(await send("idea.dismiss", { idea: held })).toMatchObject({
+      ok: false,
+      error: { code: "idea.notOpen", message: expect.stringContaining("still held") },
+    });
+    expect(idea(held).answer).toBeUndefined();
+    // Neither rejected worker idea shows in IDEAS.
+    expect((await ideaItems()).map((item) => item.ideaAudit?.id)).toEqual([held]);
+  });
+
+  it("moves a passed aside out of IDEAS and into PROPOSALS", async () => {
+    const id = hold("aside", "Rename the desk");
+    expect(await ideaItems()).toHaveLength(1);
+    w.office.immediate(() =>
+      passIdea(w.office, id, { proposal: proposalOf("m-3"), auditRun: AUDIT_RUN, at: 3 }),
+    );
+    expect(await ideaItems()).toEqual([]);
+    expect((await proposed()).map((item) => item.idea?.id)).toEqual([id]);
+  });
+
+  it("puts IDEAS after the proposals and before next up, as KNOWN_DESK_KINDS orders them", async () => {
+    hold("quick", "Show the spend per tier");
+    passed("Split RunOutcomes");
+    const kinds = (await readDesk()).map((item) => item.kind);
+    expect(kinds.indexOf("PROPOSED STORY")).toBeLessThan(kinds.indexOf("IDEA"));
+    expect(KNOWN_DESK_KINDS.indexOf("IDEA")).toBe(
+      KNOWN_DESK_KINDS.indexOf("MERGED WHILE PARKED") + 1,
+    );
+    expect(KNOWN_DESK_KINDS.indexOf("NEXT UP")).toBe(KNOWN_DESK_KINDS.indexOf("IDEA") + 1);
   });
 });

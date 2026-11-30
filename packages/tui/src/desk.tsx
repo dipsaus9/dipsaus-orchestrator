@@ -19,6 +19,10 @@
 // No event carries the desk, so `useDesk` reads `office.desk` again after every office event that
 // can change it and after the store read the office again (a stream reset or a switch), at most
 // once a second. The TUI never orders, filters or derives a desk item itself.
+//
+// The IDEAS group (DIPO-538) lists the chats' asides and the maintainer's quick ideas while their
+// audit runs, read only, and the rejected ones with the reason until dismissed. They wait on the
+// audit, not on the maintainer, so they count neither in NEEDS YOU nor in the `!` list.
 
 import type { OfficeStore } from "@dipsaus-orchestrator/client";
 import {
@@ -27,6 +31,7 @@ import {
   type DeskItem,
   type EngineError,
   type Event,
+  ideaOriginWords,
   NEXT_UP_AUTO_START_LINE,
   type OfficeId,
   type TimerHandle,
@@ -98,6 +103,8 @@ export const DESK_EVENTS: ReadonlySet<string> = new Set([
   "note.closed",
   "idea.passed",
   "idea.answered",
+  "idea.held",
+  "idea.rejected",
   "story.pr",
   "work.phase",
 ]);
@@ -215,12 +222,24 @@ export function deskRowId(item: DeskItem): string {
     item.gate ?? "",
     item.note?.id ?? "",
     item.idea?.id ?? "",
+    item.ideaAudit?.id ?? "",
     item.pr?.number ?? "",
   ].join(":");
 }
 
 /** The kind of a desk item for a story the maintainer parked (0020). */
 export const PARKED_BY_YOU = "PARKED BY YOU";
+
+/** The kind of a chat's aside or a quick idea while audited, or once rejected (DIPO-538). */
+export const IDEA_KIND = "IDEA";
+
+/**
+ * True for an item that waits on the maintainer: not one they parked, not the loading line, and not
+ * an idea in IDEAS, which waits on its audit or only for a dismiss (DIPO-538).
+ */
+export function waitsOnYou(item: DeskItem): boolean {
+  return item.kind !== PARKED_BY_YOU && item.kind !== DESK_LOADING_KIND && item.kind !== IDEA_KIND;
+}
 
 /** One group of the list: a kind and its items, in the engine's order. */
 export interface DeskGroup {
@@ -245,16 +264,16 @@ export function deskGroups(items: readonly DeskItem[]): {
   return { groups, all: groups.flatMap((group) => group.items) };
 }
 
-/** The items that need the maintainer, for the heading's count: not the ones they parked. */
+/** The items that need the maintainer, for the heading's count: not the ones they parked, no idea. */
 export function needsYou(items: readonly DeskItem[]): number {
-  return items.filter((item) => item.kind !== PARKED_BY_YOU && item.kind !== DESK_LOADING_KIND)
-    .length;
+  return items.filter(waitsOnYou).length;
 }
 
 /** A group's header (spec.md, Group names): PROFILE is `SETUP`, proposals are from your AI team. */
 export function groupName(kind: string, narrow: boolean): string {
   if (kind === "PROFILE") return "SETUP";
   if (kind === "PROPOSED STORY") return narrow ? "PROPOSALS" : "PROPOSALS · from your AI team";
+  if (kind === IDEA_KIND) return narrow ? "IDEAS" : "IDEAS · from your chats and you";
   return kind;
 }
 
@@ -302,6 +321,10 @@ export function kindGlyph(
       return { glyph: ascii ? "#" : "◆", role: "acc" };
     case "NEXT UP":
       return { glyph: ascii ? ">" : "→", role: "ok" };
+    case IDEA_KIND:
+      return item.ideaAudit?.state === "rejected"
+        ? { glyph: g.failed, role: "dim" }
+        : { glyph: g.pending, role: "dim" };
     case PARKED_BY_YOU:
       return { glyph: g.idle, role: "dim" };
     case DESK_LOADING_KIND:
@@ -335,6 +358,9 @@ export function rowFacts(item: DeskItem, storyTitle: string | null, dot: string)
     return { title: item.idea.title, second: join(item.idea.origin, source, blocks) };
   }
   if (item.note !== undefined) return { title: item.note.title, second: join(story ?? "", blocks) };
+  if (item.ideaAudit !== undefined) {
+    return { title: item.ideaAudit.title, second: ideaAuditWords(item.ideaAudit, dot) };
+  }
   if (item.kind === "PARKED" || item.kind === PARKED_BY_YOU) {
     return {
       title: story === null ? item.detail : `${story} ${storyTitle ?? item.detail}`,
@@ -344,6 +370,15 @@ export function rowFacts(item: DeskItem, storyTitle: string | null, dot: string)
   if (story === null) return { title: item.detail, second: blocks };
   if (storyTitle === null) return { title: `${story} ${item.detail}`, second: blocks };
   return { title: `${story} ${storyTitle}`, second: join(item.detail, blocks) };
+}
+
+/**
+ * What an IDEA row's second row says (DIPO-538): `auditing` and where it came from while held, else
+ * who rejected it.
+ */
+export function ideaAuditWords(idea: NonNullable<DeskItem["ideaAudit"]>, dot: string): string {
+  if (idea.state === "held") return `auditing ${dot} ${ideaOriginWords(idea.origin)}`;
+  return `rejected by ${idea.decidedBy === "code" ? "code" : "the audit"}`;
 }
 
 /** The present and past of a verb on a pending row: `accepting…`, `accepted`. */

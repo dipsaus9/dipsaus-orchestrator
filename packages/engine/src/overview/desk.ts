@@ -32,12 +32,16 @@
 //    then the decision notes of worker reports (DIPO-404), each offering `dipo note dismiss`;
 //    then one MERGED WHILE PARKED line per story whose PR merged while it was parked, with no
 //    action, until the base says Done (DIPO-468);
-// 7. next up (0010, `run/next-up.ts`): one Ready story per free run slot, in next-up order, with
+// 7. the IDEAS (0022, DIPO-538): each chat's aside and quick idea while its audit runs, an IDEA item
+//    with no action, read only, since nothing skips the audit; then each one code or the audit
+//    rejected, with its reason and `dipo idea dismiss`, until dismissed. Worker proposals and
+//    reviewer findings never show here; an idea that passed is a PROPOSED STORY;
+// 8. next up (0010, `run/next-up.ts`): one Ready story per free run slot, in next-up order, with
 //    one line of why and the files its references share with running stories, offering
 //    `dipo next confirm <ID>` and `dipo next decline <ID>`;
-// 8. one READY TO SET item while Refined stories pass the gate for their current content (DIPO-496),
+// 9. one READY TO SET item while Refined stories pass the gate for their current content (DIPO-496),
 //    an office item naming them and offering `dipo ready <ID>...`;
-// 9. the stories parked `by-maintainer`, listed apart as "Parked by you".
+// 10. the stories parked `by-maintainer`, listed apart as "Parked by you".
 // Within a group the items whose story blocks the most active stories come first, then the oldest.
 //
 // Every stored free text an item shows (questions, park details, gate summaries, PR titles, check
@@ -56,6 +60,7 @@ import {
   DESK_LOADING_KIND,
   type DeskAction,
   type DeskIdea,
+  type DeskIdeaAudit,
   type DeskItem,
   GateId,
   officeDesk,
@@ -86,7 +91,7 @@ import { firstGateFailure } from "./chain";
 
 import { PLANNER_ROLE, REVIEWER_ROLE } from "../records/caps";
 import { openNotes } from "../records/decision-notes";
-import { openPassedIdeas } from "../records/ideas";
+import { deskIdeas, openPassedIdeas } from "../records/ideas";
 
 /** An item another module puts on the desk's hand-action group, such as LEFTOVERS. */
 export interface HandDeskItem {
@@ -307,9 +312,10 @@ const GROUP = {
   park: 4,
   hand: 5,
   proposal: 6,
-  nextUp: 7,
-  readyToSet: 8,
-  byYou: 9,
+  ideas: 7,
+  nextUp: 8,
+  readyToSet: 9,
+  byYou: 10,
 } as const;
 
 /** A hand item's rank in group 5: its kind's place in `KNOWN_DESK_KINDS`, an unlisted kind last. */
@@ -356,6 +362,8 @@ const isSpikeLine = (line: string): boolean => line.trimStart().startsWith("We n
 export const PROPOSED_STORY_KIND = "PROPOSED STORY";
 /** The kind of a worker's decision note (DIPO-404). */
 export const DECISION_NOTE_KIND = "DECISION NOTE";
+/** The kind of a chat's aside or a quick idea while audited, or once rejected (DIPO-538). */
+export const IDEA_KIND = "IDEA";
 
 interface Ranked {
   readonly group: number;
@@ -484,6 +492,17 @@ function prOf(record: { number: number; url: string; state: StoryPr["state"] } |
  * line (`deskText`), and never cut: the card shows it in full (0022). Each text was capped when the
  * audit's answer was validated.
  */
+/** An IDEA item's idea with every text cleaned: the title on one line, the rest whole (DIPO-538). */
+function cleanIdeaAudit(idea: DeskIdeaAudit): DeskIdeaAudit {
+  return {
+    ...idea,
+    title: deskText(idea.title),
+    text: deskFull(idea.text),
+    ...(idea.reason === undefined ? {} : { reason: deskFull(idea.reason) }),
+    ...(idea.lastProblem === undefined ? {} : { lastProblem: deskFull(idea.lastProblem) }),
+  };
+}
+
 function cleanIdea(idea: DeskIdea): DeskIdea {
   const story = idea.story;
   return {
@@ -610,6 +629,7 @@ class DeskBuilder {
         ? {}
         : { note: { ...item.note, title: deskText(item.note.title) } }),
       ...(item.idea === undefined ? {} : { idea: cleanIdea(item.idea) }),
+      ...(item.ideaAudit === undefined ? {} : { ideaAudit: cleanIdeaAudit(item.ideaAudit) }),
     };
     this.#items.push({ group, rank, sinceMs, item: clean });
   }
@@ -963,7 +983,47 @@ class DeskBuilder {
     }
   }
 
-  /** Group 7: the stories offered for free run slots, in their order (0010). */
+  /**
+   * Group 7: the IDEAS (DIPO-538), the held ones first, oldest first: a held idea has no action, and
+   * a rejected one offers only its dismiss. The row form names the title and what the audit does or
+   * decided; the full text is the idea's text while held, else the reason.
+   */
+  ideas(): void {
+    for (const idea of deskIdeas(this.#office)) {
+      const held = idea.state === "held";
+      const since = Date.parse(held ? idea.createdAt : (idea.decidedAt ?? idea.createdAt));
+      const words = held
+        ? `auditing · from ${ideaOriginWords(idea.origin)}`
+        : `rejected by ${idea.decidedBy === "code" ? "code" : "the audit"}`;
+      const missed =
+        held && idea.attempts > 0
+          ? `\n\nAudited ${idea.attempts === 1 ? "once" : `${idea.attempts} times`} without a decision${idea.lastProblem === undefined ? "" : `; last problem: ${idea.lastProblem}`}`
+          : "";
+      this.#add(GROUP.ideas, held ? 0 : 1, since, {
+        kind: IDEA_KIND,
+        ...(idea.story === undefined ? {} : { story: idea.story }),
+        ideaAudit: {
+          id: idea.id,
+          origin: idea.origin,
+          title: idea.title,
+          text: idea.text,
+          state: held ? "held" : "rejected",
+          ...(idea.decidedBy === undefined ? {} : { decidedBy: idea.decidedBy }),
+          ...(idea.reason === undefined ? {} : { reason: idea.reason }),
+          attempts: idea.attempts,
+          ...(idea.lastProblem === undefined ? {} : { lastProblem: idea.lastProblem }),
+          createdAt: idea.createdAt,
+        },
+        detail: `${JSON.stringify(deskText(idea.title))} · ${words}`,
+        fullDetail: held ? `${idea.text}${missed}` : (idea.reason ?? ""),
+        since: iso(since),
+        blocks: [],
+        actions: held ? [] : this.#action("idea.dismiss", `dipo idea dismiss ${word(idea.id)}`),
+      });
+    }
+  }
+
+  /** Group 8: the stories offered for free run slots, in their order (0010). */
   nextUp(): void {
     const offers = this.#sources.nextUp?.(this.#office) ?? [];
     const auto = this.#sources.nextUpAutoStart?.(this.#office) === "no-overlap";
@@ -989,7 +1049,7 @@ class DeskBuilder {
   }
 
   /**
-   * Group 8: one item while Refined stories pass the gate for their current content, naming them
+   * Group 9: one item while Refined stories pass the gate for their current content, naming them
    * and the command that sets them Ready (DIPO-496); an office item, gone when none passes.
    */
   readyToSet(): void {
@@ -1041,6 +1101,7 @@ export function desk(
   builder.gatesAndParks();
   builder.handActions();
   builder.proposals();
+  builder.ideas();
   builder.nextUp();
   builder.readyToSet();
   return builder.sorted();

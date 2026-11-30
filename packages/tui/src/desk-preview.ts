@@ -5,11 +5,14 @@
 // else the first), the action's consequence line (`DeskAction.consequence`, else the TUI's own
 // sentence for the command) and its `$ dipo …` line, so the TUI teaches the CLI; the command lines
 // of the actions no key sends follow. A budget-exceeded park and a failed run read as the state
-// cards of screens/15. Nothing in the preview is cut: every text wraps.
+// cards of screens/15. An IDEA (DIPO-538) shows a held idea's whole text, where it came from, since
+// when and the audits that missed it, with no button; a rejected one shows the reason first, then
+// its text, and its dismiss. Nothing in the preview is cut: every text wraps.
 
 import type { DeskAction, DeskItem } from "@dipsaus-orchestrator/contract";
-import { KNOWN_PHASES } from "@dipsaus-orchestrator/contract";
+import { ideaOriginWords, KNOWN_PHASES } from "@dipsaus-orchestrator/contract";
 
+import { ideaAuditWords } from "./desk";
 import { age, shortModel, wrapWords } from "./format";
 import { ASK_FIRST, askFirstAt, type BoundAction, rowKeys } from "./keys";
 import { seg, type Seg, type SegLine } from "./segments";
@@ -122,6 +125,9 @@ function kindLine(item: DeskItem, ctx: PreviewContext): string {
     case "STARTS PAUSED":
       parts.push("whole office", `since ${clockTime(Date.parse(item.since))}`);
       break;
+    case "IDEA":
+      if (item.ideaAudit !== undefined) parts.push(ideaAuditWords(item.ideaAudit, dot));
+      break;
     default:
       parts.push(waited);
   }
@@ -133,6 +139,7 @@ export function previewTitle(item: DeskItem, title: string | null): string {
   const story = item.story === undefined ? null : String(item.story);
   if (item.kind === "STARTS PAUSED") return "No new sessions start in this office";
   if (item.idea !== undefined) return item.idea.title;
+  if (item.ideaAudit !== undefined) return item.ideaAudit.title;
   if (item.note !== undefined) return item.note.title;
   if (story !== null && item.kind === "PARKED" && item.reason === "budget-exceeded") {
     return `${story} paused: token budget reached`;
@@ -245,6 +252,8 @@ function factRows(item: DeskItem, ctx: PreviewContext): SegLine[] {
       rows.push(...labelled("Reason", item.fullDetail, ctx.width));
       if (item.fullHand !== undefined) rows.push(...labelled("Lifts", item.fullHand, ctx.width));
       return rows;
+    case "IDEA":
+      return ideaAuditRows(item, ctx);
     default:
       break;
   }
@@ -254,9 +263,46 @@ function factRows(item: DeskItem, ctx: PreviewContext): SegLine[] {
   return rows;
 }
 
+/**
+ * An IDEA's labelled facts (DIPO-538): a rejected one's text under its reason, where it came from
+ * and since when; a held one's missed audits with the last problem, and that it is read only.
+ */
+function ideaAuditRows(item: DeskItem, ctx: PreviewContext): SegLine[] {
+  const idea = item.ideaAudit;
+  if (idea === undefined) return [];
+  const created = Date.parse(idea.createdAt);
+  const rows: SegLine[] = [];
+  if (idea.state === "rejected") rows.push(...labelled("Idea", idea.text, ctx.width));
+  rows.push(...labelled("From", ideaOriginWords(idea.origin), ctx.width));
+  rows.push(
+    ...labelled("Since", `${clockTime(created)}, ${agoWords(ctx.now - created)}`, ctx.width),
+  );
+  if (idea.state === "rejected") return rows;
+  if (idea.attempts > 0) {
+    const times = idea.attempts === 1 ? "once" : `${idea.attempts} times`;
+    rows.push(...labelled("Missed", `audited ${times} without a decision`, ctx.width, "acc"));
+    if (idea.lastProblem !== undefined) {
+      rows.push(...labelled("Problem", idea.lastProblem, ctx.width));
+    }
+  }
+  rows.push(
+    [],
+    ...prose(
+      "Read only: nothing skips the audit. It moves to PROPOSALS if it passes.",
+      ctx.width,
+      "dim",
+    ),
+  );
+  return rows;
+}
+
 /** The text in full under the title, for the kinds whose detail is not a labelled fact. */
 function textRows(item: DeskItem, ctx: PreviewContext, title: string): SegLine[] {
   if (item.idea !== undefined) return prose(item.idea.story.storyLine, ctx.width);
+  if (item.ideaAudit !== undefined) {
+    const idea = item.ideaAudit;
+    return prose(idea.state === "held" ? idea.text : (idea.reason ?? ""), ctx.width);
+  }
   if (["MERGE", "NEXT UP", "STARTS PAUSED"].includes(item.kind)) return [];
   if (item.fullDetail === title) return [];
   if (item.kind === "PARKED" && item.reason === "scope-violation") {

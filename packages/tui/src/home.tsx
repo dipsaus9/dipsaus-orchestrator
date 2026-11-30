@@ -193,6 +193,9 @@ function deskTarget(item: DeskItem, cli: string, id: ActionId): ActionTarget {
     ...(item.gate === undefined ? {} : { gate: String(item.gate) }),
     ...(item.note === undefined ? {} : { note: item.note.id }),
     ...(item.idea === undefined ? {} : { idea: item.idea.id, title: item.idea.title }),
+    ...(item.ideaAudit === undefined
+      ? {}
+      : { idea: item.ideaAudit.id, title: item.ideaAudit.title }),
     cli,
     ...(id === "answer" ? { text: item.detail } : {}),
   };

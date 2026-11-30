@@ -13,6 +13,10 @@
 // - A passed idea waits on the desk (`openPassedIdeas`) until the maintainer answers it
 //   (`answerIdea`, DIPO-454): `accepted`, with the draft the lane filed, or `dismissed`, kept for
 //   retro.
+// - A chat's aside or a quick idea shows in the desk's IDEAS (`deskIdeas`, DIPO-538) while it is
+//   held, read only, and once rejected until the maintainer dismisses it (`answerIdea` with
+//   `dismissed`). `holdIdea` emits `idea.held` for such an idea and `rejectIdea` emits
+//   `idea.rejected` for every idea, so the desk is read again.
 //
 // Every text of an idea came from a worker, a reviewer, a session or the maintainer: it is
 // cleaned and capped at the door and kept as data.
@@ -31,8 +35,38 @@ import {
   type StoryKey,
 } from "@dipsaus-orchestrator/contract";
 
+import { appendEntries } from "../changelog/log";
 import type { OfficeHandle } from "../db/office";
 import { ideaIdOf } from "../db/idea-ids";
+
+/** The origins whose ideas show in the desk's IDEAS before they pass (DIPO-538). */
+export const DESK_IDEA_ORIGINS: readonly IdeaOrigin[] = ["aside", "quick"];
+const DESK_ORIGINS_SQL = DESK_IDEA_ORIGINS.map((origin) => `'${origin}'`).join(", ");
+
+/** The facts an idea event carries: its origin, title, story key and story id when known. */
+function eventFacts(office: OfficeHandle, id: string) {
+  const row = office.get<{
+    origin: string;
+    title: string;
+    story_key: string | null;
+    story_id: string | null;
+  }>(
+    `select i.origin, i.title, i.story_key, s.story_id from ideas i
+       left join stories s on s.office_id = i.office_id and s.key = i.story_key
+      where i.office_id = $office_id and i.idea_id = $id`,
+    { id },
+  );
+  if (row === null) throw new Error(`no idea ${id}`);
+  return {
+    ...(row.story_key === null ? {} : { key: row.story_key as StoryKey }),
+    data: {
+      idea: id,
+      origin: row.origin,
+      ...(row.story_id === null ? {} : { story: row.story_id }),
+      title: row.title,
+    },
+  };
+}
 
 /** One incoming idea. `runId` is the run it came from, if any; `key` its source story. */
 export interface NewIdea {
@@ -93,7 +127,8 @@ export function newIdeaId(idea: NewIdea): string | null {
 
 /**
  * Holds one idea, state `held`; the same idea from the same source is held once. Returns its id
- * when this call held it, else null. Inside the caller's transaction.
+ * when this call held it, else null; a newly held aside or quick idea emits `idea.held`. Inside the
+ * caller's transaction.
  */
 export function holdIdea(office: OfficeHandle, idea: NewIdea): string | null {
   const title = ideaTitle(idea.title);
@@ -115,7 +150,12 @@ export function holdIdea(office: OfficeHandle, idea: NewIdea): string | null {
       at: idea.at,
     },
   ).changes;
-  return changes > 0 ? id : null;
+  if (changes === 0) return null;
+  if (DESK_IDEA_ORIGINS.includes(idea.origin)) {
+    const { data, ...key } = eventFacts(office, id);
+    appendEntries(office, [{ type: "idea.held", ...key, delta: data }], { at: idea.at });
+  }
+  return id;
 }
 
 interface HeldRow {
@@ -224,7 +264,10 @@ export function codeRejections(
   return rejected;
 }
 
-/** Rejects a held idea with its reason; false when it was not held. Inside a transaction. */
+/**
+ * Rejects a held idea with its reason and emits `idea.rejected`; false when it was not held.
+ * Inside a transaction.
+ */
 export function rejectIdea(
   office: OfficeHandle,
   id: string,
@@ -235,20 +278,23 @@ export function rejectIdea(
     readonly at: number;
   },
 ): boolean {
-  return (
+  const reason = cutWords(cleanText(decision.reason).trim(), IDEA_CAPS.reason);
+  const changed =
     office.run(
       `update ideas set state = 'rejected', decided_by = $by, reason = $reason,
          audit_run_id = coalesce($run, audit_run_id), decided_at = $at, updated_at = $at
        where office_id = $office_id and idea_id = $id and state = 'held'`,
-      {
-        id,
-        by: decision.by,
-        reason: cutWords(cleanText(decision.reason).trim(), IDEA_CAPS.reason),
-        run: decision.auditRun,
-        at: decision.at,
-      },
-    ).changes > 0
-  );
+      { id, by: decision.by, reason, run: decision.auditRun, at: decision.at },
+    ).changes > 0;
+  if (changed) {
+    const { data, ...key } = eventFacts(office, id);
+    appendEntries(
+      office,
+      [{ type: "idea.rejected", ...key, delta: { ...data, by: decision.by, reason } }],
+      { at: decision.at },
+    );
+  }
+  return changed;
 }
 
 /** Passes a held idea with its proposed user story; false when it was not held. */
@@ -363,6 +409,21 @@ export function openPassedIdeas(office: OfficeHandle): IdeaView[] {
     .map(viewOf);
 }
 
+/**
+ * The ideas the desk's IDEAS lists (DIPO-538): the asides and quick ideas held for their audit, and
+ * those rejected and not dismissed yet, oldest first.
+ */
+export function deskIdeas(office: OfficeHandle): IdeaView[] {
+  return office
+    .all<ViewRow>(
+      `${VIEW_SELECT}
+        where i.office_id = $office_id and i.origin in (${DESK_ORIGINS_SQL})
+          and (i.state = 'held' or (i.state = 'rejected' and i.answer is null))
+        order by i.created_at, i.idea_id`,
+    )
+    .map(viewOf);
+}
+
 /** The ideas whose id starts with `ref` (a hex prefix), at most two. */
 export function ideasByPrefix(office: OfficeHandle, ref: string): IdeaView[] {
   return office
@@ -377,8 +438,9 @@ export function ideasByPrefix(office: OfficeHandle, ref: string): IdeaView[] {
 }
 
 /**
- * The maintainer's answer to a passed idea not answered yet; false when it is not passed or was
- * answered already. Inside the caller's transaction.
+ * The maintainer's answer to a passed idea not answered yet, or the dismiss of a rejected aside or
+ * quick idea (DIPO-538); false when it is neither or was answered already. Inside the caller's
+ * transaction.
  */
 export function answerIdea(
   office: OfficeHandle,
@@ -389,7 +451,9 @@ export function answerIdea(
   return (
     office.run(
       `update ideas set answer = $answer, answered_at = $at, updated_at = $at
-        where office_id = $office_id and idea_id = $id and state = 'passed' and answer is null`,
+        where office_id = $office_id and idea_id = $id and answer is null
+          and (state = 'passed'
+            or ($answer = 'dismissed' and state = 'rejected' and origin in (${DESK_ORIGINS_SQL})))`,
       { id, answer, at },
     ).changes > 0
   );
