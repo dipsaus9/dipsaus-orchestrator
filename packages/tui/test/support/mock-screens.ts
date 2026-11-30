@@ -378,7 +378,11 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
       ],
     },
   "02-chat-room.txt#C2 Chat, full screen (5): one conversation in threads, led by context · changes 07-plan.txt":
-    { story: "DIPO-523" },
+    {
+      story: "DIPO-523",
+      // The header (DIPO-530), the first answer's fold line, which the mock sets beside its dot, and the filed lines, which the mock sets inside the answer and a line for an edit (DIPO-521, DIPO-525); the thread's head, the second answer, and the card are held; the input's `>` stays plain while a card has the focus, as in 07-plan.txt.
+      cells: ["1", ...rowsOf(12, 23), "28:2-2"],
+    },
   "03-floor-background.txt#C3 Floor: the BACKGROUND group, the header chip and the chat line (chat hidden with \\)":
     { story: "DIPO-526", cells: ["2", "27", "30"] },
   "04-background-detail.txt#C3 Floor › a background item: a story PR's checks (chat hidden with \\)":

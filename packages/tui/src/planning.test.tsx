@@ -900,6 +900,76 @@ describe("the Plan view of screens/07-plan.txt (DIPO-487)", () => {
   });
 });
 
+describe("the Chat view of screens/02-chat-room.txt (DIPO-526)", () => {
+  it("matches the mock at 112 columns", async () => {
+    const first =
+      "[thinking] 15.8s ~9900 tokens\n[tool] Read a.md\n[tool] Read b.md\n[tool] Grep c x\nNo: DIPO-116 can never pass the Ready gate without a field block, and an edit can't add one. I\npropose a new story with the same work, and DIPO-518 waiting on it instead.\n";
+    const second =
+      "DIPO-519 merged at 10:11 and is Ready with no dependencies. It starts by itself once a slot\nfrees; DIPO-518 follows when 519 is Done. One thing is left: DIPO-116 will never run.\n";
+    const snapshots = new Map([
+      [
+        OFFICES.dipsaus,
+        {
+          ...golden(),
+          planning: planningView({
+            title: "Unblock the skills-and-plugins decision",
+            goal: "Unblock the skills-and-plugins decision",
+            thread: { n: 2, of: 3 },
+            usage: {
+              inputTokens: 56_000,
+              outputTokens: 15_000,
+              cacheCreateTokens: 92_000,
+              cacheReadTokens: 1_700_000,
+              turns: 2,
+              elapsedMs: 40_000,
+            },
+            messages: [
+              {
+                run: RUN,
+                text: "Can we fix 116 already?",
+                outputOffset: 0,
+                at: AT_MESSAGE,
+                context: { room: "queue", item: "DIPO-116" },
+              },
+              {
+                run: RUN,
+                text: "How about now?",
+                outputOffset: first.length,
+                at: AT_MESSAGE,
+                context: { room: "floor", item: "DIPO-519" },
+              },
+            ],
+            proposals: [
+              filed(1, "Write proposed decision 0023 on granting skills and plugins", "DIPO-519"),
+            ],
+            cards: [
+              {
+                n: 1,
+                card: {
+                  kind: "command",
+                  line: "dipo drop DIPO-116",
+                  effect:
+                    "Archives DIPO-116 and releases its claim. It has no branch or PR, so nothing is lost.",
+                },
+                target: "dipo drop DIPO-116",
+                consequence: "",
+                at: AT_MESSAGE,
+              },
+            ],
+          } as Partial<PlanningView>),
+        },
+      ],
+    ]);
+    const output = new Map([[`${RUN}:worker`, first + second]]);
+    const { ui } = await open({ columns: 112, rows: 30, snapshots, output });
+    await ui.press("5");
+    await ui.waitFor("How about now?");
+    await ui.press("up");
+    await ui.waitFor("▌ ◆");
+    expectScreen(ui, "02-chat-room.txt");
+  });
+});
+
 /** A planning session that continued once: two model sessions and the maintainer's messages. */
 const continuedView = (extra: Partial<PlanningView> = {}) =>
   planningView({
