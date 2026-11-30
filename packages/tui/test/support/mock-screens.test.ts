@@ -34,6 +34,12 @@ const CODES: Record<Role, string> = {
   err: "31",
   sel: "",
   shade: "30;2",
+  brand: "38;5;173",
+  subtle: "38;5;246",
+  success: "38;5;71",
+  danger: "38;5;204",
+  warning: "38;5;214",
+  suggest: "38;5;147",
 };
 
 /** A screen as the ANSI the TUI would write: each cell its own SGR run. */

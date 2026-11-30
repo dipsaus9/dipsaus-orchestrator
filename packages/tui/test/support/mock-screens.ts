@@ -1,4 +1,5 @@
-// The text mocks of `docs/design/tui-v2/screens/` and `docs/design/chat-and-activity/screens/` as
+// The text mocks of `docs/design/tui-v2/screens/`, `docs/design/chat-and-activity/screens/` and
+// `docs/design/chat-cli/screens/` as
 // cells (DIPO-520): `mockCells` reads a mock, `frameCells` reads a rendered frame, `expectScreen`
 // holds the one to the other in every cell: character, role, bold, underline and the focus row's
 // background. The mock wins over the code (the maintainer's rule, DIPO-460).
@@ -26,7 +27,7 @@ export interface Screen {
   readonly cells: Cell[][];
 }
 
-const FOLDERS = ["tui-v2", "chat-and-activity"] as const;
+const FOLDERS = ["tui-v2", "chat-and-activity", "chat-cli"] as const;
 const CAPTION = /^=== (.*) · (\d+) cols × (\d+) rows ===$/;
 
 const BLANK: Cell = { ch: " ", role: "fg", bold: false, underline: false, sel: false };
@@ -125,13 +126,15 @@ export function mockCells(file: string, title?: string): Screen {
   return { cols: cols!, rows: rows!, cells: body.map((line) => parseRow(line, cols!)) };
 }
 
-/** The foreground SGR code of an Ink colour name. */
-function fgCode(name: string): number {
+/** The foreground SGR code of an Ink colour name, or `38;5;n` for a 256-colour one. */
+function fgCode(name: string): string {
+  const palette = /^ansi256\((\d+)\)$/.exec(name);
+  if (palette !== null) return `38;5;${palette[1]}`;
   const names = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"];
   const bright = name.endsWith("Bright");
   const base = names.indexOf(bright ? name.slice(0, -6) : name);
   if (base < 0) throw new Error(`no SGR code for colour ${name}`);
-  return (bright ? 90 : 30) + base;
+  return String((bright ? 90 : 30) + base);
 }
 
 /** What each role looks like on the wire on the dark ANSI theme, keyed `<fg code or ->/<faint>`. */
@@ -154,7 +157,7 @@ const SGR_OR_TEXT = /\u001b\[([0-9;]*)m|([^\u001b]+)/gu;
 /** One rendered row into cells; the SGR state starts plain on every row. */
 function readRow(line: string): Cell[] {
   const cells: Cell[] = [];
-  let fg: number | undefined;
+  let fg: string | undefined;
   let faint = false;
   let bold = false;
   let underline = false;
@@ -173,9 +176,12 @@ function readRow(line: string): Cell[] {
         else if (code === 22) faint = bold = false;
         else if (code === 4) underline = true;
         else if (code === 24) underline = false;
-        else if ((code >= 30 && code <= 37) || (code >= 90 && code <= 97)) fg = code;
+        else if ((code >= 30 && code <= 37) || (code >= 90 && code <= 97)) fg = String(code);
         else if (code === 39) fg = undefined;
-        else if (code === 49) background = undefined;
+        else if (code === 38 && params[at + 1] === 5) {
+          fg = `38;5;${params[at + 2]}`;
+          at += 2;
+        } else if (code === 49) background = undefined;
         else if (code === 48 && params[at + 1] === 5) {
           background = String(params[at + 2]);
           at += 2;
@@ -423,6 +429,19 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
     story: "DIPO-526",
     cells: ["1:61-73", "2:34-48", "28", "30"],
   },
+  // The chat's slash commands, pickers and menus are not drawn yet; the story named builds each (DIPO-535).
+  "03-input-menus.txt#K3 Slash commands: / opens the list under the input": { story: "DIPO-547" },
+  "03-input-menus.txt#K3 Slash commands narrowed by typing": { story: "DIPO-547" },
+  "03-input-menus.txt#K3 @ file mentions: @ lists the files of the base copy": {
+    story: "DIPO-548",
+  },
+  "03-input-menus.txt#K3 ? for shortcuts": { story: "DIPO-547" },
+  "04-pickers.txt#K4 /model: the model of this thread": { story: "DIPO-547" },
+  "04-pickers.txt#K4 /effort: the effort of this thread": { story: "DIPO-547" },
+  "04-pickers.txt#K4 /context: what this thread knows": { story: "DIPO-547" },
+  "04-pickers.txt#K4 /cost: this thread's spend": { story: "DIPO-547" },
+  "04-pickers.txt#K4 Esc twice: rewind to an earlier message": { story: "DIPO-549" },
+  "04-pickers.txt#K4 /compact": { story: "DIPO-547" },
 };
 
 function covers(spec: string, diff: CellDiff): boolean {
