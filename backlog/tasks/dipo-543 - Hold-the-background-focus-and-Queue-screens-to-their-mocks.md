@@ -1,10 +1,10 @@
 ---
 id: DIPO-543
 title: 'Hold the background, focus and Queue screens to their mocks'
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-11-30 15:41'
-updated_date: '2026-11-30 17:28'
+updated_date: '2026-11-30 19:47'
 labels:
   - 'tier:M'
   - 'role:developer'
