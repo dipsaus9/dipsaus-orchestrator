@@ -3,10 +3,10 @@ id: DIPO-538
 title: >-
   Desk IDEAS section: chat asides and quick ideas while audited, and rejected
   ones with the reason
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-13 13:04'
-updated_date: '2026-11-30 13:50'
+updated_date: '2026-11-30 14:06'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -31,6 +31,36 @@ references:
   - docs/decisions/0022-planning-sessions.md
   - docs/decisions/0007-state-database.md
   - docs/decisions/0009-tui.md
+modified_files:
+  - docs/decisions/0007-state-database.md
+  - docs/decisions/0009-tui.md
+  - docs/decisions/0022-planning-sessions.md
+  - packages/cli/src/ideas-command.test.ts
+  - packages/cli/src/ideas-command.ts
+  - packages/contract/schema/events.schema.json
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/schema/work.schema.json
+  - packages/contract/src/office.ts
+  - packages/contract/test/fixtures.ts
+  - packages/engine/src/db/migrations/0019-dismissed-rejected-ideas.ts
+  - packages/engine/src/db/schema.ts
+  - packages/engine/src/overview/desk.ts
+  - packages/engine/src/records/ideas.ts
+  - packages/engine/src/records/retro.ts
+  - packages/engine/src/run/idea-answers.ts
+  - packages/engine/test/db/migrations.test.ts
+  - packages/engine/test/db/rejected-ideas-migration.test.ts
+  - packages/engine/test/records/retro.test.ts
+  - packages/engine/test/run/idea-answers.test.ts
+  - packages/engine/test/run/ideas.test.ts
+  - packages/tui/src/attention.ts
+  - packages/tui/src/desk-preview.test.ts
+  - packages/tui/src/desk-preview.ts
+  - packages/tui/src/desk.test.tsx
+  - packages/tui/src/desk.tsx
+  - packages/tui/src/home.tsx
+  - packages/tui/src/keys.ts
+  - packages/tui/src/retro.tsx
 type: feature
 ---
 
@@ -114,3 +144,18 @@ test_plan:
 - [x] #11 After the migration, asides and quick ideas rejected before this change do not show in IDEAS
 - [x] #12 docs/decisions/0022, 0007 and 0009 carry the rewritten lines listed in the story's summary
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-11-30 14:06 UTC
+- Criteria met: 12 of 12 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 253,039 of 2,000,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
