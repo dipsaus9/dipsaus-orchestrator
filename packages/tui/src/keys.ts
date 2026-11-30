@@ -830,14 +830,6 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     when: (ctx) => ctx.hasRow,
     priority: 60,
   },
-  {
-    id: "deskCopy",
-    key: "c",
-    label: "copy id",
-    views: ["desk", "queue"],
-    when: (ctx) => ctx.hasRow,
-    priority: 15,
-  },
 
   // The global keys, at the right end of the footer.
   {

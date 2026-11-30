@@ -420,7 +420,6 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
         "17:50-64",
         "18:50-72",
         "28:4-63",
-        "30:58-154",
       ],
     },
   "09-queue-chat-strip.txt#C7 Queue with the chat strip (the Queue below 168 columns) · the keyboard in the room":

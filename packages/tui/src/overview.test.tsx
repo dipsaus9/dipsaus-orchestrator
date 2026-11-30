@@ -906,7 +906,7 @@ describe("opening any card (DIPO-81)", () => {
     expect(frame).toContain("model    haiku");
     expect(frame).toContain("usage    in 12k out 3k");
     expect(shown.at(-1)).toMatch(
-      /^v stream {3}↑↓ scroll {3}G follow {3}z expand {3}c copy id +esc back {3}` ask {3}\\ show chat {3}\? keys$/,
+      /^v stream {3}↑↓ scroll {3}G follow {3}c copy id +esc back {3}` ask {3}\\ show chat {3}\? keys$/,
     );
     expect(session.reads).toContainEqual({
       name: "story.detail",

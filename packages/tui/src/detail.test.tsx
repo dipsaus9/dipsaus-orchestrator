@@ -37,10 +37,6 @@ afterEach(async () => {
 const HEADER_RUN = expect.stringMatching(
   /^dipo \/ dipsaus-orchestrator \/ Floor \/ DIPO-24 .*● live {4}\d\d:\d\d$/,
 ) as unknown as string;
-/** The chat line above the footer while the chat is hidden (DIPO-526). */
-const CHAT_LINE = expect.stringMatching(
-  /^ > ask about Run · DIPO-24 +` chat$/,
-) as unknown as string;
 const RULE = expect.stringMatching(/^─+$/) as unknown as string;
 const keys = (pattern: RegExp) => expect.stringMatching(pattern) as unknown as string;
 
@@ -110,25 +106,25 @@ describe("live agent detail", () => {
       RULE,
       "PHASE     build             │  all   worker   reviewer   verify   prompt                                    following ↓",
       "HEALTH    ! looping         │",
-      "CRITERIA  2/3               │         read   src/notice.ts (step 34)",
-      "REVIEW    round 0           │         edit   src/retry.ts (step 35)",
-      "VERIFY    not yet           │         says   Step 36: retries now stop at the cap in src/verify.ts.",
-      "                            │         read   test/retry.test.ts (step 37)",
-      "USAGE                       │         edit   src/log.ts (step 38)",
-      "in        1k                │         says   Step 39: retries now stop at the cap in src/notice.ts.",
-      "out       100               │         bash",
-      "cache w   0                 │         edit   src/retry.ts (live)",
-      "cache r   0                 │",
-      "turns     22                │  ── verify ─────────────────────────────────────────────────────────────────",
-      "                            │                $ bun run verify",
-      "BUDGET    78% of 300k       │                oxfmt --check: ok",
-      "━━━━━━━━━━━━━━━━━━━━━━━━━   │                oxlint: ok",
-      "                            │                tsc -b: ok",
-      "MODEL     sonnet            │                FAIL test/retry.test.ts > caps at 3 retries",
-      "RUN       …Z8A9B0C24        │                  expected 3, received 4",
+      "CRITERIA  2/3               │         edit   src/retry.ts (step 35)",
+      "REVIEW    round 0           │         says   Step 36: retries now stop at the cap in src/verify.ts.",
+      "VERIFY    not yet           │         read   test/retry.test.ts (step 37)",
+      "                            │         edit   src/log.ts (step 38)",
+      "USAGE                       │         says   Step 39: retries now stop at the cap in src/notice.ts.",
+      "in        1k                │         bash",
+      "out       100               │         edit   src/retry.ts (live)",
+      "cache w   0                 │",
+      "cache r   0                 │  ── verify ─────────────────────────────────────────────────────────────────",
+      "turns     22                │                $ bun run verify",
+      "                            │                oxfmt --check: ok",
+      "BUDGET    78% of 300k       │                oxlint: ok",
+      "━━━━━━━━━━━━━━━━━━━━━━━━━   │                tsc -b: ok",
+      "                            │                FAIL test/retry.test.ts > caps at 3 retries",
+      "MODEL     sonnet            │                  expected 3, received 4",
+      keys(/^ > ask about Run · DIPO-24 +` chat$/),
       RULE,
       keys(
-        /^s steer {3}p park {3}v stream {3}↑↓ scroll {3}G follow {3}c copy id +esc back {3}\? keys$/,
+        /^s steer {3}p park {3}v stream {3}↑↓ scroll {3}G follow {3}c copy id +esc back {3}` ask {3}\\ show chat {3}\? keys$/,
       ),
     ]);
     // The tail came from work.outputRange reads to the end; the live text came from the stream.

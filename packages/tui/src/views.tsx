@@ -208,6 +208,17 @@ export function backgroundTicker(state: OfficeStoreState): string | null {
   return state.backgroundLines.map((entry) => `${clockTime(entry.at)} ${entry.line}`).join("  ·  ");
 }
 
+/** `! 2 for you`: what waits on the maintainer; none where the header is not an office's or is offline. */
+function forYouText(state: OfficeStoreState, hidden: boolean): string {
+  const count = forYou(state);
+  return hidden || count === 0 ? "" : `! ${count} for you    `;
+}
+
+/** The header's right part: the daemon chip, then spend and the time when there are any. */
+function rightText(chip: string, spend: string | null, time: string | null): string {
+  return [chip, ...(spend === null ? [] : [spend]), ...(time === null ? [] : [time])].join("    ");
+}
+
 export function headerText(
   state: OfficeStoreState,
   ascii: boolean,
@@ -235,13 +246,13 @@ export function headerText(
     left: `dipo / ${office}${level === undefined ? "" : ` / ${level.room} / ${level.leaf}`}`,
     elsewhere: others === 0 ? "" : `   +${others} elsewhere ${g.dot} O`,
     plan: planOpen && !offline && level === undefined ? `${g.live} plan open    ` : "",
-    forYou: offices || offline || forYou(state) === 0 ? "" : `! ${forYou(state)} for you    `,
+    forYou: forYouText(state, offices || offline),
     background: background === null ? "" : `${background.glyph} ${background.words}    `,
-    right: [
+    right: rightText(
       `${chip.glyph} ${word}`,
-      ...(offline || spend === null ? [] : [spend]),
-      ...(offline ? [] : [clockTime(now)]),
-    ].join("    "),
+      offline ? null : spend,
+      offline ? null : clockTime(now),
+    ),
   };
 }
 
@@ -285,6 +296,30 @@ export function headerLine(text: HeaderText, columns: number): string {
     text.background.length +
     text.right.length;
   return `${text.left}${text.elsewhere}${" ".repeat(Math.max(HEADER_GAP, columns - used))}${text.plan}${text.forYou}${text.background}${text.right}`;
+}
+
+/** `   +2 elsewhere · O`: the other offices, with the key that opens them. */
+function ElsewhereChip(props: {
+  readonly display: Display;
+  readonly others: number;
+  readonly dot: string;
+}) {
+  const { display, others, dot } = props;
+  if (others === 0) return null;
+  return (
+    <>
+      {"   "}
+      <Colored display={display} role="acc">
+        {`+${others}`}
+      </Colored>
+      <Colored display={display} role="dim">
+        {` elsewhere ${dot} `}
+      </Colored>
+      <Colored display={display} role="acc">
+        O
+      </Colored>
+    </>
+  );
 }
 
 export function Header(props: {
@@ -345,20 +380,7 @@ export function Header(props: {
           {leaf}
         </>
       )}
-      {others === 0 ? null : (
-        <>
-          {"   "}
-          <Colored display={display} role="acc">
-            {`+${others}`}
-          </Colored>
-          <Colored display={display} role="dim">
-            {` elsewhere ${g.dot} `}
-          </Colored>
-          <Colored display={display} role="acc">
-            O
-          </Colored>
-        </>
-      )}
+      <ElsewhereChip display={display} others={others} dot={g.dot} />
       {" ".repeat(Math.max(HEADER_GAP, columns - used))}
       {text.plan === "" ? null : (
         <>

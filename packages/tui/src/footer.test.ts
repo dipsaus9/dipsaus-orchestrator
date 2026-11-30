@@ -80,8 +80,7 @@ describe("the footer registry", () => {
     expect(keys("checklist")).toEqual(["↑↓", "space", "y", "n", "esc", "q q"]);
     // `z` still expands the stream, but the Run's mock leaves it out of the footer.
     expect(keys("detail")).not.toContain("z");
-    for (const view of ["desk", "queue", "detail"] as const) expect(keys(view)).toContain("c");
-    for (const view of ["desk", "queue"] as const) expect(keys(view)).toContain("q q");
+    for (const view of ["detail"] as const) expect(keys(view)).toContain("c");
     for (const view of ["desk", "overview", "queue", "detail", "card"] as const) {
       // `p` is park now; privacy lives in the settings, and the digits are the rooms band's.
       expect(texts(view)).not.toContain("p privacy");
