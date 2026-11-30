@@ -3,10 +3,10 @@ id: DIPO-536
 title: >-
   Scroll the chat: PgUp/PgDn and the wheel in the dock, panel and Chat full
   screen
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-11-30 12:17'
-updated_date: '2026-11-30 12:17'
+updated_date: '2026-11-30 13:22'
 labels:
   - 'tier:M'
   - 'role:developer'
