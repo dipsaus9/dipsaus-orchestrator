@@ -3,10 +3,10 @@ id: DIPO-546
 title: >-
   Chat: draw it as the CLI draws its chat: tool lines, working line, asking
   cards, esc, up history
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-11-30 19:46'
+updated_date: '2026-11-30 20:19'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -58,6 +58,10 @@ test_plan:
       check: "(unit) in full screen, ` and a digit leave Chat on an empty input and are typed with text in it"
     - kind: "automated"
       check: "(unit) mock-screens.test.ts: no KNOWN_GAPS entry is left for 02-chat-room.txt, 05-run-with-dock-wide.txt, 08-desk-chat-panel.txt, 01-queue-with-dock.txt, 09-queue-chat-strip.txt and 07-states.txt"
+park:
+  reason: "budget-exceeded"
+  from: "In Progress"
+  note: "turn cap (--max-turns) after 201 turns"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -68,3 +72,16 @@ test_plan:
 - [ ] #3 Cards ask as numbered choices: 1 sends, 2 copies, 3 or esc declines
 - [ ] #4 Every caption of 02-chat-room.txt, 05-run-with-dock-wide.txt, 08-desk-chat-panel.txt, 01-queue-with-dock.txt, 09-queue-chat-strip.txt and 07-states.txt (C5 and C6) is marked replaced or held, and none has a KNOWN_GAPS entry left
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-11-30 20:19 UTC: budget-exceeded
+- Detail: turn cap (--max-turns) after 201 turns
+- Run: run_01M8PZX611GCYK42X46DEJBD3V
+- Criteria met: 0 of 4 (as the worker reported them)
+- Loops: 0 of 5; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 761,541 of 800,000 tokens; 201 of 200 turns; 32 of 90 minutes
+- Last good commit: 508de1d22b4e2a58e02adebb16b885b532f9179e
+<!-- SECTION:NOTES:END -->
