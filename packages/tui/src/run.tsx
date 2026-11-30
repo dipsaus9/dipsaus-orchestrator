@@ -16,6 +16,7 @@ import {
   type EngineError,
   findCommand,
   officeChain,
+  officeMilestones,
   officeDesk,
   officeDigest,
   officeRetro,
@@ -38,6 +39,7 @@ import { App, type TuiActions } from "./app";
 import { MOUSE_OFF, MOUSE_ON, osc52 } from "./colour";
 import { QUIT_WINDOW_MS } from "./input";
 import { parseTuiArgs } from "./options";
+import { memoryQueueView, type QueueViewStore } from "./queue-view";
 import { classicalEnv, detectTone } from "./theme";
 import type { ViewerStore } from "./viewer";
 import { glyphs } from "./views";
@@ -86,8 +88,13 @@ export interface TuiDeps extends TuiStreams {
   readonly openLog?: () => Promise<string | null>;
   /** Opens an https URL in the browser (`o`, a PR); resolves to why it did not open, or null. */
   readonly openUrl?: (url: string) => Promise<string | null>;
+<<<<<<< f32e2cd923f4484bf034b2d13c7c0245fa210d9a
   /** What this viewer keeps between runs: the chat's setting and its drafts (DIPO-526); in memory without it. */
   readonly viewer?: ViewerStore;
+=======
+  /** Keeps the Queue's view between runs (DIPO-532); in memory when absent. */
+  readonly queueView?: QueueViewStore;
+>>>>>>> 976a1eeaa57329afe9f8faa79ef64b34ddabbffc
 }
 
 /** The one line printed when stdin is not a terminal (0009). */
@@ -209,6 +216,7 @@ async function runTuiScreen(args: readonly string[], deps: TuiDeps, mouse: Mouse
     const offices = store.state.offices;
     const first =
       offices.find((entry) => entry.office === here)?.office ?? offices[0]?.office ?? null;
+    const queueViewStore = deps.queueView ?? memoryQueueView();
     // A command that fails on the client side (the client closed) is a message, never a rejection.
     const actions: TuiActions = {
       openPath: async (path) => {
@@ -383,6 +391,17 @@ async function runTuiScreen(args: readonly string[], deps: TuiDeps, mouse: Mouse
           };
         }
       },
+      readMilestones: async (office) => {
+        try {
+          return await connected.read(officeMilestones, { office });
+        } catch (error) {
+          return {
+            ok: false,
+            error: { code: "client.failed", message: errorText(error), retryable: false },
+          };
+        }
+      },
+      queueView: queueViewStore,
       readGate: async (office, story) => {
         try {
           return await connected.read(storyGate, { office, story });

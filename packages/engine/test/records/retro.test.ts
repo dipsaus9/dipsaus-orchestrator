@@ -371,6 +371,16 @@ describe("retro", () => {
     }));
 });
 
+/** The one story of the milestone tests as a pass reads it, with its view parsed or not. */
+const readWith = (milestone: string | undefined, parsed: boolean) => [
+  task("DIPO-1", {
+    status: "Ready",
+    contentHash: `h-${milestone}-${parsed}`,
+    ...(milestone === undefined ? {} : { milestone }),
+    ...(parsed ? { criteria: { met: 0, total: 1 } } : {}),
+  }),
+];
+
 describe("what dipo keeps for retro (DIPO-453)", () => {
   it("keeps the cost and story key on a run outcome, and the story's type and Ready time", () =>
     withOffice((t, office, dir) => {
@@ -406,6 +416,22 @@ describe("what dipo keeps for retro (DIPO-453)", () => {
         { key: run.key },
       );
       expect(story).toEqual({ story_type: "feature", ready_at: readyAt });
+    }));
+
+  it("keeps the milestone a story was read with (DIPO-532): a read that did not parse leaves it", () =>
+    withOffice((t, office) => {
+      const kept = () =>
+        office.get<{ milestone: string | null }>(
+          "select milestone from stories where office_id = $office_id and story_id = 'DIPO-1'",
+        )?.milestone;
+      pass(t, office, readWith("m-5", true));
+      expect(kept()).toBe("m-5");
+      // The list alone, with no view, says nothing of the milestone: it stays.
+      pass(t, office, readWith(undefined, false));
+      expect(kept()).toBe("m-5");
+      // A story read in full without a milestone has none.
+      pass(t, office, readWith(undefined, true));
+      expect(kept()).toBeNull();
     }));
 
   it("records a new story's origin from its accepted idea or its planning session, else none", () =>

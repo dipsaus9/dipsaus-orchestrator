@@ -206,6 +206,14 @@ describe("the guard", () => {
     ).toHaveLength(1);
   });
 
+  it("holds no screen to a caption that says it was replaced (DIPO-532)", () => {
+    const titles = mockCaptions().map((caption) => caption.key);
+    expect(titles.some((key) => key.startsWith("05-queue.txt"))).toBe(false);
+    expect(titles.some((key) => key.startsWith("10-queue-now.txt"))).toBe(true);
+    // The mock stays readable: it is design history, not a screen.
+    expect(mockCells("05-queue.txt").rows).toBe(30);
+  });
+
   it("reads the calls of test sources", () => {
     expect(
       screenCalls([

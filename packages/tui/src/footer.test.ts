@@ -56,7 +56,11 @@ describe("the footer registry", () => {
     expect(texts("desk", { ...ctx, narrow: true })).toContain("⏎ read");
     expect(texts("desk", { ...ctx, hasRow: false })).toEqual([": commands", "? keys"]);
     expect(line("queue", 100)).toMatch(
+<<<<<<< f32e2cd923f4484bf034b2d13c7c0245fa210d9a
       /^↑↓ move   r run now   ⏎ story   \. done +: commands   \? keys$/,
+=======
+      /^↑↓ move   ⏎ story   ←→ view   r run   space mark +: commands   \? keys   O offices   q q quit$/,
+>>>>>>> 976a1eeaa57329afe9f8faa79ef64b34ddabbffc
     );
     expect(line("switcher", 100)).toMatch(/^↑↓ move   ⏎ open   a new path +esc back   q q quit$/);
     expect(line("switcher", 100)).toHaveLength(100);
@@ -276,6 +280,8 @@ describe("the key table of DIPO-479", () => {
     expect(entries.get("runNow")).toBe("r");
     expect(entries.get("markReady")).toBe("space");
     expect(entries.get("queueReady")).toBe("Y");
+    expect(entries.get("queueView")).toBe("←→");
+    expect(entries.get("milestoneFold")).toBe("⏎");
     expect(entries.get("discussPlan")).toBe("d");
     expect(entries.get("planSend")).toBe("⏎");
     expect(entries.get("planNewLine")).toBe("shift-⏎");

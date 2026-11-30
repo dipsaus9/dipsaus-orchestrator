@@ -220,11 +220,19 @@ export function chainPictureSpans(
       const node = chain.nodes.find((candidate) => candidate.story === id);
       if (i === 0) {
         // The first stories carry their state, padded so the arrows of the pieces line up.
-        const mark =
-          node?.state === "parked" || node?.state === "refined" ? chainMark(node, ascii) : " ";
+        // A Refined story whose gate fails is stuck like a parked one: `✗` in err (DIPO-532).
+        const stuck =
+          node?.state === "parked" || (node?.state === "refined" && node.reason !== undefined);
+        const mark = stuck
+          ? ascii
+            ? "x"
+            : "✗"
+          : node?.state === "refined"
+            ? chainMark(node, ascii)
+            : " ";
         spans.push({
           text: `${shortId(id)}${mark}`,
-          ...(node?.state === "parked"
+          ...(stuck
             ? { role: "err" as const }
             : node?.state === "moving"
               ? { role: "ok" as const }

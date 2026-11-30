@@ -14,6 +14,7 @@ import {
   OtherVersionError,
   stateDir,
   startDaemon,
+  stateDir,
   systemClock,
   systemLifecycleDeps,
 } from "@dipsaus-orchestrator/client/node";
@@ -49,6 +50,7 @@ export function releaseStdin(stdin: { unref?: unknown }): void {
   if (typeof stdin.unref === "function") (stdin.unref as () => void).call(stdin);
 }
 
+<<<<<<< f32e2cd923f4484bf034b2d13c7c0245fa210d9a
 /**
  * What this viewer keeps between runs, in `<state>/tui.json` beside the daemon's own files; none
  * when the state folder cannot be used, which the connect then reports (DIPO-526).
@@ -58,6 +60,14 @@ function viewerStore<T>(file: (path: string) => T): T | undefined {
     return file(join(stateDir(), "tui.json"));
   } catch {
     return undefined;
+=======
+/** The Queue's view kept in `<state>/tui.json`; in memory when the state folder is refused. */
+function keptQueueView<T>(file: (path: string) => T): { queueView: T } | Record<string, never> {
+  try {
+    return { queueView: file(join(stateDir(), "tui.json")) };
+  } catch {
+    return {};
+>>>>>>> 976a1eeaa57329afe9f8faa79ef64b34ddabbffc
   }
 }
 
@@ -70,8 +80,12 @@ export function systemTui(
     const clientInfo = { name: TUI_CLIENT_NAME, version };
     const lifecycle = systemLifecycleDeps({ client: clientInfo, origin: "tui" });
     // The TUI loads only for `dipo tui`, so every other command starts without it (DIPO-318).
+<<<<<<< f32e2cd923f4484bf034b2d13c7c0245fa210d9a
     const { fileViewerStore, queryBackground, runTui } = await import("@dipsaus-orchestrator/tui");
     const viewer = viewerStore(fileViewerStore);
+=======
+    const { fileQueueView, queryBackground, runTui } = await import("@dipsaus-orchestrator/tui");
+>>>>>>> 976a1eeaa57329afe9f8faa79ef64b34ddabbffc
     const code = await runTui(args, {
       stdin: process.stdin,
       stdout: process.stdout,
@@ -102,7 +116,12 @@ export function systemTui(
         process.kill(process.pid, "SIGTSTP");
       },
       clientInfo,
+<<<<<<< f32e2cd923f4484bf034b2d13c7c0245fa210d9a
       ...(viewer === undefined ? {} : { viewer }),
+=======
+      // The Queue's view is kept next to the daemon's files (DIPO-532); a refused state folder keeps none.
+      ...keptQueueView(fileQueueView),
+>>>>>>> 976a1eeaa57329afe9f8faa79ef64b34ddabbffc
       queryBackground: () => queryBackground(process.stdin, process.stdout, systemClock),
       // The daemon stopped screen (DIPO-458): `r` starts it as `dipo daemon start` does, `l` opens
       // its log in the system viewer.

@@ -287,7 +287,7 @@ describe("connection and daemon states", () => {
     expect(copied).toEqual(["/s/backups/pre-v4.db"]);
     // Only the screen's keys work: no view key reaches the office.
     await ui.press("3");
-    expect(ui.frame()).not.toContain("READY");
+    expect(ui.frame()).not.toContain("CAN START NOW");
   });
 
   it("after a draining daemon goes away, shows daemon stopped with its body and keys", async () => {

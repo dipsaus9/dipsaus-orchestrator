@@ -799,7 +799,7 @@ describe("the Floor", () => {
         expect(shown.length).toBeLessThanOrEqual(rows);
         for (const line of shown) expect(line.length).toBeLessThanOrEqual(columns);
         await ui.press("3");
-        await ui.waitFor("READY");
+        await ui.waitFor("CAN START NOW");
         expect(ui.frame()).toContain("? keys");
       }
     }

@@ -1,4 +1,4 @@
-=== S2b Queue: what's next and why it waits · ux-spec mock 9 · 112 cols × 30 rows ===
+=== S2b Queue: what's next and why it waits (replaced by 10-queue-now.txt and 11-queue-plan.txt, DIPO-532) · ux-spec mock 9 · 112 cols × 30 rows ===
 [acc]**dipo**[/][dim] / [/]dipsaus-orchestrator                                               [ok]●[/] daemon live[dim]    $22.80 today    13:20[/]
 [dim]1 Desk [acc]6[/][/]    [dim]2 Floor 2[/]    [hi]__3 Queue 1·4__[/]    [dim]4 Retro[/]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -30,5 +30,6 @@
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 [acc]↑↓[/] move   [acc]r[/] run now   [acc]p[/] park   [acc]X[/] drop   [acc]space[/] mark   [acc]Y[/] set Ready   [acc]⏎[/] story   [acc].[/] done      [dim][acc]/[/] filter   [acc]?[/] keys[/]
 --- notes ---
+Replaced (DIPO-532): the Queue has two views, `now` (10-queue-now.txt) and `plan` (11-queue-plan.txt); the three groups below are gone. Their rows, reasons and preview are the new views'; no test holds this file any more.
 space marks a Refined row (acc ● left of the glyph); Y sets the marked rows, or the focused one, Ready after one confirm. A Refined row whose gate passes shows ✓ and "gate passes" (ok) in the reason column. The result of Y is listed under the list as SET READY.
 needs NNN✗ = the dependency is parked (yours to clear) · needs NNN→ = the dependency is moving by itself.

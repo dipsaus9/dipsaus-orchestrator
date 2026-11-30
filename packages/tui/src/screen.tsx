@@ -4,7 +4,7 @@
 // body stays, frozen in shade, with what happened under it.
 
 import type { OfficeStoreState } from "@dipsaus-orchestrator/client";
-import type { BackgroundItem, Clock } from "@dipsaus-orchestrator/contract";
+import { type BackgroundItem, type Clock, RETRO_PERIODS } from "@dipsaus-orchestrator/contract";
 import { useWindowSize } from "ink";
 import type { ReactNode } from "react";
 
@@ -25,6 +25,7 @@ import { promptRows } from "./prompt-box";
 import type { SegLine } from "./segments";
 import { endingKind, type Planning, PlanningMode, stayedRefined } from "./planning";
 import { dialogOnSubmit } from "./question-dialog";
+import { QUEUE_VIEWS, type QueueView } from "./queue";
 import { type Retro, RetroMode } from "./retro";
 import { type Roles, RolesMode } from "./roles";
 import type { Display } from "./options";
@@ -173,6 +174,7 @@ function screenKeys(props: ScreenProps, columns: number): Hint[] {
     desk: home.deskItem !== null,
     ascii: display.ascii,
     retroList: props.retro.list !== null,
+    queue: { view: home.queueView, head: home.queueHead },
     planning: {
       session: planning.view !== null,
       sending: planning.sending !== null,
@@ -320,6 +322,7 @@ export function Screen(props: ScreenProps) {
   return level === null ? <RoomScreen {...props} /> : <LevelScreen props={props} item={level} />;
 }
 
+<<<<<<< f32e2cd923f4484bf034b2d13c7c0245fa210d9a
 /** The rows the chat takes below the body: the strip, the dock or the line. */
 function belowRows(chat: ChatView, bare: boolean, dockRows: number): number {
   if (bare || chat.room === null) return 0;
@@ -392,10 +395,37 @@ function chatBelowOf(props: ScreenProps, sizes: Sizes): ReactNode {
   }
   if (chat.placement !== "line") return null;
   const unseen = (planning.view?.turns ?? 0) > chat.chat.seen;
+=======
+/** What the room's `←→` switches, at the right end of the rooms band: the Retro's period, the Queue's view. */
+function roomSwitcher(
+  room: Room | null,
+  period: Retro["period"],
+  view: QueueView,
+): { readonly items: readonly string[]; readonly current: string } | undefined {
+  if (room === "retro") return { items: RETRO_PERIODS, current: period };
+  return room === "queue" ? { items: QUEUE_VIEWS, current: view } : undefined;
+}
+
+/** The rooms band under the header; none outside an office's rooms. */
+function roomsBand(
+  room: Room | null,
+  state: OfficeStoreState,
+  display: Display,
+  columns: number,
+  switcher?: { readonly items: readonly string[]; readonly current: string },
+) {
+  if (room === null) return undefined;
+>>>>>>> 976a1eeaa57329afe9f8faa79ef64b34ddabbffc
   return (
     <SpanLine
       display={display}
+<<<<<<< f32e2cd923f4484bf034b2d13c7c0245fa210d9a
       spans={lineRow({ planning, place: chat.place, display, width, now: clock.now(), unseen })}
+=======
+      current={room}
+      width={columns - 1}
+      {...(switcher === undefined ? {} : { switcher })}
+>>>>>>> 976a1eeaa57329afe9f8faa79ef64b34ddabbffc
     />
   );
 }
@@ -467,6 +497,7 @@ function RoomBody(props: { props: ScreenProps; columns: number; height: number }
       home={homeBody}
     />
   );
+<<<<<<< f32e2cd923f4484bf034b2d13c7c0245fa210d9a
 }
 
 /** True while a thread has filed stories that wait on a Ready step. */
@@ -522,6 +553,9 @@ function RoomScreen(props: ScreenProps) {
 
   const chatBelow = chatBelowOf(props, sizes);
   const chatSide = panelOn ? chatSideOf(props, sizes) : undefined;
+=======
+  const switcher = roomSwitcher(room, retro.period, home.queueView);
+>>>>>>> 976a1eeaa57329afe9f8faa79ef64b34ddabbffc
   return (
     <Frame
       display={display}
@@ -536,7 +570,7 @@ function RoomScreen(props: ScreenProps) {
           {...(inSwitcherMode(mode) ? { title: "Offices" } : {})}
         />
       }
-      rooms={roomsBand(room, state, display, columns, retro.period)}
+      rooms={roomsBand(room, state, display, columns, switcher)}
       ticker={ticker}
       topRule={level === null}
       keys={screenKeys(props, columns)}

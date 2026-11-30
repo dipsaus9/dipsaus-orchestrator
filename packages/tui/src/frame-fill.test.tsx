@@ -53,7 +53,7 @@ describe("the Frame's height", () => {
     for (const [room, text] of [
       ["1", "PARKED"],
       ["2", "RUNNING"],
-      ["3", "READY"],
+      ["3", "CAN START NOW"],
       ["4", "Retro"],
     ] as const) {
       await ui.press(room);
