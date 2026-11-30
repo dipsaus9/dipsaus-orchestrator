@@ -273,6 +273,7 @@ describe("office commands and reads", () => {
         "work.outputRange",
         "office.digest",
         "office.chain",
+        "office.milestones",
         "story.gate",
         "story.losses",
         "office.stats",

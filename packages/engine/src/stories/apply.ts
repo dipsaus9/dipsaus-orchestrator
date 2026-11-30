@@ -367,14 +367,18 @@ export function writeMirror(
         story.criteria?.numbers === undefined ? null : JSON.stringify(story.criteria.numbers),
     },
   );
-  // What retro needs (DIPO-453): the type, and the first time the story was read as Ready.
+  // What retro needs (DIPO-453): the type, and the first time the story was read as Ready; and the
+  // milestone the Queue groups by (DIPO-532), kept while the story did not parse.
   office.run(
     `update stories set story_type = coalesce($type, story_type),
+       milestone = case when $parsed = 1 then $milestone else milestone end,
        ready_at = case when $ready = 1 then coalesce(ready_at, $at) else ready_at end
       where office_id = $office_id and key = $key`,
     {
       key,
       type: story.storyType ?? null,
+      parsed: story.criteria === undefined ? 0 : 1,
+      milestone: story.milestone ?? null,
       ready: story.kind === "task" && story.status === READY_STATUS ? 1 : 0,
       at,
     },

@@ -18,6 +18,7 @@ import { mirrorGateHash } from "./migrations/0013-mirror-gate-hash";
 import { runRoles } from "./migrations/0014-run-roles";
 import { runRoleKind } from "./migrations/0015-run-role-kind";
 import { gateRosterHash } from "./migrations/0016-gate-roster-hash";
+import { storyMilestone } from "./migrations/0017-story-milestone";
 
 /**
  * Software-wide tables (0007). Every other table is office-scoped and has `office_id` as the first
@@ -42,4 +43,5 @@ export const MIGRATIONS: readonly Migration[] = [
   runRoles,
   runRoleKind,
   gateRosterHash,
+  storyMilestone,
 ];

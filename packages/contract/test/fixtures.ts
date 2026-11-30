@@ -507,6 +507,29 @@ const officeReadFixtures: Record<string, { args: unknown; result: unknown }> = {
       ],
     },
   },
+  "office.milestones": {
+    args: { office: ids.office },
+    result: {
+      now: { canStart: [{ story: "DIPO-22", key: ids.storyKey }], waiting: 1, notReady: 0 },
+      milestones: [
+        {
+          id: "m-6",
+          title: "M6 TUI v2",
+          description: "The TUI of the design.",
+          done: 1,
+          total: 3,
+          ready: 1,
+          notYet: { unknowns: 0, waiting: 1, other: 0 },
+          open: [
+            { story: "DIPO-22", key: ids.storyKey },
+            { story: "DIPO-23", key: ids.storyKey },
+          ],
+          chain: [{ levels: [["DIPO-22"], ["DIPO-23"]] }],
+          next: { story: "DIPO-22", text: "a feature: close the gaps" },
+        },
+      ],
+    },
+  },
   "office.stats": {
     args: { office: ids.office },
     result: {

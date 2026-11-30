@@ -4509,6 +4509,185 @@
       },
       "required": ["rows", "nodes"]
     },
+    "office.milestones.args": {
+      "type": "object",
+      "properties": {
+        "office": {
+          "type": "string",
+          "pattern": "^off_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        }
+      },
+      "required": ["office"]
+    },
+    "office.milestones.result": {
+      "type": "object",
+      "properties": {
+        "now": {
+          "type": "object",
+          "properties": {
+            "canStart": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "story": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9]*-[0-9]+(\\.[0-9]+)*$"
+                  },
+                  "key": {
+                    "type": "string",
+                    "pattern": "^sto_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+                  }
+                },
+                "required": ["story", "key"]
+              }
+            },
+            "waiting": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "notReady": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["canStart", "waiting", "notReady"]
+        },
+        "milestones": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "done": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "total": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "ready": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "notYet": {
+                "type": "object",
+                "properties": {
+                  "unknowns": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "waiting": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "other": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": ["unknowns", "waiting", "other"]
+              },
+              "open": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "story": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9]*-[0-9]+(\\.[0-9]+)*$"
+                    },
+                    "key": {
+                      "type": "string",
+                      "pattern": "^sto_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+                    }
+                  },
+                  "required": ["story", "key"]
+                }
+              },
+              "chain": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "levels": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z][A-Za-z0-9]*-[0-9]+(\\.[0-9]+)*$"
+                        }
+                      }
+                    },
+                    "parked": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9]*-[0-9]+(\\.[0-9]+)*$"
+                    }
+                  },
+                  "required": ["levels"]
+                }
+              },
+              "next": {
+                "type": "object",
+                "properties": {
+                  "story": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9]*-[0-9]+(\\.[0-9]+)*$"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": ["story", "text"]
+              },
+              "blocker": {
+                "type": "object",
+                "properties": {
+                  "story": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9]*-[0-9]+(\\.[0-9]+)*$"
+                  },
+                  "why": {
+                    "type": "string"
+                  }
+                },
+                "required": ["story", "why"]
+              }
+            },
+            "required": [
+              "title",
+              "description",
+              "done",
+              "total",
+              "ready",
+              "notYet",
+              "open",
+              "chain"
+            ]
+          }
+        }
+      },
+      "required": ["now", "milestones"]
+    },
     "story.gate.args": {
       "type": "object",
       "properties": {
