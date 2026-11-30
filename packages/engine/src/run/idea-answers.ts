@@ -15,7 +15,9 @@
 //   the result says what the flush did with the draft (DIPO-401). A re-run finds the idea accepted
 //   and its journal entry, and journals nothing new.
 // - Dismiss closes the idea (`dismissed`, `idea.answered`); nothing is filed, and the idea is kept
-//   as dismissed by the maintainer, for retro.
+//   as dismissed by the maintainer, for retro. It also closes a chat's aside or a quick idea that
+//   was rejected, which then leaves the desk's IDEAS (DIPO-538); a rejected worker proposal or
+//   reviewer finding never reached the desk, and is not open.
 // - A decision note (DIPO-404) is not an idea and is never filed: `note.dismiss` closes its row in
 //   `decision_notes` (`dismissed`, `note.closed`). dipo never writes decision records, and the
 //   maintainer adds a note by hand.
@@ -44,7 +46,7 @@ import type {
 } from "../commands/registry";
 import type { OfficeHandle } from "../db/office";
 import { dismissNote, notesByPrefix, type StoredNote } from "../records/decision-notes";
-import { answerIdea, cutWords, ideasByPrefix } from "../records/ideas";
+import { answerIdea, cutWords, DESK_IDEA_ORIGINS, ideasByPrefix } from "../records/ideas";
 import type { PlanningLane, ProposedDraft } from "../story-store/planning";
 
 export const IDEA_UNKNOWN = "idea.unknown";
@@ -314,7 +316,9 @@ export class IdeaAnswers {
     const idea = resolveIdea(office, args.idea);
     const result: DismissResult = { idea: idea.id, state: "dismissed" };
     if (idea.answer === "dismissed") return Promise.resolve({ result, changed: false });
-    if (idea.state !== "passed") {
+    // A rejected aside or quick idea waits in the desk's IDEAS until it is dismissed (DIPO-538).
+    const rejectedOnDesk = idea.state === "rejected" && DESK_IDEA_ORIGINS.includes(idea.origin);
+    if (idea.state !== "passed" && !rejectedOnDesk) {
       throw notOpen(
         idea,
         idea.state === "held"

@@ -791,3 +791,97 @@ describe("idea.add: the maintainer's quick idea (DIPO-454)", () => {
       expect(ideas(w)).toHaveLength(1);
     }));
 });
+
+/** The office's change-log entries of `type`, oldest first. */
+const logged = (w: World, type: string): unknown[] =>
+  w.office
+    .all<{ delta: string }>(
+      "select delta from change_log where office_id = $office_id and type = $type order by seq",
+      { type },
+    )
+    .map((row) => JSON.parse(row.delta) as unknown);
+
+const aside = (title: string) =>
+  ["```dipo-aside", JSON.stringify({ title, text: `${title}, in full.` }), "```"].join("\n");
+
+describe("the events the desk's IDEAS follows (DIPO-538)", () => {
+  const RUN = RunIdSchema.parse("run_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D");
+
+  it("emits idea.held for a newly held aside and quick idea only, and idea.rejected by the audit (test 4)", () =>
+    withWorld(async (w) => {
+      w.answer = (request) =>
+        answered({
+          ideas: request.ideas.map((idea) => ({
+            idea: auditRef(idea),
+            verdict: "reject",
+            reason: "DIPO-30 covers it.",
+          })),
+        });
+      w.office.immediate(() =>
+        holdAsides(w.office, { run: RUN, text: aside("Rename the desk"), at: 1 }),
+      );
+      // The same aside again holds nothing new and emits nothing.
+      w.office.immediate(() =>
+        holdAsides(w.office, { run: RUN, text: aside("Rename the desk"), at: 2 }),
+      );
+      const reply = await add(w, { text: "Show the spend per tier" }, 1);
+      const quick = reply.ok ? (reply.result as { idea: string }).idea : "";
+      // A worker's proposal and a reviewer's finding are held without idea.held.
+      const story = storyRun(w, "DIPO-12");
+      propose(w, story, "Cap the PR poll retry");
+      w.office.immediate(() =>
+        holdIdea(w.office, {
+          origin: "finding",
+          key: story.key,
+          runId: story.run,
+          title: "The poll repeats its loop",
+          text: "Twice.",
+          at: 3,
+        }),
+      );
+      const asideId = byTitle(w, "Rename the desk")?.id;
+      expect(logged(w, "idea.held")).toEqual([
+        { idea: asideId, origin: "aside", title: "Rename the desk" },
+        { idea: quick, origin: "quick", title: "Show the spend per tier" },
+      ]);
+      await poke(w);
+      expect(logged(w, "idea.rejected")).toEqual([
+        {
+          idea: asideId,
+          origin: "aside",
+          title: "Rename the desk",
+          by: "audit",
+          reason: "DIPO-30 covers it.",
+        },
+        {
+          idea: quick,
+          origin: "quick",
+          title: "Show the spend per tier",
+          by: "audit",
+          reason: "DIPO-30 covers it.",
+        },
+      ]);
+    }));
+
+  it("emits idea.rejected when code rejects a quick idea, with its story (test 4)", () =>
+    withWorld(async (w) => {
+      pass(w.t, w.office, [task("DIPO-20", { title: "Cap the PR poll retry", status: "Done" })]);
+      const reply = await add(w, { text: "cap the pr poll retry", story: "DIPO-20" }, 1);
+      const id = reply.ok ? (reply.result as { idea: string }).idea : "";
+      await w.audits.idle();
+      expect(w.requests).toHaveLength(0);
+      expect(logged(w, "idea.held")).toEqual([
+        { idea: id, origin: "quick", story: "DIPO-20", title: "cap the pr poll retry" },
+      ]);
+      expect(logged(w, "idea.rejected")).toEqual([
+        {
+          idea: id,
+          origin: "quick",
+          story: "DIPO-20",
+          title: "cap the pr poll retry",
+          by: "code",
+          reason: "its title is that of DIPO-20 (Done), a story the office already has",
+        },
+      ]);
+    }));
+});

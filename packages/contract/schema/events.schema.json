@@ -3176,6 +3176,53 @@
       },
       "required": ["idea", "state"]
     },
+    "idea.held.data": {
+      "type": "object",
+      "properties": {
+        "idea": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "origin": {
+          "type": "string"
+        },
+        "story": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9]*-[0-9]+(\\.[0-9]+)*$"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": ["idea", "origin", "title"]
+    },
+    "idea.rejected.data": {
+      "type": "object",
+      "properties": {
+        "idea": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "origin": {
+          "type": "string"
+        },
+        "story": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9]*-[0-9]+(\\.[0-9]+)*$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string",
+          "enum": ["code", "audit"]
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": ["idea", "origin", "title", "by", "reason"]
+    },
     "test.started.data": {
       "type": "object",
       "properties": {

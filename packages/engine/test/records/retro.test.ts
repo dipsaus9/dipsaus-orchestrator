@@ -369,6 +369,24 @@ describe("retro", () => {
       expect(result.lines[0]).toBe("No story run has ended yet.");
       expect(result.rework).toEqual({ merged: 0, rework: 0 });
     }));
+
+  it("counts only proposed stories as dismissed, never a rejected idea dismissed from IDEAS (DIPO-538)", () =>
+    withOffice((_t, office) => {
+      office.immediate(() => {
+        idea(office, "i1", { state: "passed", answer: "dismissed" });
+        idea(office, "i2", {
+          state: "rejected",
+          by: "audit",
+          reason: "covered",
+          answer: "dismissed",
+        });
+      });
+      const result = retro(office);
+      expect(result.dismissed).toBe(1);
+      expect(result.lines).toContain("Proposed stories you dismissed: 1");
+      // The dismissed rejected idea is still counted as rejected, with its reason.
+      expect(result.rejected).toEqual([{ by: "audit", reason: "covered", count: 1 }]);
+    }));
 });
 
 /** The one story of the milestone tests as a pass reads it, with its view parsed or not. */
