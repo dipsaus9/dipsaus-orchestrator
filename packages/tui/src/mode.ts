@@ -5,6 +5,7 @@
 // covers.
 
 import type { Filter } from "./filter";
+import type { ViewerRoom } from "./viewer";
 
 export type Mode =
   | { readonly kind: "home" }
@@ -57,8 +58,11 @@ export type ModeAction =
   /** Esc in an overlay: back to the mode it opened over. */
   | { readonly type: "close-overlay" };
 
-export function initialMode(startInSwitcher: boolean): Mode {
-  return startInSwitcher ? { kind: "switcher", index: 0 } : { kind: "home" };
+export function initialMode(startInSwitcher: boolean, room: ViewerRoom | null = null): Mode {
+  if (startInSwitcher) return { kind: "switcher", index: 0 };
+  return room === "retro" || room === "roles" || room === "planning"
+    ? { kind: room }
+    : { kind: "home" };
 }
 
 /** True in the modes that show the office switcher. */

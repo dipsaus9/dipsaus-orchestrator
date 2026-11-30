@@ -368,7 +368,11 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
       cells: [...rowsOf(1, 12), ...rowsOf(13, 17).map((row) => `${row}:1-96`), ...rowsOf(18, 30)],
     },
   "06-desk-jump-and-line.txt#C4 Desk: the attention count, a question and the chat line (chat hidden with \\)":
-    { story: "DIPO-526" },
+    {
+      story: "DIPO-530",
+      // The QUESTION preview's kind line and title, its wrap and the Park button's ellipsis, the ticker's `asked a question` and `answered in Chat` events, and the footer's chat keys while the chat is hidden (the line says `\` chat`) are not the Desk's yet (DIPO-530).
+      cells: ["4:79-93", "5:59-98", "8:104-109", "9:50-70", "11:95-97", "28", "30:63-84"],
+    },
   "07-states.txt#C5 Input while dipo answers: the message waits": { story: "DIPO-526" },
   "07-states.txt#C5 Context line in the dock": { story: "DIPO-526" },
   "07-states.txt#C5 A refused command, with its reason (ticker and card)": { story: "DIPO-526" },

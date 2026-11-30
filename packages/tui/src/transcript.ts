@@ -12,6 +12,7 @@ import {
   type PlanningView,
 } from "@dipsaus-orchestrator/contract";
 
+import { type Link, linkSpans } from "./links";
 import { markdownRows, wrapSpans } from "./markdown";
 import { splitLines } from "./output";
 import type { Span } from "./spans";
@@ -105,6 +106,8 @@ export interface TranscriptOptions {
   readonly open: ReadonlySet<number>;
   /** The fold under the focus bar, or null. */
   readonly focus: number | null;
+  /** The link of the latest answer that `tab` is on (DIPO-529), or null. */
+  readonly link?: number | null;
 }
 
 /** True when `partial`, a last line still being written, can only become a block's opening fence. */
@@ -204,6 +207,20 @@ function youRows(text: string, width: number): Span[][] {
   return [[], ...lines, []];
 }
 
+/** The links of the latest answer, in reading order: what `tab` moves over (DIPO-529). */
+export function latestLinks(transcript: Transcript): Link[] {
+  const part = partsOf(transcript).findLast((candidate) => candidate.kind === "model");
+  const found: Link[] = [];
+  if (part === undefined) return found;
+  for (const group of groups(visibleLines(part.text))) {
+    if (group.fold) continue;
+    for (const row of markdownRows(group.lines, 10_000, { bullet: "-" })) {
+      linkSpans(row, found, null);
+    }
+  }
+  return found;
+}
+
 /** The conversation `transcript` as rows `width` cells wide, with its folds numbered from 0. */
 export function transcriptRows(
   transcript: Transcript,
@@ -212,7 +229,9 @@ export function transcriptRows(
 ): TranscriptRow[] {
   const rows: TranscriptRow[] = [];
   let fold = 0;
-  for (const part of partsOf(transcript)) {
+  const parts = partsOf(transcript);
+  const latest = parts.findLastIndex((part) => part.kind === "model");
+  for (const [at, part] of parts.entries()) {
     if (part.kind === "you") {
       rows.push(...youRows(part.text, width).map((spans) => ({ spans })));
       continue;
@@ -239,7 +258,8 @@ export function transcriptRows(
       continue;
     }
     const answer: TranscriptRow[] = [];
-    fold = modelRows(part.text, Math.max(10, width - 2), options, answer, fold);
+    const links = { found: [] as Link[], focus: at === latest ? (options.link ?? null) : null };
+    fold = modelRows(part.text, Math.max(10, width - 2), { ...options, links }, answer, fold);
     rows.push(...underMarker(answer, options));
   }
   return rows;
@@ -277,10 +297,14 @@ function underMarker(
 function modelRows(
   text: string,
   width: number,
-  options: TranscriptOptions,
+  options: TranscriptOptions & {
+    /** The links the answer's rows collect, and the one `tab` is on (DIPO-529). */
+    readonly links: { readonly found: Link[]; readonly focus: number | null };
+  },
   rows: TranscriptRow[],
   start: number,
 ): number {
+  const { links } = options;
   let fold = start;
   for (const group of groups(visibleLines(text))) {
     if (!group.fold) {
@@ -289,7 +313,7 @@ function modelRows(
       // A blank row between two blocks stays; one at an edge goes.
       while (block.at(-1)?.length === 0) block.pop();
       while (block[0]?.length === 0) block.shift();
-      rows.push(...block.map((spans) => ({ spans })));
+      rows.push(...block.map((spans) => ({ spans: linkSpans(spans, links.found, links.focus) })));
       continue;
     }
     // One fold line for the run; opened, its lines follow it in full (DIPO-521).

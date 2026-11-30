@@ -334,6 +334,18 @@ export function rowKeys(item: DeskItem): RowKeys {
 }
 
 /**
+ * `Ask dipo first` (DIPO-529, P6): a QUESTION's own key, `` ` ``, which opens the dock with the
+ * question. It sends no command, so the key table has no entry for it; it stands after `a answer`.
+ * The index in `bound` to insert it at, or -1 where the item is no question the maintainer can answer.
+ */
+export const ASK_FIRST = { key: "`", label: "ask dipo", button: "Ask dipo first" } as const;
+export function askFirstAt(item: DeskItem, bound: readonly BoundAction[]): number {
+  if (item.kind !== "QUESTION") return -1;
+  const answer = bound.findIndex((entry) => entry.binding.id === "answer");
+  return answer < 0 ? -1 : answer + 1;
+}
+
+/**
  * The keys a view offers without a row's `actions` (the detail's steer and park, the queue's, the
  * desk's quick idea).
  */
@@ -379,6 +391,10 @@ export interface FooterContext {
   readonly queueView?: "now" | "plan";
   /** The Queue's focus is a milestone's head: ⏎ folds it (DIPO-532). */
   readonly queueHead?: boolean;
+  /** The attention list is not empty: `!` visits it (DIPO-529). */
+  readonly attention?: boolean;
+  /** A jump or a link left a place: `'` goes back to it (DIPO-529). */
+  readonly back?: boolean;
   /** Below 100 columns: the Desk is one list, and ⏎ reads the focused item (DIPO-459). */
   readonly narrow: boolean;
   /** A planning session is open (the `P` key shows). */
@@ -896,6 +912,23 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     when: (ctx) => ctx.chat !== null && (ctx.chat.placement === "panel" || !ctx.chat.shown),
     priority: 5,
     side: "right",
+  },
+  {
+    id: "attentionNext",
+    key: "!",
+    label: "next",
+    views: CHAT_VIEWS,
+    when: (ctx) => ctx.attention === true,
+    priority: 4,
+    side: "right",
+  },
+  {
+    id: "jumpBack",
+    key: "'",
+    label: "back to where you were",
+    views: CHAT_VIEWS,
+    when: (ctx) => ctx.back === true,
+    priority: 9,
   },
   {
     id: "dockToRoom",

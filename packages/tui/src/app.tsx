@@ -31,7 +31,7 @@ import {
   type Verdict,
 } from "@dipsaus-orchestrator/contract";
 import { type Key, useWindowSize } from "ink";
-import { useReducer, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 
 import {
   type ActionTarget,
@@ -44,6 +44,7 @@ import {
 import { useBatchedState } from "./batch";
 import { chatKey, type ChatView, useChat } from "./chat";
 import { chatContext, chatPlace, type ChatPlace } from "./chat-context";
+import { useFocus } from "./focus";
 import {
   type ChatRoom,
   chatPlacement,
@@ -52,6 +53,7 @@ import {
   STRIP_MIN_WIDTH,
 } from "./chat-layout";
 import type { ReadChain, ReadGate } from "./chain";
+import type { Link } from "./links";
 import type { ReadMilestones } from "./milestones";
 import type { QueueView } from "./queue";
 import { type ReadDesk } from "./desk";
@@ -67,7 +69,7 @@ import { useOverlays } from "./overlays";
 import { type PlanningArgs, usePlanning } from "./planning";
 import { type ReadRetro, useRetro } from "./retro";
 import { type ReadRoles, useRoles } from "./roles";
-import { memoryViewerStore, type ViewerStore } from "./viewer";
+import { memoryViewerStore, type ViewerRoom, type ViewerStore } from "./viewer";
 import {
   type ModeKeys,
   onConfirmPrivacyKey,
@@ -101,6 +103,33 @@ function chatRoomOf(
   if (under.kind === "path" || under.kind === "confirm-privacy") return null;
   if (under.kind === "home" && home.view === "settings") return null;
   return place.room === "chat" ? null : place.room;
+}
+
+/** The keys of every room: `!` and `'` of focus, `\`` and `\\` of the chat; true when one took the key. */
+function onFocusKey(
+  input: string,
+  ctx: {
+    readonly home: Home;
+    readonly focus: ReturnType<typeof useFocus>;
+    readonly chat: ReturnType<typeof useChat>;
+    readonly room: ChatRoom | null;
+    readonly focusChat: () => void;
+  },
+): boolean {
+  const { home, focus, chat, room } = ctx;
+  if (input === "!" && !home.filterEditing) focus.next();
+  else if (input === "'" && focus.canBack && !home.filterEditing) focus.back();
+  else if (room !== null && input === "`") ctx.focusChat();
+  else if (room !== null && input === "\\") chat.toggle();
+  else return false;
+  return true;
+}
+
+/** The room a restart opens again, or null while the mode is none of the rooms (Offices, settings). */
+function roomKept(mode: Mode, view: Home["view"]): ViewerRoom | null {
+  if (mode.kind === "retro" || mode.kind === "roles" || mode.kind === "planning") return mode.kind;
+  if (mode.kind !== "home" || view === "settings") return null;
+  return view === "checklist" ? "desk" : view;
 }
 
 /** The global keys of the planning view, the retro room and the Roles room. */
@@ -323,12 +352,12 @@ function useRooms(options: {
   readonly home: ReturnType<typeof useHome>;
   readonly acts: ReturnType<typeof useActions>;
   readonly clock: Clock;
+  readonly viewer: ViewerStore;
+  readonly openLink: (link: Link) => void;
 }) {
-  const { shared, mode, dispatch, home, acts, clock } = options;
+  const { shared, mode, dispatch, home, acts, clock, viewer } = options;
   const { state, actions, store } = shared;
   const goHome = () => dispatch({ type: "home" });
-  // What the viewer keeps between runs; a TUI run without a file keeps it until it closes.
-  const [viewer] = useState(() => actions.viewer ?? memoryViewerStore());
   const chat = useChat(viewer);
   // The place a message is written from is known once the room is; the planning view reads it late.
   const context = useRef<() => ChatContext>(() => ({ room: "chat" }));
@@ -336,6 +365,7 @@ function useRooms(options: {
     ...shared,
     ...planningArgs(clock, dispatch, acts),
     viewer,
+    openLink: options.openLink,
     context: () => context.current(),
   });
   const { columns } = useWindowSize();
@@ -393,15 +423,29 @@ function homeLinks(
   };
 }
 
-export function App(props: AppProps) {
-  const { store, clock, display, actions } = props;
-  const state = useBatchedState(store, clock);
-  const [mode, dispatch] = useReducer(modeReducer, props.startInSwitcher === true, initialMode);
-  const [message, setMessage] = useState<string | null>(null);
-  const onQuitKey = useQuitKey(clock, props.onQuit, setMessage);
-  const { ellipsis } = glyphs(display.ascii);
-  const { acts, act, refusedOffline } = useAppActions(store, actions, state, ellipsis, setMessage);
-  const shared = { store, actions, state, setMessage, refusedOffline };
+/** What the App builds its rooms and its focus layer from. */
+interface OfficeArgs {
+  readonly shared: SharedArgs;
+  readonly mode: Mode;
+  readonly dispatch: (action: ModeAction) => void;
+  readonly acts: ReturnType<typeof useActions>;
+  readonly act: (id: ActionId, target: ActionTarget) => void;
+  readonly clock: Clock;
+  readonly display: Display;
+  readonly ellipsis: string;
+  readonly viewer: ViewerStore;
+}
+
+/** Home, the rooms and the focus layer (`!`, `'`, links; DIPO-529), which call each other late. */
+function useOffice(args: OfficeArgs) {
+  const { shared, mode, dispatch, acts, act, clock, display, ellipsis, viewer } = args;
+  const { state, actions, setMessage } = shared;
+  // What home and the planning view call before the focus layer exists: set on every render below.
+  const late = useRef({
+    goBack: () => {},
+    askChat: () => {},
+    openLink: (_link: Link) => {},
+  });
   const home = useHome({
     ...shared,
     clock,
@@ -410,10 +454,82 @@ export function App(props: AppProps) {
     acts,
     act,
     ...homeLinks(actions, state, dispatch),
+    initialView: viewer.load().room,
+    goBack: () => late.current.goBack(),
+    askChat: () => late.current.askChat(),
   });
-  useDeskMouse(state, mode.kind === "home" && acts.flow === null, home);
   const { chat, planning, retro, roles, place, room, screen, chatView, focusChat, fullScreen } =
-    useRooms({ shared, mode, dispatch, home, acts, clock });
+    useRooms({
+      shared,
+      mode,
+      dispatch,
+      home,
+      acts,
+      clock,
+      viewer,
+      openLink: (link) => late.current.openLink(link),
+    });
+  // The room is kept, so a restart opens it again (DIPO-529).
+  const kept = roomKept(mode, home.view);
+  useEffect(() => {
+    if (kept !== null && viewer.load().room !== kept) viewer.save({ ...viewer.load(), room: kept });
+  }, [kept, viewer]);
+  const focus = useFocus({
+    state,
+    mode,
+    dispatch,
+    home,
+    chat,
+    planning,
+    focusChat,
+    copy: actions.copy,
+    setMessage,
+  });
+  late.current = { goBack: focus.back, askChat: focusChat, openLink: focus.open };
+  return {
+    home,
+    chat,
+    planning,
+    retro,
+    roles,
+    place,
+    room,
+    screen,
+    chatView,
+    focusChat,
+    fullScreen,
+    focus,
+  };
+}
+
+export function App(props: AppProps) {
+  const { store, clock, display, actions } = props;
+  const state = useBatchedState(store, clock);
+  // What the viewer keeps between runs; a TUI run without a file keeps it until it closes.
+  const [viewer] = useState(() => actions.viewer ?? memoryViewerStore());
+  const [mode, dispatch] = useReducer(modeReducer, props.startInSwitcher === true, (start) =>
+    initialMode(start, viewer.load().room),
+  );
+  const [message, setMessage] = useState<string | null>(null);
+  const onQuitKey = useQuitKey(clock, props.onQuit, setMessage);
+  const { ellipsis } = glyphs(display.ascii);
+  const { acts, act, refusedOffline } = useAppActions(store, actions, state, ellipsis, setMessage);
+  const shared = { store, actions, state, setMessage, refusedOffline };
+  const {
+    home,
+    chat,
+    planning,
+    retro,
+    roles,
+    place,
+    room,
+    screen,
+    chatView,
+    focusChat,
+    fullScreen,
+    focus,
+  } = useOffice({ shared, mode, dispatch, acts, act, clock, display, ellipsis, viewer });
+  useDeskMouse(state, mode.kind === "home" && acts.flow === null, home);
   const modeKeys: ModeKeys = {
     ...shared,
     ellipsis,
@@ -433,8 +549,7 @@ export function App(props: AppProps) {
     else if (overlays.onKey(mode, input, key)) return;
     else if (onQuitKey(input)) return;
     else if (mode.kind === "switcher") onSwitcherKey(mode, input, key, modeKeys);
-    else if (room !== null && input === "`") focusChat();
-    else if (room !== null && input === "\\") chat.toggle();
+    else if (onFocusKey(input, { home, focus, chat, room, focusChat })) return;
     else if (Object.hasOwn(ROOM_KEYS, input))
       dispatch({ type: ROOM_KEYS[input as keyof typeof ROOM_KEYS] });
     else if (mode.kind === "retro" || mode.kind === "roles") {
@@ -448,10 +563,7 @@ export function App(props: AppProps) {
 
   /** Picks the handler of the key. */
   const handleKey = (input: string, key: Key) => {
-    if (key.ctrl && input === "c") {
-      props.onQuit();
-      return;
-    }
+    if (key.ctrl && input === "c") return props.onQuit();
     if (screen !== null) {
       if (!onQuitKey(input))
         onDaemonScreenKey(screen, input, { actions, state, ellipsis, setMessage });
@@ -482,6 +594,7 @@ export function App(props: AppProps) {
       retro={retro}
       roles={roles}
       chat={chatView}
+      focus={{ count: focus.count, back: focus.canBack }}
       message={message}
       {...(props.outputTailBytes === undefined ? {} : { outputTailBytes: props.outputTailBytes })}
     />

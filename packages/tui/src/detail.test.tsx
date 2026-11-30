@@ -124,7 +124,7 @@ describe("live agent detail", () => {
       keys(/^ > ask about Run · DIPO-24 +` chat$/),
       RULE,
       keys(
-        /^s steer {3}p park {3}v stream {3}↑↓ scroll {3}G follow {3}c copy id +esc back {3}` ask {3}\\ show chat {3}\? keys$/,
+        /^s steer {3}p park {3}v stream {3}↑↓ scroll {3}G follow {3}c copy id +esc back {3}` ask {3}\\ show chat {3}! next {3}\? keys$/,
       ),
     ]);
     // The tail came from work.outputRange reads to the end; the live text came from the stream.
