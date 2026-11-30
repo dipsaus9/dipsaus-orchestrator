@@ -41,7 +41,12 @@ export interface Chat {
 /** The chat's state; `shown` is the viewer's own and survives a restart. */
 export function useChat(viewer: ViewerStore): Chat {
   const [shown, setShown] = useState(() => viewer.load().chat);
-  const [focused, setFocused] = useState(false);
+  // The keyboard in the chat comes back after a restart, with the draft (DIPO-529).
+  const [focused, setFocused] = useState(() => viewer.load().dock);
+  const keepFocus = (next: boolean) => {
+    setFocused(next);
+    viewer.save({ ...viewer.load(), dock: next });
+  };
   const [pick, setPick] = useState<number | null>(null);
   const [seen, setSeen] = useState(0);
   const remember = (next: boolean) => {
@@ -55,14 +60,14 @@ export function useChat(viewer: ViewerStore): Chat {
     seen,
     toggle: () => {
       remember(!shown);
-      if (shown) setFocused(false);
+      if (shown) keepFocus(false);
     },
     focus: () => {
       if (!shown) remember(true);
-      setFocused(true);
+      keepFocus(true);
     },
     blur: () => {
-      setFocused(false);
+      keepFocus(false);
       setPick(null);
     },
     setPick,

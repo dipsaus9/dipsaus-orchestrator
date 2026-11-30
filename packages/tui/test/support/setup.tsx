@@ -23,7 +23,7 @@ import type { RetroOutcome } from "../../src/retro";
 import type { RolesOutcome } from "../../src/roles";
 import type { Display } from "../../src/options";
 import type { RangeOutcome } from "../../src/output";
-import { memoryViewerStore, type ViewerStore } from "../../src/viewer";
+import { DEFAULT_VIEWER, memoryViewerStore, type ViewerStore } from "../../src/viewer";
 import { FakeSession } from "./fake-session";
 import { render, type RenderSize } from "./harness";
 
@@ -104,7 +104,7 @@ export async function mount(options: MountOptions = {}) {
   const copied: string[] = [];
   const daemonRequests: string[] = [];
   const actions: TuiActions = {
-    viewer: options.viewer ?? memoryViewerStore({ chat: options.chat === true, drafts: {} }),
+    viewer: options.viewer ?? memoryViewerStore({ ...DEFAULT_VIEWER, chat: options.chat === true }),
     openPath: async (path) => {
       const outcome = await session.command({ name: "office.open" } as never, { path } as never);
       return outcome.ok

@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 
 import type { useActions } from "./actions";
 import { dropTarget } from "./chat-cards";
+import { type FocusView, unseenAnswer } from "./focus";
 import { ChatBlock, type ChatView, ChatPanel, lineRow, stripRows, useSeen } from "./chat";
 import { chatRows } from "./chat-rows";
 import { PANEL_WIDTH, STRIP_ROWS } from "./chat-layout";
@@ -68,6 +69,8 @@ export interface ScreenProps {
   readonly roles: Roles;
   /** The chat: its state, its place and where it shows (DIPO-526). */
   readonly chat: ChatView;
+  /** What `!` and `'` have: the length of the attention list and whether `'` has a place (DIPO-529). */
+  readonly focus: FocusView;
   /** The ticker's message of the moment, such as "press q again to quit". */
   readonly message: string | null;
   readonly outputTailBytes?: number;
@@ -172,6 +175,8 @@ function screenKeys(props: ScreenProps, columns: number): Hint[] {
     row: home.rowHintList,
     retry: acts.retryable,
     desk: home.deskItem !== null,
+    attention: props.focus.beyondDesk,
+    back: props.focus.back,
     ascii: display.ascii,
     retroList: props.retro.list !== null,
     queue: { view: home.queueView, head: home.queueHead },
@@ -393,7 +398,7 @@ function chatBelowOf(props: ScreenProps, sizes: Sizes): ReactNode {
     );
   }
   if (chat.placement !== "line") return null;
-  const unseen = (planning.view?.turns ?? 0) > chat.chat.seen;
+  const unseen = unseenAnswer(planning, chat.chat);
   return (
     <SpanLine
       display={display}
@@ -545,6 +550,7 @@ function RoomScreen(props: ScreenProps) {
           now={clock.now()}
           columns={columns - 1}
           planOpen={room === "desk" && planOpenIn(state)}
+          forYou={props.focus.count}
           {...(level === null ? {} : { level })}
           {...(inSwitcherMode(mode) ? { title: "Offices" } : {})}
         />
