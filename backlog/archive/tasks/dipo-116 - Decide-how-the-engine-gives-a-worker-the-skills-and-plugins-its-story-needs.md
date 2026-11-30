@@ -4,7 +4,7 @@ title: Propose decision 0023 on how roles and the office grant skills and plugin
 status: Refined
 assignee: []
 created_date: '2026-10-16 09:39'
-updated_date: '2026-11-26 14:50'
+updated_date: '2026-11-30 10:10'
 labels:
   - architecture
   - 'tier:M'
@@ -80,4 +80,6 @@ Questions 0023 answers, each with the options weighed and one recommended:
 Reshaped by decision 0021 (worker isolation, DIPO-263, 2026-10-21); rewrite before Ready: skills and plugins live inside the box's image from the office config (0021 section 5).
 
 2026-10-23 (maintainer): moved to M2.
+
+2026-11-30 (maintainer): replaced by DIPO-519 (wrote decision 0023, 2026-11-27) and DIPO-518 (ran its probes; 0023 accepted 2026-11-28, #770). Archived.
 <!-- SECTION:NOTES:END -->
