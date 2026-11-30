@@ -3,10 +3,10 @@ id: DIPO-541
 title: >-
   TUI v2: hold the states to their mocks: Desk previews, the state screens,
   budget and failed
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30 15:41'
-updated_date: '2026-11-30 19:53'
+updated_date: '2026-11-30 20:02'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -45,7 +45,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every caption of 11-desk-previews.txt, 12-states.txt, 15-budget-and-failed.txt passes expectScreen
-- [ ] #2 No KNOWN_GAPS entry is left for these files
-- [ ] #3 A mock found wrong is changed in the same PR and named in the PR
+- [x] #1 Every caption of 11-desk-previews.txt, 12-states.txt, 15-budget-and-failed.txt passes expectScreen
+- [x] #2 No KNOWN_GAPS entry is left for these files
+- [x] #3 A mock found wrong is changed in the same PR and named in the PR
 <!-- AC:END -->
