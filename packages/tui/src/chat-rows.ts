@@ -13,7 +13,6 @@ import {
   type Planning,
   proposalBlocks,
   rowSpans,
-  type Row,
 } from "./planning";
 import { inlineSpans } from "./markdown";
 import { type Span, spread } from "./spans";

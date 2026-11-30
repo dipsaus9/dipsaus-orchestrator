@@ -1377,7 +1377,7 @@ export function PlanningMode(props: PlanningModeProps) {
     view === null
       ? []
       : proposalBlocks(view, planning.focused, columns, display, props.lane).map((block) => ({
-          focused: block.focused,
+          focused: block.focused === true,
           rows: block.rows.map((row) => rowSpans(row, block.focused === true, bar)),
         }));
   const chatBlocks = chatBlocksOf(planning, columns, display);
@@ -1414,7 +1414,9 @@ export function PlanningMode(props: PlanningModeProps) {
         />
       )}
       {cards.map((spans: Span[], i) => (
-        <SpanLine key={`card:${i}`} spans={[{ text: " ", ...(spans[0]?.sel === true ? { sel: true } : {}) }, ...spans]}
+        <SpanLine
+          key={`card:${i}`}
+          spans={[{ text: " ", ...(spans[0]?.sel === true ? { sel: true } : {}) }, ...spans]}
           display={display}
         />
       ))}

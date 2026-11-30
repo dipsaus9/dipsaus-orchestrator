@@ -837,3 +837,89 @@ describe("scrolling the chat (DIPO-536)", () => {
     expect(ui.frame()).toContain("PgUp PgDn scroll");
   });
 });
+
+describe("the Desk of screens/01-desk.txt (DIPO-539)", () => {
+  it("matches the mock: a full day, every kind, MERGE in focus, a planning session open", async () => {
+    const paused = DeskItem.parse({
+      kind: "STARTS PAUSED",
+      detail: "plan limit reached",
+      since: ago(32),
+      blocks: [],
+      actions: [{ command: "daemon.resumeStarts", cli: "dipo daemon resume-starts" }],
+      hand: "by itself",
+    });
+    const flagged = DeskItem.parse({
+      ...merge,
+      fullDetail: "you flagged it test-before-merge",
+      blocks: ["DIPO-448", "DIPO-449"],
+    });
+    const asked = DeskItem.parse({
+      kind: "QUESTION",
+      story: "DIPO-450",
+      key: "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C50",
+      question: "qst_01J9ZK5Q8W3V4X6Y7Z8A9B0Q50",
+      detail: "keep the ordinal?",
+      since: ago(12),
+      blocks: [],
+      actions: [{ command: "work.answer", cli: 'dipo answer qst_7f2c --text "<answer>"' }],
+    });
+    const parked = DeskItem.parse({
+      kind: "PARKED",
+      story: "DIPO-447",
+      reason: "budget-exceeded",
+      detail: "budget reached",
+      since: ago(31),
+      blocks: ["DIPO-448", "DIPO-449", "DIPO-450"],
+      actions: [{ command: "work.resume", cli: "dipo resume DIPO-447 --budget +50%" }],
+    });
+    const next = DeskItem.parse({
+      kind: "NEXT UP",
+      story: "DIPO-452",
+      detail: "triage drafts",
+      since: ago(1),
+      blocks: [],
+      actions: [{ command: "nextUp.confirm", cli: "dipo next confirm DIPO-452" }],
+    });
+    // A planning session with a story that stayed Refined: the header's `● plan open`.
+    const planOpen = planningView({
+      turns: 0,
+      proposals: [
+        {
+          n: 1,
+          proposal: { kind: "story", title: "Copy skills" },
+          state: "filed",
+          stories: ["DIPO-488"],
+          gate: ["DIPO-488 is Refined: the story names no criteria"],
+        },
+      ],
+    } as Partial<PlanningView>);
+    const { ui, session } = await openLine({
+      room: "1",
+      desk: [paused, asked, flagged, parked, proposal, next],
+      planning: planOpen,
+      waiting: 6,
+      cost: 22.8,
+      wait: "NEEDS YOU",
+    });
+    // Two runs on the Floor; the focus is on the MERGE, two items down.
+    session.active("software")?.options.onEvent({
+      ...summaryEvents(6, 22.8)[2]!,
+      cursor: { stream: "software", seq: 120 },
+      data: { ...(summaryEvents(6, 22.8)[2] as { data: object }).data, running: 2 },
+    } as Event);
+    // The ticker: a park and the phase before it.
+    const office = session.active(STREAM);
+    office?.options.onEvent({
+      ...officeEvent(70, "work.phase", { work: { story: "DIPO-446" }, phase: "test" }),
+      at: new Date(2026, 10, 28, 12, 58).toISOString(),
+    });
+    office?.options.onEvent({
+      ...officeEvent(71, "story.parked", { story: "DIPO-447", reason: "budget-exceeded" }),
+      at: new Date(2026, 10, 28, 13, 4).toISOString(),
+    });
+    await ui.press("down");
+    await ui.press("down");
+    await Bun.sleep(150);
+    expectScreen(ui, "01-desk.txt");
+  });
+});
