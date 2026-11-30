@@ -58,12 +58,8 @@ describe("the Roles room", () => {
     expect(frame).toContain("Read the story first.");
     expect(frame).not.toContain("Run the checklist.");
     expect(session.reads.some((read) => read.name === "office.roles")).toBe(true);
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
-    // The rooms band holds the four rooms; Roles opens with 6 (DIPO-526).
-=======
     // The rooms band lists rooms 1 to 4 only (DIPO-530); Roles keeps its key.
     expect(frame).toContain("4 Retro");
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
     expect(frame).not.toContain("6 Roles");
     await ui.press("down");
     expect((await ui.waitFor("Run the checklist.")).includes("Read the story first.")).toBe(false);
@@ -77,11 +73,7 @@ describe("the Roles room", () => {
     await ui.press("6");
     await ui.waitFor("Builds a story");
     await ui.press("escape");
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
-    await ui.waitFor("1 Desk");
-=======
     await ui.waitFor(": commands");
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
     expect(ui.frame()).not.toContain("Builds a story");
   });
 
@@ -93,11 +85,7 @@ describe("the Roles room", () => {
     expect(ui.frame()).toMatch(/Go to roles\s+6/);
     await ui.press("escape");
     await ui.press("?");
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
-    expect((await ui.waitFor("quit (daemon")).includes("6      roles")).toBe(true);
-=======
     expect(await ui.waitFor("all commands")).toMatch(/6\s+roles/);
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
   });
 
   it("reads again when the roster changes on the base", async () => {

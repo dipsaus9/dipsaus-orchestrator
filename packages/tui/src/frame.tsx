@@ -47,15 +47,12 @@ export interface FrameProps {
   readonly ticker: string | null;
   /** The footer keys, fitted to the width by the caller. */
   readonly keys: readonly Hint[];
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
+  /** False at a level: the body draws the rule under its own head. */
+  readonly topRule?: boolean;
   /** The chat panel, `PANEL_WIDTH` columns at the right of the body and the ticker. */
   readonly panel?: ReactNode;
   /** The chat's rows between the body and the ticker: the strip, the dock or the line. */
   readonly below?: ReactNode;
-=======
-  /** False at a level: the body draws the rule under its own head. */
-  readonly topRule?: boolean;
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
   /** Only the body, for the expanded run stream. */
   readonly bare?: boolean;
   /** The body: the mode that shows. */
@@ -135,26 +132,14 @@ export function Frame(props: FrameProps) {
     );
   }
   const width = columns - 1;
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
   const left = props.panel === undefined ? width : width - PANEL_WIDTH;
   const ticker = props.ticker === null ? [] : tickerLines(props.ticker, left);
   const middle = (
     <>
-      {props.children}
-      {props.below ?? null}
-=======
-  const ticker = props.ticker === null ? [] : tickerLines(props.ticker, width);
-  // The body takes the rows the bands leave, so the ticker, the rule and the keys sit on the last
-  // rows of the terminal in every room and level.
-  return (
-    <Box flexDirection="column" height={rows}>
-      {props.header}
-      {props.rooms ?? null}
-      {props.topRule === false ? null : <Rule display={props.display} columns={width} />}
       <Box flexDirection="column" flexGrow={1} flexShrink={1} overflow="hidden">
         {props.children}
       </Box>
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
+      {props.below ?? null}
       {ticker.map((line, i) => (
         <Colored key={i} display={props.display} role="dim" wrap="truncate-end">
           {line}
@@ -162,15 +147,17 @@ export function Frame(props: FrameProps) {
       ))}
     </>
   );
+  // The body takes the rows the bands leave, so the ticker, the rule and the keys sit on the last
+  // rows of the terminal in every room and level.
   return (
-    <Box flexDirection="column">
+    <Box flexDirection="column" height={rows}>
       {props.header}
       {props.rooms ?? null}
-      <Rule display={props.display} columns={width} />
+      {props.topRule === false ? null : <Rule display={props.display} columns={width} />}
       {props.panel === undefined ? (
         middle
       ) : (
-        <Box flexDirection="row">
+        <Box flexDirection="row" flexGrow={1} flexShrink={1}>
           <Box flexDirection="column" width={left}>
             {middle}
           </Box>

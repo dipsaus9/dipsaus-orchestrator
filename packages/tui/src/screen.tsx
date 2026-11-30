@@ -36,10 +36,7 @@ import {
   OFFLINE_LINES,
   OfflineLines,
 } from "./states";
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
 import { SpanLine } from "./spans";
-import { backgroundTicker, Header, isOffline, officeName, type Room, Rooms } from "./views";
-=======
 import { type TickerEvent, tickerLine } from "./ticker";
 import {
   backgroundTicker,
@@ -51,7 +48,6 @@ import {
   type Room,
   Rooms,
 } from "./views";
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
 import {
   BackgroundDetailBody,
   BackgroundHeader,
@@ -324,7 +320,6 @@ export function Screen(props: ScreenProps) {
   return level === null ? <RoomScreen {...props} /> : <LevelScreen props={props} item={level} />;
 }
 
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
 /** The rows the chat takes below the body: the strip, the dock or the line. */
 function belowRows(chat: ChatView, bare: boolean, dockRows: number): number {
   if (bare || chat.room === null) return 0;
@@ -426,58 +421,8 @@ function RoomBody(props: { props: ScreenProps; columns: number; height: number }
   const { mode, state, display, clock, home, acts, planning, retro } = props.props;
   const { columns, height } = props;
   const panel = panelRows(props.props, columns);
-  const retroBody = <RetroMode retro={retro} height={height} />;
-  const rolesBody = <RolesRoom props={props.props} columns={columns} height={height} />;
-=======
-/** The rooms band under the header; none outside an office's rooms. */
-function roomsBand(
-  room: Room | null,
-  state: OfficeStoreState,
-  display: Display,
-  columns: number,
-  period: Retro["period"],
-) {
-  if (room === null) return undefined;
-  return (
-    <Rooms
-      state={state}
-      display={display}
-      current={room}
-      width={columns - 1}
-      {...(room === "retro" ? { period } : {})}
-    />
-  );
-}
-
-function RoomScreen(props: ScreenProps) {
-  const { mode, state, clock, display, home, acts, planning, retro } = props;
-  const { columns, rows } = useWindowSize();
-  const offline = isOffline(state);
-  const inSwitcher = inSwitcherMode(mode);
-  const screen = daemonScreen(state);
-  const ticker = tickerFor(props, columns);
-
-  const keys = screenKeys(props, columns);
-  const { level, room } = placeOf(props, screen === null);
-  const bare = home.expanded && home.detail !== null && screen === null;
-  const panel = panelRows(props, columns);
-  // The bands and the lines under the body stay on screen; the view gets the rest.
-  const bands = frameRows(
-    room !== null,
-    ticker === null ? 0 : tickerLines(ticker, columns - 1).length,
-    level === null,
-  );
-  const height = bare
-    ? rows - 1
-    : rows -
-      bands -
-      panel.length -
-      promptHeight(mode, columns) -
-      (offline && screen === null ? OFFLINE_LINES : 0);
-
   const retroBody = <RetroMode retro={retro} state={state} display={display} height={height} />;
-  const rolesBody = <RolesRoom props={props} columns={columns} height={height} />;
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
+  const rolesBody = <RolesRoom props={props.props} columns={columns} height={height} />;
   const homeBody = (
     <HomeMode
       home={home}
@@ -529,22 +474,42 @@ function planOpenIn(state: OfficeStoreState): boolean {
   return state.planning !== null && stayedRefined(state.planning).length > 0;
 }
 
+/** The rooms band under the header; none outside an office's rooms. */
+function roomsBand(
+  room: Room | null,
+  state: OfficeStoreState,
+  display: Display,
+  columns: number,
+  period: Retro["period"],
+) {
+  if (room === null) return undefined;
+  return (
+    <Rooms
+      state={state}
+      display={display}
+      current={room}
+      width={columns - 1}
+      {...(room === "retro" ? { period } : {})}
+    />
+  );
+}
+
 function RoomScreen(props: ScreenProps) {
-  const { mode, state, clock, display, home, planning, chat } = props;
+  const { mode, state, clock, display, home, planning, chat, retro } = props;
   const { columns, rows } = useWindowSize();
   const screen = daemonScreen(state);
   const panelOn = chat.placement === "panel" && chat.room !== null;
   const width = columns - 1;
   const roomColumns = panelOn ? columns - PANEL_WIDTH : columns;
-  const ticker = tickerOf(props);
-  const room = screen === null ? currentRoom(mode, home) : null;
+  const ticker = tickerFor(props, columns);
+  const { level, room } = placeOf(props, screen === null);
   const bare = home.expanded && home.detail !== null && screen === null;
   const tickerRows =
     ticker === null ? 0 : tickerLines(ticker, panelOn ? width - PANEL_WIDTH : width).length;
   // The bands and the lines under the body stay on screen; the view gets the rest.
   const room0 =
     rows -
-    frameRows(room !== null, tickerRows) -
+    frameRows(room !== null, tickerRows, level === null) -
     panelRows(props, roomColumns).length -
     promptHeight(mode, roomColumns) -
     (isOffline(state) && screen === null ? OFFLINE_LINES : 0);
@@ -566,24 +531,15 @@ function RoomScreen(props: ScreenProps) {
           display={display}
           now={clock.now()}
           columns={columns - 1}
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
           planOpen={room === "desk" && planOpenIn(state)}
-          {...(inSwitcherMode(mode) ? { title: "Offices" } : {})}
-=======
-          planOpen={room === "desk" && state.planning !== null}
           {...(level === null ? {} : { level })}
-          {...(inSwitcher ? { title: "Offices" } : {})}
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
+          {...(inSwitcherMode(mode) ? { title: "Offices" } : {})}
         />
       }
       rooms={roomsBand(room, state, display, columns, retro.period)}
       ticker={ticker}
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
-      keys={screenKeys(props, columns)}
-=======
       topRule={level === null}
-      keys={keys}
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
+      keys={screenKeys(props, columns)}
       bare={bare}
       {...(chatSide === undefined ? {} : { panel: chatSide })}
       {...(chatBelow === null ? {} : { below: chatBelow })}

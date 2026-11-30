@@ -62,11 +62,7 @@ import { type ReadDigest } from "./digest";
 import type { ActionId } from "./keys";
 import { initialMode, type Mode, type ModeAction, modeReducer, typesText } from "./mode";
 import { useOverlays } from "./overlays";
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
 import { type PlanningArgs, usePlanning } from "./planning";
-=======
-import { type Planning, usePlanning } from "./planning";
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
 import { type ReadRetro, useRetro } from "./retro";
 import { type ReadRoles, useRoles } from "./roles";
 import { memoryViewerStore, type ViewerStore } from "./viewer";
@@ -305,7 +301,6 @@ function planningArgs(
   };
 }
 
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
 type SharedArgs = Pick<
   PlanningArgs,
   "store" | "actions" | "state" | "setMessage" | "refusedOffline"
@@ -345,6 +340,7 @@ function useRooms(options: {
   const retro = useRetro({
     ...ro,
     active: mode.kind === "retro",
+    openStory: home.openStoryCard,
     discuss: (text) => {
       planning.discuss(text);
       focusChat();
@@ -380,16 +376,12 @@ function homeLinks(
 ) {
   return {
     openSwitcher: () => dispatch({ type: "switcher", index: selectedOfficeIndex(state) }),
+    openRetro: () => dispatch({ type: "retro" }),
     copy: (text: string) => actions.copy(text),
     confirmPrivacy: (key: string, value: boolean) =>
       dispatch({ type: "confirm-privacy", key, value }),
     openUrl: (url: string) => actions.openUrl(url),
   };
-=======
-/** What the retro room hands to the rest: its numbers to a planning session, a story to the reader. */
-function retroHands(planning: Planning, home: Home) {
-  return { discuss: planning.discuss, openStory: home.openStoryCard };
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
 }
 
 export function App(props: AppProps) {
@@ -408,28 +400,11 @@ export function App(props: AppProps) {
     ellipsis,
     acts,
     act,
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
     ...homeLinks(actions, state, dispatch),
-=======
-    setMessage,
-    refusedOffline,
-    openSwitcher: () => dispatch({ type: "switcher", index: selectedOfficeIndex(state) }),
-    openRetro: () => dispatch({ type: "retro" }),
-    copy: (text) => actions.copy(text),
-    confirmPrivacy: (key, value) => dispatch({ type: "confirm-privacy", key, value }),
-    openUrl: (url) => actions.openUrl(url),
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
   });
   useDeskMouse(state, mode.kind === "home" && acts.flow === null, home);
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
   const { chat, planning, retro, roles, place, room, screen, chatView, focusChat, fullScreen } =
     useRooms({ shared, mode, dispatch, home, acts, clock });
-=======
-  const planning = usePlanning({ ...shared, ...planningArgs(clock, dispatch, acts) });
-  const ro = { store, actions, state, leave: goHome };
-  const retro = useRetro({ ...ro, active: mode.kind === "retro", ...retroHands(planning, home) });
-  const roles = useRoles({ ...ro, active: mode.kind === "roles", chat: planning.startRoles });
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
   const modeKeys: ModeKeys = {
     ...shared,
     ellipsis,

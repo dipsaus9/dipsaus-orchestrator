@@ -247,39 +247,21 @@ describe("the stories behind a row", () => {
     await ui.press("enter");
     await ui.waitFor("STORIES · L");
     await ui.press("escape");
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
-    await ui.waitFor("1 Desk");
-    expect(ui.frame()).not.toContain("Retro: counted");
-=======
     await ui.waitFor("BY TIER");
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
   });
 });
 
 describe("discuss in a plan (DIPO-479)", () => {
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
   it("gives the chat the keyboard on d with the retro's numbers in the input, and P does nothing", async () => {
-    const { ui, session } = await open();
-    session.retro = { office: "x", lines: LINES };
-    await ui.press("4");
-    await ui.waitFor("Tier M, type feature: 5 stories, 4 merged");
-=======
-  it("opens the planning view on d with the period's numbers in the input, and P does nothing", async () => {
     const { ui } = await open();
     await ui.press("left");
     await ui.waitFor("9 merged");
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
     await ui.press("P");
     await Bun.sleep(50);
     expect(ui.frame()).not.toContain("in Retro");
     await ui.press("d");
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
     const frame = await ui.waitFor("in Retro");
-    expect(frame).toContain("Proposed stories you dismissed: 2_");
-=======
-    const frame = await ui.waitFor("no open planning session");
     expect(frame).toContain("Period: the last 7d");
     expect(frame).toContain("9 merged_");
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
   });
 });

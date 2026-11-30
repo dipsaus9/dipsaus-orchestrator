@@ -37,14 +37,10 @@ afterEach(async () => {
 const HEADER_RUN = expect.stringMatching(
   /^dipo \/ dipsaus-orchestrator \/ Floor \/ DIPO-24 .*● live {4}\d\d:\d\d$/,
 ) as unknown as string;
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
-const ROOMS = expect.stringMatching(/^1 Desk .*4 Retro$/) as unknown as string;
 /** The chat line above the footer while the chat is hidden (DIPO-526). */
 const CHAT_LINE = expect.stringMatching(
   /^ > ask about Run · DIPO-24 +` chat$/,
 ) as unknown as string;
-=======
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
 const RULE = expect.stringMatching(/^─+$/) as unknown as string;
 const keys = (pattern: RegExp) => expect.stringMatching(pattern) as unknown as string;
 
@@ -112,27 +108,6 @@ describe("live agent detail", () => {
       "Add verify retry",
       "setup ━━ ● build ┄┄ review ┄┄ test ┄┄ merge                                                           loop 2 of 3 · 22m",
       RULE,
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
-      "PHASE     build             │  all   worker   reviewer   verify   prompt                                     following ↓",
-      "HEALTH    ● looping @       │         edit   src/retry.ts (step 35)",
-      "CRITERIA  2/3               │         says   Step 36: retries now stop at the cap in src/verify.ts.",
-      "REVIEW    round 0           │         read   test/retry.test.ts (step 37)",
-      "                            │         edit   src/log.ts (step 38)",
-      "USAGE                       │         says   Step 39: retries now stop at the cap in src/notice.ts.",
-      "in        1k                │         bash",
-      "out       100               │         edit   src/retry.ts (live)",
-      "cache w   0                 │  ── verify ───────────────────────────────────────────────────────────────────────────────",
-      "cache r   0                 │                $ bun run verify",
-      "turns     22                │                oxfmt --check: ok",
-      "                            │                oxlint: ok",
-      "BUDGET    78% of 300k       │                tsc -b: ok",
-      "━━━━━━━━━━━━━━━━━━━━━━━━━   │                FAIL test/retry.test.ts > caps at 3 retries",
-      "                            │                  expected 3, received 4",
-      CHAT_LINE,
-      RULE,
-      keys(
-        /^p park {3}s steer {3}v stream {3}↑↓ scroll {3}G follow {3}z expand {3}c copy id +esc back {3}` ask {3}\\ show chat {3}\? keys$/,
-=======
       "PHASE     build             │  all   worker   reviewer   verify   prompt                                    following ↓",
       "HEALTH    ! looping         │",
       "CRITERIA  2/3               │         read   src/notice.ts (step 34)",
@@ -154,7 +129,6 @@ describe("live agent detail", () => {
       RULE,
       keys(
         /^s steer {3}p park {3}v stream {3}↑↓ scroll {3}G follow {3}c copy id +esc back {3}\? keys$/,
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
       ),
     ]);
     // The tail came from work.outputRange reads to the end; the live text came from the stream.
@@ -291,28 +265,16 @@ describe("live agent detail", () => {
     }
     const expanded = ui.frame();
     expect(expanded).not.toContain("dipo / ");
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
-    expect(expanded).not.toContain("? keys");
-    expect(expanded).toContain("following");
-    expect(lines(expanded).length).toBeLessThanOrEqual(24);
-    await ui.press("escape");
-    await ui.waitFor("? keys");
-=======
     expect(expanded).not.toContain("esc back");
     expect(expanded).toContain("following");
     expect(lines(expanded).length).toBeLessThanOrEqual(24);
     await ui.press("escape");
     await ui.waitFor("esc back");
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
     // Esc closed only the expansion: the detail is still open.
     await ui.waitFor("following");
     await ui.press("z");
     await ui.press("z");
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
-    await ui.waitFor("? keys");
-=======
     await ui.waitFor("esc back");
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
   });
 
   it("reads the gap when a work.output range was missed", async () => {

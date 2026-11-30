@@ -31,14 +31,6 @@ afterEach(async () => {
   for (const ui of mounted.splice(0)) await ui.unmount();
 });
 
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
-/** The Frame's bands (DIPO-458): header, rooms and a rule above the body; a rule and the keys under it. */
-const HEADER = expect.stringMatching(
-  /^dipo \/ dipsaus-orchestrator .*● daemon live {4}\d\d:\d\d$/,
-) as unknown as string;
-const ROOMS = expect.stringMatching(/^1 Desk .*4 Retro$/) as unknown as string;
-=======
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
 const RULE = expect.stringMatching(/^─+$/) as unknown as string;
 
 function lines(frame: string): string[] {
@@ -913,13 +905,8 @@ describe("opening any card (DIPO-81)", () => {
     expect(shown[6]).toMatch(/^model    haiku                      │ +says +Reading the story\./);
     expect(frame).toContain("model    haiku");
     expect(frame).toContain("usage    in 12k out 3k");
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
     expect(shown.at(-1)).toMatch(
       /^v stream {3}↑↓ scroll {3}G follow {3}z expand {3}c copy id +esc back {3}` ask {3}\\ show chat {3}\? keys$/,
-=======
-    expect(shown.at(-1)).toBe(
-      `v stream   ↑↓ scroll   G follow   c copy id${" ".repeat(59)}esc back   ? keys`,
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
     );
     expect(session.reads).toContainEqual({
       name: "story.detail",

@@ -441,8 +441,6 @@ export interface FooterKey {
   readonly hidden?: boolean;
 }
 
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
-const HOME_VIEWS: readonly FooterView[] = ["overview", "desk", "queue", "settings", "checklist"];
 /** The views that show a room, with the chat beside, under or below it (DIPO-526). */
 const CHAT_VIEWS: readonly FooterView[] = [
   "overview",
@@ -453,8 +451,6 @@ const CHAT_VIEWS: readonly FooterView[] = [
   "retro",
   "roles",
 ];
-=======
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
 const NEVER = 100;
 const asking = (ctx: FooterContext) => ctx.planning.ending === "ask";
 const listed = (ctx: FooterContext) => ctx.planning.ending === "listed";
@@ -834,8 +830,6 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     when: (ctx) => ctx.hasRow,
     priority: 60,
   },
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
-=======
   {
     id: "deskCopy",
     key: "c",
@@ -844,7 +838,6 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     when: (ctx) => ctx.hasRow,
     priority: 15,
   },
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
 
   // The global keys, at the right end of the footer.
   {
@@ -858,21 +851,12 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
   },
   // The chat (DIPO-526): `` ` `` gives it the keyboard, `\` shows or hides it. The strip says so itself.
   {
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
     id: "chat",
     key: "`",
     label: "ask",
     views: CHAT_VIEWS,
     when: (ctx) => ctx.chat !== null,
     priority: 4,
-=======
-    id: "plan",
-    key: "5",
-    label: "plan",
-    views: ["desk", "queue", "settings", "checklist"],
-    when: (ctx) => ctx.planningOpen,
-    priority: 10,
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
     side: "right",
   },
   {
@@ -908,11 +892,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "palette",
     key: ":",
     label: "commands",
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
     views: ["overview", "desk", "queue", "retro", "roles"],
-=======
-    views: ["overview", "desk", "queue", "retro"],
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
     priority: 35,
     side: "right",
   },
@@ -920,11 +900,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "help",
     key: "?",
     label: "keys",
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
-    views: ["overview", "desk", "queue", "card", "detail", "retro", "roles"],
-    priority: NEVER,
-=======
-    views: ["overview", "desk", "queue", "retro", "detail", "card"],
+    views: ["overview", "desk", "queue", "retro", "roles", "detail", "card"],
     priority: 95,
     side: "right",
   },
@@ -934,7 +910,6 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     label: "offices",
     views: ["desk", "queue"],
     priority: 40,
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
     side: "right",
   },
   // The mocks of the Floor, the Run and the story reader end in `? keys`; offline `q q quit` stays.
@@ -951,21 +926,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "quit",
     key: "q q",
     label: "quit",
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
-    views: ["switcher"],
-    priority: NEVER,
-    side: "right",
-  },
-  // Offline the room's footer reads `q q quit actions off while offline` (0009).
-  {
-    id: "quitOffline",
-    key: "q q",
-    label: "quit",
-    views: ["card", "detail", "retro", "roles", ...HOME_VIEWS],
-    when: (ctx) => ctx.offline,
-=======
     views: ["switcher", "retroList", "roles", "desk", "queue", "settings", "checklist"],
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
     priority: NEVER,
     side: "right",
   },

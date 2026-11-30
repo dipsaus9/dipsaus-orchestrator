@@ -176,18 +176,17 @@ export interface HeaderText {
   readonly right: string;
 }
 
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
 /** What waits on the maintainer in the open office: the number on the Desk, `! 2 for you`. */
 export function forYou(state: OfficeStoreState): number {
   return (
     state.offices.find((entry) => entry.office === state.office)?.summary?.waitingOnMaintainer ?? 0
   );
-=======
+}
+
 /** A level below a room: the path `dipo / office / Floor / DIPO-447` (spec.md, The frame). */
 export interface HeaderLevel {
   readonly room: string;
   readonly leaf: string;
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
 }
 
 /** The background chip: what is going and not done, or the failed ones when one failed (DIPO-528). */
@@ -235,12 +234,8 @@ export function headerText(
   return {
     left: `dipo / ${office}${level === undefined ? "" : ` / ${level.room} / ${level.leaf}`}`,
     elsewhere: others === 0 ? "" : `   +${others} elsewhere ${g.dot} O`,
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
-    plan: planOpen && !offline ? `${g.live} plan open    ` : "",
-    forYou: offices || offline || forYou(state) === 0 ? "" : `! ${forYou(state)} for you    `,
-=======
     plan: planOpen && !offline && level === undefined ? `${g.live} plan open    ` : "",
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
+    forYou: offices || offline || forYou(state) === 0 ? "" : `! ${forYou(state)} for you    `,
     background: background === null ? "" : `${background.glyph} ${background.words}    `,
     right: [
       `${chip.glyph} ${word}`,
@@ -405,12 +400,8 @@ export function Header(props: {
 /** The rooms of an office, with the keys that switch to them. */
 export type Room = "desk" | "floor" | "queue" | "retro" | "plan" | "roles";
 
-<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
 // The rooms band holds the four rooms; Chat (`5`) and Roles (`6`) open with their keys and the
 // palette (DIPO-526, P1).
-=======
-// The band shows rooms 1 to 4 only; 5 (Plan) and 6 (Roles) keep their keys and palette rows.
->>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
 const ROOMS: readonly { readonly room: Room; readonly key: string; readonly name: string }[] = [
   { room: "desk", key: "1", name: "Desk" },
   { room: "floor", key: "2", name: "Floor" },
