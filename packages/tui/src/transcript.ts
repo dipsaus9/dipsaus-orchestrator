@@ -8,6 +8,7 @@ import {
   CHAT_CARD_FENCE,
   PLANNING_PROPOSAL_FENCE,
   PLANNING_QUESTIONS_FENCE,
+  type PlanningMessageView,
   type PlanningView,
 } from "@dipsaus-orchestrator/contract";
 
@@ -29,7 +30,8 @@ const CLOSE = /^\s*```\s*$/;
 export type TranscriptPart =
   | { readonly kind: "model"; readonly text: string }
   | { readonly kind: "you"; readonly text: string }
-  | { readonly kind: "note"; readonly text: string };
+  | { readonly kind: "note"; readonly text: string }
+  | { readonly kind: "place"; readonly text: string };
 
 /** A transcript as parts; plain text is the model's. */
 export type Transcript = string | readonly TranscriptPart[];
@@ -46,6 +48,7 @@ export function conversationParts(
 ): TranscriptPart[] {
   const runs = view.sessions ?? [{ run: view.run, startedAt: view.startedAt }];
   const parts: TranscriptPart[] = [];
+  let lastPlace = "";
   runs.forEach((model, i) => {
     const before = runs[i - 1];
     if (before !== undefined) {
@@ -65,11 +68,21 @@ export function conversationParts(
       const to = Math.min(Math.max(at, message.outputOffset), bytes.length);
       if (to > at) parts.push({ kind: "model", text: decoder.decode(bytes.subarray(at, to)) });
       at = to;
+      const place = placeText(message.context);
+      if (place !== lastPlace) parts.push({ kind: "place", text: place });
+      lastPlace = place;
       parts.push({ kind: "you", text: message.text });
     }
     if (bytes.length > at) parts.push({ kind: "model", text: decoder.decode(bytes.subarray(at)) });
   });
   return parts;
+}
+
+/** A message's place as the divider words: `in Queue · on DIPO-116`; empty without a place. */
+function placeText(context: PlanningMessageView["context"]): string {
+  if (context === undefined) return "";
+  const room = context.room.charAt(0).toUpperCase() + context.room.slice(1);
+  return context.item === undefined ? `in ${room}` : `in ${room} · on ${context.item}`;
 }
 
 const partsOf = (transcript: Transcript): readonly TranscriptPart[] =>
@@ -202,6 +215,21 @@ export function transcriptRows(
   for (const part of partsOf(transcript)) {
     if (part.kind === "you") {
       rows.push(...youRows(part.text, width).map((spans) => ({ spans })));
+      continue;
+    }
+    if (part.kind === "place") {
+      if (part.text !== "")
+        rows.push(
+          { spans: [] },
+          {
+            spans: [
+              {
+                text: `${options.rule}${options.rule} ${part.text} ${options.rule}${options.rule}`,
+                role: "dim",
+              },
+            ],
+          },
+        );
       continue;
     }
     if (part.kind === "note") {

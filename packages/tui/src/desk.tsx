@@ -73,8 +73,8 @@ export function queuedLine(queued: QueuedAccept, width: number, ascii: boolean):
   ];
 }
 
-/** The narrowest terminal that splits the Desk into a list and a preview (spec.md, Widths). */
-export const DESK_SPLIT_COLUMNS = 100;
+/** The narrowest terminal that splits the Desk into a list and a preview: 98 cells, as the Desk keeps beside the chat panel (DIPO-526). */
+export const DESK_SPLIT_COLUMNS = 99;
 
 /** The list's width beside the preview. */
 export const DESK_LIST_COLUMNS = 46;

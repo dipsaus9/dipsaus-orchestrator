@@ -136,7 +136,7 @@ describe("the Roles room", () => {
   });
 });
 
-describe("the Roles room's chat (DIPO-475)", () => {
+describe("the Roles room's chat (DIPO-475, DIPO-526)", () => {
   const RUN = "run_01J9ZK5Q8W3V4X6Y7Z8A9B0P01";
   const rolesView = (extra: Record<string, unknown> = {}) =>
     ({
@@ -158,36 +158,31 @@ describe("the Roles room's chat (DIPO-475)", () => {
       ...extra,
     }) as never;
 
-  it("starts a roles session with a typed goal and shows the chat beside the list", async () => {
+  it("gives the chat the keyboard on c, and a message goes to chat.message from the Roles room", async () => {
     const { ui, session } = await open();
     session.roles = ROLES;
     await ui.press("6");
     await ui.waitFor("Builds a story");
     await ui.press("c");
-    const form = await ui.waitFor("Roles chat: no open session");
-    // The list stays on the left, the chat on the right.
+    // The room keeps its list; the chat takes the dock under it with the Roles place.
+    const form = await ui.waitFor("in Roles");
     expect(form).toContain("Builds a story");
-    expect(form).toContain("goal (what do you want to ask about the roles?):");
     session.commandReply = (name) =>
-      name === "planning.start"
-        ? {
-            ok: true,
-            result: { run: RUN, view: rolesView({ state: "starting", turns: 0 }) },
-            changed: true,
-          }
+      name === "chat.message"
+        ? { ok: true, result: { thread: RUN, outcome: "opened" }, changed: true }
         : undefined;
     await ui.press("Add a tester role");
     await ui.press("enter");
-    for (let i = 0; i < 100 && !session.commands.some((c) => c.name === "planning.start"); i++) {
+    for (let i = 0; i < 100 && !session.commands.some((c) => c.name === "chat.message"); i++) {
       await Bun.sleep(5);
     }
-    expect(session.commands.find((c) => c.name === "planning.start")?.args).toEqual({
-      kind: "roles",
-      goal: "Add a tester role",
+    expect(session.commands.find((c) => c.name === "chat.message")?.args).toEqual({
+      text: "Add a tester role",
+      context: { room: "roles", item: "developer" },
     });
   });
 
-  it("shows an open roles session beside the list, and confirms a role proposal", async () => {
+  it("shows a role proposal as a card in the dock, and c confirms it", async () => {
     const snapshots = new Map([
       [
         OFFICES.dipsaus,
@@ -219,10 +214,11 @@ describe("the Roles room's chat (DIPO-475)", () => {
     await ui.waitFor("dipsaus-orchestrator");
     session.roles = ROLES;
     await ui.press("6");
+    await ui.waitFor("Builds a story");
+    await ui.press("c");
     const frame = await ui.waitFor("add role tester · design");
     expect(frame).toContain("Builds a story");
     expect(frame).toContain("Writes the tests");
-    expect(frame).toContain("Planning · roles");
     session.commandReply = (name) =>
       name === "planning.confirm"
         ? {
@@ -240,22 +236,5 @@ describe("the Roles room's chat (DIPO-475)", () => {
     expect(session.commands.find((c) => c.name === "planning.confirm")?.args).toEqual({
       proposal: 1,
     });
-  });
-
-  it("does not start a roles chat while another kind of session is open", async () => {
-    const snapshots = new Map([
-      [
-        OFFICES.dipsaus,
-        { ...goldenSnapshots.get(OFFICES.dipsaus)!, planning: rolesView({ kind: "plan" }) },
-      ],
-    ]);
-    const view = await mount({ columns: 140, rows: 34, snapshots });
-    mounted.push(view.ui);
-    view.session.roles = ROLES;
-    await view.ui.press("6");
-    await view.ui.waitFor("Builds a story");
-    await view.ui.press("c");
-    await view.ui.waitFor("a planning session is open: end it first");
-    expect(view.session.commands.some((c) => c.name === "planning.start")).toBe(false);
   });
 });

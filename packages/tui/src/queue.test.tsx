@@ -205,7 +205,7 @@ describe("queue view", () => {
     await ui.waitFor("Gate     ✓ 28 rules");
     const frame = lines(ui.frame());
     expect(frame[0]).toMatch(
-      /^dipo \/ dipsaus-orchestrator {3}\+1 elsewhere · O +● daemon live {4}\d\d:\d\d$/,
+      /^dipo \/ dipsaus-orchestrator {3}\+1 elsewhere · O +! 2 for you {4}● daemon live {4}\d\d:\d\d$/,
     );
     expect(frame.slice(1, 14)).toEqual([
       "1 Desk 2    2 Floor 3    3 Queue 2·1    4 Retro                                                               now  plan",
@@ -424,7 +424,7 @@ describe("queue view", () => {
       const shown = lines(ui.frame());
       expect(ui.frame()).not.toContain("Gate ");
       for (const line of shown) expect(line.length).toBeLessThanOrEqual(columns);
-      expect(shown.at(-1)).toContain("q q quit");
+      expect(shown.at(-1)).toContain("? keys");
     }
   });
 });

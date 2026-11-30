@@ -59,12 +59,14 @@ export function useRoles(options: {
   readonly state: OfficeStoreState;
   readonly active: boolean;
   readonly leave: () => void;
-  /** The chat key: starts a roles session (DIPO-475). */
+  /** The chat key: gives the chat the keyboard, with the Roles room as its place (DIPO-526). */
   readonly chat: () => void;
+  /** The columns the room has: the terminal's, less the chat panel's when it shows. */
+  readonly columns: number;
 }): Roles {
-  const { store, actions, state: current, active, leave, chat } = options;
+  const { store, actions, state: current, active, leave, chat, columns } = options;
   const { office } = current;
-  const { rows, columns } = useWindowSize();
+  const { rows } = useWindowSize();
   const height = Math.max(1, rows - 7);
   const [state, setState] = useState<{
     result: RolesResult | null;
@@ -210,8 +212,6 @@ function listRows(
 
 export interface RolesModeProps {
   readonly roles: Roles;
-  /** The chat shown beside the list while a roles session is open (DIPO-475); it fills the right column. */
-  readonly chat?: (width: number) => ReactNode;
   readonly display: Display;
   readonly columns: number;
   /** Rows for the view. */
@@ -250,7 +250,6 @@ export function RolesMode(props: RolesModeProps) {
   const first = Math.max(0, Math.min(roles.selected * 3, roles.selected * 3 + 3 - rows));
   const role = result.roles[roles.selected];
   const instructions = instructionLines(role, columns).slice(roles.top, roles.top + rows);
-  const chat = props.chat?.(Math.max(10, columns - left - GAP));
   return (
     <Box flexDirection="column">
       {head}
@@ -261,12 +260,11 @@ export function RolesMode(props: RolesModeProps) {
           ))}
         </Box>
         <Box flexDirection="column" marginLeft={GAP} flexGrow={1}>
-          {chat ??
-            instructions.map((line, i) => (
-              <Text key={`${roles.top + i}`} wrap="truncate-end">
-                {line}
-              </Text>
-            ))}
+          {instructions.map((line, i) => (
+            <Text key={`${roles.top + i}`} wrap="truncate-end">
+              {line}
+            </Text>
+          ))}
         </Box>
       </Box>
     </Box>

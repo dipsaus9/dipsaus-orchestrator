@@ -942,6 +942,8 @@ export const PlanningMessageView = z.object({
   text: z.string(),
   outputOffset: Count,
   at: Timestamp,
+  // The place the message was written from (room and item), when it had one (0024, DIPO-526).
+  context: z.object({ room: z.string().min(1), item: z.string().min(1).optional() }).optional(),
 });
 export type PlanningMessageView = z.infer<typeof PlanningMessageView>;
 
@@ -964,6 +966,9 @@ export const PlanningView = z.object({
   goal: z.string(),
   // The thread's title: the goal's first line, cut (DIPO-523).
   title: z.string().optional(),
+  // The thread's place among the office's open threads, oldest first: `Chat · thread 2 of 3`
+  // (DIPO-526).
+  thread: z.object({ n: Count, of: Count }).optional(),
   model: z.string(),
   state: PlanningState,
   health: Health.optional(),

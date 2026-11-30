@@ -20,6 +20,7 @@ const ctx: FooterContext = {
   office: true,
   hasRow: true,
   planningOpen: false,
+  chat: null,
   narrow: false,
   planning: {
     session: false,
@@ -50,27 +51,12 @@ describe("the footer registry", () => {
   });
 
   it("reads the hints of a view and its conditions from the registry, global keys at the right", () => {
-    expect(texts("desk")).toEqual([
-      "↑↓ move",
-      "PgUp/PgDn scroll",
-      "⏎ open story",
-      "c copy id",
-      ": commands",
-      "? keys",
-      "O offices",
-      "q q quit",
-    ]);
+    expect(texts("desk")).toEqual(["↑↓ move", "⏎ open story", ": commands", "? keys"]);
     // Below 100 columns ⏎ reads the focused item in full (DIPO-459).
     expect(texts("desk", { ...ctx, narrow: true })).toContain("⏎ read");
-    expect(texts("desk", { ...ctx, hasRow: false, planningOpen: true })).toEqual([
-      "5 plan",
-      ": commands",
-      "? keys",
-      "O offices",
-      "q q quit",
-    ]);
+    expect(texts("desk", { ...ctx, hasRow: false })).toEqual([": commands", "? keys"]);
     expect(line("queue", 100)).toMatch(
-      /^↑↓ move   ⏎ story   ←→ view   r run   space mark +: commands   \? keys   O offices   q q quit$/,
+      /^↑↓ move   ⏎ story   ←→ view   r run now   space mark   \. show done   c copy id +: commands   \? keys/,
     );
     expect(line("switcher", 100)).toMatch(/^↑↓ move   ⏎ open   a new path +esc back   q q quit$/);
     expect(line("switcher", 100)).toHaveLength(100);
@@ -82,18 +68,19 @@ describe("the footer registry", () => {
       "⏎ open story",
       "q q quit",
     ]);
+    // Online the rooms' footers leave quit and Offices to the keys overlay (the mocks').
+    expect(keys("desk")).not.toContain("q q");
+    expect(keys("desk")).not.toContain("O");
   });
 
-  it("follows keymap.json changedFromToday: r run, p park, X drop, O offices, q q quit, y and n on a test", () => {
+  it("follows keymap.json changedFromToday: r run now, p park, X drop, y and n on a test", () => {
     expect(keys("queue")).toContain("r");
     expect(keys("queue")).not.toContain("u");
-    expect(keys("desk")).toContain("O");
     expect(keys("desk")).not.toContain("o");
     expect(keys("checklist")).toEqual(["↑↓", "space", "y", "n", "esc", "q q"]);
     // `z` still expands the stream, but the Run's mock leaves it out of the footer.
     expect(keys("detail")).not.toContain("z");
-    for (const view of ["desk", "queue", "detail"] as const) expect(keys(view)).toContain("c");
-    for (const view of ["desk", "queue"] as const) expect(keys(view)).toContain("q q");
+    for (const view of ["detail"] as const) expect(keys(view)).toContain("c");
     for (const view of ["desk", "overview", "queue", "detail", "card"] as const) {
       // `p` is park now; privacy lives in the settings, and the digits are the rooms band's.
       expect(texts(view)).not.toContain("p privacy");
@@ -150,10 +137,10 @@ describe("the footer registry", () => {
   });
 
   it("reads the planning keys from the session state", () => {
-    expect(texts("planning")).toContain("tab kind");
-    expect(texts("planning")).toContain("⏎ start");
+    expect(texts("planning")).toContain("⏎ send");
+    expect(texts("planning")).not.toContain("/end close thread");
     expect(texts("planning", { ...ctx, planning: { ...ctx.planning, session: true } })).toContain(
-      "⏎ send",
+      "/end close thread",
     );
     expect(texts("planning", { ...ctx, planning: { ...ctx.planning, ending: "ask" } })).toEqual([
       "y end the session",
@@ -166,7 +153,7 @@ describe("the footer registry", () => {
     expect(texts("planning", { ...ctx, planning: session })).toEqual([
       "⏎ send",
       "shift-⏎ new line",
-      "/end end session",
+      "/end close thread",
       "↑ cards",
       "tab stories",
       "esc back",
@@ -246,12 +233,12 @@ describe("the footer registry", () => {
     ]);
   });
 
-  it("fits the width by dropping the lowest priority and keeps quit", () => {
+  it("fits the width by dropping the lowest priority and keeps ? keys", () => {
     const hints = footerHints("queue", ctx);
     const fitted = footerLine(fitHints(hints, 30), 30);
     expect(fitted.length).toBeLessThanOrEqual(30);
-    expect(fitted).toContain("q q quit");
-    expect(footerLine(fitHints(hints, 10), 10)).toBe("  q q quit");
+    expect(fitted).toContain("? keys");
+    expect(footerLine(fitHints(hints, 10), 10)).toBe("    ? keys");
   });
 });
 
@@ -263,15 +250,14 @@ describe("the key table of DIPO-479", () => {
     [...keymap.global, ...keymap.actions].map((entry) => [entry.id, entry.key]),
   );
 
-  it("reads the footer's keys from the registry: 5 plan, r run, d discuss, Enter send, /end", () => {
-    expect(texts("desk", { ...ctx, planningOpen: true })).toContain("5 plan");
-    expect(texts("queue")).toContain("r run");
+  it("reads the footer's keys from the registry: r run now, d discuss, Enter send, /end", () => {
+    expect(texts("queue")).toContain("r run now");
     expect(texts("retro")).toContain("d discuss in a plan");
     const session = { ...ctx.planning, session: true };
     expect(texts("planning", { ...ctx, planning: session })).toEqual([
       "⏎ send",
       "shift-⏎ new line",
-      "/end end session",
+      "/end close thread",
       "tab stories",
       "esc back",
     ]);
@@ -296,5 +282,37 @@ describe("the key table of DIPO-479", () => {
     expect(entries.get("planSend")).toBe("⏎");
     expect(entries.get("planNewLine")).toBe("shift-⏎");
     expect(entries.get("planEnd")).toBe("/end");
+  });
+});
+
+describe("the chat keys of keymap.json (DIPO-526)", () => {
+  const additions = JSON.parse(
+    readFileSync(
+      new URL("../../../docs/design/chat-and-activity/keymap-additions.json", import.meta.url),
+      "utf8",
+    ),
+  ) as Record<"global" | "actions", { id: string; key: string; label: string }[]>;
+  const keymap = JSON.parse(
+    readFileSync(new URL("../../../docs/design/tui-v2/keymap.json", import.meta.url), "utf8"),
+  ) as Record<"global" | "actions", { id: string; key: string; label: string }[]>;
+
+  it("holds every entry of keymap-additions.json, as it is", () => {
+    for (const section of ["global", "actions"] as const) {
+      for (const entry of additions[section]) {
+        const held = keymap[section].filter((candidate) => candidate.id === entry.id);
+        expect(held.length, `${section} ${entry.id}`).toBeGreaterThan(0);
+        expect(held.some((candidate) => candidate.key === entry.key)).toBe(true);
+      }
+    }
+  });
+
+  it("offers the chat keys in the footer of the rooms and of the chat", () => {
+    const chat = { placement: "strip", shown: true, room: "Queue" } as const;
+    expect(texts("queue", { ...ctx, chat })).toContain("` ask");
+    expect(texts("queue", { ...ctx, chat: { ...chat, placement: "panel" } })).toContain(
+      "\\ hide chat",
+    );
+    expect(texts("queue", { ...ctx, chat: { ...chat, shown: false } })).toContain("\\ show chat");
+    expect(texts("dock", { ...ctx, chat })).toContain("⏎ send");
   });
 });

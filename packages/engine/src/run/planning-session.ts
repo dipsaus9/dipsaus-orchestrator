@@ -2904,13 +2904,26 @@ export class PlanningSessions {
     else sessions[current] = now;
     const messages = entries
       .filter((entry) => entry.kind === "message" && entry.run !== null)
-      .map((entry) => ({
-        run: RunId.parse(entry.run),
-        text: entry.text,
-        outputOffset: entry.outputOffset ?? 0,
-        at: iso(entry.at),
-      }));
+      .map((entry) => {
+        const context = contextOfSubject(entry.subject);
+        return {
+          run: RunId.parse(entry.run),
+          text: entry.text,
+          outputOffset: entry.outputOffset ?? 0,
+          at: iso(entry.at),
+          ...(context === undefined ? {} : { context }),
+        };
+      });
     return { sessions, messages };
+  }
+
+  /** The thread's number among the office's open threads, oldest first, or null. */
+  #threadPlace(open: Open): { n: number; of: number } | null {
+    const numbered = open.handle
+      .deferred(() => openThreads(open.handle))
+      .toSorted((a, b) => a.startedAt - b.startedAt);
+    const place = numbered.findIndex((thread) => thread.session === open.session);
+    return place === -1 ? null : { n: place + 1, of: numbered.length };
   }
 
   /** The planning view of `open`, from its state and the stored usage and signals. */
@@ -2931,9 +2944,11 @@ export class PlanningSessions {
     const queued = (this.#held.get(open.office) ?? []).filter(
       (item) => item.thread === open.session,
     );
+    const thread = this.#threadPlace(open);
     return {
       run: open.run,
       session: open.session,
+      ...(thread === null ? {} : { thread }),
       ...(open.state === "starting" ? {} : { agent: open.agent }),
       kind: open.kind,
       goal: open.goal,
@@ -2977,11 +2992,32 @@ export class PlanningSessions {
               .filter((block) => !block.answered)
               .map((block) => ({ n: block.n, questions: [...block.questions], at: iso(block.at) })),
           }),
-      ...(queued.length === 0
-        ? {}
-        : { queued: queued.map((item) => ({ text: item.text, at: iso(item.at) })) }),
+      ...queuedField(queued),
     };
   }
+}
+
+/** The place a message's record subject holds (a `ChatContext` as JSON), or none. */
+function contextOfSubject(subject: string | null): PlanningMessageView["context"] {
+  if (subject === null) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(subject);
+    if (typeof parsed !== "object" || parsed === null) return undefined;
+    const { room, item } = parsed as { room?: unknown; item?: unknown };
+    if (typeof room !== "string" || room === "") return undefined;
+    return typeof item === "string" && item !== "" ? { room, item } : { room };
+  } catch {
+    return undefined;
+  }
+}
+
+/** The view's `queued`: the messages held for the thread, none while it holds none. */
+function queuedField(queued: readonly { readonly text: string; readonly at: number }[]): {
+  queued?: { text: string; at: string }[];
+} {
+  return queued.length === 0
+    ? {}
+    : { queued: queued.map((item) => ({ text: item.text, at: iso(item.at) })) };
 }
 
 /** The view's `cards`: the thread's action cards (DIPO-525), none while it has none. */

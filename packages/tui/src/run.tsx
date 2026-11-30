@@ -41,6 +41,7 @@ import { QUIT_WINDOW_MS } from "./input";
 import { parseTuiArgs } from "./options";
 import { memoryQueueView, type QueueViewStore } from "./queue-view";
 import { classicalEnv, detectTone } from "./theme";
+import type { ViewerStore } from "./viewer";
 import { glyphs } from "./views";
 
 /** Mouse reporting on the terminal: `off` writes only after `on` did. */
@@ -87,6 +88,8 @@ export interface TuiDeps extends TuiStreams {
   readonly openLog?: () => Promise<string | null>;
   /** Opens an https URL in the browser (`o`, a PR); resolves to why it did not open, or null. */
   readonly openUrl?: (url: string) => Promise<string | null>;
+  /** What this viewer keeps between runs: the chat's setting and its drafts (DIPO-526); in memory without it. */
+  readonly viewer?: ViewerStore;
   /** Keeps the Queue's view between runs (DIPO-532); in memory when absent. */
   readonly queueView?: QueueViewStore;
 }
@@ -436,6 +439,7 @@ async function runTuiScreen(args: readonly string[], deps: TuiDeps, mouse: Mouse
           };
         }
       },
+      ...(deps.viewer === undefined ? {} : { viewer: deps.viewer }),
       newRequestId: requestIds,
       copy: (text) => {
         deps.stdout.write(osc52(text));

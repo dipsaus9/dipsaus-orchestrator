@@ -1337,14 +1337,17 @@ export function useHome(args: HomeArgs) {
     if (queueRow !== null) {
       const commands = new Set(["story.park", "story.drop"]);
       if (readyTargets.length > 0) commands.add("story.ready");
-      for (const entry of viewKeys("queue", { commands })) rowHintList.push(hintOf(entry));
+      for (const entry of viewKeys("queue", { commands })) {
+        // `space` marks a Refined row for `Y`, so it shows only where `Y` does.
+        if (entry.id === "ready") rowHintList.push({ key: "space", label: "mark", priority: 65 });
+        rowHintList.push(hintOf(entry));
+      }
     }
   } else if (view === "desk" && card === null) {
     if (deskItem !== null) {
+      // The footer names the item's verbs; `o` for its PR and `i` for an idea work from the keys overlay.
       for (const entry of rowKeys(deskItem).bound) rowHintList.push(hintOf(entry.binding));
-      if (deskItem.pr !== undefined) rowHintList.push({ key: "o", label: "PR", priority: 20 });
     }
-    for (const entry of viewKeys("desk")) rowHintList.push(hintOf(entry));
   }
 
   const footerView: View | "detail" | "ended" | "card" =

@@ -6,6 +6,7 @@
 
 import type { OfficeStoreState } from "@dipsaus-orchestrator/client";
 
+import type { ChatPlacement } from "./chat-layout";
 import type { RunAction, View } from "./home";
 import { type FooterContext, type FooterView, footerHints, type Hint, hintText } from "./keys";
 import type { Mode } from "./mode";
@@ -73,6 +74,16 @@ export interface FooterExtras {
   readonly desk: boolean;
   /** The planning view's state (DIPO-449). */
   readonly planning: FooterContext["planning"];
+  /**
+   * The chat in this room (DIPO-526): where it shows, whether it is shown, whether it has the
+   * keyboard and the room's name; null where there is no chat.
+   */
+  readonly chat: {
+    readonly placement: ChatPlacement;
+    readonly shown: boolean;
+    readonly focused: boolean;
+    readonly room: string;
+  } | null;
   /** `--ascii`: the keys and labels in ASCII. */
   readonly ascii: boolean;
   /** True while the retro room lists the stories behind a row (DIPO-531). */
@@ -136,9 +147,13 @@ export function footerKeys(
     fitHints(extras.ascii ? hints.map(asciiHint) : hints, width);
   if (extras.prompt !== null) return fit(extras.prompt);
   const shown =
-    mode.kind === "retro" && extras.retroList === true ? "retroList" : footerView(mode, view);
-  const hints: Hint[] = [];
+    extras.chat?.focused === true
+      ? "dock"
+      : mode.kind === "retro" && extras.retroList === true
+        ? "retroList"
+        : footerView(mode, view);
   const ownKeys: readonly FooterView[] = [
+    "dock",
     "path",
     "planning",
     "retro",
@@ -149,6 +164,20 @@ export function footerKeys(
     "privacy",
     "switcher",
   ];
+  const registry = footerHints(shown, {
+    offline,
+    office: state.office !== null,
+    hasRow: shown === "desk" ? extras.desk : shown === "queue" ? true : floorHasRow(state),
+    ...(extras.queue === undefined
+      ? {}
+      : { queueView: extras.queue.view, queueHead: extras.queue.head }),
+    planningOpen: state.planning !== null,
+    planning: extras.planning,
+    chat: extras.chat === null ? null : { ...extras.chat },
+    narrow: width < 99,
+  });
+  // The moves come first, then the focused item's verbs, then the rest of the view's keys.
+  const hints: Hint[] = registry.filter((hint) => hint.lead === true);
   if (!ownKeys.includes(shown) && !offline) {
     if (extras.retry || (run?.status === "failed" && run.error?.retryable === true)) {
       hints.push({ key: "^R", label: "retry", priority: 80 });
@@ -156,19 +185,7 @@ export function footerKeys(
     // The Floor reads move and open first, then the focused run's verbs (02-floor.txt).
     if (shown !== "overview") hints.push(...extras.row);
   }
-  hints.push(
-    ...footerHints(shown, {
-      offline,
-      office: state.office !== null,
-      hasRow: shown === "desk" ? extras.desk : shown === "queue" ? true : floorHasRow(state),
-      ...(extras.queue === undefined
-        ? {}
-        : { queueView: extras.queue.view, queueHead: extras.queue.head }),
-      planningOpen: state.planning !== null,
-      planning: extras.planning,
-      narrow: width < 99,
-    }),
-  );
+  hints.push(...registry.filter((hint) => hint.lead !== true));
   if (shown === "overview" && !offline) hints.push(...extras.row);
   if (!offline) return fit(hints);
   // Offline the keys read as one line: `↑↓ move   ⏎ read   q q quit   actions off while offline`.

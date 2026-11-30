@@ -1,11 +1,14 @@
 // The Frame (0009, DIPO-457, DIPO-458): the one component that draws a screen's bands, the header,
 // the rooms, a rule, the body, the ticker, a rule and the keys. Below 60 columns or 16 rows it
-// draws only the widen message instead. `z` on the run stream draws the body alone (`bare`).
+// draws only the widen message instead. `z` on the run stream draws the body alone (`bare`). The
+// chat (DIPO-526) shows as a panel at the right of the body and the ticker, or as rows between the
+// body and the ticker.
 
 import { Box, Text, useWindowSize } from "ink";
 import type { ReactNode } from "react";
 
 import { Colored } from "./colour";
+import { PANEL_WIDTH } from "./chat-layout";
 import { footerLine, HINT_GAP, type Hint } from "./footer";
 import { tickerLines } from "./format";
 import type { Display } from "./options";
@@ -46,6 +49,10 @@ export interface FrameProps {
   readonly keys: readonly Hint[];
   /** False at a level: the body draws the rule under its own head. */
   readonly topRule?: boolean;
+  /** The chat panel, `PANEL_WIDTH` columns at the right of the body and the ticker. */
+  readonly panel?: ReactNode;
+  /** The chat's rows between the body and the ticker: the strip, the dock or the line. */
+  readonly below?: ReactNode;
   /** Only the body, for the expanded run stream. */
   readonly bare?: boolean;
   /** The body: the mode that shows. */
@@ -125,7 +132,21 @@ export function Frame(props: FrameProps) {
     );
   }
   const width = columns - 1;
-  const ticker = props.ticker === null ? [] : tickerLines(props.ticker, width);
+  const left = props.panel === undefined ? width : width - PANEL_WIDTH;
+  const ticker = props.ticker === null ? [] : tickerLines(props.ticker, left);
+  const middle = (
+    <>
+      <Box flexDirection="column" flexGrow={1} flexShrink={1} overflow="hidden">
+        {props.children}
+      </Box>
+      {props.below ?? null}
+      {ticker.map((line, i) => (
+        <Colored key={i} display={props.display} role="dim" wrap="truncate-end">
+          {line}
+        </Colored>
+      ))}
+    </>
+  );
   // The body takes the rows the bands leave, so the ticker, the rule and the keys sit on the last
   // rows of the terminal in every room and level.
   return (
@@ -133,14 +154,16 @@ export function Frame(props: FrameProps) {
       {props.header}
       {props.rooms ?? null}
       {props.topRule === false ? null : <Rule display={props.display} columns={width} />}
-      <Box flexDirection="column" flexGrow={1} flexShrink={1} overflow="hidden">
-        {props.children}
-      </Box>
-      {ticker.map((line, i) => (
-        <Colored key={i} display={props.display} role="dim" wrap="truncate-end">
-          {line}
-        </Colored>
-      ))}
+      {props.panel === undefined ? (
+        middle
+      ) : (
+        <Box flexDirection="row" flexGrow={1} flexShrink={1}>
+          <Box flexDirection="column" width={left}>
+            {middle}
+          </Box>
+          {props.panel}
+        </Box>
+      )}
       <Rule display={props.display} columns={width} />
       <FooterLine display={props.display} hints={props.keys} columns={width} />
     </Box>

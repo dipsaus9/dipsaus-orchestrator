@@ -10,6 +10,9 @@ import type { ReactNode } from "react";
 
 import type { useActions } from "./actions";
 import { dropTarget } from "./chat-cards";
+import { ChatBlock, type ChatView, ChatPanel, lineRow, stripRows, useSeen } from "./chat";
+import { chatRows } from "./chat-rows";
+import { PANEL_WIDTH, STRIP_ROWS } from "./chat-layout";
 import { Shaded } from "./colour";
 import { footerKeys, type Hint } from "./footer";
 import { Frame, frameRows } from "./frame";
@@ -20,8 +23,7 @@ import { ModeScreen, promptHeight } from "./modes";
 import { OverlayOver } from "./overlays";
 import { promptRows } from "./prompt-box";
 import type { SegLine } from "./segments";
-import type { LaneProgress } from "@dipsaus-orchestrator/contract";
-import { endingKind, type Planning, PlanningMode } from "./planning";
+import { endingKind, type Planning, PlanningMode, stayedRefined } from "./planning";
 import { dialogOnSubmit } from "./question-dialog";
 import { QUEUE_VIEWS, type QueueView } from "./queue";
 import { type Retro, RetroMode } from "./retro";
@@ -35,6 +37,7 @@ import {
   OFFLINE_LINES,
   OfflineLines,
 } from "./states";
+import { SpanLine } from "./spans";
 import { type TickerEvent, tickerLine } from "./ticker";
 import {
   backgroundTicker,
@@ -63,6 +66,8 @@ export interface ScreenProps {
   readonly planning: Planning;
   readonly retro: Retro;
   readonly roles: Roles;
+  /** The chat: its state, its place and where it shows (DIPO-526). */
+  readonly chat: ChatView;
   /** The ticker's message of the moment, such as "press q again to quit". */
   readonly message: string | null;
   readonly outputTailBytes?: number;
@@ -150,12 +155,19 @@ function chatCardOf(planning: Planning) {
 
 /** The footer keys: a daemon screen's own, else the mode's from the registry. */
 function screenKeys(props: ScreenProps, columns: number): Hint[] {
-  const { mode, state, display, home, acts, planning } = props;
+  const { mode, state, display, home, acts, planning, chat } = props;
   const screen = daemonScreen(state);
   if (screen !== null) return daemonScreenKeys(screen, state.database?.backup !== undefined);
-  // The Roles room's chat takes the planning view's keys (DIPO-475).
-  const shown: Mode = mode.kind === "roles" && planning.chatting ? { kind: "planning" } : mode;
-  return footerKeys(shown, home.footerView, state, isOffline(state), home.run, columns - 1, {
+  return footerKeys(mode, home.footerView, state, isOffline(state), home.run, columns - 1, {
+    chat:
+      chat.room === null
+        ? null
+        : {
+            placement: chat.placement,
+            shown: chat.chat.shown,
+            focused: chat.chat.focused,
+            room: chat.place.label,
+          },
     prompt: acts.promptHints(),
     row: home.rowHintList,
     retry: acts.retryable,
@@ -219,32 +231,19 @@ function panelRows(props: ScreenProps, columns: number): SegLine[] {
   return promptRows(acts.flow, { width: columns - 1, ascii: display.ascii, context: true });
 }
 
-/** The Roles room's chat: the planning view in the right column of the room (DIPO-475). */
-function chatOf(planning: Planning, display: Display, height: number, lane: LaneProgress | null) {
-  return (width: number) => (
-    <PlanningMode
-      planning={planning}
-      display={display}
-      columns={width}
-      height={Math.max(1, height - 1)}
-      lane={lane}
-    />
+function RolesRoom(props: { props: ScreenProps; columns: number; height: number }) {
+  const { display } = props.props;
+  const { columns, height } = props;
+  return (
+    <RolesMode roles={props.props.roles} display={display} columns={columns} height={height} />
   );
 }
 
-function RolesRoom(props: { props: ScreenProps; columns: number; height: number }) {
-  const { planning, display, state } = props.props;
-  const { columns, height } = props;
-  return (
-    <RolesMode
-      roles={props.props.roles}
-      display={display}
-      columns={columns}
-      height={height}
-      {...(planning.chatting ? { chat: chatOf(planning, display, height, state.lane) } : {})}
-    />
-  );
-}
+/** The rows of the dock: what its content takes, up to the share of the body it may have. */
+const DOCK_SHARE = 0.55;
+const DOCK_MIN_ROWS = 6;
+/** The rows of the dock below its content: the gap above the input and the input's own row. */
+const MIN_ROOM_ROWS = 4;
 
 /** The ticker: a message that needs the maintainer now, else the notice and the latest events. */
 function tickerFor(props: ScreenProps, columns: number): string | null {
@@ -323,74 +322,121 @@ export function Screen(props: ScreenProps) {
   return level === null ? <RoomScreen {...props} /> : <LevelScreen props={props} item={level} />;
 }
 
-/** What the room's `←→` switches, at the right end of the rooms band: the Retro's period, the Queue's view. */
-function roomSwitcher(
-  room: Room | null,
-  period: Retro["period"],
-  view: QueueView,
-): { readonly items: readonly string[]; readonly current: string } | undefined {
-  if (room === "retro") return { items: RETRO_PERIODS, current: period };
-  return room === "queue" ? { items: QUEUE_VIEWS, current: view } : undefined;
+/** The rows the chat takes below the body: the strip, the dock or the line. */
+function belowRows(chat: ChatView, bare: boolean, dockRows: number): number {
+  if (bare || chat.room === null) return 0;
+  switch (chat.placement) {
+    case "strip":
+      return 1 + STRIP_ROWS;
+    case "dock":
+      return 1 + dockRows;
+    case "line":
+      return 1;
+    default:
+      return 0;
+  }
 }
 
-/** The rooms band under the header; none outside an office's rooms. */
-function roomsBand(
-  room: Room | null,
-  state: OfficeStoreState,
-  display: Display,
-  columns: number,
-  switcher?: { readonly items: readonly string[]; readonly current: string },
-) {
-  if (room === null) return undefined;
+/** What the chat draws from: the thread, the place and the keyboard. */
+function chatInputOf(props: ScreenProps) {
+  const { planning, display, state, chat } = props;
+  return {
+    planning,
+    place: chat.place,
+    display,
+    focused: chat.chat.focused,
+    lane: state.lane,
+    pick: chat.chat.pick,
+  };
+}
+
+/** The dock's rows: its content, up to its share of what the room has. */
+function dockRowsOf(props: ScreenProps, width: number, room0: number): number {
+  if (props.chat.placement !== "dock") return 0;
+  return Math.min(
+    chatRows({ ...chatInputOf(props), width: width - 1, height: null, dock: true }).length,
+    Math.max(DOCK_MIN_ROWS, Math.floor(room0 * DOCK_SHARE)),
+    Math.max(1, room0 - MIN_ROOM_ROWS - 1),
+  );
+}
+
+interface Sizes {
+  readonly width: number;
+  readonly dockRows: number;
+  readonly height: number;
+  readonly tickerRows: number;
+  readonly bare: boolean;
+}
+
+/** The chat's rows between the body and the ticker: the strip, the dock or the line. */
+function chatBelowOf(props: ScreenProps, sizes: Sizes): ReactNode {
+  const { planning, display, clock, chat } = props;
+  const { width, dockRows, bare } = sizes;
+  if (bare || chat.room === null) return null;
+  const input = chatInputOf(props);
+  if (chat.placement === "strip") {
+    return (
+      <ChatBlock
+        display={display}
+        width={width}
+        rows={stripRows(planning, chat.place, display, width)}
+      />
+    );
+  }
+  if (chat.placement === "dock") {
+    return (
+      <ChatBlock
+        display={display}
+        width={width}
+        rows={chatRows({ ...input, width: width - 1, height: dockRows, dock: true })}
+      />
+    );
+  }
+  if (chat.placement !== "line") return null;
+  const unseen = (planning.view?.turns ?? 0) > chat.chat.seen;
   return (
-    <Rooms
-      state={state}
+    <SpanLine
       display={display}
-      current={room}
-      width={columns - 1}
-      {...(switcher === undefined ? {} : { switcher })}
+      spans={lineRow({ planning, place: chat.place, display, width, now: clock.now(), unseen })}
     />
   );
 }
 
-function RoomScreen(props: ScreenProps) {
-  const { mode, state, clock, display, home, acts, planning, retro } = props;
-  const { columns, rows } = useWindowSize();
-  const offline = isOffline(state);
-  const inSwitcher = inSwitcherMode(mode);
-  const screen = daemonScreen(state);
-  const ticker = tickerFor(props, columns);
-
-  const keys = screenKeys(props, columns);
-  const { level, room } = placeOf(props, screen === null);
-  const bare = home.expanded && home.detail !== null && screen === null;
-  const panel = panelRows(props, columns);
-  // The bands and the lines under the body stay on screen; the view gets the rest.
-  const bands = frameRows(
-    room !== null,
-    ticker === null ? 0 : tickerLines(ticker, columns - 1).length,
-    level === null,
+/** The chat panel at the right of the body and the ticker, where the room leaves the width. */
+function chatSideOf(props: ScreenProps, sizes: Sizes): ReactNode {
+  const { display } = props;
+  return (
+    <ChatPanel
+      display={display}
+      rows={chatRows({
+        ...chatInputOf(props),
+        width: PANEL_WIDTH - 3,
+        height: sizes.height + sizes.tickerRows,
+        dock: false,
+      })}
+    />
   );
-  const height = bare
-    ? rows - 1
-    : rows -
-      bands -
-      panel.length -
-      promptHeight(mode, columns) -
-      (offline && screen === null ? OFFLINE_LINES : 0);
+}
 
+/** The mode that shows in the body, in `columns` and `height`. */
+function RoomBody(props: { props: ScreenProps; columns: number; height: number }) {
+  const { mode, state, display, clock, home, acts, planning, retro } = props.props;
+  const { columns, height } = props;
+  const panel = panelRows(props.props, columns);
   const retroBody = <RetroMode retro={retro} state={state} display={display} height={height} />;
-  const rolesBody = <RolesRoom props={props} columns={columns} height={height} />;
+  const rolesBody = <RolesRoom props={props.props} columns={columns} height={height} />;
   const homeBody = (
     <HomeMode
       home={home}
       columns={columns}
       height={height}
       keysActive={mode.kind === "home" && acts.flow === null}
-      {...(props.outputTailBytes === undefined ? {} : { outputTailBytes: props.outputTailBytes })}
+      {...(props.props.outputTailBytes === undefined
+        ? {}
+        : { outputTailBytes: props.props.outputTailBytes })}
     />
   );
-  const body = (
+  return (
     <ModeScreen
       mode={mode}
       state={state}
@@ -423,6 +469,71 @@ function RoomScreen(props: ScreenProps) {
       home={homeBody}
     />
   );
+}
+
+/** True while a thread has filed stories that wait on a Ready step. */
+function planOpenIn(state: OfficeStoreState): boolean {
+  return state.planning !== null && stayedRefined(state.planning).length > 0;
+}
+
+/** What the room's `←→` switches, at the right end of the rooms band: the Retro's period, the Queue's view. */
+function roomSwitcher(
+  room: Room | null,
+  period: Retro["period"],
+  view: QueueView,
+): { readonly items: readonly string[]; readonly current: string } | undefined {
+  if (room === "retro") return { items: RETRO_PERIODS, current: period };
+  return room === "queue" ? { items: QUEUE_VIEWS, current: view } : undefined;
+}
+
+/** The rooms band under the header; none outside an office's rooms. */
+function roomsBand(
+  room: Room | null,
+  state: OfficeStoreState,
+  display: Display,
+  columns: number,
+  switcher?: { readonly items: readonly string[]; readonly current: string },
+) {
+  if (room === null) return undefined;
+  return (
+    <Rooms
+      state={state}
+      display={display}
+      current={room}
+      width={columns - 1}
+      {...(switcher === undefined ? {} : { switcher })}
+    />
+  );
+}
+
+function RoomScreen(props: ScreenProps) {
+  const { mode, state, clock, display, home, planning, chat, retro } = props;
+  const { columns, rows } = useWindowSize();
+  const screen = daemonScreen(state);
+  const panelOn = chat.placement === "panel" && chat.room !== null;
+  const width = columns - 1;
+  const roomColumns = panelOn ? columns - PANEL_WIDTH : columns;
+  const ticker = tickerFor(props, columns);
+  const { level, room } = placeOf(props, screen === null);
+  const bare = home.expanded && home.detail !== null && screen === null;
+  const tickerRows =
+    ticker === null ? 0 : tickerLines(ticker, panelOn ? width - PANEL_WIDTH : width).length;
+  // The bands and the lines under the body stay on screen; the view gets the rest.
+  const room0 =
+    rows -
+    frameRows(room !== null, tickerRows, level === null) -
+    panelRows(props, roomColumns).length -
+    promptHeight(mode, roomColumns) -
+    (isOffline(state) && screen === null ? OFFLINE_LINES : 0);
+  const dockRows = dockRowsOf(props, width, room0);
+  const height = bare ? rows - 1 : room0 - belowRows(chat, bare, dockRows);
+  const sizes = { width, dockRows, height, tickerRows, bare };
+
+  const seen = chat.placement !== "line" || mode.kind === "planning";
+  useSeen(chat.chat, seen, planning.view?.turns ?? 0);
+
+  const chatBelow = chatBelowOf(props, sizes);
+  const chatSide = panelOn ? chatSideOf(props, sizes) : undefined;
   const switcher = roomSwitcher(room, retro.period, home.queueView);
   return (
     <Frame
@@ -433,19 +544,21 @@ function RoomScreen(props: ScreenProps) {
           display={display}
           now={clock.now()}
           columns={columns - 1}
-          planOpen={room === "desk" && state.planning !== null}
+          planOpen={room === "desk" && planOpenIn(state)}
           {...(level === null ? {} : { level })}
-          {...(inSwitcher ? { title: "Offices" } : {})}
+          {...(inSwitcherMode(mode) ? { title: "Offices" } : {})}
         />
       }
       rooms={roomsBand(room, state, display, columns, switcher)}
       ticker={ticker}
       topRule={level === null}
-      keys={keys}
+      keys={screenKeys(props, columns)}
       bare={bare}
+      {...(chatSide === undefined ? {} : { panel: chatSide })}
+      {...(chatBelow === null ? {} : { below: chatBelow })}
     >
       <StateBody state={state} display={display}>
-        {body}
+        <RoomBody props={props} columns={roomColumns} height={height} />
       </StateBody>
     </Frame>
   );

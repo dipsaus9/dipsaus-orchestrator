@@ -164,10 +164,19 @@ export interface HeaderText {
   readonly elsewhere: string;
   /** `● plan open` and four spaces, or "". */
   readonly plan: string;
+  /** `! 2 for you` and four spaces, or "". */
+  readonly forYou: string;
   /** `◌ 3 in background` or `✗ 1 failed in background` and four spaces, or "". */
   readonly background: string;
   /** The daemon chip, then spend today and the time, four spaces apart. */
   readonly right: string;
+}
+
+/** What waits on the maintainer in the open office: the number on the Desk, `! 2 for you`. */
+export function forYou(state: OfficeStoreState): number {
+  return (
+    state.offices.find((entry) => entry.office === state.office)?.summary?.waitingOnMaintainer ?? 0
+  );
 }
 
 /** A level below a room: the path `dipo / office / Floor / DIPO-447` (spec.md, The frame). */
@@ -193,6 +202,17 @@ export function backgroundChip(
 export function backgroundTicker(state: OfficeStoreState): string | null {
   if (state.backgroundLines.length === 0) return null;
   return state.backgroundLines.map((entry) => `${clockTime(entry.at)} ${entry.line}`).join("  ·  ");
+}
+
+/** `! 2 for you`: what waits on the maintainer; none where the header is not an office's or is offline. */
+function forYouText(state: OfficeStoreState, hidden: boolean): string {
+  const count = forYou(state);
+  return hidden || count === 0 ? "" : `! ${count} for you    `;
+}
+
+/** The header's right part: the daemon chip, then spend and the time when there are any. */
+function rightText(chip: string, spend: string | null, time: string | null): string {
+  return [chip, ...(spend === null ? [] : [spend]), ...(time === null ? [] : [time])].join("    ");
 }
 
 export function headerText(
@@ -222,12 +242,13 @@ export function headerText(
     left: `dipo / ${office}${level === undefined ? "" : ` / ${level.room} / ${level.leaf}`}`,
     elsewhere: others === 0 ? "" : `   +${others} elsewhere ${g.dot} O`,
     plan: planOpen && !offline && level === undefined ? `${g.live} plan open    ` : "",
+    forYou: forYouText(state, offices || offline),
     background: background === null ? "" : `${background.glyph} ${background.words}    `,
-    right: [
+    right: rightText(
       `${chip.glyph} ${word}`,
-      ...(offline || spend === null ? [] : [spend]),
-      ...(offline ? [] : [clockTime(now)]),
-    ].join("    "),
+      offline ? null : spend,
+      offline ? null : clockTime(now),
+    ),
   };
 }
 
@@ -244,11 +265,13 @@ export function fitHeader(text: HeaderText, chip: string, columns: number, ellip
     t.elsewhere.length +
     HEADER_GAP +
     t.plan.length +
+    t.forYou.length +
     t.background.length +
     t.right.length;
   let fitted = text;
   if (width(fitted) > columns) fitted = { ...fitted, right: chip };
   if (width(fitted) > columns) fitted = { ...fitted, plan: "" };
+  if (width(fitted) > columns) fitted = { ...fitted, forYou: "" };
   if (width(fitted) > columns) fitted = { ...fitted, background: "" };
   const over = width(fitted) - columns;
   if (over > 0) {
@@ -265,9 +288,34 @@ export function headerLine(text: HeaderText, columns: number): string {
     text.left.length +
     text.elsewhere.length +
     text.plan.length +
+    text.forYou.length +
     text.background.length +
     text.right.length;
-  return `${text.left}${text.elsewhere}${" ".repeat(Math.max(HEADER_GAP, columns - used))}${text.plan}${text.background}${text.right}`;
+  return `${text.left}${text.elsewhere}${" ".repeat(Math.max(HEADER_GAP, columns - used))}${text.plan}${text.forYou}${text.background}${text.right}`;
+}
+
+/** `   +2 elsewhere · O`: the other offices, with the key that opens them. */
+function ElsewhereChip(props: {
+  readonly display: Display;
+  readonly others: number;
+  readonly dot: string;
+}) {
+  const { display, others, dot } = props;
+  if (others === 0) return null;
+  return (
+    <>
+      {"   "}
+      <Colored display={display} role="acc">
+        {`+${others}`}
+      </Colored>
+      <Colored display={display} role="dim">
+        {` elsewhere ${dot} `}
+      </Colored>
+      <Colored display={display} role="acc">
+        O
+      </Colored>
+    </>
+  );
 }
 
 export function Header(props: {
@@ -306,6 +354,7 @@ export function Header(props: {
     text.left.length +
     text.elsewhere.length +
     text.plan.length +
+    text.forYou.length +
     text.background.length +
     text.right.length;
   const background = text.background === "" ? null : backgroundChip(state, display.ascii);
@@ -327,20 +376,7 @@ export function Header(props: {
           {leaf}
         </>
       )}
-      {others === 0 ? null : (
-        <>
-          {"   "}
-          <Colored display={display} role="acc">
-            {`+${others}`}
-          </Colored>
-          <Colored display={display} role="dim">
-            {` elsewhere ${g.dot} `}
-          </Colored>
-          <Colored display={display} role="acc">
-            O
-          </Colored>
-        </>
-      )}
+      <ElsewhereChip display={display} others={others} dot={g.dot} />
       {" ".repeat(Math.max(HEADER_GAP, columns - used))}
       {text.plan === "" ? null : (
         <>
@@ -348,6 +384,14 @@ export function Header(props: {
             {g.live}
           </Colored>
           {text.plan.slice(g.live.length)}
+        </>
+      )}
+      {text.forYou === "" ? null : (
+        <>
+          <Colored display={display} role="acc">
+            !
+          </Colored>
+          {text.forYou.slice(1)}
         </>
       )}
       {background === null ? null : (
@@ -374,7 +418,8 @@ export function Header(props: {
 /** The rooms of an office, with the keys that switch to them. */
 export type Room = "desk" | "floor" | "queue" | "retro" | "plan" | "roles";
 
-// The band shows rooms 1 to 4 only; 5 (Plan) and 6 (Roles) keep their keys and palette rows.
+// The rooms band holds the four rooms; Chat (`5`) and Roles (`6`) open with their keys and the
+// palette (DIPO-526, P1).
 const ROOMS: readonly { readonly room: Room; readonly key: string; readonly name: string }[] = [
   { room: "desk", key: "1", name: "Desk" },
   { room: "floor", key: "2", name: "Floor" },
@@ -438,7 +483,7 @@ export function Rooms(props: {
             <Colored display={display} role={here ? "hi" : "dim"} underline={here}>
               {`${key} ${name}${count === "" ? "" : " "}`}
               {count === "" ? null : (
-                <Colored display={display} role={room === "desk" ? "acc" : undefined}>
+                <Colored display={display} role="acc">
                   {count}
                 </Colored>
               )}

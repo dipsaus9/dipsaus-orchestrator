@@ -59,6 +59,7 @@ function state(patch: Partial<OfficeStoreState> = {}): OfficeStoreState {
     planning: null,
     background: [],
     cursor: null,
+    backgroundLines: [],
     snapshots: 0,
     notice: null,
     error: null,
@@ -75,6 +76,7 @@ describe("the header", () => {
       left: "dipo / dipsaus-orchestrator",
       elsewhere: "   +2 elsewhere · O",
       plan: "",
+      forYou: "! 6 for you    ",
       background: "",
       right: "● daemon live    $19.14 today    10:42",
     });
@@ -113,6 +115,7 @@ describe("the header", () => {
       left: "dipo / Offices",
       elsewhere: "",
       plan: "",
+      forYou: "",
       background: "",
       right: "● daemon live    $27.10 today, all offices    10:42",
     });
@@ -123,10 +126,10 @@ describe("the header while a planning session is open (DIPO-459)", () => {
   it("shows ● plan open at the right, before the daemon chip, and drops it before the chip", () => {
     const text = headerText(state(), false, NOW, { planOpen: true });
     expect(text.plan).toBe("● plan open    ");
-    expect(headerLine(text, 112)).toMatch(
-      / {3}● plan open {4}● daemon live {4}\$19\.14 today {4}10:42$/,
+    expect(headerLine(text, 120)).toMatch(
+      / {3}● plan open {4}! 6 for you {4}● daemon live {4}\$19\.14 today {4}10:42$/,
     );
-    expect(headerLine(text, 112)).toHaveLength(112);
+    expect(headerLine(text, 120)).toHaveLength(120);
     const narrow = fitHeader(text, "● daemon live", 60, "…");
     expect(narrow.plan).toBe("");
     expect(narrow.right).toBe("● daemon live");
@@ -138,7 +141,7 @@ describe("the header on a narrow terminal", () => {
     const text = headerText(state(), false, NOW);
     const live = "● daemon live";
     expect(headerLine(fitHeader(text, live, 80, "…"), 80)).toBe(
-      `dipo / dipsaus-orchestrator   +2 elsewhere · O${" ".repeat(21)}● daemon live`,
+      `dipo / dipsaus-orchestrator   +2 elsewhere · O${" ".repeat(6)}! 6 for you    ● daemon live`,
     );
     const narrow = fitHeader(text, live, 60, "…");
     expect(narrow.right).toBe(live);

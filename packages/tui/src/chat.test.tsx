@@ -1,0 +1,691 @@
+// The chat in every room (DIPO-526, 0024): the panel, the strip and the line by width, `\` and `` ` ``,
+// the room keeping the keyboard until the chat takes it, the draft kept across steps and restarts,
+// and the screens of `docs/design/chat-and-activity/screens/` cell for cell.
+
+import { afterEach, describe, expect, it } from "bun:test";
+
+import {
+  DeskItem,
+  type Event,
+  type OfficeSnapshot,
+  type PlanningView,
+  type RunId,
+  type StoryView,
+  type WorkView,
+} from "@dipsaus-orchestrator/contract";
+
+import { goldenSnapshots, OFFICES } from "../test/support/fake-session";
+import { expectScreen } from "../test/support/mock-screens";
+import { memoryQueueView } from "./queue-view";
+import { mount } from "../test/support/setup";
+import { memoryViewerStore } from "./viewer";
+
+const mounted: { unmount(): Promise<void> }[] = [];
+const STREAM = `office:${OFFICES.dipsaus}`;
+const RUN = "run_01J9ZK5Q8W3V4X6Y7Z8A9B0P01" as RunId;
+const KEY_446 = "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C46";
+const GATE_446 = "gat_01J9ZK5Q8W3V4X6Y7Z8A9B0G46";
+const PROPOSAL = "ab".repeat(32);
+/** 13:12 on 2026-11-28 in the local time zone, the clock of the Desk mock. */
+const NOON = new Date(2026, 10, 28, 13, 12).getTime();
+
+afterEach(async () => {
+  for (const ui of mounted.splice(0)) await ui.unmount();
+});
+
+function ago(minutes: number): string {
+  return new Date(NOON - minutes * 60_000).toISOString();
+}
+
+const merge = DeskItem.parse({
+  kind: "MERGE",
+  story: "DIPO-446",
+  key: KEY_446,
+  gate: GATE_446,
+  pr: {
+    number: 701,
+    url: "https://github.com/o/r/pull/701",
+    state: "open",
+    checks: { required: 4, state: "passed" },
+    change: { files: 6, additions: 214, deletions: 38 },
+  },
+  detail: "test before merge",
+  since: ago(8),
+  blocks: ["DIPO-447", "DIPO-448"],
+  actions: [
+    { command: "test.start", cli: "dipo test DIPO-446" },
+    { command: "gate.approve", cli: "dipo approve DIPO-446" },
+    { command: "gate.reject", cli: 'dipo reject DIPO-446 --note "<why>"' },
+  ],
+});
+
+const proposal = DeskItem.parse({
+  kind: "PROPOSED STORY",
+  idea: {
+    id: PROPOSAL,
+    origin: "proposal",
+    title: "CLI verbs for planning",
+    run: RUN,
+    story: {
+      found: "The planning tools have no CLI.",
+      evidence: [],
+      storyLine: "As maintainer I want CLI verbs for planning so that I can script it.",
+      proposed: "Add the verbs.",
+      why: "It is missing.",
+      serves: "m-3",
+    },
+  },
+  detail: "",
+  since: ago(120),
+  blocks: [],
+  actions: [{ command: "idea.accept", cli: `dipo idea accept ${PROPOSAL}` }],
+});
+
+function story(n: number, title: string, patch: Partial<StoryView> = {}): StoryView {
+  return {
+    key: `sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C${n}`,
+    story: `DIPO-${n}`,
+    provisional: false,
+    title,
+    lifecycle: "In Progress",
+    tier: "M",
+    column: "running",
+    ...patch,
+  } as StoryView;
+}
+
+/** The office of the Desk mock: DIPO-446 in test, one story ready and two waiting. */
+function snapshot(planning?: PlanningView): OfficeSnapshot {
+  const base = goldenSnapshots.get(OFFICES.dipsaus)!;
+  const work = {
+    ...base.work[0]!,
+    work: { ...base.work[0]!.work, story: "DIPO-446", key: KEY_446 },
+    phase: "test",
+  } as WorkView;
+  return {
+    ...base,
+    stories: [
+      story(446, "Planning tools for workers", { key: KEY_446 as never, column: "desk" }),
+      story(519, "Write proposed decision 0023", { lifecycle: "Ready", column: "ready" }),
+      story(518, "Run the skills and plugins", { lifecycle: "Ready", column: "waiting" }),
+      story(520, "Show granted skills", { lifecycle: "Ready", column: "waiting" }),
+    ],
+    work: [work],
+    gates: [],
+    questions: [],
+    ...(planning === undefined ? {} : { planning }),
+  } as OfficeSnapshot;
+}
+
+/** The summaries of the three offices: only this one has anything for the maintainer. */
+function summaryEvents(waiting = 2, cost = 6.02): Event[] {
+  const at = new Date(NOON).toISOString();
+  const quiet = (office: string, name: string) => ({
+    cursor: { stream: "software", seq: 98 },
+    at,
+    type: "office.summary",
+    data: {
+      office,
+      name,
+      path: `/work/${name}`,
+      running: 0,
+      parked: 0,
+      waitingOnMaintainer: 0,
+      ready: 0,
+    },
+  });
+  return [
+    quiet(OFFICES.couchcade, "couchcade"),
+    quiet(OFFICES.slaydoku, "slaydoku"),
+    {
+      cursor: { stream: "software", seq: 99 },
+      at,
+      type: "office.summary",
+      data: {
+        office: OFFICES.dipsaus,
+        name: "dipsaus-orchestrator",
+        path: "/work/dipsaus",
+        running: 1,
+        parked: 0,
+        waitingOnMaintainer: waiting,
+        ready: 1,
+        dayUsage: { tokens: 90_000, alert: false, estimatedCost: cost },
+      },
+    },
+  ] as Event[];
+}
+
+function officeEvent(seq: number, type: string, data: unknown): Event {
+  return { cursor: { stream: STREAM, seq }, at: new Date(NOON).toISOString(), type, data } as Event;
+}
+
+function backgroundEvent(seq: number, ref: string, state: string): Event {
+  return officeEvent(seq, "background.changed", {
+    item: { kind: "pr", ref, subject: `PR ${ref}`, state, since: new Date(NOON).toISOString() },
+    line: `${ref} ${state}`,
+  });
+}
+
+function planningView(patch: Partial<PlanningView> = {}): PlanningView {
+  return {
+    run: RUN,
+    kind: "plan",
+    goal: "what changed since round 1?",
+    model: "claude-opus-5-5",
+    state: "waiting",
+    turns: 1,
+    usage: {
+      inputTokens: 12_000,
+      outputTokens: 3_000,
+      cacheCreateTokens: 1_000,
+      cacheReadTokens: 40_000,
+      turns: 1,
+      elapsedMs: 5_000,
+    },
+    startedAt: ago(5),
+    ...patch,
+  } as PlanningView;
+}
+
+interface OpenOptions {
+  readonly columns?: number;
+  readonly rows?: number;
+  readonly planning?: PlanningView;
+  readonly output?: string;
+  readonly chat?: boolean;
+  readonly viewer?: ReturnType<typeof memoryViewerStore>;
+}
+
+/** The Desk of the mock: DIPO-446 to merge, one proposal, two items for you, two things in the background. */
+async function openDesk(options: OpenOptions = {}) {
+  const view = await mount({
+    columns: options.columns ?? 155,
+    rows: options.rows ?? 30,
+    now: NOON,
+    chat: options.chat ?? true,
+    ...(options.viewer === undefined ? {} : { viewer: options.viewer }),
+    snapshots: new Map([[OFFICES.dipsaus, snapshot(options.planning)]]),
+    ...(options.output === undefined
+      ? {}
+      : { output: new Map([[`${RUN}:worker`, options.output]]) }),
+  });
+  mounted.push(view.ui);
+  view.session.desk = [merge, proposal];
+  await view.ui.waitFor("daemon live");
+  const software = view.session.active("software");
+  for (const event of summaryEvents()) software?.options.onEvent(event);
+  const office = view.session.active(STREAM);
+  office?.options.onEvent(backgroundEvent(50, "#698", "running"));
+  office?.options.onEvent(backgroundEvent(51, "#702", "waiting"));
+  await view.ui.waitFor("2 in background");
+  await view.ui.press("1");
+  await view.ui.waitFor("DIPO-446 Planning tools");
+  return view;
+}
+
+const ANSWER = [
+  "Two files: the read-only tool set in",
+  "`tools.ts` and its test. The reviewer's",
+  "advisory on box-plan.ts is not addressed.",
+  "",
+].join("\n");
+
+describe("the chat panel (DIPO-526)", () => {
+  it("matches screens/08-desk-chat-panel.txt at 155 columns", async () => {
+    const planning = planningView({
+      messages: [{ run: RUN, text: "what changed since round 1?", outputOffset: 0, at: ago(3) }],
+    });
+    const { ui } = await openDesk({ planning, output: ANSWER });
+    await ui.waitFor("advisory on");
+    expectScreen(ui, "08-desk-chat-panel.txt");
+  });
+});
+
+const level = (...ids: number[]) => ids.map((n) => `DIPO-${n}`);
+const queued = (n: number, title: string, column: string, extra: Record<string, unknown> = {}) =>
+  ({
+    key: `sto_01J9ZK5Q8W3V4X6Y7Z8A9B${String(n).padStart(3, "0")}`,
+    story: `DIPO-${n}`,
+    provisional: false,
+    title,
+    lifecycle: column === "ready" || column === "waiting" ? "Ready" : "Refined",
+    tier: "M",
+    column,
+    ...extra,
+  }) as unknown as StoryView;
+
+/** The Queue of the strip mock: DIPO-519 next up, 518 and 520 behind it, 470 stories done. */
+async function openQueue(options: OpenOptions & { readonly now?: number } = {}) {
+  const base = goldenSnapshots.get(OFFICES.dipsaus)!;
+  const stories = [
+    queued(519, "Write proposed decision 0023 on granting skills and plugins", "ready"),
+    queued(518, "Run the skills and plugins protocol", "waiting", { waitingOn: ["DIPO-519"] }),
+    queued(520, "Show granted skills in the card", "waiting", {
+      tier: "S",
+      waitingOn: ["DIPO-518"],
+    }),
+    ...Array.from({ length: 470 }, (_, i) => queued(1000 + i, `Done ${i}`, "done")),
+  ];
+  const node = (n: number, state: string, unblocks: number[]) => ({
+    story: `DIPO-${n}`,
+    key: `sto_01J9ZK5Q8W3V4X6Y7Z8A9B${String(n).padStart(3, "0")}`,
+    state,
+    unblocks: level(...unblocks),
+  });
+  const view = await mount({
+    queueView: memoryQueueView("plan"),
+    columns: options.columns ?? 113,
+    rows: 30,
+    now: options.now ?? new Date(2026, 10, 28, 13, 20).getTime(),
+    chat: options.chat ?? true,
+    snapshots: new Map([
+      [
+        OFFICES.dipsaus,
+        {
+          ...base,
+          work: [],
+          stories,
+          questions: [],
+          gates: [],
+          ...(options.planning === undefined ? {} : { planning: options.planning }),
+        } as OfficeSnapshot,
+      ],
+    ]),
+    chain: {
+      rows: [{ levels: [level(519), level(518), level(520)] }],
+      nodes: [node(519, "moving", [518]), node(518, "waiting", [520]), node(520, "waiting", [])],
+    },
+    gates: new Map([
+      [
+        "DIPO-519",
+        {
+          story: "DIPO-519",
+          key: "sto_01J9ZK5Q8W3V4X6Y7Z8A9B519",
+          passed: true,
+          failures: [],
+          warnings: [],
+          rules: 31,
+          touches: [],
+        },
+      ],
+    ]),
+    ...(options.output === undefined
+      ? {}
+      : { output: new Map([[`${RUN}:worker`, options.output]]) }),
+  });
+  mounted.push(view.ui);
+  await view.ui.waitFor("daemon live");
+  const software = view.session.active("software");
+  for (const event of summaryEvents()) software?.options.onEvent(event);
+  const office = view.session.active(STREAM);
+  office?.options.onEvent(backgroundEvent(50, "#698", "running"));
+  office?.options.onEvent(backgroundEvent(51, "#702", "waiting"));
+  await view.ui.waitFor("2 in background");
+  await view.ui.press("3");
+  await view.ui.waitFor("DIPO-519");
+  return view;
+}
+
+describe("the chat strip (DIPO-526)", () => {
+  it("matches screens/09-queue-chat-strip.txt at 113 columns", async () => {
+    const planning = planningView({ goal: "" });
+    const { ui } = await openQueue({
+      planning,
+      output: "519 starts when a slot frees; 518 and 520 follow it in that order.\n",
+    });
+    await ui.waitFor("⏎ more");
+    await ui.press("j");
+    // The ticker row is there, as in the mock; its words are the events' (DIPO-530).
+    await ui.press("q");
+    await ui.waitFor("press q again to quit");
+    expectScreen(ui, "09-queue-chat-strip.txt");
+  });
+});
+
+/** The Queue of 01-queue-with-dock.txt: DIPO-116 refused by the gate, 518 waiting on 519, 469 done. */
+async function openDock(
+  options: { readonly columns?: number; readonly planning?: Partial<PlanningView> } = {},
+) {
+  const base = goldenSnapshots.get(OFFICES.dipsaus)!;
+  const failure = {
+    rule: "R15",
+    text: "the unknowns list is missing",
+    message: "ready DIPO-116 failed R15",
+  };
+  const stories = [
+    queued(518, "Run the skills and plugins protocol", "waiting", { waitingOn: ["DIPO-519"] }),
+    queued(
+      116,
+      "Propose decision 0023 on how roles and the office grant skills and plugins",
+      "refined",
+      {
+        gateFailures: [failure],
+      },
+    ),
+    queued(288, "Yarn, bun.lockb, pnpm", "refined", {
+      gateFailures: [{ ...failure, rule: "R09", text: "no test plan" }],
+    }),
+    queued(437, "Keep dipo's temp folder", "refined", {
+      gateFailures: [{ ...failure, rule: "R30", text: "not checked" }],
+    }),
+    ...Array.from({ length: 469 }, (_, i) => queued(1000 + i, `Done ${i}`, "done")),
+  ];
+  const view = await mount({
+    queueView: memoryQueueView("plan"),
+    columns: options.columns ?? 113,
+    rows: 30,
+    now: new Date(2026, 10, 28, 10, 12).getTime(),
+    chat: true,
+    snapshots: new Map([
+      [
+        OFFICES.dipsaus,
+        {
+          ...base,
+          work: [],
+          stories,
+          questions: [],
+          gates: [],
+          planning: planningView({
+            goal: "",
+            cards: [
+              {
+                n: 1,
+                card: {
+                  kind: "command",
+                  line: "dipo drop DIPO-116",
+                  effect:
+                    "Archives DIPO-116 and releases its claim. It has no branch or PR, so nothing is lost.",
+                },
+                target: "dipo drop DIPO-116",
+                consequence: "",
+                at: ago(1),
+              },
+            ],
+            messages: [
+              {
+                run: RUN,
+                text: "Why can't this one go Ready, and do I still need it?",
+                outputOffset: 0,
+                at: ago(2),
+              },
+            ],
+            ...options.planning,
+          }),
+        } as OfficeSnapshot,
+      ],
+    ]),
+    output: new Map([
+      [
+        `${RUN}:worker`,
+        "[thinking] 4.1s ~900 tokens\n[tool] Read a.ts\n[tool] Read b.ts\n[tool] Grep x\nIt fails R15: its field block has no `unknowns` list (`backlog/lane/stories.ts:13`). Its work moved to\nDIPO-519, which merged at 10:11, and DIPO-518 now waits on 519. Nothing needs DIPO-116 any more.\n",
+      ],
+    ]),
+  });
+  mounted.push(view.ui);
+  await view.ui.waitFor("daemon live");
+  const office = view.session.active(STREAM);
+  const lines = [
+    ["#698", "running", 9, "dipo answered in Chat"],
+    ["#702", "waiting", 10, "backlog PR #702 CI passed"],
+    ["#703", "waiting", 11, "merged DIPO-519"],
+  ] as const;
+  lines.forEach(([ref, state, minute, line], i) => {
+    office?.options.onEvent({
+      cursor: { stream: STREAM, seq: 50 + i },
+      at: new Date(2026, 10, 28, 10, minute).toISOString(),
+      type: "background.changed",
+      data: {
+        item: { kind: "pr", ref, subject: `PR ${ref}`, state, since: ago(1) },
+        line,
+      },
+    } as Event);
+  });
+  await view.ui.waitFor("3 in background");
+  await view.ui.press("3");
+  await view.ui.waitFor("DIPO-116");
+  return view;
+}
+
+describe("the chat dock (DIPO-526)", () => {
+  it("draws the thread's command card in the dock and no questions beside it", async () => {
+    const { ui } = await openDock();
+    await ui.press("j");
+    await ui.press("j");
+    await ui.press("`");
+    const frame = await ui.waitFor("◆ command · dipo drop DIPO-116");
+    expect(frame).toContain("in Queue · on DIPO-116 · Refined, gate ✗ R15");
+    expect(frame).toContain("Archives DIPO-116 and releases its claim.");
+    expect(frame).not.toContain("ask about this");
+  });
+});
+
+describe("the chat dock against its mock (DIPO-526)", () => {
+  it("matches screens/01-queue-with-dock.txt at 113 columns", async () => {
+    const { ui } = await openDock();
+    await ui.press("j");
+    await ui.press("j");
+    await ui.press("`");
+    await Bun.sleep(50);
+    await ui.press("up");
+    await Bun.sleep(100);
+    expectScreen(ui, "01-queue-with-dock.txt", "C1 Queue with the chat docked");
+  });
+});
+
+describe("the keyboard of the chat (DIPO-526)", () => {
+  it("leaves the keys to the room until ` moves them to the chat, and esc gives them back", async () => {
+    const { ui, session } = await openDesk();
+    await ui.press("y");
+    for (let i = 0; i < 100 && !session.commands.some((c) => c.name === "gate.approve"); i++)
+      await Bun.sleep(5);
+    expect(session.commands.some((c) => c.name === "gate.approve")).toBe(true);
+    expect(ui.frame()).toContain("` to type");
+    await ui.press("`");
+    await ui.press("y");
+    const typed = await ui.waitFor("> y");
+    expect(typed).not.toContain("` to type");
+    expect(session.commands.filter((c) => c.name === "gate.approve")).toHaveLength(1);
+    await ui.press("escape");
+    const back = await ui.waitFor("` ask");
+    expect(back).toContain("↑↓ move");
+    expect(back).toContain("> y");
+  });
+
+  it("opens Chat full screen with ` twice or with 5, the draft kept", async () => {
+    const { ui } = await openDesk({ planning: planningView() });
+    await ui.press("`");
+    await ui.press("h");
+    await ui.press("i");
+    await ui.waitFor("> hi");
+    await ui.press("`");
+    const full = await ui.waitFor("what changed since round 1?");
+    expect(full).toContain("> hi");
+    expect(full).not.toContain("NEEDS YOU");
+    await ui.press("escape");
+    await ui.waitFor("NEEDS YOU");
+    await ui.press("5");
+    const again = await ui.waitFor("> hi");
+    expect(again).not.toContain("NEEDS YOU");
+  });
+
+  it("remembers the hide key and the draft over a restart", async () => {
+    const viewer = memoryViewerStore({ chat: true, drafts: {} });
+    const first = await openDesk({ viewer });
+    await first.ui.press("`");
+    await first.ui.press("h");
+    await first.ui.press("i");
+    await first.ui.waitFor("> hi");
+    await first.ui.press("escape");
+    await first.ui.press("\\");
+    await first.ui.waitFor("show chat");
+    expect(viewer.load().chat).toBe(false);
+    expect(Object.values(viewer.load().drafts)).toEqual(["hi"]);
+    await first.ui.unmount();
+    const second = await openDesk({ viewer });
+    expect(second.ui.frame()).toContain("show chat");
+    await second.ui.press("\\");
+    await second.ui.waitFor("hide chat");
+    await second.ui.press("`");
+    await second.ui.waitFor("> hi");
+  });
+});
+
+describe("the context of the chat (DIPO-526)", () => {
+  it("follows the room's focus and sends a question only when one is picked", async () => {
+    const { ui, session } = await openDesk();
+    expect(ui.frame()).toContain("in Desk · on DIPO-446 · MERGE");
+    await ui.press("j");
+    await ui.waitFor("◆ CLI verbs for planning");
+    await Bun.sleep(50);
+    expect(ui.frame()).not.toContain("on DIPO-446");
+    await ui.press("k");
+    await ui.waitFor("in Desk · on DIPO-446 · MERGE");
+    await ui.press("`");
+    await ui.press("up");
+    await ui.waitFor("▌ · is the advisory worth a story?");
+    expect(session.commands.some((c) => c.name === "chat.message")).toBe(false);
+    await ui.press("enter");
+    for (let i = 0; i < 100 && !session.commands.some((c) => c.name === "chat.message"); i++)
+      await Bun.sleep(5);
+    expect(session.commands.find((c) => c.name === "chat.message")?.args).toMatchObject({
+      text: "is the advisory worth a story?",
+      context: { room: "desk", item: "DIPO-446" },
+    });
+  });
+});
+
+const Q512 = "qst_01J9ZK5Q8W3V4X6Y7Z8A9B0Q12";
+const question512 = DeskItem.parse({
+  kind: "QUESTION",
+  story: "DIPO-512",
+  key: "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C12",
+  question: Q512,
+  detail: "Should acquire delete a stale pid file?",
+  since: ago(3),
+  blocks: [],
+  actions: [{ command: "work.answer", cli: `dipo answer ${Q512} --text "<answer>"` }],
+});
+
+/** A room at 112 columns with the chat hidden, so the chat line is the row above the ticker. */
+async function openLine(options: {
+  readonly room: "1" | "2";
+  readonly desk?: DeskItem[];
+  readonly story?: string;
+  readonly planning?: PlanningView;
+  readonly columns?: number;
+  readonly wait: string;
+  readonly now?: number;
+  readonly waiting?: number;
+  readonly cost?: number;
+  readonly background?: readonly (readonly [string, string])[];
+}) {
+  const base = snapshot(options.planning);
+  const runStory = options.story ?? "DIPO-446";
+  const view = await mount({
+    queueView: memoryQueueView("plan"),
+    columns: options.columns ?? 113,
+    rows: 30,
+    now: options.now ?? NOON,
+    chat: false,
+    snapshots: new Map([
+      [
+        OFFICES.dipsaus,
+        {
+          ...base,
+          stories: base.stories.map((entry) =>
+            entry.story === "DIPO-446" ? { ...entry, story: runStory, column: "running" } : entry,
+          ),
+          work: base.work.map((work) => ({ ...work, work: { ...work.work, story: runStory } })),
+        } as OfficeSnapshot,
+      ],
+    ]),
+  });
+  mounted.push(view.ui);
+  view.session.desk = options.desk ?? [merge, proposal];
+  await view.ui.waitFor("daemon live");
+  const software = view.session.active("software");
+  for (const event of summaryEvents(options.waiting, options.cost))
+    software?.options.onEvent(event);
+  const office = view.session.active(STREAM);
+  (options.background ?? []).forEach(([ref, state], i) =>
+    office?.options.onEvent(backgroundEvent(60 + i, ref, state)),
+  );
+  await Bun.sleep(80);
+  await view.ui.press(options.room);
+  await view.ui.waitFor(options.wait);
+  await Bun.sleep(150);
+  return view;
+}
+
+/** The row of the frame that holds `text`, 1-based. */
+function rowOf(frame: string, text: string): number {
+  return frame.split("\n").findIndex((line) => line.includes(text)) + 1;
+}
+
+describe("the chat line (DIPO-526, 07-states.txt C5)", () => {
+  it("invites a question about the Queue's focused story while the chat is hidden", async () => {
+    const { ui } = await openDock({ columns: 113 });
+    await ui.press("\\");
+    await ui.press("j");
+    await ui.press("j");
+    await Bun.sleep(50);
+    expectScreen(ui, "07-states.txt", "C5 Chat line, idle", rowOf(ui.frame(), "ask about Queue"));
+  });
+
+  it("says dipo is answering about the Floor's run, with its tokens and seconds", async () => {
+    const planning = planningView({
+      state: "working",
+      usage: { ...planningView().usage, inputTokens: 2_000, outputTokens: 300 },
+      startedAt: new Date(NOON - 12_000).toISOString(),
+      messages: [
+        { run: RUN, text: "what now?", outputOffset: 0, at: new Date(NOON - 12_000).toISOString() },
+      ],
+    });
+    const { ui } = await openLine({ room: "2", story: "DIPO-519", planning, wait: "DIPO-519" });
+    await Bun.sleep(50);
+    expectScreen(
+      ui,
+      "07-states.txt",
+      "C5 Chat line, answering",
+      rowOf(ui.frame(), "dipo is answering"),
+    );
+  });
+
+  it("shows an answer you have not seen next to the invitation", async () => {
+    const planning = planningView({ turns: 2 });
+    const { ui } = await openLine({ room: "1", desk: [question512], planning, wait: "DIPO-512" });
+    await Bun.sleep(50);
+    expectScreen(
+      ui,
+      "07-states.txt",
+      "C5 Chat line, an answer you haven't seen",
+      rowOf(ui.frame(), "1 new answer"),
+    );
+  });
+});
+
+const at = (h: number, m: number) => new Date(2026, 10, 28, h, m).getTime();
+const open = (options: Partial<Parameters<typeof openLine>[0]>) =>
+  openLine({ room: "1", wait: "DIPO-446", ...options });
+
+describe("the header chips (DIPO-526, 07-states.txt C6)", () => {
+  it("shows the background, the failures and what waits for you in the order of the mock", async () => {
+    const views = [
+      await open({
+        now: at(10, 12),
+        waiting: 0,
+        cost: 4.86,
+        background: [
+          ["#698", "running"],
+          ["#702", "waiting"],
+          ["#703", "waiting"],
+        ],
+      }),
+      await open({ now: at(10, 31), waiting: 0, cost: 5.12, background: [["#698", "failed"]] }),
+      await open({ now: at(11, 5), waiting: 4, cost: 5.4, background: [["#698", "failed"]] }),
+    ];
+    const headers = views.map(({ ui }) => ui.rawFrame().split("\n")[0]);
+    const rendered = { rawFrame: () => headers.join("\n") };
+    expectScreen(rendered, "07-states.txt", "C6 Header chips");
+  });
+});

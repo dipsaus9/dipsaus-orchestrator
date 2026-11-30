@@ -470,6 +470,7 @@ describe("the Floor", () => {
     summary(90, {
       ...goldenHello.offices[0],
       slots: 3,
+      waitingOnMaintainer: 0,
       dayUsage: { tokens: 1200, alert: false, estimatedCost: 5.12 },
     });
     summary(91, {
@@ -904,8 +905,8 @@ describe("opening any card (DIPO-81)", () => {
     expect(shown[6]).toMatch(/^model    haiku                      │ +says +Reading the story\./);
     expect(frame).toContain("model    haiku");
     expect(frame).toContain("usage    in 12k out 3k");
-    expect(shown.at(-1)).toBe(
-      `v stream   ↑↓ scroll   G follow   c copy id${" ".repeat(59)}esc back   ? keys`,
+    expect(shown.at(-1)).toMatch(
+      /^v stream {3}↑↓ scroll {3}G follow {3}c copy id +esc back {3}` ask {3}\\ show chat {3}\? keys$/,
     );
     expect(session.reads).toContainEqual({
       name: "story.detail",

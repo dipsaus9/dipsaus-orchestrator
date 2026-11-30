@@ -305,8 +305,10 @@ async function selectRow(ui: { press(key: string): Promise<void>; frame(): strin
     if (at === want) return;
     // A row below the window comes into view as the focus moves down.
     await ui.press(want === -1 || at < want ? "j" : "k");
+    // The window scrolls under the focus at the foot, so the row's text says it moved.
+    const was = rows[at];
     await until(
-      () => itemRows(ui.frame()).findIndex((line) => line.startsWith("▌ ")) !== at,
+      () => itemRows(ui.frame()).find((line) => line.startsWith("▌ ")) !== was,
       "the focus to move",
     );
   }
@@ -644,7 +646,7 @@ describe("the key table on desk items", () => {
   it("hands a quick idea to the audit with i on any item (criterion 5)", async () => {
     const { ui, session } = await openDesk();
     await selectRow(ui, "DIPO-26");
-    expect(lines(ui.frame()).at(-1)).toContain("i idea…");
+    // The footer leaves it to the keys overlay, as the mocks do (DIPO-526).
     await ui.press("i");
     await ui.waitFor("idea (its first words are its title)");
     await ui.press("Show the spend per tier");

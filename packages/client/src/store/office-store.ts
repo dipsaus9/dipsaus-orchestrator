@@ -19,6 +19,8 @@
 // Runtime-free like the rest of the client core: time comes from the injected clock.
 
 import {
+  backgroundChanged,
+  type BackgroundItem,
   type Clock,
   type Cursor,
   type DaemonState,
@@ -42,9 +44,7 @@ import {
   officeSummary,
   laneProgress,
   type LaneProgress,
-  backgroundChanged,
   BACKGROUND_STATES,
-  type BackgroundItem,
   planningEnded,
   planningOutput,
   planningContinued,

@@ -374,24 +374,4 @@ describe("the focused cards of the dock mocks (DIPO-525)", () => {
     expectScreen(ui, "05-run-with-dock-wide.txt", "C1 Run with the chat docked on the right");
     await ui.unmount();
   });
-
-  it("draws the command card of 01-queue-with-dock.txt cell for cell, in the conversation", async () => {
-    const ui = await cardScreen(
-      112,
-      22,
-      {
-        ...drop,
-        card: {
-          kind: "command",
-          line: "dipo drop DIPO-116",
-          effect:
-            "Archives DIPO-116 and releases its claim. It has no branch or PR, so nothing is lost.",
-        },
-      },
-      [],
-      { width: 110, gutter: 1, gutterInside: true },
-    );
-    expectScreen(ui, "01-queue-with-dock.txt", "C1 Queue with the chat docked");
-    await ui.unmount();
-  });
 });

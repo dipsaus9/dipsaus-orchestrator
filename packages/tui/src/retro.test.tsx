@@ -252,15 +252,15 @@ describe("the stories behind a row", () => {
 });
 
 describe("discuss in a plan (DIPO-479)", () => {
-  it("opens the planning view on d with the period's numbers in the input, and P does nothing", async () => {
+  it("gives the chat the keyboard on d with the retro's numbers in the input, and P does nothing", async () => {
     const { ui } = await open();
     await ui.press("left");
     await ui.waitFor("9 merged");
     await ui.press("P");
     await Bun.sleep(50);
-    expect(ui.frame()).not.toContain("no open planning session");
+    expect(ui.frame()).not.toContain("in Retro");
     await ui.press("d");
-    const frame = await ui.waitFor("no open planning session");
+    const frame = await ui.waitFor("in Retro");
     expect(frame).toContain("Period: the last 7d");
     expect(frame).toContain("9 merged_");
   });
