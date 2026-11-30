@@ -8,6 +8,7 @@ import {
   CHAT_CARD_FENCE,
   PLANNING_PROPOSAL_FENCE,
   PLANNING_QUESTIONS_FENCE,
+  type PlanningMessageView,
   type PlanningView,
 } from "@dipsaus-orchestrator/contract";
 
@@ -220,7 +221,14 @@ export function transcriptRows(
       if (part.text !== "")
         rows.push(
           { spans: [] },
-          { spans: [{ text: `${options.rule}${options.rule} ${part.text} ${options.rule}${options.rule}`, role: "dim" }] },
+          {
+            spans: [
+              {
+                text: `${options.rule}${options.rule} ${part.text} ${options.rule}${options.rule}`,
+                role: "dim",
+              },
+            ],
+          },
         );
       continue;
     }

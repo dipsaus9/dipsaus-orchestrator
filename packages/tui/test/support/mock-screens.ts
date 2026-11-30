@@ -309,7 +309,8 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
   },
   "07-plan.txt#S2d Plan: a conversation with the planner · ux-spec mock 11, changed by DIPO-487": {
     story: "DIPO-530",
-    cells: ["1", "15", "16", "17", "28:2-2"],
+    // Rows 3 and 4 are the chat room's head (02-chat-room.txt), which replaces this mock's (DIPO-526).
+    cells: ["1", "3", "4", "15", "16", "17", "28:2-2"],
   },
   "08-offices.txt#S2e Offices · ux-spec mock 12": { story: "DIPO-530" },
   "09-palette.txt#S5 Command palette over the Floor (body behind in shade) · ux-spec mock 15": {

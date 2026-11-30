@@ -2917,6 +2917,15 @@ export class PlanningSessions {
     return { sessions, messages };
   }
 
+  /** The thread's number among the office's open threads, oldest first, or null. */
+  #threadPlace(open: Open): { n: number; of: number } | null {
+    const numbered = open.handle
+      .deferred(() => openThreads(open.handle))
+      .toSorted((a, b) => a.startedAt - b.startedAt);
+    const place = numbered.findIndex((thread) => thread.session === open.session);
+    return place === -1 ? null : { n: place + 1, of: numbered.length };
+  }
+
   /** The planning view of `open`, from its state and the stored usage and signals. */
   #viewOf(open: Open, endedAt?: number): PlanningView {
     const { handle } = open;
@@ -2935,14 +2944,11 @@ export class PlanningSessions {
     const queued = (this.#held.get(open.office) ?? []).filter(
       (item) => item.thread === open.session,
     );
-    const numbered = handle
-      .deferred(() => openThreads(handle))
-      .toSorted((a, b) => a.startedAt - b.startedAt);
-    const place = numbered.findIndex((thread) => thread.session === open.session);
+    const thread = this.#threadPlace(open);
     return {
       run: open.run,
       session: open.session,
-      ...(place === -1 ? {} : { thread: { n: place + 1, of: numbered.length } }),
+      ...(thread === null ? {} : { thread }),
       ...(open.state === "starting" ? {} : { agent: open.agent }),
       kind: open.kind,
       goal: open.goal,
@@ -2986,9 +2992,7 @@ export class PlanningSessions {
               .filter((block) => !block.answered)
               .map((block) => ({ n: block.n, questions: [...block.questions], at: iso(block.at) })),
           }),
-      ...(queued.length === 0
-        ? {}
-        : { queued: queued.map((item) => ({ text: item.text, at: iso(item.at) })) }),
+      ...queuedField(queued),
     };
   }
 }
@@ -3005,6 +3009,15 @@ function contextOfSubject(subject: string | null): PlanningMessageView["context"
   } catch {
     return undefined;
   }
+}
+
+/** The view's `queued`: the messages held for the thread, none while it holds none. */
+function queuedField(queued: readonly { readonly text: string; readonly at: number }[]): {
+  queued?: { text: string; at: string }[];
+} {
+  return queued.length === 0
+    ? {}
+    : { queued: queued.map((item) => ({ text: item.text, at: iso(item.at) })) };
 }
 
 /** The view's `cards`: the thread's action cards (DIPO-525), none while it has none. */

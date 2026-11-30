@@ -175,7 +175,7 @@ describe("the planning view", () => {
     stream?.options.onEvent(
       officeEvent(10, "planning.updated", { run: RUN, view: planningView() }),
     );
-    const done = await ui.waitFor("1 answer");
+    const done = await ui.waitFor("Chat · waiting");
     expect(done).toContain("spend: in 12k · out 3k · cache write 1k · cache read 40k");
     expect(done).toContain("/end close thread");
 
