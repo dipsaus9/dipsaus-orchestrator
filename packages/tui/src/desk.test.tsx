@@ -9,16 +9,26 @@
 
 import { afterEach, describe, expect, it } from "bun:test";
 
+import type { OfficeStoreState } from "@dipsaus-orchestrator/client";
 import { DeskItem, type Event, Verdict } from "@dipsaus-orchestrator/contract";
 
+import { attentionList } from "./attention";
 import {
+  changesDesk,
+  DESK_EVENTS,
   DESK_LIST_COLUMNS,
   DESK_READ_INTERVAL_MS,
   deskGroups,
+  deskRowId,
   EMPTY_DESK,
+  groupName,
+  listLines,
+  needsYou,
   previewRows,
   rowFacts,
 } from "./desk";
+import { rowKeys } from "./keys";
+import { lineText } from "./segments";
 import { OFFICES } from "../test/support/fake-session";
 import { mount } from "../test/support/setup";
 
@@ -1546,5 +1556,100 @@ describe("the mouse on the Desk (DIPO-515)", () => {
     await until(() => focused(ui) === itemRows(ui.frame())[1], "j to move the focus");
     await ui.press("k");
     await until(() => focused(ui) === itemRows(ui.frame())[0], "k to move the focus");
+  });
+});
+
+describe("the Desk's IDEAS (DIPO-538)", () => {
+  const heldIdea = DeskItem.parse({
+    kind: "IDEA",
+    ideaAudit: {
+      id: "cd".repeat(32),
+      origin: "aside",
+      title: "Rename the desk",
+      text: "The desk could read better.",
+      state: "held",
+      attempts: 0,
+      createdAt: ago(5),
+    },
+    detail: `"Rename the desk" · auditing · from a planning session's aside`,
+    since: ago(5),
+    blocks: [],
+    actions: [],
+  });
+  const rejectedIdea = DeskItem.parse({
+    kind: "IDEA",
+    ideaAudit: {
+      id: "ef".repeat(32),
+      origin: "quick",
+      title: "Show the spend per tier",
+      text: "Show the spend per tier",
+      state: "rejected",
+      decidedBy: "code",
+      reason: "its title is that of DIPO-20 (Done), a story the office already has",
+      attempts: 0,
+      createdAt: ago(9),
+    },
+    detail: `"Show the spend per tier" · rejected by code`,
+    since: ago(2),
+    blocks: [],
+    actions: [{ command: "idea.dismiss", cli: `dipo idea dismiss ${"ef".repeat(32)}` }],
+  });
+  const items = [question, heldIdea, rejectedIdea];
+  const ctx = {
+    width: DESK_LIST_COLUMNS,
+    selected: -1,
+    now: Date.parse("2026-10-14T10:04:00.000Z"),
+    ascii: false,
+    narrow: false,
+    title: () => null,
+    action: null,
+  };
+  const drawn = (narrow: boolean) =>
+    listLines(deskGroups(items).groups, { ...ctx, narrow }).lines.map((line) =>
+      lineText(line).trimEnd(),
+    );
+
+  it("draws the IDEAS header and its rows, and leaves them out of NEEDS YOU (test 7)", () => {
+    const rows = drawn(false);
+    expect(rows[0]).toMatch(/^NEEDS YOU +1$/);
+    expect(rows.slice(rows.indexOf("IDEAS · from your chats and you"))).toEqual([
+      "IDEAS · from your chats and you",
+      expect.stringMatching(/^ {2}◌ Rename the desk +5m$/),
+      "    auditing · a planning session's aside",
+      expect.stringMatching(/^ {2}✗ Show the spend per tier +2m$/),
+      "    rejected by code",
+    ]);
+    expect(needsYou(items)).toBe(1);
+    expect(needsYou([heldIdea, rejectedIdea])).toBe(0);
+  });
+
+  it("names the group IDEAS when narrow", () => {
+    expect(groupName("IDEA", true)).toBe("IDEAS");
+    expect(drawn(true)).toContain("IDEAS");
+  });
+
+  it("reads the desk again on idea.held and idea.rejected (test 4)", () => {
+    expect(DESK_EVENTS.has("idea.held")).toBe(true);
+    expect(DESK_EVENTS.has("idea.rejected")).toBe(true);
+    expect(
+      changesDesk(
+        event(1, "idea.held", { idea: "cd".repeat(32), origin: "aside", title: "Rename the desk" }),
+      ),
+    ).toBe(true);
+  });
+
+  it("gives a held idea no key and a rejected one only n Dismiss", () => {
+    expect(rowKeys(heldIdea)).toEqual({ bound: [], unbound: [] });
+    const keys = rowKeys(rejectedIdea);
+    expect(keys.bound.map((entry) => [entry.binding.key, entry.binding.button])).toEqual([
+      ["n", "Dismiss"],
+    ]);
+    expect(keys.unbound).toEqual([]);
+  });
+
+  it("leaves IDEAS out of the ! attention list (DIPO-529)", () => {
+    const state = { background: [], offices: [], office: null } as unknown as OfficeStoreState;
+    const list = attentionList({ desk: items, state, unseenAnswer: false });
+    expect(list.items.map((item) => item.id)).toEqual([deskRowId(question)]);
   });
 });

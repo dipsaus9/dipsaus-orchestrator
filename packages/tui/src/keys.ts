@@ -294,8 +294,10 @@ function hasTarget(entry: KeyBinding, item: DeskItem): boolean {
     case "gate.reject":
       return item.gate !== undefined;
     case "idea.accept":
-    case "idea.dismiss":
       return item.idea !== undefined;
+    // A rejected idea in IDEAS is dismissed as a proposed story is (DIPO-538).
+    case "idea.dismiss":
+      return item.idea !== undefined || item.ideaAudit !== undefined;
     case "note.dismiss":
       return item.note !== undefined;
     default:

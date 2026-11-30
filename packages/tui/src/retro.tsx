@@ -58,6 +58,7 @@ export const RETRO_EVENTS: ReadonlySet<string> = new Set([
   "run.ended",
   "idea.passed",
   "idea.answered",
+  "idea.rejected",
 ]);
 
 export type RetroTable = "tier" | "type";

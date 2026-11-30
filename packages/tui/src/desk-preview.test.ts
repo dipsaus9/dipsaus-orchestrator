@@ -10,6 +10,7 @@ import { DeskItem } from "@dipsaus-orchestrator/contract";
 
 import { CONSEQUENCE_FALLBACK, type PreviewContext, previewLines } from "./desk-preview";
 import { lineText, type SegLine } from "./segments";
+import { clockTime } from "./views";
 
 const NOW = Date.parse("2026-11-06T13:12:00.000Z");
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
@@ -343,5 +344,101 @@ describe("the Refined stories of an item (DIPO-484)", () => {
       true,
     );
     expect(shown.some((row) => row.includes("DIPO-450 Refined, not Ready yet"))).toBe(true);
+  });
+});
+
+const heldIdea = DeskItem.parse({
+  kind: "IDEA",
+  ideaAudit: {
+    id: "4b7c02d3".repeat(8),
+    origin: "quick",
+    title: "Show the spend per tier",
+    text: "Show the spend per tier\n\nThe TUI shows no spend per tier.",
+    state: "held",
+    attempts: 2,
+    lastProblem: "the audit session failed: dipo stopped it: its time cap",
+    createdAt: ago(7),
+  },
+  detail: `"Show the spend per tier" · auditing · from the maintainer's quick idea`,
+  since: ago(7),
+  blocks: [],
+  actions: [],
+});
+
+const rejectedIdea = DeskItem.parse({
+  kind: "IDEA",
+  ideaAudit: {
+    id: "5c8d03e4".repeat(8),
+    origin: "aside",
+    title: "Rename the desk",
+    text: "The desk could read better.",
+    state: "rejected",
+    decidedBy: "audit",
+    reason: "No problem in the code: it is a naming taste.",
+    attempts: 0,
+    createdAt: ago(30),
+  },
+  detail: `"Rename the desk" · rejected by the audit`,
+  since: ago(3),
+  blocks: [],
+  actions: [
+    {
+      command: "idea.dismiss",
+      cli: "dipo idea dismiss 5c8d03e4",
+      consequence: "Dismissing files nothing; dipo keeps it as dismissed, for retro.",
+    },
+  ],
+});
+
+describe("the IDEA preview (DIPO-538)", () => {
+  it("shows a held idea's whole text, origin, since when and missed audits, with no button", () => {
+    expect(text(previewLines(heldIdea, CTX))).toEqual([
+      "IDEA · auditing · the maintainer's quick idea",
+      "Show the spend per tier",
+      "",
+      "Show the spend per tier",
+      "",
+      "The TUI shows no spend per tier.",
+      "",
+      "From    the maintainer's quick idea",
+      `Since   ${clockTime(Date.parse(ago(7)))}, 7 min ago`,
+      "Missed  audited 2 times without a decision",
+      "Problem the audit session failed: dipo stopped it: its time",
+      "        cap",
+      "",
+      "Read only: nothing skips the audit. It moves to PROPOSALS if",
+      "it passes.",
+      "",
+    ]);
+  });
+
+  it("says nothing of missed audits for a held idea no audit missed", () => {
+    const fresh = DeskItem.parse({
+      ...heldIdea,
+      ideaAudit: { ...heldIdea.ideaAudit, attempts: 0, lastProblem: undefined },
+    });
+    const shown = text(previewLines(fresh, CTX));
+    expect(shown.some((line) => line.startsWith("Missed") || line.startsWith("Problem"))).toBe(
+      false,
+    );
+  });
+
+  it("shows a rejected idea's reason in full, then its text, with Dismiss", () => {
+    expect(text(previewLines(rejectedIdea, CTX))).toEqual([
+      "IDEA · rejected by the audit",
+      "Rename the desk",
+      "",
+      "No problem in the code: it is a naming taste.",
+      "",
+      "Idea    The desk could read better.",
+      "From    a planning session's aside",
+      `Since   ${clockTime(Date.parse(ago(30)))}, 30 min ago`,
+      "",
+      "⟦ n Dismiss ⟧",
+      "",
+      "Dismissing files nothing; dipo keeps it as dismissed, for",
+      "retro.",
+      "$ dipo idea dismiss 5c8d03e4",
+    ]);
   });
 });
