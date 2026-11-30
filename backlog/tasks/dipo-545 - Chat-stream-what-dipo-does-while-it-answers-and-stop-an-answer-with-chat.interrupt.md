@@ -3,10 +3,10 @@ id: DIPO-545
 title: >-
   Chat: stream what dipo does while it answers, and stop an answer with
   chat.interrupt
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-11-30 17:28'
+updated_date: '2026-11-30 17:54'
 labels:
   - 'tier:M'
   - 'role:developer'
