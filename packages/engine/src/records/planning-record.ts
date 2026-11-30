@@ -173,6 +173,8 @@ export interface OpenThread {
   readonly reason: string | null;
   /** The time of its newest entry, from which it counts as idle. */
   readonly lastAt: number;
+  /** When the thread's goal was written: threads are numbered by it, oldest first. */
+  readonly startedAt: number;
 }
 
 /**
@@ -211,6 +213,7 @@ export function openThreads(office: OfficeHandle): OpenThread[] {
         previous: running ? null : (last?.run ?? null),
         reason: running ? null : (last?.text ?? null),
         lastAt: row.last_at,
+        startedAt: goal.at,
       },
     ];
   });

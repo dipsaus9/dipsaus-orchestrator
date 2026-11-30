@@ -159,8 +159,8 @@ describe("the planning view", () => {
         view: planningView({ state: "working", turns: 0, goal: "Plan the export\nand its tests" }),
       }),
     );
-    const working = await ui.waitFor("Planning · plan · working");
-    expect(working).toContain("goal: Plan the export and its tests");
+    const working = await ui.waitFor("Chat · working");
+    expect(working).toContain("thread: Plan the export and its tests");
     session.output.set(`${RUN}:worker`, "First idea: split it in two.\n");
     stream?.options.onEvent(
       officeEvent(9, "planning.output", {
@@ -259,8 +259,8 @@ describe("the planning view", () => {
     const { ui, session } = await open({ columns: 120, rows: 30, snapshots, output });
     await ui.press("5");
     const frame = await ui.waitFor("Earlier answer two.");
-    expect(frame).toContain("Planning · plan · waiting · 2 answers");
-    expect(frame).toContain("goal: Plan the export feature");
+    expect(frame).toContain("Chat · waiting");
+    expect(frame).toContain("thread: Plan the export feature");
     expect(frame).toContain("Earlier answer one.");
 
     // Continue it: a message goes to the chat, which sends it to the open thread.
@@ -631,7 +631,7 @@ describe("the planning view", () => {
   it("keeps the session open on any other key than y (DIPO-497)", async () => {
     const { ui, session } = await openSession();
     await ui.press("5");
-    await ui.waitFor("Planning · plan");
+    await ui.waitFor("Chat ·");
     await ui.press("/end");
     await ui.press("enter");
     await ui.waitFor("End the planning session? [y/N]");
@@ -670,7 +670,7 @@ describe("the keys of the planning view (DIPO-479)", () => {
   it("makes a new line on Shift+Enter, Option+Enter and a trailing backslash, and Enter sends", async () => {
     const { ui, session } = await openSession();
     await ui.press("5");
-    await ui.waitFor("Planning · plan");
+    await ui.waitFor("Chat ·");
     await ui.press("one");
     await ui.press("\u001b\r");
     await ui.press("two");
@@ -689,7 +689,7 @@ describe("the keys of the planning view (DIPO-479)", () => {
   it("asks to end on /end then Enter only, and Ctrl-E does nothing", async () => {
     const { ui, session } = await openSession();
     await ui.press("5");
-    await ui.waitFor("Planning · plan");
+    await ui.waitFor("Chat ·");
     await ui.press("ctrl-e");
     await Bun.sleep(50);
     expect(ui.frame()).not.toContain("End the planning session?");

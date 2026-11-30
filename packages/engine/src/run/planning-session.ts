@@ -2904,12 +2904,16 @@ export class PlanningSessions {
     else sessions[current] = now;
     const messages = entries
       .filter((entry) => entry.kind === "message" && entry.run !== null)
-      .map((entry) => ({
-        run: RunId.parse(entry.run),
-        text: entry.text,
-        outputOffset: entry.outputOffset ?? 0,
-        at: iso(entry.at),
-      }));
+      .map((entry) => {
+        const context = contextOfSubject(entry.subject);
+        return {
+          run: RunId.parse(entry.run),
+          text: entry.text,
+          outputOffset: entry.outputOffset ?? 0,
+          at: iso(entry.at),
+          ...(context === undefined ? {} : { context }),
+        };
+      });
     return { sessions, messages };
   }
 
@@ -2931,9 +2935,14 @@ export class PlanningSessions {
     const queued = (this.#held.get(open.office) ?? []).filter(
       (item) => item.thread === open.session,
     );
+    const numbered = handle
+      .deferred(() => openThreads(handle))
+      .toSorted((a, b) => a.startedAt - b.startedAt);
+    const place = numbered.findIndex((thread) => thread.session === open.session);
     return {
       run: open.run,
       session: open.session,
+      ...(place === -1 ? {} : { thread: { n: place + 1, of: numbered.length } }),
       ...(open.state === "starting" ? {} : { agent: open.agent }),
       kind: open.kind,
       goal: open.goal,
@@ -2981,6 +2990,20 @@ export class PlanningSessions {
         ? {}
         : { queued: queued.map((item) => ({ text: item.text, at: iso(item.at) })) }),
     };
+  }
+}
+
+/** The place a message's record subject holds (a `ChatContext` as JSON), or none. */
+function contextOfSubject(subject: string | null): PlanningMessageView["context"] {
+  if (subject === null) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(subject);
+    if (typeof parsed !== "object" || parsed === null) return undefined;
+    const { room, item } = parsed as { room?: unknown; item?: unknown };
+    if (typeof room !== "string" || room === "") return undefined;
+    return typeof item === "string" && item !== "" ? { room, item } : { room };
+  } catch {
+    return undefined;
   }
 }
 

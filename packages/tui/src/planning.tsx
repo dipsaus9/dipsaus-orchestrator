@@ -830,8 +830,13 @@ export function headLines(view: PlanningView, columns: number, display: Display)
         ? view.state
         : `${view.state} ${healthLabel(view.health)}`;
   const lines = [
-    `Planning ${dot} ${view.kind} ${dot} ${state} ${dot} ${view.turns} ${view.turns === 1 ? "answer" : "answers"} ${dot} ${view.model}`,
-    `goal: ${truncate(view.goal.replace(/\s+/g, " "), Math.max(10, columns - 8), ellipsis)}`,
+    [
+      "Chat",
+      ...(view.thread === undefined ? [] : [`thread ${view.thread.n} of ${view.thread.of}`]),
+      state,
+      view.model,
+    ].join(` ${dot} `),
+    `thread: ${truncate((view.title ?? view.goal).replace(/\s+/g, " "), Math.max(10, columns - 10), ellipsis)}`,
     spendLine(view, dot),
   ];
   return lines;
