@@ -738,6 +738,36 @@ describe("scrolling the chat (DIPO-536)", () => {
     const { ui } = await docked();
     for (let i = 0; i < 12; i++) await ui.press("pageup");
     await ui.waitFor("answer line 01");
+    await ui.waitFor("Why can't this one go Ready");
+  });
+
+  it("starts a new thread at the bottom after scrolling up", async () => {
+    const { ui, session } = await openDesk({
+      planning: planningView({
+        messages: [{ run: RUN, text: "what changed?", outputOffset: 0, at: ago(3) }],
+      }),
+      output: longAnswer(60),
+    });
+    await ui.waitFor("answer line 60");
+    await wheel(ui, 150, 8, false);
+    await ui.waitFor("paused · PgDn to follow");
+    const OTHER = "run_01J9ZK5Q8W3V4X6Y7Z8A9B0P09" as RunId;
+    session.output.set(`${OTHER}:worker`, longAnswer(60).replaceAll("answer", "fresh"));
+    session.active(STREAM)?.options.onEvent({
+      cursor: { stream: STREAM, seq: 90 },
+      at: new Date(NOON).toISOString(),
+      type: "planning.started",
+      data: {
+        run: OTHER,
+        view: planningView({
+          run: OTHER,
+          session: OTHER,
+          messages: [{ run: OTHER, text: "next?", outputOffset: 0, at: ago(1) }],
+        }),
+      },
+    } as Event);
+    const frame = await ui.waitFor("fresh line 60");
+    expect(frame).not.toContain("paused");
   });
 
   it("scrolls by the wheel over the dock, and not over the room above it", async () => {
@@ -797,7 +827,7 @@ describe("scrolling the chat (DIPO-536)", () => {
       output: longAnswer(60),
     });
     await ui.waitFor("answer line 60");
-    await ui.press("pageup");
+    await ui.press("pagedown");
     await Bun.sleep(80);
     expect(ui.frame()).not.toContain("paused");
   });

@@ -188,7 +188,7 @@ function useScroll(session: string | null, office: string | null) {
   const by = (rows: number) => {
     const { room, total } = window;
     const end = scroll === null || scroll >= total ? total : scroll;
-    const next = Math.min(total, Math.max(Math.min(room, total), end - rows));
+    const next = Math.min(total, Math.max(Math.min(Math.max(1, room - 1), total), end - rows));
     setScroll(next >= total ? null : next);
   };
   const wheel = (event: MouseEvent): boolean => {
