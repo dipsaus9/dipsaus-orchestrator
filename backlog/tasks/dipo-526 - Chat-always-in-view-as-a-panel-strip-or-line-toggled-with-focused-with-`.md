@@ -1,10 +1,10 @@
 ---
 id: DIPO-526
 title: 'Chat: always in view as a panel, strip or line, toggled with \, focused with `'
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-30 10:08'
+updated_date: '2026-11-30 10:26'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -51,10 +51,6 @@ test_plan:
       check: "(unit) the Desk shows the panel at 154 columns and the strip at 153, the Queue at 168 and 167, every room the line at 99; the hide key survives a restart"
     - kind: "automated"
       check: "(unit) keymap.json holds every entry of keymap-additions.json and footer.test reads them"
-park:
-  reason: "budget-exceeded"
-  from: "In Progress"
-  note: "turn cap (--max-turns) after 41 turns"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -102,4 +98,6 @@ Parked 2026-11-30 10:08 UTC: budget-exceeded
 - Review rounds: 0, failed 0 of 3
 - Budget used: 1,037,891 of 1,600,000 tokens; 401 of 400 turns; 52 of 180 minutes
 - Last good commit: dc1208d219e8c076f3651a81e8d131ae8a8997ab
+
+Resumed 2026-11-30 10:26 UTC; grants: budget +400,000 tokens, +100 turns, +45 minutes; note: Large story: five screens plus the 07 C5 states, 06 and 02 from the gap list. Finish those; if it runs short again, open the PR with what passes and list the remaining screens.
 <!-- SECTION:NOTES:END -->
