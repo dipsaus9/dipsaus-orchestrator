@@ -3,10 +3,10 @@ id: DIPO-541
 title: >-
   TUI v2: hold the states to their mocks: Desk previews, the state screens,
   budget and failed
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-11-30 15:41'
-updated_date: '2026-11-30 17:27'
+updated_date: '2026-11-30 19:47'
 labels:
   - 'tier:M'
   - 'role:developer'
