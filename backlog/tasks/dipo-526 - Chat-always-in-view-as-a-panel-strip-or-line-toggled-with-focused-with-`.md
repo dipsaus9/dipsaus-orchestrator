@@ -1,10 +1,10 @@
 ---
 id: DIPO-526
 title: 'Chat: always in view as a panel, strip or line, toggled with \, focused with `'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-30 11:05'
+updated_date: '2026-11-30 11:07'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -21,6 +21,50 @@ references:
   - packages/tui/src/retro.tsx
   - packages/tui/src/keys.ts
   - docs/design/chat-and-activity/keymap-additions.json
+modified_files:
+  - docs/design/tui-v2/keymap.json
+  - packages/cli/src/tui-command.ts
+  - packages/client/src/store/office-store.ts
+  - packages/contract/schema/commands.schema.json
+  - packages/contract/schema/events.schema.json
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/schema/work.schema.json
+  - packages/contract/src/work.ts
+  - packages/engine/src/records/planning-record.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/tui/src/app.tsx
+  - packages/tui/src/chat-cards.test.tsx
+  - packages/tui/src/chat-context.ts
+  - packages/tui/src/chat-layout.test.ts
+  - packages/tui/src/chat-layout.ts
+  - packages/tui/src/chat-rows.ts
+  - packages/tui/src/chat.test.tsx
+  - packages/tui/src/chat.tsx
+  - packages/tui/src/desk.test.tsx
+  - packages/tui/src/desk.tsx
+  - packages/tui/src/detail.test.tsx
+  - packages/tui/src/footer.test.ts
+  - packages/tui/src/footer.ts
+  - packages/tui/src/frame.tsx
+  - packages/tui/src/header.test.ts
+  - packages/tui/src/home.tsx
+  - packages/tui/src/index.ts
+  - packages/tui/src/keys.ts
+  - packages/tui/src/mode.ts
+  - packages/tui/src/overview.test.tsx
+  - packages/tui/src/planning.test.tsx
+  - packages/tui/src/planning.tsx
+  - packages/tui/src/queue.test.tsx
+  - packages/tui/src/retro.test.tsx
+  - packages/tui/src/roles.test.tsx
+  - packages/tui/src/roles.tsx
+  - packages/tui/src/run.tsx
+  - packages/tui/src/screen.tsx
+  - packages/tui/src/transcript.ts
+  - packages/tui/src/viewer.ts
+  - packages/tui/src/views.tsx
+  - packages/tui/test/support/mock-screens.ts
+  - packages/tui/test/support/setup.tsx
 priority: high
 type: feature
 ordinal: 487000
@@ -137,3 +181,28 @@ Parked 2026-11-30 10:47 UTC: budget-exceeded
 
 Resumed 2026-11-30 10:48 UTC; grants: budget +800,000 tokens, +200 turns, +90 minutes; note: Go for it
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-11-30 11:07 UTC
+- Criteria met: 7 of 7 (as the worker reported them)
+- Loops: 1; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 1
+- Budget used: 1,408,239 of 2,800,000 tokens
+- Runs: 1; resumes: 6
+- Parks: 6
+  - 2026-11-28 20:26 UTC budget-exceeded: no part handed; turn cap (--max-turns) after 201 turns
+  - 2026-11-28 22:05 UTC ambiguous-spec: Test plan entry 1 asks for 02-chat-room.txt and 05-run-with-dock-wide.txt to pass full-screen expectScreen tests. 02 is the threads view that DIPO-523 builds. 05 needs the Run's new header, with its…
+  - 2026-11-30 10:08 UTC budget-exceeded: turn cap (--max-turns) after 41 turns
+  - 2026-11-30 10:37 UTC conflict: 2 conflict hand-offs failed (the conflict cap is 2); conflict markers or unresolved paths remain in packages/client/src/store/office-store.ts, packages/tui/src/app.tsx, packages/tui/src/detail.test.t…
+  - 2026-11-30 10:43 UTC ambiguous-spec: Criterion 7 needs 02-chat-room.txt to pass cell for cell, but that needs thread data the contract does not give the TUI: the thread's index and the count of threads, and each message's place (room an…
+  - 2026-11-30 10:47 UTC budget-exceeded: turn cap (--max-turns) after 24 turns
+- Grants: 4
+  - 2026-11-28 21:47 UTC budget +800,000 tokens, +200 turns, +90 minutes
+  - 2026-11-30 10:26 UTC budget +400,000 tokens, +100 turns, +45 minutes
+  - 2026-11-30 10:41 UTC +1 conflict hand-off
+  - 2026-11-30 10:48 UTC budget +800,000 tokens, +200 turns, +90 minutes
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 2
+<!-- SECTION:FINAL_SUMMARY:END -->
