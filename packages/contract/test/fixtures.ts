@@ -511,6 +511,7 @@ const officeReadFixtures: Record<string, { args: unknown; result: unknown }> = {
     args: { office: ids.office },
     result: {
       now: { canStart: [{ story: "DIPO-22", key: ids.storyKey }], waiting: 1, notReady: 0 },
+      done: 1,
       milestones: [
         {
           id: "m-6",

@@ -5,9 +5,6 @@
 // (the pieces of the dependency chain, then the stories that wait on nothing and nothing waits
 // on), the chain pieces they are in, the first story to act on and the story the rest wait on.
 
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import {
   type ChainRow,
   type Milestone,
@@ -19,57 +16,26 @@ import type { z } from "zod";
 
 import type { FeatureRegistry, ReadContext } from "../commands/registry";
 import type { OfficeHandle } from "../db/office";
-import { milestoneNumber } from "../run/next-up";
 import { activeStoryViews } from "../views/story";
 
 import { chainOf, firstGateFailure } from "./chain";
 
 type Result = z.output<typeof officeMilestones.result>;
 
-/** One milestone file of the backlog: `backlog/milestones/m-5 - m5-conversation.md`. */
+/** One milestone file of the backlog: where the milestones are read is the composition root's (0010). */
 export interface MilestoneDef {
   readonly id: string;
   readonly title: string;
   readonly description: string;
 }
 
+/** The milestones of the repository at a path, in the backlog's order. */
+export type MilestoneSource = (repository: string) => readonly MilestoneDef[];
+
 /** What the index keeps of a story besides its view. */
 export interface StoryFact {
   readonly milestone?: string;
   readonly type?: string;
-}
-
-/** The id, title and description of a milestone file; null when it has no id. */
-export function parseMilestoneFile(text: string): MilestoneDef | null {
-  const head = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? "";
-  const field = (name: string): string | undefined => {
-    const found = new RegExp(`^${name}: *(.*)$`, "m").exec(head)?.[1]?.trim();
-    return found === undefined ? undefined : found.replace(/^(["'])(.*)\1$/, "$2");
-  };
-  const id = field("id");
-  if (id === undefined || id === "") return null;
-  const body = /^## Description\n+([\s\S]*?)(?=\n## |(?![\s\S]))/m.exec(text)?.[1]?.trim() ?? "";
-  return { id, title: field("title") ?? id, description: body.replace(/\s+/g, " ") };
-}
-
-/** The milestones of the backlog folder of `repository`, in the backlog's order (by number). */
-export function readMilestoneDefs(repository: string): MilestoneDef[] {
-  const dir = join(repository, "backlog", "milestones");
-  let files: string[];
-  try {
-    files = readdirSync(dir).filter((file) => file.endsWith(".md"));
-  } catch {
-    return [];
-  }
-  const defs = files.flatMap((file) => {
-    const def = parseMilestoneFile(readFileSync(join(dir, file), "utf8"));
-    return def === null ? [] : [def];
-  });
-  return defs.toSorted(
-    (a, b) =>
-      (milestoneNumber(a.id) ?? Number.MAX_SAFE_INTEGER) -
-        (milestoneNumber(b.id) ?? Number.MAX_SAFE_INTEGER) || a.id.localeCompare(b.id),
-  );
 }
 
 function numberOf(id: string): number {
@@ -198,6 +164,7 @@ export function milestonesOf(
       notReady,
     },
     milestones,
+    done: stories.filter((view) => view.column === "done").length,
   };
 }
 
@@ -224,7 +191,7 @@ function storyFacts(office: OfficeHandle): Map<string, StoryFact> {
 }
 
 /** Registers `office.milestones`; `overview/feature.ts` calls it. */
-export function registerMilestones(registry: FeatureRegistry): void {
+export function registerMilestones(registry: FeatureRegistry, source?: MilestoneSource): void {
   registry.addRead({
     definition: officeMilestones,
     handle: (ctx: ReadContext) => {
@@ -236,7 +203,7 @@ export function registerMilestones(registry: FeatureRegistry): void {
       return milestonesOf(
         activeStoryViews(office),
         storyFacts(office),
-        path === undefined ? [] : readMilestoneDefs(path),
+        path === undefined || source === undefined ? [] : source(path),
       );
     },
   });

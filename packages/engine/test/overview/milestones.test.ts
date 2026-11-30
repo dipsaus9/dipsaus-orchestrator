@@ -12,13 +12,8 @@ import {
   type StoryView,
 } from "@dipsaus-orchestrator/contract";
 
-import {
-  type MilestoneDef,
-  milestonesOf,
-  parseMilestoneFile,
-  readMilestoneDefs,
-  type StoryFact,
-} from "../../src/overview/milestones";
+import { parseMilestoneFile, readMilestoneDefs } from "../../src/backlog/milestone-files";
+import { type MilestoneDef, milestonesOf, type StoryFact } from "../../src/overview/milestones";
 
 const id = (n: number) => StoryId.parse(`DIPO-${n}`);
 const keyOf = (n: number) => StoryKey.parse(`sto_01J9ZK5Q8W3V4X6Y7Z${String(n).padStart(8, "0")}`);
@@ -76,7 +71,7 @@ const where = facts([
 ]);
 
 describe("milestonesOf", () => {
-  const { milestones, now } = milestonesOf(stories, where, defs);
+  const { milestones, now, done } = milestonesOf(stories, where, defs);
 
   it("counts each milestone, matching a story's milestone by id or by title", () => {
     const [m4, m5] = milestones;
@@ -123,6 +118,7 @@ describe("milestonesOf", () => {
   it("lists what can start in next-up order and counts what it leaves out", () => {
     expect(now.canStart.map((s) => s.story)).toEqual([id(501), id(540)]);
     expect(now).toMatchObject({ waiting: 4, notReady: 1 });
+    expect(done).toBe(1);
   });
 
   it("leaves a Ready story with an open dependency out of what can start", () => {

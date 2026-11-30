@@ -1038,7 +1038,7 @@ describe("the queue and the detail use the same table", () => {
     await ui.press("escape");
     // The queue: the focused story row.
     await ui.press("3");
-    await ui.waitFor("READY");
+    await ui.waitFor("CAN START NOW");
     await ui.press("c");
     await ui.waitFor("copied DIPO-30");
     expect(copied).toEqual(["DIPO-21", expect.stringMatching(/^run_/), "DIPO-30"]);
@@ -1529,7 +1529,7 @@ describe("the mouse on the Desk (DIPO-515)", () => {
     expect(session.commands).toHaveLength(0);
     expect(quits()).toBe(0);
     await ui.press("3");
-    await ui.waitFor("▌ → DIPO-30");
+    await ui.waitFor("Gate     ✓ 28 rules");
     const queue = ui.frame();
     await click(ui, 2, 5);
     await ui.press(`${ESC}[<0;2;2M${ESC}[<0;2;2m`);

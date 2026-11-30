@@ -372,6 +372,10 @@ export interface FooterContext {
   readonly office: boolean;
   /** The view has a row to open: a desk row or a board entry. */
   readonly hasRow: boolean;
+  /** The Queue's view, `now` or `plan` (DIPO-532); `plan` when absent. */
+  readonly queueView?: "now" | "plan";
+  /** The Queue's focus is a milestone's head: ⏎ folds it (DIPO-532). */
+  readonly queueHead?: boolean;
   /** Below 100 columns: the Desk is one list, and ⏎ reads the focused item (DIPO-459). */
   readonly narrow: boolean;
   /** A planning session is open (the `P` key shows). */
@@ -780,10 +784,33 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
   { id: "settingsToggle", key: "⏎", label: "toggle", views: ["settings"], priority: 70 },
 
   { id: "queueMove", key: "↑↓", label: "move", views: ["queue"], priority: 30 },
-  { id: "queueStory", key: "⏎", label: "story", views: ["queue"], priority: 60 },
+  {
+    id: "queueStory",
+    key: "⏎",
+    label: "story",
+    views: ["queue"],
+    when: (ctx) => ctx.queueHead !== true,
+    priority: 60,
+  },
+  {
+    id: "milestoneFold",
+    key: "⏎",
+    label: "fold",
+    views: ["queue"],
+    when: (ctx) => ctx.queueHead === true,
+    priority: 60,
+  },
+  { id: "queueView", key: "←→", label: "view", views: ["queue"], priority: 50 },
   { id: "queueRun", key: "r", label: "run", views: ["queue"], priority: 70 },
   { id: "queueMark", key: "space", label: "mark", views: ["queue"], priority: 65 },
-  { id: "queueDone", key: ".", label: "show done", views: ["queue"], priority: 20 },
+  {
+    id: "queueDone",
+    key: ".",
+    label: "show done",
+    views: ["queue"],
+    when: (ctx) => ctx.queueView !== "now",
+    priority: 20,
+  },
   {
     id: "queueCopy",
     key: "c",
@@ -911,6 +938,8 @@ const OFFLINE_KEYS: ReadonlySet<string> = new Set([
   "deskStory",
   "queueMove",
   "queueStory",
+  "milestoneFold",
+  "queueView",
   "switcherMove",
   "cardSection",
   "cardScroll",

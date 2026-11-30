@@ -1122,6 +1122,8 @@ export const officeMilestones = defineRead({
       notReady: Count,
     }),
     milestones: z.array(Milestone),
+    // Every Done story, for the Queue's `. show done` line.
+    done: Count,
   }),
 });
 

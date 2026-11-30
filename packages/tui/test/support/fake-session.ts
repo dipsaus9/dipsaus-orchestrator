@@ -61,6 +61,8 @@ export interface RecordedSubscription {
   active: boolean;
 }
 
+const ref = (view: { story: string; key: string }) => ({ story: view.story, key: view.key });
+
 export class FakeSession implements TuiSession {
   state: ConnectionState = "open";
   hello: HelloResult | null = goldenHello;
@@ -126,6 +128,12 @@ export class FakeSession implements TuiSession {
   readonly losses = new Map<string, { commits: unknown[] }>();
   /** What `office.chain` answers (DIPO-460): nothing waits by default. */
   chain: unknown = { rows: [], nodes: [] };
+  /**
+   * What `office.milestones` answers (DIPO-532); null answers what the engine would from the
+   * office's snapshot with no milestone files: the Ready stories can start, the rest are open
+   * stories without a milestone.
+   */
+  milestones: unknown = null;
   /** What `story.gate` answers by story id; a story not listed passes with 28 rules. */
   readonly gates = new Map<string, unknown>();
   /** What `office.digest` answers; null answers with no digest read. */
@@ -140,6 +148,39 @@ export class FakeSession implements TuiSession {
   readonly verdicts = new Map<string, unknown[]>();
   /** Answers every command `runReply` and `office.open` do not; undefined falls through. */
   commandReply: (name: string, args: unknown, options: unknown) => unknown = () => undefined;
+
+  /** The answer of `office.milestones` for the office's snapshot when a test gave none. */
+  derivedMilestones(office: string): unknown {
+    const stories = (this.nextSnapshots.get(office) ?? goldenSnapshots.get(office))?.stories ?? [];
+    const counted = stories.filter((view) => view.column !== "draft" && view.column !== "removed");
+    const open = counted.filter((view) => view.column !== "done");
+    const count = (column: string) => open.filter((view) => view.column === column).length;
+    const ready = count("ready");
+    const waiting = count("waiting");
+    return {
+      now: {
+        canStart: open.filter((view) => view.column === "ready").map(ref),
+        waiting,
+        notReady: count("refined") + count("desk"),
+      },
+      milestones:
+        counted.length === 0
+          ? []
+          : [
+              {
+                title: "NO MILESTONE",
+                description: "",
+                done: counted.length - open.length,
+                total: counted.length,
+                ready,
+                notYet: { unknowns: 0, waiting, other: open.length - ready - waiting },
+                open: open.map(ref),
+                chain: [],
+              },
+            ],
+      done: counted.length - open.length,
+    };
+  }
 
   read = (async (
     definition: { name: string },
@@ -187,6 +228,9 @@ export class FakeSession implements TuiSession {
       };
     }
     if (definition.name === "office.chain") return { ok: true, result: this.chain };
+    if (definition.name === "office.milestones") {
+      return { ok: true, result: this.milestones ?? this.derivedMilestones(args.office ?? "") };
+    }
     if (definition.name === "story.gate") {
       return {
         ok: true,

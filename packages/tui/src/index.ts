@@ -4,3 +4,4 @@ export { checkInk } from "./self-check";
 export { isRawModeSupported, NO_TTY_MESSAGE, runTui } from "./run";
 export type { TuiDeps, TuiSession, TuiStreams } from "./run";
 export { queryBackground } from "./theme";
+export { fileQueueView } from "./queue-view";

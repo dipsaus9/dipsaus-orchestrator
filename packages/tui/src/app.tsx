@@ -42,6 +42,8 @@ import {
 } from "./actions";
 import { useBatchedState } from "./batch";
 import type { ReadChain, ReadGate } from "./chain";
+import type { ReadMilestones } from "./milestones";
+import type { QueueView } from "./queue";
 import { type ReadDesk } from "./desk";
 import { type ReadOutput, type ReadPrompt } from "./detail";
 import { type Home, leavesOverlay, useHome } from "./home";
@@ -141,6 +143,13 @@ export interface TuiActions {
   readDesk: ReadDesk;
   /** `office.chain`: the dependency graph for the Floor and the Queue (DIPO-460). */
   readChain: ReadChain;
+  /** `office.milestones`: what the Queue's `now` and `plan` show (DIPO-532). */
+  readMilestones: ReadMilestones;
+  /** The Queue's view the maintainer left it on, kept between runs (DIPO-532). */
+  readonly queueView: {
+    read(): QueueView;
+    write(view: QueueView): void;
+  };
   /** `story.gate`: the selected Queue story's gate (DIPO-460). */
   readGate: ReadGate;
   /** `office.digest` from the time this TUI last saw the office (`digest.ts`). */

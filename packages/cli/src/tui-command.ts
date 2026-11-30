@@ -13,6 +13,7 @@ import {
   logsDir,
   OtherVersionError,
   startDaemon,
+  stateDir,
   systemClock,
   systemLifecycleDeps,
 } from "@dipsaus-orchestrator/client/node";
@@ -48,6 +49,15 @@ export function releaseStdin(stdin: { unref?: unknown }): void {
   if (typeof stdin.unref === "function") (stdin.unref as () => void).call(stdin);
 }
 
+/** The Queue's view kept in `<state>/tui.json`; in memory when the state folder is refused. */
+function keptQueueView<T>(file: (path: string) => T): { queueView: T } | Record<string, never> {
+  try {
+    return { queueView: file(join(stateDir(), "tui.json")) };
+  } catch {
+    return {};
+  }
+}
+
 /** `dipo tui` for this process. */
 export function systemTui(
   version: string,
@@ -57,7 +67,7 @@ export function systemTui(
     const clientInfo = { name: TUI_CLIENT_NAME, version };
     const lifecycle = systemLifecycleDeps({ client: clientInfo, origin: "tui" });
     // The TUI loads only for `dipo tui`, so every other command starts without it (DIPO-318).
-    const { queryBackground, runTui } = await import("@dipsaus-orchestrator/tui");
+    const { fileQueueView, queryBackground, runTui } = await import("@dipsaus-orchestrator/tui");
     const code = await runTui(args, {
       stdin: process.stdin,
       stdout: process.stdout,
@@ -88,6 +98,8 @@ export function systemTui(
         process.kill(process.pid, "SIGTSTP");
       },
       clientInfo,
+      // The Queue's view is kept next to the daemon's files (DIPO-532); a refused state folder keeps none.
+      ...keptQueueView(fileQueueView),
       queryBackground: () => queryBackground(process.stdin, process.stdout, systemClock),
       // The daemon stopped screen (DIPO-458): `r` starts it as `dipo daemon start` does, `l` opens
       // its log in the system viewer.
