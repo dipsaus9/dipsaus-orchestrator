@@ -1,10 +1,10 @@
 ---
 id: DIPO-535
 title: Check that each mock gap names a story that is open and names the screen
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-11-30 10:28'
-updated_date: '2026-11-30 14:32'
+updated_date: '2026-11-30 14:35'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -41,6 +41,10 @@ test_plan:
       check: "(unit) the guard over the real KNOWN_GAPS and backlog/tasks passes, with each entry the maintainer re-owned"
     - kind: "automated"
       check: "(unit) check-ready-gate fails a checkout whose KNOWN_GAPS entry names a Done or archived story, with the entry and the story"
+park:
+  reason: "ambiguous-spec"
+  from: "In Progress"
+  note: "Who owns each of the 46 KNOWN_GAPS entries that fail on the base: an open story, or a new one you file? They fail because their story is Done: DIPO-530 (29 entries), DIPO-526 (14), DIPO-532 (2), DIPO-523 (1); the full keys are in notes, and the screen files are listed per story there."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -52,3 +56,16 @@ test_plan:
 - [ ] #4 The guard over the real KNOWN_GAPS and backlog/tasks passes
 - [ ] #5 scripts/check-ready-gate.ts runs the same check, so a backlog-only PR that makes an owning story Done fails CI on the light path
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-11-30 14:35 UTC: ambiguous-spec
+- Detail: Who owns each of the 46 KNOWN_GAPS entries that fail on the base: an open story, or a new one you file? They fail because their story is Done: DIPO-530 (29 entries), DIPO-526 (14), DIPO-532 (2), DIPO…
+- Run: run_01M8PDXSR41VHTNCE64BBR8574
+- Criteria met: 2 of 5 (as the worker reported them)
+- Loops: 0 of 3; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 86,625 of 300,000 tokens; 31 of 90 turns; 3 of 45 minutes
+- Last good commit: 83ba2118c1ac3f017d065ea49fc836b765a1807a
+<!-- SECTION:NOTES:END -->
