@@ -41,7 +41,7 @@ dipsaus-orchestrator differs on purpose:
 - **Unattended by design.** Stuck work parks and waits in a triage list; the rest continues.
 - **Roles live in the repository.** Hired, versioned, reviewed like code.
 
-We take ideas from these tools but do not copy them, and do not depend on them ([decision 0001](decisions/0001-foundational-decisions.md)). The research is also the reference for a future GUI and for context and token optimizations.
+We take ideas from these tools but do not copy them, and do not depend on them ([decision 0001](decisions/0001-foundational-decisions.md)). The one exception is the chat, which follows the Claude Code CLI's chat (0001). The research is also the reference for a future GUI and for context and token optimizations.
 
 ## Core principle: code drives, AI fills the gaps
 

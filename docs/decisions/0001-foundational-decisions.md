@@ -79,6 +79,7 @@ An agent is created from a role: purpose, instructions, a kind and an optional m
 Comparable tools (`docs/research/2026-10-comparable-tools.md`) are a source of ideas only.
 
 - dipo copies no code, naming or command syntax from them, and has no runtime dependency on them.
+- One exception, the chat (maintainer, 2026-11-30): it follows the Claude Code CLI's chat in layout, glyphs, colours, keys, slash commands and settings as closely as the TUI allows, because the maintainer chats there daily and wants one way of chatting. It copies no code, product name or logo; the 16-colour and NO_COLOR themes map its colours to the nearest tui-v2 role.
 - An adopted idea is restated in dipo's own terms and must fit the principles above.
 - If code is ever reused, its licence and attribution are honoured in that change.
 
@@ -92,5 +93,6 @@ Stories live in Backlog.md, and project rules in `CLAUDE.md`. How this repositor
 - References as a write fence on what a worker may change. Replaced by references as a forecast plus protected files (2026-10-21), because the box makes the fence unenforceable and unneeded.
 - Eleven park reasons, including `stopped`, `on-hold`, `interrupted` and `needs-permission`. Replaced by the eight above (2026-10-24): `by-maintainer` covers stop and hold, `worker-failed` covers interrupted, and a box worker never needs a permission.
 - A first command list (`plan`, `refine`, `estimate`, `ready`, `run`, `review`, `retro`). The rituals now live in the milestones (0003).
+- No copied naming or command syntax at all (2026-10-24). Replaced by one exception for the chat (2026-11-30).
 - No Claude names anywhere outside the adapter (2026-10-24). Replaced by three named places (2026-11-03), because the box image installs the CLI and the model proxy forwards to its API.
 - Every story run as the bundled developer, with the tier's model and effort (2026-10-24). Replaced by each story running as the role file its label names (2026-11-13).

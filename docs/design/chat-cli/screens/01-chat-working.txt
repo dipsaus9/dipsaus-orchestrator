@@ -1,0 +1,38 @@
+=== K1 Chat, full screen (5), while dipo works: its words, tool lines and the working line · 112 cols × 30 rows ===
+[acc]**dipo**[/][dim] / dipsaus-orchestrator / [/]Chat                                     [ok]●[/] dipo live[dim]    $0.84 this thread    10:14[/]
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[subtle] thread 2 of 3 · Unblock the skills-and-plugins decision · opus · high effort[/]
+
+[subtle] ── in Queue · on DIPO-116 ──[/]
+
+[subtle]>[/] Can we fix 116 already?
+
+⏺ I'll check the story and what the Ready gate says about it first.
+
+[success]⏺[/] **Read**(backlog/tasks/dipo-116 - Decide-how-the-engine-gives-a-worker-the-skills-and-plugins-its-st….md)
+[subtle]  ⎿  Read 92 lines[/]
+
+[success]⏺[/] **Search**(pattern: "DIPO-116", path: "backlog")
+[subtle]  ⎿  Found 4 files[/]
+
+[success]⏺[/] **Read**(backlog/tasks/dipo-519 - Write-proposed-decision-0023-on-granting-skills-and-plugins.md)
+[subtle]  ⎿  Read 61 lines[/]
+
+[brand]⏺[/] **Read**(docs/decisions/0023-skills-and-plugins.md)
+
+[brand]✻ Pondering…[/] [subtle](15s · ↑ 9.9k tokens · esc to interrupt)[/]
+
+
+
+
+[subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+[subtle]>[/] _
+[subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+[subtle]  ? for shortcuts                                                                      ◌ 2 in background · 1 run[/]
+--- notes ---
+The chat copies the CLI's chat (0001, 2026-11-30): its glyphs (`⏺`, `⎿`, the spinner `· ✢ ✳ ✶ ✻ ✽`), the working line, the input between two rules and `? for shortcuts` under it. Colours are the chat roles of spec.md (brand, subtle, success, danger, warning, suggest); body text is fg. dipo's own header stays on row 1, because the frame is dipo's.
+Row 3 replaces the three head lines of the old Chat view: thread N of M, its title, the model and effort of this thread. Spend moved to `/cost`. The context divider `── in <room> · on <item> ──` stays (0024): it is dipo's, not the CLI's.
+A tool line: `⏺` in success once it is done (danger when it failed), brand while it runs; the tool's name bold, its input in brackets; one `⎿` line with the result's one-line summary that the engine builds (`Read 92 lines`, `Found 4 files`). Paths are cut in the middle with `…` to fit; the full call is kept in the thread's stored output, as the answer is.
+The read-only dipo tools of 0025 (the spike) show as `dipo - <tool> (MCP)` tool lines; the story that builds them adds those rows to these mocks.
+The working line: the spinner and a word that changes every few seconds (Pondering, Reading, Checking, Weighing; a fixed list in code), elapsed seconds, the output tokens with `↑`, and `esc to interrupt`. While the session thinks, the word is `Thinking`; the thinking text is never shown or stored (DIPO-105).
+Right of the hint row: the background chip in subtle, so the chat shows what else runs.
