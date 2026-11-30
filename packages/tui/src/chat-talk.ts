@@ -219,7 +219,7 @@ export function inputSpans(options: {
   if (!options.panel) lines.push(rule(width, ascii));
   const hint = recalling ? "  ↑↓ earlier messages · esc clear" : "  ? for shortcuts";
   lines.push(
-    options.chip === undefined
+    options.chip === undefined || recalling
       ? [{ text: hint, role: "subtle" }]
       : spread([{ text: hint, role: "subtle" }], [{ text: options.chip, role: "subtle" }], width),
   );

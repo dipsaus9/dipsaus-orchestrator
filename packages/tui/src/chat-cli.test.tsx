@@ -81,10 +81,10 @@ function snapshot(planning: PlanningView): OfficeSnapshot {
 }
 
 /** Chat full screen at 113 columns, the width of the mocks, with two things in the background. */
-async function openChat(planning: PlanningView, output: string, at = NOON) {
+async function openChat(planning: PlanningView, output: string, at = NOON, rows = 30) {
   const view = await mount({
     columns: 113,
-    rows: 30,
+    rows,
     now: at,
     snapshots: new Map([[OFFICES.dipsaus, snapshot(planning)]]),
     output: new Map([[`${RUN}:worker`, output]]),
@@ -286,5 +286,265 @@ describe("the chat panel draws 05-panel.txt", () => {
     await Bun.sleep(150);
     // The panel starts after the room's 98 columns; the mock starts after its rule and two spaces.
     expectScreen(view.ui, "05-panel.txt", undefined, 4, 154 - 56 + 3);
+  });
+});
+
+/** The answer of 04-pickers.txt's interrupt: one tool call that finished, then the maintainer's Esc. */
+const INTERRUPT_OUTPUT = "[tool] Read docs/decisions/0023-skills-and-plugins.md\n";
+
+/** A thread that works on an answer, with a three-line message so the foot sits under the calls. */
+function interruptible(state: "working" | "waiting" = "working") {
+  return planningView({
+    state,
+    messages: [{ run: RUN, text: "one\ntwo\nthree", outputOffset: 0, at: ago(12) }],
+  });
+}
+
+const interrupted = (view: PlanningView) =>
+  officeEvent(90, "planning.updated", { run: RUN, view: { ...view, state: "waiting" } });
+
+describe("Esc stops an answer (DIPO-545, chat.interrupt)", () => {
+  it("sends chat.interrupt and stays in Chat, and the messages it held come back to the input", async () => {
+    const { ui, session } = await openChat(interruptible(), INTERRUPT_OUTPUT);
+    await ui.waitFor("esc to interrupt");
+    session.commandReply = (name) =>
+      name === "chat.interrupt"
+        ? {
+            ok: true,
+            result: { interrupted: true, thread: RUN, returned: ["and DIPO-288?"] },
+            changed: true,
+          }
+        : undefined;
+    await ui.press("escape");
+    await ui.waitFor("and DIPO-288?");
+    expect(session.commands.filter((command) => command.name === "chat.interrupt")).toHaveLength(1);
+    // Chat stays open: Esc does not leave it.
+    expect(ui.frame()).toContain("? for shortcuts");
+  });
+
+  it("marks the answer Interrupted in danger with the cursor in the input, cell for cell", async () => {
+    const view = interruptible();
+    // 16 rows: the foot sits right under the three lines of the mock.
+    const { ui, session } = await openChat(view, INTERRUPT_OUTPUT, NOON, 16);
+    await ui.waitFor("esc to interrupt");
+    const office = session.active(STREAM);
+    office?.options.onEvent(activity(60, { kind: "tool-start", id: "toolu_1", tool: "Read" }));
+    office?.options.onEvent(
+      activity(61, {
+        kind: "tool-end",
+        id: "toolu_1",
+        tool: "Read",
+        summary: "Read 214 lines",
+        ok: true,
+      }),
+    );
+    await ui.press("escape");
+    office?.options.onEvent(activity(62, { kind: "interrupted" }));
+    office?.options.onEvent(interrupted(view));
+    await ui.waitFor("Interrupted");
+    await Bun.sleep(150);
+    expectScreen(ui, "04-pickers.txt", "K4 Interrupted with esc", 9);
+  });
+
+  it("does nothing while no answer runs, and does not leave Chat", async () => {
+    const { ui, session } = await openChat(planningView({ state: "waiting" }), INTERRUPT_OUTPUT);
+    await ui.waitFor("? for shortcuts");
+    await ui.press("escape");
+    await Bun.sleep(100);
+    expect(session.commands.filter((command) => command.name === "chat.interrupt")).toHaveLength(0);
+    expect(ui.frame()).toContain("? for shortcuts");
+    expect(ui.frame()).toContain("thread 2 of 3");
+  });
+});
+
+describe("Up recalls an earlier message (DIPO-545, chat.history)", () => {
+  it("fills the input with the newest message, then the one before, and Down comes back, cell for cell", async () => {
+    const { ui, session } = await openChat(planningView({ state: "waiting" }), INTERRUPT_OUTPUT);
+    session.history = ["Can we fix 116 already?", "Why is DIPO-518 waiting?"];
+    await ui.waitFor("? for shortcuts");
+    await ui.press("up");
+    await ui.waitFor("Can we fix 116 already?_");
+    await Bun.sleep(100);
+    expectScreen(ui, "03-input-menus.txt", "K3 Up recalls", 27);
+    await ui.press("up");
+    await ui.waitFor("Why is DIPO-518 waiting?_");
+    await ui.press("down");
+    await ui.waitFor("Can we fix 116 already?_");
+    await ui.press("down");
+    await ui.waitFor("> _");
+    expect(ui.frame()).toContain("? for shortcuts");
+    expect(session.reads.filter((read) => read.name === "chat.history")).toHaveLength(1);
+  });
+
+  it("clears the recalled message with Esc, and typing leaves the recall", async () => {
+    const { ui, session } = await openChat(planningView({ state: "waiting" }), INTERRUPT_OUTPUT);
+    session.history = ["Can we fix 116 already?"];
+    await ui.waitFor("? for shortcuts");
+    await ui.press("up");
+    await ui.waitFor("Can we fix 116 already?_");
+    await ui.press("escape");
+    await ui.waitFor("> _");
+    await ui.press("up");
+    await ui.waitFor("Can we fix 116 already?_");
+    await ui.press("!");
+    await ui.waitFor("Can we fix 116 already?!_");
+    expect(ui.frame()).toContain("? for shortcuts");
+  });
+});
+
+const STEER_CARD: ChatCardView = {
+  n: 2,
+  card: {
+    kind: "steer",
+    story: "DIPO-512",
+    text: "Stop changing the wait; clear the pid file on acquire.",
+  },
+  target: "DIPO-512",
+  consequence: "arrives at its next turn",
+  at: ago(30),
+};
+
+describe("a card asks as numbered choices (DIPO-546)", () => {
+  it("sends the command with 1 as the maintainer's own, with origin chat", async () => {
+    const { ui, session, copied } = await openAsking([STEER_CARD]);
+    await ui.waitFor("steer DIPO-512");
+    expect(ui.frame()).toContain("1. Yes");
+    await ui.press("1");
+    await ui.waitFor("sent");
+    const sent = session.commands.find((command) => command.name === "work.steer");
+    expect(sent?.args).toEqual({
+      story: "DIPO-512",
+      text: STEER_CARD.card.kind === "steer" ? STEER_CARD.card.text : "",
+    });
+    expect(sent?.options).toMatchObject({ origin: "chat" });
+    expect(copied).toEqual([]);
+  });
+
+  it("copies with 2: the text of a card, the line of a command card; the card goes", async () => {
+    const steer = await openAsking([STEER_CARD]);
+    await steer.ui.press("2");
+    await steer.ui.waitFor("? for shortcuts");
+    expect(steer.copied).toEqual(["Stop changing the wait; clear the pid file on acquire."]);
+    expect(steer.session.commands.some((command) => command.name === "work.steer")).toBe(false);
+    const drop = await openAsking();
+    await drop.ui.press("2");
+    await drop.ui.waitFor("? for shortcuts");
+    expect(drop.copied).toEqual(["dipo drop DIPO-116"]);
+  });
+
+  it("declines with 3 and with Esc: nothing is sent, nothing is copied, the cursor is in the input", async () => {
+    for (const key of ["3", "escape"]) {
+      const { ui, session, copied } = await openAsking([STEER_CARD]);
+      await ui.press(key);
+      await ui.waitFor("? for shortcuts");
+      expect(ui.frame()).not.toContain("Do you want");
+      expect(session.commands.filter((command) => command.name.startsWith("work."))).toEqual([]);
+      expect(copied).toEqual([]);
+      // The next message says why.
+      await ui.press("no");
+      await ui.waitFor("> no_");
+    }
+  });
+
+  it("moves the cursor with the arrows and confirms with Enter", async () => {
+    const { ui, copied } = await openAsking([STEER_CARD]);
+    await ui.press("down");
+    await ui.waitFor("❯ 2. Copy the text");
+    await ui.press("down");
+    await ui.press("down");
+    await ui.waitFor("❯ 3. No");
+    await ui.press("up");
+    await ui.press("enter");
+    await ui.waitFor("? for shortcuts");
+    expect(copied).toEqual(["Stop changing the wait; clear the pid file on acquire."]);
+  });
+
+  it("opens the drop prompt, which asks first, with 1 on a drop card: nothing is dropped by the card", async () => {
+    const { ui, session } = await openAsking();
+    await ui.press("1");
+    await ui.waitFor("DIPO-116");
+    expect(session.commands.filter((command) => command.name === "story.drop")).toEqual([]);
+    expect(ui.frame()).not.toContain("Do you want to run it?");
+    // The prompt is the existing drop prompt of the Desk's X: it waits for the maintainer.
+    expect(ui.frame().toLowerCase()).toContain("drop");
+  });
+
+  it("asks one card after the other, in the order of the answer", async () => {
+    const { ui } = await openAsking([DROP_CARD, STEER_CARD]);
+    await ui.waitFor("dipo command");
+    await ui.press("3");
+    await ui.waitFor("steer DIPO-512");
+    expect(ui.frame()).not.toContain("dipo command");
+  });
+});
+
+/** A Desk with the chat's panel shown beside it, the thread in `planning`. */
+async function openPanel(planning: PlanningView, output = "") {
+  const view = await mount({
+    columns: 155,
+    rows: 35,
+    now: NOON,
+    chat: true,
+    snapshots: new Map([[OFFICES.dipsaus, snapshot(planning)]]),
+    output: new Map([[`${RUN}:worker`, output]]),
+  });
+  mounted.push(view.ui);
+  view.session.desk = [question512];
+  await view.ui.waitFor("daemon live");
+  await view.ui.press("1");
+  await view.ui.waitFor("DIPO-512");
+  return view;
+}
+
+describe("Esc in the panel and the dock", () => {
+  it("gives the keys back to the room when nothing runs", async () => {
+    const { ui } = await openPanel(planningView({ state: "waiting" }));
+    await ui.press("`");
+    await ui.waitFor("? for shortcuts");
+    await ui.press("escape");
+    await ui.waitFor("` to type here");
+    expect(ui.frame()).not.toContain("? for shortcuts");
+  });
+
+  it("stops the answer first, and keeps the keys while it does", async () => {
+    const view = planningView({
+      messages: [{ run: RUN, text: "What now?", outputOffset: 0, at: ago(3) }],
+    });
+    const { ui, session } = await openPanel(view);
+    await ui.press("`");
+    await ui.waitFor("? for shortcuts");
+    await ui.press("escape");
+    await Bun.sleep(100);
+    expect(session.commands.filter((command) => command.name === "chat.interrupt")).toHaveLength(1);
+    expect(ui.frame()).toContain("? for shortcuts");
+  });
+});
+
+describe("the keys that leave Chat (DIPO-546)", () => {
+  it("leave it for the room on an empty input: ` and the room digits", async () => {
+    for (const [key, room] of [
+      ["`", "1 Desk"],
+      ["1", "1 Desk"],
+      ["4", "30d"],
+    ] as const) {
+      const { ui } = await openChat(planningView({ state: "waiting" }), INTERRUPT_OUTPUT);
+      await ui.waitFor("? for shortcuts");
+      await ui.press(key);
+      await ui.waitFor(room);
+      expect(ui.frame()).not.toContain("? for shortcuts");
+      await ui.unmount();
+      mounted.pop();
+    }
+  });
+
+  it("are typed with text in the input", async () => {
+    const { ui } = await openChat(planningView({ state: "waiting" }), INTERRUPT_OUTPUT);
+    await ui.waitFor("? for shortcuts");
+    await ui.press("a");
+    await ui.press("`");
+    await ui.press("4");
+    await ui.press("1");
+    await ui.waitFor("> a`41_");
+    expect(ui.frame()).toContain("? for shortcuts");
   });
 });

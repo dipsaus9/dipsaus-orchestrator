@@ -54,7 +54,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { TuiActions } from "./app";
 import { type ActivityState, applyActivity, NO_ACTIVITY } from "./chat-activity";
 import { type ChatCards, useChatCards } from "./chat-card-state";
-import { dropTarget } from "./chat-cards";
+import { dropTarget, sendLine } from "./chat-cards";
 import { askSpans, answerSeconds, inputSpans, workingSpans } from "./chat-talk";
 import { type ChatArea, inChatArea } from "./chat-layout";
 import { Colored, type Role } from "./colour";
@@ -516,11 +516,13 @@ function useCards(
     if (card === undefined) return;
     const prompt = dropTarget(card.card);
     if (pick === 2) chat.hide(n);
-    else if (pick === 1) chat.copyText(n);
-    else if (prompt !== null) {
-      // A drop or a discard asks again at its own prompt.
-      chat.startPrompt(n, prompt.action);
-      chat.hide(n);
+    else if (pick === 1 || card.card.kind === "command") {
+      // A command card's line is for the maintainer's own shell: 1 on it copies, as 2 does,
+      // except a drop or a discard, which asks again at its own prompt.
+      if (pick === 0 && prompt !== null) {
+        chat.startPrompt(n, prompt.action);
+        chat.hide(n);
+      } else if (chat.copy(n)) chat.hide(n);
     } else chat.send(n);
   };
   const onKey = (text: string, key: Key): boolean => {
@@ -1122,6 +1124,20 @@ export function filingRows(
   return rows;
 }
 
+/**
+ * The one line of each card the maintainer answered with 1 (07-states.txt, DIPO-525): sending, sent
+ * or failed, in place under the conversation. `gutter` is the cells before it.
+ */
+export function cardLines(planning: Planning, ascii: boolean, gutter: number): Span[][] {
+  const { views, sends } = planning.chatCards;
+  return views.flatMap((card): Span[][] => {
+    const send = sends.get(card.n);
+    return send === undefined
+      ? []
+      : [[{ text: " ".repeat(gutter) }, ...sendLine(card, send, ascii)]];
+  });
+}
+
 /** The words of a proposal that asks: its title and tier, why, what it changes and what failed. */
 export function proposalWords(item: PlanningProposalView): string[] {
   const { title, tier } = proposalHead(item.proposal);
@@ -1336,7 +1352,10 @@ export function PlanningMode(props: PlanningModeProps) {
               panel: false,
               chip: props.chip,
             });
-  const filed = view === null ? [] : filingRows(view, props.lane, width, display);
+  const filed = [
+    ...(view === null ? [] : filingRows(view, props.lane, width, display)),
+    ...cardLines(planning, ascii, 1),
+  ];
   const extra: Span[][] =
     view === null || !planning.rail
       ? []

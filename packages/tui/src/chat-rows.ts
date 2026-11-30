@@ -8,7 +8,7 @@ import type { LaneProgress } from "@dipsaus-orchestrator/contract";
 import { type ChatPlace, contextLine } from "./chat-context";
 import { askSpans, inputSpans } from "./chat-talk";
 import type { Display } from "./options";
-import { conversationRows, filingRows, type Planning, proposalWords } from "./planning";
+import { cardLines, conversationRows, filingRows, type Planning, proposalWords } from "./planning";
 import { inlineSpans } from "./markdown";
 import { type Span } from "./spans";
 import { isFoldLine } from "./stream";
@@ -81,7 +81,10 @@ export function chatRows(input: ChatRowsInput): Span[][] {
   const head = [contextRow(input)];
   const asking =
     view === null ? [] : askSpans({ planning, width, ascii, proposalLines: proposalWords });
-  const filed = view === null ? [] : filingRows(view, lane, width, display);
+  const filed = [
+    ...(view === null ? [] : filingRows(view, lane, width, display)),
+    ...cardLines(planning, ascii, 0),
+  ];
   const asks = asking.length > 0 ? [] : askRows(input);
   const foot =
     asking.length > 0
