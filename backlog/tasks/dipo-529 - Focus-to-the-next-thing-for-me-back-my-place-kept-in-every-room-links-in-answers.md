@@ -3,10 +3,10 @@ id: DIPO-529
 title: >-
   Focus: the next thing for me on !, back on ', my place kept in every room,
   links in answers
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-30 12:39'
+updated_date: '2026-11-30 12:49'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -36,7 +36,10 @@ Design: docs/design/chat-and-activity/ (screens/06-desk-jump-and-line.txt; spec.
 
 ```dipo
 branch: "DIPO-529/focus-jumps"
-unknowns: []
+unknowns:
+  - q: "06-desk-jump-and-line.txt cannot pass until you decide four cells; I reverted my edit to the mock and the 9:50-88 widening, and kept the rest. (a) Row 27: the mock draws \" > ask about Desk · DIPO-512's question … ` chat\" with no \"◆ 1 new answer in Chat\". But its row 2 says \"! 4 for you\", its note counts the unseen answer in the chat line, and 07-states C5 draws \"◆ 1 new answer in Chat   ` chat\". I would draw the \"◆ 1 new answer in Chat   \" before the key, as the code does. (b) Rows 8-9: the mock wraps the quote as \"fixes the test, but a second daemon could then start.\" / \"Delete it, or check the process first?”\". PREVIEW_MEASURE is 60 and \"…start. Delete\" is exactly 60, so the code draws \"…then start. Delete\" / \"it, or check the process first?”\". I would draw the code's wrap (or the measure drops to 59 for every preview; say which). (c) 06 counts a failed background item in \"! N for you\". 03-floor-background row 1 and 07-states C6 header 2 show a failed PR and no \"! 1 for you\". Should I draw \"! 1 for you\" there? (d) 06 row 30 has \"! next\" (keymap-additions attentionNext, shown while the list is not empty). 08 row 30, 02-floor S2, 03-run S3, 04 S4 have a non-empty list and lack it. Should I add it to those mocks, or show it only on some screens (which)? Those tests stay red until you answer."
+    status: "resolved"
+    answer: "I cant see the issue"
 test_plan:
   entries:
     - kind: "automated"
@@ -47,10 +50,6 @@ test_plan:
       check: "(unit) 3 then 2 then 3 keeps the Queue's focused row and scroll"
     - kind: "automated"
       check: "(unit) ⏎ on DIPO-116 in an answer opens its story and esc returns with the draft"
-park:
-  reason: "ambiguous-spec"
-  from: "In Progress"
-  note: "06-desk-jump-and-line.txt cannot pass until you decide four cells; I reverted my edit to the mock and the 9:50-88 widening, and kept the rest. (a) Row 27: the mock draws \" > ask about Desk · DIPO-512's question … ` chat\" with no \"◆ 1 new answer in Chat\". But its row 2 says \"! 4 for you\", its note counts the unseen answer in the chat line, and 07-states C5 draws \"◆ 1 new answer in Chat   ` chat\". I would draw the \"◆ 1 new answer in Chat   \" before the key, as the code does. (b) Rows 8-9: the mock wraps the quote as \"fixes the test, but a second daemon could then start.\" / \"Delete it, or check the process first?”\". PREVIEW_MEASURE is 60 and \"…start. Delete\" is exactly 60, so the code draws \"…then start. Delete\" / \"it, or check the process first?”\". I would draw the code's wrap (or the measure drops to 59 for every preview; say which). (c) 06 counts a failed background item in \"! N for you\". 03-floor-background row 1 and 07-states C6 header 2 show a failed PR and no \"! 1 for you\". Should I draw \"! 1 for you\" there? (d) 06 row 30 has \"! next\" (keymap-additions attentionNext, shown while the list is not empty). 08 row 30, 02-floor S2, 03-run S3, 04 S4 have a non-empty list and lack it. Should I add it to those mocks, or show it only on some screens (which)? Those tests stay red until you answer."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -74,4 +73,6 @@ Parked 2026-11-30 12:39 UTC: ambiguous-spec
 - Review rounds: 0, failed 0 of 3
 - Budget used: 402,286 of 800,000 tokens; 123 of 200 turns; 27 of 90 minutes
 - Last good commit: aa0d6270fc8c2a7af279d9b0425b05830aa109a0
+
+Resumed 2026-11-30 12:49 UTC; grants: none; note: I cant see the issue
 <!-- SECTION:NOTES:END -->
