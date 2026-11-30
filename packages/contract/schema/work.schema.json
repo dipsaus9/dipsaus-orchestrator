@@ -1936,7 +1936,8 @@
                     "start-failed",
                     "daemon-stopped",
                     "context-full",
-                    "switched"
+                    "switched",
+                    "interrupted"
                   ]
                 },
                 {
@@ -1982,7 +1983,8 @@
                           "start-failed",
                           "daemon-stopped",
                           "context-full",
-                          "switched"
+                          "switched",
+                          "interrupted"
                         ]
                       },
                       {

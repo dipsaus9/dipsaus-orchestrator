@@ -124,6 +124,25 @@ export const UserLine = z.object({
 });
 
 /**
+ * The tool results of a main-agent `user` line (DIPO-545): each result's call id, its text (the
+ * content is a string or a list of text blocks) and whether the call failed.
+ */
+export const ToolResultLine = z.object({
+  type: z.literal("user"),
+  parent_tool_use_id: z.null().optional(),
+  message: z.object({
+    content: z.array(
+      z.looseObject({
+        type: z.string(),
+        tool_use_id: z.string().optional(),
+        content: z.unknown().optional(),
+        is_error: z.boolean().optional(),
+      }),
+    ),
+  }),
+});
+
+/**
  * A user message the session echoes as it reads it (`--replay-user-messages`, DIPO-412): the task
  * message, and each message dipo wrote to stdin later, at the moment Claude Code takes it into the
  * conversation. Its content is the text dipo sent, so its text is read.
@@ -332,6 +351,19 @@ export const ClaudeWorkerEventSchema = z.union([
     agentId: Name,
   }),
   z.strictObject({ t: z.literal("output"), text: z.string() }),
+  z.strictObject({
+    t: z.literal("toolStart"),
+    id: Name,
+    tool: Name,
+    input: z.string().exactOptional(),
+  }),
+  z.strictObject({
+    t: z.literal("toolEnd"),
+    id: Name,
+    tool: Name,
+    summary: z.string(),
+    ok: z.boolean(),
+  }),
   z.strictObject({ t: z.literal("messageRead"), text: z.string() }),
   z
     .strictObject({

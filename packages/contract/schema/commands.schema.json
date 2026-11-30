@@ -1468,6 +1468,34 @@
       },
       "required": ["outcome"]
     },
+    "chat.interrupt.args": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "type": "string",
+          "pattern": "^run_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        }
+      }
+    },
+    "chat.interrupt.result": {
+      "type": "object",
+      "properties": {
+        "interrupted": {
+          "type": "boolean"
+        },
+        "thread": {
+          "type": "string",
+          "pattern": "^run_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        },
+        "returned": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["interrupted", "returned"]
+    },
     "planning.start.args": {
       "type": "object",
       "properties": {
@@ -1640,7 +1668,8 @@
                     "start-failed",
                     "daemon-stopped",
                     "context-full",
-                    "switched"
+                    "switched",
+                    "interrupted"
                   ]
                 },
                 {
@@ -1686,7 +1715,8 @@
                           "start-failed",
                           "daemon-stopped",
                           "context-full",
-                          "switched"
+                          "switched",
+                          "interrupted"
                         ]
                       },
                       {
@@ -3534,7 +3564,8 @@
                     "start-failed",
                     "daemon-stopped",
                     "context-full",
-                    "switched"
+                    "switched",
+                    "interrupted"
                   ]
                 },
                 {
@@ -3580,7 +3611,8 @@
                           "start-failed",
                           "daemon-stopped",
                           "context-full",
-                          "switched"
+                          "switched",
+                          "interrupted"
                         ]
                       },
                       {
@@ -5395,7 +5427,8 @@
                 "start-failed",
                 "daemon-stopped",
                 "context-full",
-                "switched"
+                "switched",
+                "interrupted"
               ]
             },
             {

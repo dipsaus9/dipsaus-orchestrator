@@ -420,8 +420,9 @@ export type PlanningState = z.infer<typeof PlanningState>;
 
 // Why a planning session's model session ended: the maintainer ended the thread (`/end`), it
 // waited for a message longer than `planning.idleHours`, its worker exited, its start failed, the
-// daemon stopped, its context neared full (DIPO-448), or the office's one model session went to
-// another thread of the chat (`switched`, DIPO-523). `maintainer` and `idle` close the thread;
+// daemon stopped, its context neared full (DIPO-448), the office's one model session went to
+// another thread of the chat (`switched`, DIPO-523), or the maintainer stopped its answer
+// (`interrupted`, DIPO-545). `maintainer` and `idle` close the thread;
 // every other reason but a failed first start leaves it open to continue in a fresh model session.
 export const KNOWN_PLANNING_END_REASONS = [
   "maintainer",
@@ -431,6 +432,7 @@ export const KNOWN_PLANNING_END_REASONS = [
   "daemon-stopped",
   "context-full",
   "switched",
+  "interrupted",
 ] as const;
 export const PlanningEndReason = openEnum(KNOWN_PLANNING_END_REASONS);
 export type PlanningEndReason = z.infer<typeof PlanningEndReason>;

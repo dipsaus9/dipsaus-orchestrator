@@ -340,6 +340,10 @@ const officeCommandFixtures: Record<string, { args: unknown; result: unknown }> 
     args: { text: "Why does DIPO-15 wait?", context: { room: "desk", item: "DIPO-15" } },
     result: { thread: ids.run, outcome: "opened" },
   },
+  "chat.interrupt": {
+    args: { thread: ids.run },
+    result: { interrupted: true, thread: ids.run, returned: ["Then the docs."] },
+  },
   "planning.start": {
     args: { kind: "refine", goal: "Sharpen the criteria of the M3 drafts" },
     result: { run: ids.run, view: { ...planningView, state: "working", turns: 0 } },
@@ -675,6 +679,19 @@ const officeReadFixtures: Record<string, { args: unknown; result: unknown }> = {
       problem: null,
     },
   },
+  "chat.history": {
+    args: { office: ids.office, limit: 20 },
+    result: {
+      messages: [
+        {
+          text: "Why does DIPO-15 wait?",
+          at: "2026-11-06T10:00:00.000Z",
+          thread: ids.run,
+          context: { room: "desk", item: "DIPO-15" },
+        },
+      ],
+    },
+  },
   "office.roles": {
     args: { office: ids.office },
     result: {
@@ -857,6 +874,11 @@ const officeEventFixtures: Record<string, unknown> = {
     view: planningView,
   },
   "planning.updated": { run: ids.run, view: planningView },
+  "chat.activity": {
+    run: ids.run,
+    thread: ids.run,
+    activity: { kind: "tool-end", id: "toolu_1", tool: "Read", summary: "Read 92 lines", ok: true },
+  },
   "planning.continued": {
     run: ids.run,
     previous: ids.run,

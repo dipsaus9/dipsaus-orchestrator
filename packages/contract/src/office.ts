@@ -490,6 +490,24 @@ export const chatMessage = defineCommand({
   irreversible: false,
 });
 
+// Stops the answer the chat's model session is writing, at once (DIPO-545, chat-cli). The answer
+// is kept as far as it came; the model session ends `interrupted`, its thread stays open and the
+// next message continues it in a fresh model session. A message held for the answer is not sent:
+// it is dropped from the queue and comes back in `returned`, oldest first, for the input.
+// `interrupted` is false, and nothing changes, when no answer runs (or `thread` is another's).
+export const chatInterrupt = defineCommand({
+  name: "chat.interrupt",
+  level: "office",
+  args: z.object({ thread: RunId.optional() }),
+  result: z.object({
+    interrupted: z.boolean(),
+    thread: RunId.optional(),
+    returned: z.array(z.string()),
+  }),
+  confirm: false,
+  irreversible: false,
+});
+
 // The maintainer's planning session (DIPO-447, 0008), a thread of the chat: `planning.start` is
 // `/new` with a kind and a goal (DIPO-523), an alias for one release. The thread runs in a read-only
 // box of its own and holds no run slot. The model session of another thread ends first (`switched`),
@@ -1307,6 +1325,23 @@ export const officeIdeas = defineRead({
   result: z.array(IdeaView),
 });
 
+// The office's earlier maintainer chat messages for the input's up key (DIPO-545, chat-cli),
+// newest first, across threads and daemon restarts; `limit` defaults to 100.
+export const chatHistory = defineRead({
+  name: "chat.history",
+  args: z.object({ office: OfficeId, limit: z.int().positive().max(1000).optional() }),
+  result: z.object({
+    messages: z.array(
+      z.object({
+        text: z.string(),
+        at: Timestamp,
+        thread: RunId,
+        context: ChatContext.optional(),
+      }),
+    ),
+  }),
+});
+
 // What retro counts per tier and type (0022, DIPO-453): park reasons with counts, the rounds and
 // loops, what the runs cost and how long a story took from Ready to merged. The engine computes
 // every number from its database with no model call.
@@ -1570,6 +1605,39 @@ export const planningUpdated = defineEvent({
   stream: "office",
   derived: false,
   data: z.object({ run: RunId, view: PlanningView }),
+});
+
+// What the chat does while it answers (DIPO-545, chat-cli), one event per fact, for the TUI's tool
+// lines and working line. `tool-start` and `tool-end` carry one tool call (`id` pairs them) with its
+// input as text cut by code and, at its end, a one-line result summary built by code and `ok`;
+// `thinking` marks a finished thinking block with its length only, never its text (DIPO-105);
+// `progress` carries the answer's output tokens and elapsed milliseconds; `interrupted` marks an
+// answer `chat.interrupt` stopped. `thread` is the thread, `run` the model session.
+export const ChatActivity = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("tool-start"),
+    id: z.string().min(1),
+    tool: z.string().min(1),
+    input: z.string().optional(),
+  }),
+  z.object({
+    kind: z.literal("tool-end"),
+    id: z.string().min(1),
+    tool: z.string().min(1),
+    summary: z.string(),
+    ok: z.boolean(),
+  }),
+  z.object({ kind: z.literal("thinking"), ms: Count.optional(), tokens: Count.optional() }),
+  z.object({ kind: z.literal("progress"), outputTokens: Count, elapsedMs: Count }),
+  z.object({ kind: z.literal("interrupted") }),
+]);
+export type ChatActivity = z.infer<typeof ChatActivity>;
+
+export const chatActivity = defineEvent({
+  type: "chat.activity",
+  stream: "office",
+  derived: false,
+  data: z.object({ run: RunId, thread: RunId, activity: ChatActivity }),
 });
 
 // The planning lane's open changes or the backlog PR they wait on changed (DIPO-481). Cumulative:
@@ -1852,6 +1920,7 @@ export const officeCommands = [
   testStart,
   testRecord,
   chatMessage,
+  chatInterrupt,
   planningStart,
   planningMessage,
   planningContinue,
@@ -1880,6 +1949,7 @@ export const officeReads = [
   officeIdeas,
   officeRetro,
   officeRoles,
+  chatHistory,
 ] as const;
 
 export const officeEvents = [
@@ -1911,6 +1981,7 @@ export const officeEvents = [
   planningStarted,
   planningOutput,
   planningUpdated,
+  chatActivity,
   planningContinued,
   planningEnded,
   laneProgress,
