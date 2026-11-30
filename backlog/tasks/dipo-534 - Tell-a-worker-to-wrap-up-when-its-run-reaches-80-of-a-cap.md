@@ -1,10 +1,10 @@
 ---
 id: DIPO-534
 title: Tell a worker to wrap up when its run reaches 80% of a cap
-status: In Review
+status: In Progress
 assignee: []
 created_date: '2026-11-30 10:28'
-updated_date: '2026-11-30 14:38'
+updated_date: '2026-11-30 14:45'
 labels:
   - 'tier:M'
   - 'role:developer'
