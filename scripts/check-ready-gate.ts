@@ -37,6 +37,7 @@ import { ROLES_DIR } from "../packages/engine/src/roles/parse";
 import { systemSpawn } from "../packages/engine/src/platform/process";
 import { StoryParseError } from "../packages/engine/src/story-store/errors";
 import { checkoutFiles } from "../packages/engine/src/story-store/folder";
+import { gapProblems, gapTasks } from "../packages/tui/test/support/mock-screens";
 
 const READY = "Ready";
 
@@ -158,7 +159,11 @@ export interface ReadyGateReport {
 export async function checkReadyGate(
   repo: string,
   cli: BacklogCli,
-  options: { readonly base?: string } = {},
+  options: {
+    readonly base?: string;
+    /** The mock gap list to check against the task files (DIPO-535); none is checked when absent. */
+    readonly gaps?: Readonly<Record<string, { story: string }>>;
+  } = {},
 ): Promise<ReadyGateReport> {
   const loaded = await loadOfficeConfig(repo);
   if (!loaded.ok) throw new Error(loaded.errors.map((error) => error.message).join("\n"));
@@ -196,6 +201,9 @@ export async function checkReadyGate(
         ready.map((entry) => entry.id),
       ),
     );
+  }
+  if (options.gaps !== undefined) {
+    failures.push(...gapProblems(options.gaps, gapTasks(join(repo, "backlog", "tasks"))));
   }
   return {
     checked: ready.length,
