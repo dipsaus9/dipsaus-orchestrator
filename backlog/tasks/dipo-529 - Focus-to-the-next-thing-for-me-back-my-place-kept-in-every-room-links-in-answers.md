@@ -3,10 +3,10 @@ id: DIPO-529
 title: >-
   Focus: the next thing for me on !, back on ', my place kept in every room,
   links in answers
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-30 12:49'
+updated_date: '2026-11-30 12:58'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -55,11 +55,11 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The header shows ! N for you and ! visits the list in spec.md's order
-- [ ] #2 ' returns to the place before the last jump or link
-- [ ] #3 Each room keeps focus, scroll and filter; a restart restores room, dock and draft
-- [ ] #4 Links in answers open with ⏎ and come back with esc or '
-- [ ] #5 06-desk-jump-and-line.txt passes expectScreen
+- [x] #1 The header shows ! N for you and ! visits the list in spec.md's order
+- [x] #2 ' returns to the place before the last jump or link
+- [x] #3 Each room keeps focus, scroll and filter; a restart restores room, dock and draft
+- [x] #4 Links in answers open with ⏎ and come back with esc or '
+- [x] #5 06-desk-jump-and-line.txt passes expectScreen
 <!-- AC:END -->
 
 ## Implementation Notes
