@@ -321,6 +321,10 @@ export class OfficeStore {
   #resubscribeTimer: TimerHandle | null = null;
   /** Stream retries since the daemon last ran again or the client reconnected (DIPO-327). */
   #retries = 0;
+  /** Resets (`stream.resetRequired`) since a stream last caught up; a second one waits (DIPO-533). */
+  #resets = 0;
+  /** Reloads a second reset asked for, run when the backoff timer fires (DIPO-533). */
+  #resetReloads: Array<() => void> = [];
   /** The last stored cursor applied, per stream. */
   readonly #last = new Map<StreamName, Cursor>();
   /** Bumped on every office change; replies for an older one are dropped. */
@@ -430,6 +434,7 @@ export class OfficeStore {
     this.#closed = true;
     this.#clearRetryTimer();
     this.#clearResubscribeTimer();
+    this.#resetReloads = [];
     this.#stopState?.();
     this.#software?.unsubscribe();
     this.#officeSub?.unsubscribe();
@@ -588,6 +593,7 @@ export class OfficeStore {
         if (!current()) return;
         // The daemon serves the stream again: the next retry waits the shortest time (DIPO-327).
         this.#retries = 0;
+        this.#resets = 0;
         const cleared = endedError !== null && this.#state.error === endedError;
         this.#update({ live: true, offlineSince: null, ...(cleared ? { error: null } : {}) });
       },
@@ -595,7 +601,7 @@ export class OfficeStore {
         if (!current()) return;
         this.#officeSub = null;
         this.#officeToken = null;
-        if (error.code === "stream.resetRequired") void this.#reload(office);
+        if (error.code === "stream.resetRequired") this.#reset(() => void this.#reload(office));
         else this.#officeEnded(office, error);
       },
     });
@@ -630,7 +636,25 @@ export class OfficeStore {
     this.#resubscribeTimer = this.#clock.setTimeout(() => {
       this.#resubscribeTimer = null;
       this.#resume(true);
+      const reloads = this.#resetReloads.splice(0);
+      for (const reload of reloads) reload();
     }, delay);
+  }
+
+  /**
+   * The daemon ended a stream with `stream.resetRequired` (DIPO-533): the first reset since the
+   * streams last caught up reloads at once; a second one reloads on the backoff, so a daemon that
+   * resets every new subscription cannot make the client reload in a tight loop.
+   */
+  #reset(reload: () => void): void {
+    if (this.#resets === 0) {
+      this.#resets = 1;
+      reload();
+      return;
+    }
+    this.#resets += 1;
+    this.#resetReloads.push(reload);
+    this.#scheduleRetry();
   }
 
   /** The daemon runs again or the client reconnected: subscribe again now, the backoff starts over. */
@@ -704,6 +728,7 @@ export class OfficeStore {
       onCaughtUp: () => {
         // The daemon serves the stream again: the next retry waits the shortest time (DIPO-327).
         this.#retries = 0;
+        this.#resets = 0;
         const cleared = endedError !== null && this.#state.error === endedError;
         if (this.#state.office === null) {
           this.#update({ live: true, offlineSince: null, ...(cleared ? { error: null } : {}) });
@@ -711,7 +736,7 @@ export class OfficeStore {
       },
       onEnded: (error) => {
         this.#software = null;
-        if (error.code === "stream.resetRequired") void this.#reloadSoftware();
+        if (error.code === "stream.resetRequired") this.#reset(() => void this.#reloadSoftware());
         else this.#softwareEndedWith(error);
       },
     });
