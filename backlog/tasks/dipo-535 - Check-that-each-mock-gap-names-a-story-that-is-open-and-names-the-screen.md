@@ -1,10 +1,10 @@
 ---
 id: DIPO-535
 title: Check that each mock gap names a story that is open and names the screen
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-11-30 10:28'
-updated_date: '2026-11-30 15:32'
+updated_date: '2026-11-30 17:34'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -36,6 +36,9 @@ unknowns:
   - q: "Who owns each of the 46 KNOWN_GAPS entries that fail on the base: an open story, or a new one you file? They fail because their story is Done: DIPO-530 (29 entries), DIPO-526 (14), DIPO-532 (2), DIPO-523 (1); the full keys are in notes, and the screen files are listed per story there."
     status: "resolved"
     answer: "Choose the best option"
+  - q: "Which story owns each of the 46 failing KNOWN_GAPS entries? No open story exists that names their screens. Please file one open story (for example one per screen group, with its task naming the screen files) and give me its ID, or confirm that DIPO-535 should own them with its task file changed to name those screen files, and I will re-own the entries and turn the check on."
+    status: "resolved"
+    answer: "Owners are filed on main (PR #808). Re-own each KNOWN_GAPS entry by its screen file: 01-desk, 02-floor, 03-run, 04-story-reader, 06-retro, 07-plan, 08-offices → DIPO-539; 09-palette, 10-test-overlay, 13-keys-overlay, 14-desk-proposals → DIPO-540; 11-desk-previews, 12-states, 15-budget-and-failed → DIPO-541; 16-narrow, 17-themes → DIPO-542; 03-floor-background, 04-background-detail, 06-desk-jump-and-line, 10-queue-now, 11-queue-plan → DIPO-543; 02-chat-room, 05-run-with-dock-wide, 08-desk-chat-panel, 01-queue-with-dock, 09-queue-chat-strip, 07-states → DIPO-546. Then turn the check on."
 test_plan:
   entries:
     - kind: "automated"
@@ -44,10 +47,6 @@ test_plan:
       check: "(unit) the guard over the real KNOWN_GAPS and backlog/tasks passes, with each entry the maintainer re-owned"
     - kind: "automated"
       check: "(unit) check-ready-gate fails a checkout whose KNOWN_GAPS entry names a Done or archived story, with the entry and the story"
-park:
-  reason: "ambiguous-spec"
-  from: "In Progress"
-  note: "Which story owns each of the 46 failing KNOWN_GAPS entries? No open story exists that names their screens. Please file one open story (for example one per screen group, with its task naming the screen files) and give me its ID, or confirm that DIPO-535 should own them with its task file changed to name those screen files, and I will re-own the entries and turn the check on."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -82,4 +81,6 @@ Parked 2026-11-30 15:32 UTC: ambiguous-spec
 - Review rounds: 0, failed 0 of 3
 - Budget used: 132,784 of 300,000 tokens; 42 of 90 turns; 5 of 45 minutes
 - Last good commit: b97c60b3f863a4504de85d228940732f281c01b7
+
+Resumed 2026-11-30 17:34 UTC; grants: none; note: Owners are filed on main (PR #808). Re-own each KNOWN_GAPS entry by its screen file: 01-desk, 02-floor, 03-run, 04-story-reader, 06-retro, 07-plan, 08-offices → DIPO-539; 09-palette, 10-test-overlay,…
 <!-- SECTION:NOTES:END -->
