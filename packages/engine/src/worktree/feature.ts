@@ -83,7 +83,7 @@ export class StoryClaims {
       });
       return;
     }
-    const swept = sweepBranchReads(root, this.#startedAt);
+    const swept = sweepBranchReads(root, this.#startedAt, git.stateOwner());
     for (const failure of swept.failed) {
       // The root itself when it could not be listed, else one scratch directory.
       this.#deps.warn?.("branch-read sweep failed", {

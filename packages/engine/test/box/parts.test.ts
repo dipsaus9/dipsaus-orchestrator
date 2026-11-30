@@ -265,6 +265,28 @@ describe("the secret scan", () => {
     expect(isSecretPath("src/env.ts")).toBe(false);
   });
 
+  it("refuses .yarnrc.yml in a part, in any case and at any depth, but not a look-alike (DIPO-437)", () => {
+    for (const path of [".yarnrc.yml", "app/.Yarnrc.YML", "a/b/.yarnrc.yaml"]) {
+      expect([path, isSecretPartPath(path)]).toEqual([path, true]);
+    }
+    expect(isSecretPartPath("docs/yarnrc.md")).toBe(false);
+  });
+
+  it("scans a part that adds .yarnrc.yml as a secret file name, naming no path", () =>
+    withTempDir(async (dir) => {
+      writeFileSync(join(dir, "y"), "nodeLinker: node-modules\n");
+      const hit = await secretHits({
+        changes: [
+          { path: "app/.yarnrc.yml", kind: "added", mode: "100644", id: "1", at: join(dir, "y") },
+        ],
+        before: async () => new Map(),
+        view: new Map(),
+        subject: "Configure Yarn",
+      });
+      if (hit === "tooBig") throw new Error("not too big");
+      expect(hit).toEqual({ kinds: ["a secret file name"], paths: ["app/.yarnrc.yml"] });
+    }));
+
   it("takes .env.example and .env.sample as no secret name in a part, .env and .env.<name> still", () => {
     for (const path of [
       ".env.example",
