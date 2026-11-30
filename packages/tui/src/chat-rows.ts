@@ -140,9 +140,13 @@ export function chatRows(input: ChatRowsInput): Span[][] {
   const talk =
     view === null
       ? []
-      : conversationRows(planning, width + 2, display, Number.isFinite(room) ? room : 10_000).map(
-          (row) => [...row.spans],
-        );
+      : conversationRows(
+          planning,
+          width + 2,
+          display,
+          Number.isFinite(room) ? room : 10_000,
+          height !== null,
+        ).map((row) => [...row.spans]);
   const body = [...head, ...talk, ...cards, ...(asks.length === 0 ? [] : [BLANK, ...asks])];
   if (height === null)
     return [...body, ...(focused ? Array.from({ length: gap }, () => BLANK) : []), ...entry];

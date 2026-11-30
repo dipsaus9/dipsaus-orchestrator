@@ -51,11 +51,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { TuiActions } from "./app";
 import { type ChatCards, useChatCards } from "./chat-card-state";
 import { cardRows, cardText } from "./chat-cards";
+import { type ChatArea, inChatArea } from "./chat-layout";
 import { Colored, type Role } from "./colour";
 import { COMPOSER_ROWS, Composer, composerKey, composerRows } from "./composer";
 import { truncate } from "./format";
 import { waitsOn } from "./lane";
 import type { Link } from "./links";
+import { type MouseEvent, WHEEL_ROWS } from "./mouse";
 import type { Display } from "./options";
 import { proposalForm, readProposalForm } from "./proposal-form";
 import {
@@ -143,6 +145,18 @@ export interface Planning {
   readonly editing: number | null;
   /** The stories fold-out is open. */
   readonly rail: boolean;
+  /**
+   * The row after the last the conversation shows while scrolled up (DIPO-536), counted in the
+   * thread's rows, or null while it follows the newest; one position for the panel, the dock and Chat
+   * full screen.
+   */
+  readonly scroll: number | null;
+  /** What the last drawn window held, and where the chat is on the screen (DIPO-536). */
+  readonly window: ChatWindow;
+  /** Scrolls the conversation `rows` up, or down when negative; down to the end follows again. */
+  scrollBy(rows: number): void;
+  /** Scrolls by a wheel report over the chat; false when the report is not over it. */
+  wheel(event: MouseEvent): boolean;
   /** The links of the latest answer, and the one `tab` is on, or null (DIPO-529). */
   readonly links: readonly Link[];
   readonly link: number | null;
@@ -155,6 +169,44 @@ export interface Planning {
   /** Sends `text` as a message of the chat, from the place the context names. */
   ask(text: string): void;
   onKey(input: string, key: Key): void;
+}
+
+/** What the chat last drew and where, written by the draw and read by PgUp, PgDn and the wheel. */
+export interface ChatWindow {
+  /** The conversation rows the window shows. */
+  room: number;
+  /** The rows of the thread. */
+  total: number;
+  area: ChatArea | null;
+}
+
+/** The scroll position of the thread: PgUp, PgDn and the wheel move it, a new thread resets it. */
+function useScroll(session: string | null, office: string | null) {
+  const [scroll, setScroll] = useState<number | null>(null);
+  const window = useRef<ChatWindow>({ room: 0, total: 0, area: null }).current;
+  useEffect(() => setScroll(null), [session, office]);
+  const by = (rows: number) => {
+    const { room, total } = window;
+    const end = scroll === null || scroll >= total ? total : scroll;
+    const next = Math.min(total, Math.max(Math.min(room, total), end - rows));
+    setScroll(next >= total ? null : next);
+  };
+  const wheel = (event: MouseEvent): boolean => {
+    const up = event.kind === "wheelUp";
+    if (!up && event.kind !== "wheelDown") return false;
+    if (!inChatArea(window.area, event.x, event.y)) return false;
+    by(up ? WHEEL_ROWS : -WHEEL_ROWS);
+    return true;
+  };
+  return {
+    state: { scroll, window, scrollBy: by, wheel },
+    /** PgUp and PgDn scroll a page; true when the key was one. */
+    page: (key: Key): boolean => {
+      if (!key.pageUp && !key.pageDown) return false;
+      by(key.pageUp ? window.room : -window.room);
+      return true;
+    },
+  };
 }
 
 /** The proposals a decision applies to: open ones, and those the lane could not file. */
@@ -764,6 +816,7 @@ export function usePlanning(args: PlanningArgs): Planning {
   const transcript = useTranscript(args);
   const fold = useFolds(transcript, session, office);
   const linked = useLinks(transcript, session, office, args.openLink);
+  const scrolled = useScroll(session, office);
   useResets(session, office, setEnding);
   const send: Send = (which, command, commandArgs, done) =>
     sendCommand(args, setSending, which, { command, args: commandArgs }, done);
@@ -788,10 +841,7 @@ export function usePlanning(args: PlanningArgs): Planning {
       cards.saveEdit();
       return;
     }
-    if (text === "") {
-      args.setMessage("write a message first");
-      return;
-    }
+    if (text === "") return void args.setMessage("write a message first");
     if (view !== null && text === END_COMMAND) {
       setDraft("");
       setEnding({ stayed: null });
@@ -805,6 +855,7 @@ export function usePlanning(args: PlanningArgs): Planning {
       endKey(input, key);
       return;
     }
+    if (scrolled.page(key)) return;
     if (questions.onKey(input, key)) return;
     if (cards.onKey(input, key)) return;
     if (key.tab) {
@@ -845,6 +896,7 @@ export function usePlanning(args: PlanningArgs): Planning {
     rail,
     links: linked.links,
     link: linked.link,
+    ...scrolled.state,
     dialog: questions.dialog,
     keysIn: (mode) => mode === "planning",
     discuss: setDraft,
@@ -1171,12 +1223,17 @@ export function endRows(step: EndStep, columns: number, display: Display): Row[]
     ]),
   ];
 }
-/** The last `room` rows of the conversation; a focused fold above them pulls the window up to it. */
+/**
+ * The last `room` rows of the conversation, or those above the scroll position, with a dim line
+ * at the foot while scrolled up; a focused fold above them pulls the window up to it. A drawn
+ * window (`draw`) tells PgUp, PgDn and the wheel what it held.
+ */
 export function conversationRows(
   planning: Planning,
   columns: number,
   display: Display,
   room: number,
+  draw = false,
 ) {
   const { dot, ellipsis, bar, live } = glyphs(display.ascii);
   const all = transcriptRows(planning.transcript, Math.max(10, columns - 2), {
@@ -1190,8 +1247,17 @@ export function conversationRows(
     link: planning.link,
   });
   const focused = all.findIndex((row) => planning.focus !== null && row.fold === planning.focus);
-  const start = Math.min(Math.max(0, all.length - room), focused < 0 ? Infinity : focused);
-  return all.slice(start, start + room);
+  if (draw) {
+    planning.window.room = room;
+    planning.window.total = all.length;
+  }
+  const paused = planning.scroll !== null && planning.scroll < all.length && room > 1;
+  const rows = paused ? room - 1 : room;
+  const end = paused ? Math.max(Math.min(rows, all.length), planning.scroll ?? 0) : all.length;
+  const start = Math.min(Math.max(0, end - rows), focused < 0 ? Infinity : focused);
+  const shown = all.slice(start, start + rows);
+  if (!paused) return shown;
+  return [...shown, { spans: [{ text: `paused ${dot} PgDn to follow`, role: "dim" } as Span] }];
 }
 
 export interface PlanningModeProps {
@@ -1290,7 +1356,7 @@ export function PlanningMode(props: PlanningModeProps) {
   const cards = fitBlocks(blocks, Math.max(1, space - extra.length - 1));
   const chatRows = fitBlocks(chatBlocks, Math.max(1, space - extra.length - cards.length - 1));
   const room = Math.max(0, space - cards.length - chatRows.length - extra.length);
-  const rows = view === null ? [] : conversationRows(planning, columns, display, room);
+  const rows = view === null ? [] : conversationRows(planning, columns, display, room, true);
   const line = (row: Row, key: string) => (
     <Colored
       key={key}

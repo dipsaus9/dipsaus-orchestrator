@@ -571,6 +571,14 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     priority: 90,
   },
   {
+    id: "planningScroll",
+    key: "PgUp PgDn",
+    label: "scroll",
+    views: ["planning", "dock"],
+    when: inInput,
+    priority: 80,
+  },
+  {
     id: "planningEnd",
     key: "/end",
     label: "close thread",
