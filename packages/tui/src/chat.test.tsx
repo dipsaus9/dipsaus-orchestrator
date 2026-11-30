@@ -117,7 +117,7 @@ function snapshot(planning?: PlanningView): OfficeSnapshot {
 }
 
 /** The summaries of the three offices: only this one has anything for the maintainer. */
-function summaryEvents(): Event[] {
+function summaryEvents(waiting = 2, cost = 6.02): Event[] {
   const at = new Date(NOON).toISOString();
   const quiet = (office: string, name: string) => ({
     cursor: { stream: "software", seq: 98 },
@@ -146,9 +146,9 @@ function summaryEvents(): Event[] {
         path: "/work/dipsaus",
         running: 1,
         parked: 0,
-        waitingOnMaintainer: 2,
+        waitingOnMaintainer: waiting,
         ready: 1,
-        dayUsage: { tokens: 90_000, alert: false, estimatedCost: 6.02 },
+        dayUsage: { tokens: 90_000, alert: false, estimatedCost: cost },
       },
     },
   ] as Event[];
@@ -340,7 +340,9 @@ describe("the chat strip (DIPO-526)", () => {
 });
 
 /** The Queue of 01-queue-with-dock.txt: DIPO-116 refused by the gate, 518 waiting on 519, 469 done. */
-async function openDock() {
+async function openDock(
+  options: { readonly columns?: number; readonly planning?: Partial<PlanningView> } = {},
+) {
   const base = goldenSnapshots.get(OFFICES.dipsaus)!;
   const failure = {
     rule: "R15",
@@ -366,7 +368,7 @@ async function openDock() {
     ...Array.from({ length: 469 }, (_, i) => queued(1000 + i, `Done ${i}`, "done")),
   ];
   const view = await mount({
-    columns: 113,
+    columns: options.columns ?? 113,
     rows: 30,
     now: new Date(2026, 10, 28, 10, 12).getTime(),
     chat: true,
@@ -403,6 +405,7 @@ async function openDock() {
                 at: ago(2),
               },
             ],
+            ...options.planning,
           }),
         } as OfficeSnapshot,
       ],
@@ -542,5 +545,139 @@ describe("the context of the chat (DIPO-526)", () => {
       text: "is the advisory worth a story?",
       context: { room: "desk", item: "DIPO-446" },
     });
+  });
+});
+
+const Q512 = "qst_01J9ZK5Q8W3V4X6Y7Z8A9B0Q12";
+const question512 = DeskItem.parse({
+  kind: "QUESTION",
+  story: "DIPO-512",
+  key: "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C12",
+  question: Q512,
+  detail: "Should acquire delete a stale pid file?",
+  since: ago(3),
+  blocks: [],
+  actions: [{ command: "work.answer", cli: `dipo answer ${Q512} --text "<answer>"` }],
+});
+
+/** A room at 112 columns with the chat hidden, so the chat line is the row above the ticker. */
+async function openLine(options: {
+  readonly room: "1" | "2";
+  readonly desk?: DeskItem[];
+  readonly story?: string;
+  readonly planning?: PlanningView;
+  readonly columns?: number;
+  readonly wait: string;
+  readonly now?: number;
+  readonly waiting?: number;
+  readonly cost?: number;
+  readonly background?: readonly (readonly [string, string])[];
+}) {
+  const base = snapshot(options.planning);
+  const runStory = options.story ?? "DIPO-446";
+  const view = await mount({
+    columns: options.columns ?? 113,
+    rows: 30,
+    now: options.now ?? NOON,
+    chat: false,
+    snapshots: new Map([
+      [
+        OFFICES.dipsaus,
+        {
+          ...base,
+          stories: base.stories.map((entry) =>
+            entry.story === "DIPO-446" ? { ...entry, story: runStory, column: "running" } : entry,
+          ),
+          work: base.work.map((work) => ({ ...work, work: { ...work.work, story: runStory } })),
+        } as OfficeSnapshot,
+      ],
+    ]),
+  });
+  mounted.push(view.ui);
+  view.session.desk = options.desk ?? [merge, proposal];
+  await view.ui.waitFor("daemon live");
+  const software = view.session.active("software");
+  for (const event of summaryEvents(options.waiting, options.cost))
+    software?.options.onEvent(event);
+  const office = view.session.active(STREAM);
+  (options.background ?? []).forEach(([ref, state], i) =>
+    office?.options.onEvent(backgroundEvent(60 + i, ref, state)),
+  );
+  await Bun.sleep(80);
+  await view.ui.press(options.room);
+  await view.ui.waitFor(options.wait);
+  await Bun.sleep(150);
+  return view;
+}
+
+/** The row of the frame that holds `text`, 1-based. */
+function rowOf(frame: string, text: string): number {
+  return frame.split("\n").findIndex((line) => line.includes(text)) + 1;
+}
+
+describe("the chat line (DIPO-526, 07-states.txt C5)", () => {
+  it("invites a question about the Queue's focused story while the chat is hidden", async () => {
+    const { ui } = await openDock({ columns: 113 });
+    await ui.press("\\");
+    await ui.press("j");
+    await Bun.sleep(50);
+    expectScreen(ui, "07-states.txt", "C5 Chat line, idle", rowOf(ui.frame(), "ask about Queue"));
+  });
+
+  it("says dipo is answering about the Floor's run, with its tokens and seconds", async () => {
+    const planning = planningView({
+      state: "working",
+      usage: { ...planningView().usage, inputTokens: 2_000, outputTokens: 300 },
+      startedAt: new Date(NOON - 12_000).toISOString(),
+      messages: [
+        { run: RUN, text: "what now?", outputOffset: 0, at: new Date(NOON - 12_000).toISOString() },
+      ],
+    });
+    const { ui } = await openLine({ room: "2", story: "DIPO-519", planning, wait: "DIPO-519" });
+    await Bun.sleep(50);
+    expectScreen(
+      ui,
+      "07-states.txt",
+      "C5 Chat line, answering",
+      rowOf(ui.frame(), "dipo is answering"),
+    );
+  });
+
+  it("shows an answer you have not seen next to the invitation", async () => {
+    const planning = planningView({ turns: 2 });
+    const { ui } = await openLine({ room: "1", desk: [question512], planning, wait: "DIPO-512" });
+    await Bun.sleep(50);
+    expectScreen(
+      ui,
+      "07-states.txt",
+      "C5 Chat line, an answer you haven't seen",
+      rowOf(ui.frame(), "1 new answer"),
+    );
+  });
+});
+
+const at = (h: number, m: number) => new Date(2026, 10, 28, h, m).getTime();
+const open = (options: Partial<Parameters<typeof openLine>[0]>) =>
+  openLine({ room: "1", wait: "DIPO-446", ...options });
+
+describe("the header chips (DIPO-526, 07-states.txt C6)", () => {
+  it("shows the background, the failures and what waits for you in the order of the mock", async () => {
+    const views = [
+      await open({
+        now: at(10, 12),
+        waiting: 0,
+        cost: 4.86,
+        background: [
+          ["#698", "running"],
+          ["#702", "waiting"],
+          ["#703", "waiting"],
+        ],
+      }),
+      await open({ now: at(10, 31), waiting: 0, cost: 5.12, background: [["#698", "failed"]] }),
+      await open({ now: at(11, 5), waiting: 4, cost: 5.4, background: [["#698", "failed"]] }),
+    ];
+    const headers = views.map(({ ui }) => ui.rawFrame().split("\n")[0]);
+    const rendered = { rawFrame: () => headers.join("\n") };
+    expectScreen(rendered, "07-states.txt", "C6 Header chips");
   });
 });

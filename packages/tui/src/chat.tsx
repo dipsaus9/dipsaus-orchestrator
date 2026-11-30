@@ -4,7 +4,6 @@
 // keyboard, and the one-row line. The rows are `chat-rows.ts`; the viewer keeps the choice
 // between runs (`viewer.ts`).
 
-import { usageTokens } from "@dipsaus-orchestrator/client";
 import { Box, type Key } from "ink";
 import { useEffect, useRef, useState } from "react";
 
@@ -14,6 +13,7 @@ import { latestAnswerLine } from "./chat-rows";
 import { Colored } from "./colour";
 import type { Display } from "./options";
 import type { Planning } from "./planning";
+import { tokensText } from "./stream";
 import { type Span, SpanLine, spread } from "./spans";
 import type { ViewerStore } from "./viewer";
 import { glyphs } from "./views";
@@ -182,7 +182,7 @@ export function answeringWords(planning: Planning, now: number, dot: string): st
   const since = Math.max(Date.parse(view.startedAt), ...sent);
   const seconds = Math.max(0, Math.round((now - since) / 1000));
   const tokens = view.usage.inputTokens + view.usage.outputTokens;
-  return ` ${dot} ${usageTokens(tokens)} tokens ${dot} ${seconds}s`;
+  return ` ${dot} ${tokensText(tokens)} tokens ${dot} ${seconds}s`;
 }
 
 /**
@@ -199,7 +199,10 @@ export function lineRow(options: {
 }): Span[] {
   const { planning, place, display, width, now, unseen } = options;
   const { dot } = glyphs(display.ascii);
-  const where = `${place.label}${place.item === null ? "" : ` ${dot} ${place.item}`}`;
+  // A worker's question reads as the story's: `DIPO-512's question`.
+  const item =
+    place.item !== null && place.state === "QUESTION" ? `${place.item}'s question` : place.item;
+  const where = `${place.label}${item === null ? "" : ` ${dot} ${item}`}`;
   const answering = planning.view?.state === "working";
   const key: Span = { text: "`", role: "acc" };
   if (answering) {

@@ -390,10 +390,6 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
     },
   "06-desk-jump-and-line.txt#C4 Desk: the attention count, a question and the chat line (chat hidden with \\)":
     { story: "DIPO-526" },
-  "07-states.txt#C5 Chat line, idle (the chat hidden, or below 100 columns; the row above the ticker)":
-    { story: "DIPO-526" },
-  "07-states.txt#C5 Chat line, answering": { story: "DIPO-526" },
-  "07-states.txt#C5 Chat line, an answer you haven't seen": { story: "DIPO-526" },
   "07-states.txt#C5 Input while dipo answers: the message waits": { story: "DIPO-526" },
   "07-states.txt#C5 Context line in the dock": { story: "DIPO-526" },
   "07-states.txt#C5 A refused command, with its reason (ticker and card)": { story: "DIPO-526" },
@@ -401,7 +397,6 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
   "07-states.txt#C5 Chat while the daemon is away (conversation in shade, input kept)": {
     story: "DIPO-526",
   },
-  "07-states.txt#C6 Header chips": { story: "DIPO-526" },
   "07-states.txt#C6 Too narrow for a dock (below 100 columns): ` opens the chat full screen; esc returns to the room":
     { story: "DIPO-526" },
   "08-desk-chat-panel.txt#C7 Desk with the chat panel on (154 columns or wider) · the keyboard in the room":
@@ -464,12 +459,14 @@ function rowText(screen: Screen, row: number): string {
 /**
  * Holds the last frame of `rendered` to the mock `file`, caption part `title`, in every cell, header,
  * rooms row, rules, ticker and footer included. Fails with each differing cell and both rows; the
- * cells of a `KNOWN_GAPS` entry are the only ones allowed to differ.
+ * cells of a `KNOWN_GAPS` entry are the only ones allowed to differ. A mock of a few rows is a
+ * piece of a screen: `at` is the 1-based row of the frame where it starts.
  */
 export function expectScreen(
   rendered: Pick<Rendered, "rawFrame">,
   file: string,
   title?: string,
+  at = 1,
 ): void {
   const caption = mockCaptions().filter(
     (entry) => entry.file === file && (title === undefined || entry.title.includes(title)),
@@ -478,7 +475,12 @@ export function expectScreen(
     throw new Error(`${file}: ${caption.length} captions match ${title ?? ""}`);
   const key = caption[0]!.key;
   const mock = mockCells(file, title);
-  const frame = frameCells(rendered.rawFrame(), mock.cols, mock.rows);
+  const piece = rendered
+    .rawFrame()
+    .replace(/\n$/, "")
+    .split("\n")
+    .slice(at - 1, at - 1 + mock.rows);
+  const frame = frameCells(piece.join("\n"), mock.cols, mock.rows);
   const diffs = screenDiff(mock, frame);
   const specs = KNOWN_GAPS[key]?.cells ?? [];
   const stale = specs.filter((spec) => !diffs.some((diff) => covers(spec, diff)));
@@ -501,7 +503,8 @@ export function expectScreen(
 
 /** The `expectScreen(…, "<file>", "<title>")` calls of some test sources, as `[file, title or undefined]`. */
 export function screenCalls(sources: readonly string[]): [string, string | undefined][] {
-  const call = /\bexpectScreen\(\s*[^,()]+,\s*"([^"]+)"(?:\s*,\s*"([^"]+)")?\s*,?\s*\)/g;
+  const call =
+    /\bexpectScreen\(\s*[^,()]+,\s*"([^"]+)"(?:\s*,\s*"([^"]+)")?(?:\s*,\s*[^;]+?)?\s*,?\s*\);/g;
   return sources.flatMap((text) =>
     [...text.matchAll(call)].map((m): [string, string | undefined] => [m[1]!, m[2]]),
   );
