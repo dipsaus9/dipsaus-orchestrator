@@ -3,10 +3,10 @@ id: DIPO-437
 title: >-
   Keep dipo's temp folders and sweeps to its own state and treat Yarn's token
   file as a secret
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-11-03 09:54'
-updated_date: '2026-11-30 10:10'
+updated_date: '2026-11-30 10:25'
 labels:
   - 'tier:M'
   - 'role:developer'
