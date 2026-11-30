@@ -408,7 +408,9 @@ describe("caps", () => {
     expect(parks()[0]?.detail).toBe(
       "no part handed; time cap reached: 30 of 30 minutes since the worker started",
     );
+    // The run was told to wrap up at 80% of the minutes (DIPO-534), then the cap fired.
     expect(runIntents(w.f.office, w.f.run).map((i) => [i.kind, i.state])).toEqual([
+      ["steer", "sent"],
       ["cap", "sent"],
     ]);
   });

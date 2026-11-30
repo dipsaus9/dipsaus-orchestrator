@@ -73,6 +73,7 @@ import { hostAlive, setProcessedOffset, workerHostsOf } from "../records/worker-
 
 import { runBudgetFacts } from "../records/budget-line";
 import { runCaps, runTotals } from "../records/caps";
+import { storeStartWrapUps } from "./wrap-up";
 import { deliverHeld, type HeldFeedback, heldFeedback } from "./feedback";
 import {
   capsOf,
@@ -405,6 +406,18 @@ export class RunResumer implements NextSession {
     const agent = deps.ids.next("agt") as AgentId;
     const session = { id: sessionUuid(agent) };
     // The messages of the one feedback path that waited for this session follow the task message.
+    // A session that starts at or above 80% of a cap is told to wrap up in its first message
+    // (DIPO-534); a wrap-up still held for it is the same item.
+    if (placeOfRole(run.role) !== "reviewer") {
+      const now = deps.clock.now();
+      storeStartWrapUps(
+        office,
+        run,
+        runCaps(office, run, capsOf(tier)),
+        runTotals(office, run.runId, request.startedAt, now),
+        now,
+      );
+    }
     const held = sessionFeedback(office, run);
     const taskMessage = [handoff.text, ...held.texts].filter((part) => part !== "").join("\n\n");
     const spec = runWorkerSpec(

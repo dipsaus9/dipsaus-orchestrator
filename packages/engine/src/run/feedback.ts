@@ -87,7 +87,9 @@ export type FeedbackSource =
   /** A resume note (0020). */
   | "resume"
   /** A maintainer steer (0020). */
-  | "steer";
+  | "steer"
+  /** The run reached 80% of a cap (DIPO-534): code-built, not the maintainer's words. */
+  | "wrap-up";
 
 /** One message for the developer session. */
 export interface Feedback {

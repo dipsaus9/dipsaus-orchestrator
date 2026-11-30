@@ -1,10 +1,10 @@
 ---
 id: DIPO-534
 title: Tell a worker to wrap up when its run reaches 80% of a cap
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-11-30 10:28'
-updated_date: '2026-11-30 14:24'
+updated_date: '2026-11-30 14:50'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -19,6 +19,22 @@ references:
   - packages/engine/src/prompts/contract/implement-box.md
   - packages/engine/src/prompts/feedback/steer.md
   - packages/engine/test/run/steer-delivery.test.ts
+modified_files:
+  - packages/engine/src/prompts/budget.ts
+  - packages/engine/src/prompts/contract/implement-box.md
+  - packages/engine/src/prompts/feedback/wrap-up.md
+  - packages/engine/src/run/control.ts
+  - packages/engine/src/run/feedback.ts
+  - packages/engine/src/run/resume.ts
+  - packages/engine/src/run/wrap-up.ts
+  - packages/engine/test/prompts/golden/system-implement-box-code.md
+  - packages/engine/test/prompts/golden/system-implement-box-design.md
+  - packages/engine/test/prompts/golden/system-implement-box-developer.md
+  - packages/engine/test/prompts/golden/system-implement-box-docs.md
+  - packages/engine/test/prompts/system.test.ts
+  - packages/engine/test/run/control.test.ts
+  - packages/engine/test/run/wrap-up.test.ts
+  - scripts/test-timings.json
 priority: high
 type: feature
 ordinal: 495000
@@ -62,9 +78,24 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 When a run first reaches 80% of its token, turn or minute cap, the live session gets one wrap-up message (FeedbackSource wrap-up, not steer) naming that cap with used and left
-- [ ] #2 The wrap-up is sent once per cap until a --budget grant brings the run back under 80%; a cap with no limit sends none
-- [ ] #3 A session that starts at or above 80% gets the wrap-up text once in its first message
-- [ ] #4 The worker contract's 80% sentence points to the wrap-up message instead of asking the worker to watch its budget
-- [ ] #5 A wrap-up that cannot be delivered now is held and goes once with the next session, never mid-decision, and survives a daemon restart without being sent twice
+- [x] #1 When a run first reaches 80% of its token, turn or minute cap, the live session gets one wrap-up message (FeedbackSource wrap-up, not steer) naming that cap with used and left
+- [x] #2 The wrap-up is sent once per cap until a --budget grant brings the run back under 80%; a cap with no limit sends none
+- [x] #3 A session that starts at or above 80% gets the wrap-up text once in its first message
+- [x] #4 The worker contract's 80% sentence points to the wrap-up message instead of asking the worker to watch its budget
+- [x] #5 A wrap-up that cannot be delivered now is held and goes once with the next session, never mid-decision, and survives a daemon restart without being sent twice
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-11-30 14:50 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 1
+- Budget used: 189,590 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
