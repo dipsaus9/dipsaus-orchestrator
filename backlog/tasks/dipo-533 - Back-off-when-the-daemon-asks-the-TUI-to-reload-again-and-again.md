@@ -1,10 +1,10 @@
 ---
 id: DIPO-533
 title: Back off when the daemon asks the TUI to reload again and again
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30 10:10'
-updated_date: '2026-11-30 10:33'
+updated_date: '2026-11-30 10:37'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -40,7 +40,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A first stream.resetRequired reloads at once, as today
-- [ ] #2 A second stream.resetRequired within a short window reloads only after the store's retry backoff, for the office and the software stream
-- [ ] #3 A stream that runs again starts the backoff over
+- [x] #1 A first stream.resetRequired reloads at once, as today
+- [x] #2 A second stream.resetRequired within a short window reloads only after the store's retry backoff, for the office and the software stream
+- [x] #3 A stream that runs again starts the backoff over
 <!-- AC:END -->
