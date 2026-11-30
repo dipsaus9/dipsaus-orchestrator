@@ -3,10 +3,10 @@ id: DIPO-538
 title: >-
   Desk IDEAS section: chat asides and quick ideas while audited, and rejected
   ones with the reason
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-11-13 13:04'
-updated_date: '2026-11-30 13:33'
+updated_date: '2026-11-30 13:38'
 labels:
   - 'tier:L'
   - 'role:developer'
