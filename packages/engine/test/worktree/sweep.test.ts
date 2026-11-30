@@ -21,6 +21,8 @@ import type { OfficeId } from "@dipsaus-orchestrator/contract";
 import { withBareRemote, withTempDir } from "@dipsaus-orchestrator/testkit";
 
 import { EngineGit, resolveWorktreeRoot } from "../../src/git";
+import { OWNER_FILE } from "../../src/platform/owner-file";
+import { stateOwnerOf } from "../../src/platform/paths";
 import { systemSpawn } from "../../src/platform/process";
 import { StoryIndex } from "../../src/stories/feature";
 import { StoryClaims } from "../../src/worktree/feature";
@@ -36,10 +38,19 @@ const BEFORE = new Date("2025-06-01T00:00:00Z");
 /** A scratch directory this daemon made. */
 const AFTER = new Date("2026-06-01T00:00:00Z");
 
-/** A scratch directory under `root` holding a copied backlog, last modified at `at`. */
-function leaveScratch(root: string, at: Date): string {
+/** The state folder's owner of the daemon under test. */
+const OWNER = "a".repeat(32);
+/** Another daemon's. */
+const OTHER = "b".repeat(32);
+
+/**
+ * A scratch directory under `root` holding a copied backlog, last modified at `at`, marked with
+ * `owner` (not marked when null).
+ */
+function leaveScratch(root: string, at: Date, owner: string | null = OWNER): string {
   mkdirSync(root, { recursive: true });
   const scratch = mkdtempSync(join(root, BRANCH_READ_PREFIX));
+  if (owner !== null) writeFileSync(join(scratch, OWNER_FILE), `${owner}\n`);
   mkdirSync(join(scratch, "backlog", "tasks"), { recursive: true });
   writeFileSync(join(scratch, "backlog", "tasks", "task-1 - Story.md"), "---\nid: TASK-1\n---\n");
   utimesSync(scratch, at, at);
@@ -63,7 +74,7 @@ describe("sweepBranchReads", () => {
       const old2 = leaveScratch(root, BEFORE);
       const fresh = leaveScratch(root, AFTER);
 
-      const swept = sweepBranchReads(root, STARTED);
+      const swept = sweepBranchReads(root, STARTED, OWNER);
 
       expect([...swept.removed].toSorted()).toEqual([old1, old2].toSorted());
       expect(swept.failed).toEqual([]);
@@ -91,7 +102,7 @@ describe("sweepBranchReads", () => {
       // A prefixed regular file is not a directory.
       writeFileSync(join(root, `${BRANCH_READ_PREFIX}file`), "x\n");
 
-      const swept = sweepBranchReads(root, STARTED);
+      const swept = sweepBranchReads(root, STARTED, OWNER);
 
       expect(swept.removed).toEqual([]);
       for (const path of [...kept, checkout]) {
@@ -114,7 +125,7 @@ describe("sweepBranchReads", () => {
       symlinkSync(outside, join(scratch, "escape"));
       utimesSync(scratch, BEFORE, BEFORE);
 
-      const swept = sweepBranchReads(root, STARTED);
+      const swept = sweepBranchReads(root, STARTED, OWNER);
 
       expect(swept.removed).toEqual([scratch]);
       expect(existsSync(scratch)).toBe(false);
@@ -122,9 +133,55 @@ describe("sweepBranchReads", () => {
       expect(existsSync(join(outside, "keep.txt"))).toBe(true);
     }));
 
+  it("removes only old folders whose owner file names this state folder", () =>
+    withTempDir((dir) => {
+      const root = join(dir, "repo.worktrees");
+      const own = leaveScratch(root, BEFORE);
+      const other = leaveScratch(root, BEFORE, OTHER);
+      const unmarked = leaveScratch(root, BEFORE, null);
+      // An owner file that is a link to a file naming this state folder is no owner file.
+      const linked = leaveScratch(root, BEFORE, null);
+      writeFileSync(join(dir, "owner-target"), `${OWNER}\n`);
+      symlinkSync(join(dir, "owner-target"), join(linked, OWNER_FILE));
+      // A relative link, and a link to a link.
+      const relative = leaveScratch(root, BEFORE, null);
+      symlinkSync("../../owner-target", join(relative, OWNER_FILE));
+      const chained = leaveScratch(root, BEFORE, null);
+      symlinkSync(join(linked, OWNER_FILE), join(chained, OWNER_FILE));
+      // An owner file that is a directory cannot be read: the folder stays.
+      const unreadable = leaveScratch(root, BEFORE, null);
+      mkdirSync(join(unreadable, OWNER_FILE));
+      for (const path of [other, unmarked, linked, relative, chained, unreadable]) {
+        utimesSync(path, BEFORE, BEFORE);
+      }
+
+      const swept = sweepBranchReads(root, STARTED, OWNER);
+
+      expect(swept.removed).toEqual([own]);
+      for (const path of [other, unmarked, linked, relative, chained, unreadable]) {
+        expect(existsSync(path)).toBe(true);
+      }
+    }));
+
+  it("keeps an owned folder with a .git entry, and a new one, as before", () =>
+    withTempDir((dir) => {
+      const root = join(dir, "repo.worktrees");
+      const checkout = leaveScratch(root, BEFORE);
+      writeFileSync(join(checkout, ".git"), "gitdir: /elsewhere\n");
+      utimesSync(checkout, BEFORE, BEFORE);
+      const fresh = leaveScratch(root, AFTER);
+
+      expect(sweepBranchReads(root, STARTED, OWNER).removed).toEqual([]);
+      expect(existsSync(checkout)).toBe(true);
+      expect(existsSync(fresh)).toBe(true);
+    }));
+
   it("sweeps nothing when the worktree root does not exist", () =>
     withTempDir((dir) => {
-      expect(sweepBranchReads(join(dir, "missing"), STARTED)).toEqual({ removed: [], failed: [] });
+      expect(sweepBranchReads(join(dir, "missing"), STARTED, OWNER)).toEqual({
+        removed: [],
+        failed: [],
+      });
     }));
 
   it("keeps a scratch directory within the margin before the start", () =>
@@ -133,7 +190,7 @@ describe("sweepBranchReads", () => {
       const near = leaveScratch(root, new Date(STARTED - SWEEP_MARGIN_MS + 1_000));
       const past = leaveScratch(root, new Date(STARTED - SWEEP_MARGIN_MS - 1_000));
 
-      expect(sweepBranchReads(root, STARTED).removed).toEqual([past]);
+      expect(sweepBranchReads(root, STARTED, OWNER).removed).toEqual([past]);
       expect(existsSync(near)).toBe(true);
     }));
 
@@ -142,7 +199,7 @@ describe("sweepBranchReads", () => {
       const root = join(dir, "repo.worktrees");
       writeFileSync(root, "not a directory\n");
 
-      const swept = sweepBranchReads(root, STARTED);
+      const swept = sweepBranchReads(root, STARTED, OWNER);
 
       expect(swept.removed).toEqual([]);
       expect(swept.failed.map((f) => f.path)).toEqual([root]);
@@ -193,8 +250,8 @@ describe("the claims load step sweeps leftover scratch directories", () => {
           const worktree = join(root, "TASK-1");
           await repo.git("worktree", "add", "--quiet", "-b", "TASK-1/a-story", worktree, "main");
           await repo.git("worktree", "lock", "--reason", "dipo run", worktree);
-          leaveScratch(root, BEFORE);
-          leaveScratch(root, BEFORE);
+          leaveScratch(root, BEFORE, stateOwnerOf(repo.env));
+          leaveScratch(root, BEFORE, stateOwnerOf(repo.env));
           expect(readdirSync(root).filter((n) => n.startsWith(BRANCH_READ_PREFIX))).toHaveLength(2);
 
           const access = await s.manager.load(officeId);

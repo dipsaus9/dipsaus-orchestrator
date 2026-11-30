@@ -18,6 +18,7 @@ import {
   WORKTREE_ADD_CONFIG,
 } from "./hardened";
 import { BASE_WORKTREE, canonicalFuturePath, resolveWorktreeRoot } from "./paths";
+import { stateOwnerOf } from "../platform/paths";
 import { GitQueue } from "./queue";
 import {
   EXTERNAL_STEP_TIMEOUT_MS,
@@ -131,6 +132,14 @@ export class OfficeGit {
   /** The absolute worktree root; throws `git.rootInsideCheckout` when it lies in the main checkout. */
   worktreeRoot(): string {
     return resolveWorktreeRoot(this.mainWorktree, this.#settings.worktreeRoot);
+  }
+
+  /**
+   * The owner a scratch folder under the worktree root is marked with (DIPO-437): the hash of the
+   * state folder this daemon's environment names. The sweep removes only folders it marks.
+   */
+  stateOwner(): string {
+    return stateOwnerOf(this.#runner.env);
   }
 
   /** `<root>/_base`. */

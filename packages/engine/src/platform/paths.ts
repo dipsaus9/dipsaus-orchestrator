@@ -14,6 +14,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { createHash } from "node:crypto";
 import { userInfo } from "node:os";
 import { isAbsolute, join } from "node:path";
 
@@ -376,6 +377,15 @@ export async function readRuntimeRecord(stateDir: string): Promise<RuntimeRecord
 export function ensurePrivateDir(path: string): void {
   mkdirSync(path, { recursive: true, mode: 0o700 });
   chmodSync(path, 0o700);
+}
+
+/**
+ * The owner a daemon writes into the shared temp folders it makes (DIPO-437): a hash of its state
+ * folder, which `env` names (`DIPO_HOME`, else the passwd home's). Two daemons on one repository or
+ * temp root have two state folders, so neither sweeps the other's folders.
+ */
+export function stateOwnerOf(env: Env, home: string = passwdHome()): string {
+  return createHash("sha256").update(layoutDirsOf(env, home).state).digest("hex").slice(0, 32);
 }
 
 export function errorCode(error: unknown): string | undefined {

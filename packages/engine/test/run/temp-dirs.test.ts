@@ -26,6 +26,7 @@ import { MAX_TEMP_ROOT_BYTES, ManualClock, withTempDir } from "@dipsaus-orchestr
 
 import { HOST_LAUNCH_DEADLINE_MS } from "../../src/run/hosts";
 import type { OfficeHandle } from "../../src/db/office";
+import { OWNER_FILE } from "../../src/platform/owner-file";
 import { OUTPUT_DIR_PREFIX, OUTPUT_SWEEP_AGE_MS } from "../../src/platform/output-files";
 import type { ProcessInfo, ProcessProbe } from "../../src/platform/process";
 import {
@@ -72,6 +73,9 @@ interface Fixture {
   /** Makes the run temp directory with a file inside, as a worker would. */
   readonly make: (run: string, owner?: string) => string;
 }
+
+/** The state folder's owner the sweeps in these tests are made for. */
+const STATE_OWNER = "e".repeat(32);
 
 async function fixture(dir: string): Promise<Fixture> {
   const t = await openTestState(dir);
@@ -189,6 +193,59 @@ describe("removeRunTempDir", () => {
       const other = (process.getuid?.() ?? 0) + 1;
       expect(removeRunTempDir(dir, "run_2", other)).toBe(false);
       expect(existsSync(runTempDir(dir, "run_2"))).toBe(true);
+    }));
+});
+
+describe("prepareRunTempDir refuses what is not this user's directory (DIPO-437)", () => {
+  /** A planted target folder of the same user, with a mode the refusal must leave alone. */
+  function target(dir: string): string {
+    const path = join(dir, "target");
+    mkdirSync(path, { mode: 0o755 });
+    return path;
+  }
+  const untouched = (path: string): void => {
+    expect(statSync(path).mode & 0o777).toBe(0o755);
+    expect(existsSync(join(path, RUN_TEMP_OWNER_FILE))).toBe(false);
+  };
+
+  it("throws on a link, a link to a link and a relative link, and leaves the target as it was", () =>
+    withTempDir((dir) => {
+      const path = target(dir);
+      const direct = runTempDir(dir, "run_direct");
+      symlinkSync(path, direct);
+      const middle = join(dir, "middle");
+      symlinkSync(path, middle);
+      const chained = runTempDir(dir, "run_chained");
+      symlinkSync(middle, chained);
+      const relative = runTempDir(dir, "run_relative");
+      symlinkSync("target", relative);
+      for (const link of [direct, chained, relative]) {
+        expect(() => prepareRunTempDir(link, "owner-a")).toThrow(link);
+        expect(() => prepareRunTempDir(link, undefined)).toThrow(/not a directory of this user/);
+        expect(lstatSync(link).isSymbolicLink()).toBe(true);
+      }
+      untouched(path);
+    }));
+
+  it("throws on a file and on another user's directory", () =>
+    withTempDir((dir) => {
+      const file = runTempDir(dir, "run_file");
+      writeFileSync(file, "x");
+      expect(() => prepareRunTempDir(file, "owner-a")).toThrow(file);
+      const foreign = runTempDir(dir, "run_foreign");
+      mkdirSync(foreign, { mode: 0o755 });
+      const other = (process.getuid?.() ?? 0) + 1;
+      expect(() => prepareRunTempDir(foreign, "owner-a", other)).toThrow(foreign);
+      untouched(foreign);
+    }));
+
+  it("makes a missing folder 0700 and reuses its own, writing a fresh owner file", () =>
+    withTempDir((dir) => {
+      const path = runTempDir(dir, "run_new");
+      prepareRunTempDir(path, "owner-a");
+      prepareRunTempDir(path, "owner-b");
+      expect(statSync(path).mode & 0o777).toBe(0o700);
+      expect(readRunTempOwner(path)).toBe("owner-b");
     }));
 });
 
@@ -328,15 +385,21 @@ describe("the sweep at daemon start (recovery)", () => {
         database: () => f.t.state,
         probe: DEAD,
         clock,
+        stateOwner: STATE_OWNER,
       });
       /** An output folder whose folder and files last changed `age` ms before the clock. */
-      const output = (name: string, age: number, fileAge = age): string => {
+      const output = (name: string, age: number, fileAge = age, owner = STATE_OWNER): string => {
         const path = join(f.tmpRoot, `${OUTPUT_DIR_PREFIX}${name}`);
         mkdirSync(path);
+        if (owner !== "") writeFileSync(join(path, OWNER_FILE), `${owner}\n`);
         for (const file of ["stdout", "stderr"]) {
           writeFileSync(join(path, file), "x");
           const at = (clock.now() - fileAge) / 1000;
           utimesSync(join(path, file), at, at);
+        }
+        if (owner !== "") {
+          const at = (clock.now() - fileAge) / 1000;
+          utimesSync(join(path, OWNER_FILE), at, at);
         }
         utimesSync(path, (clock.now() - age) / 1000, (clock.now() - age) / 1000);
         return path;
@@ -346,6 +409,19 @@ describe("the sweep at daemon start (recovery)", () => {
       // An old folder whose output file a running child still writes.
       const writing = output("writing", OUTPUT_SWEEP_AGE_MS + 60_000, 1_000);
       const target = output("target", OUTPUT_SWEEP_AGE_MS + 60_000);
+      // Old folders of another state folder, with no owner file, and with a link as owner file.
+      const foreign = output("foreign", OUTPUT_SWEEP_AGE_MS + 60_000, undefined, "f".repeat(32));
+      const unmarked = output("unmarked", OUTPUT_SWEEP_AGE_MS + 60_000, undefined, "");
+      const linkedOwner = output("linked-owner", OUTPUT_SWEEP_AGE_MS + 60_000, undefined, "");
+      writeFileSync(join(f.tmpRoot, "owner-target"), `${STATE_OWNER}\n`);
+      symlinkSync(join(f.tmpRoot, "owner-target"), join(linkedOwner, OWNER_FILE));
+      // A link to the link, a relative link, and an owner file that cannot be read.
+      const chained = output("chained", OUTPUT_SWEEP_AGE_MS + 60_000, undefined, "");
+      symlinkSync(join(linkedOwner, OWNER_FILE), join(chained, OWNER_FILE));
+      const relative = output("relative", OUTPUT_SWEEP_AGE_MS + 60_000, undefined, "");
+      symlinkSync("../owner-target", join(relative, OWNER_FILE));
+      const unreadable = output("unreadable", OUTPUT_SWEEP_AGE_MS + 60_000, undefined, "");
+      mkdirSync(join(unreadable, OWNER_FILE));
       const link = join(f.tmpRoot, `${OUTPUT_DIR_PREFIX}link`);
       symlinkSync(target, link);
       const file = join(f.tmpRoot, `${OUTPUT_DIR_PREFIX}file`);
@@ -357,7 +433,11 @@ describe("the sweep at daemon start (recovery)", () => {
       expect(await dirs.sweep("ended")).toEqual([]);
       expect(existsSync(old)).toBe(true);
       expect((await dirs.sweep("recovery")).toSorted()).toEqual([old, target].toSorted());
-      for (const path of [fresh, writing, file, unrelated]) expect(existsSync(path)).toBe(true);
+      for (const path of [fresh, writing, file, unrelated, foreign, unmarked])
+        expect(existsSync(path)).toBe(true);
+      for (const path of [linkedOwner, chained, relative, unreadable]) {
+        expect(existsSync(path)).toBe(true);
+      }
       // The link stays, though the folder it pointed at went as an old folder of its own.
       expect(lstatSync(link).isSymbolicLink()).toBe(true);
       expect(existsSync(old)).toBe(false);
@@ -375,9 +455,11 @@ describe("the sweep at daemon start (recovery)", () => {
         probe: DEAD,
         clock,
         uid,
+        stateOwner: STATE_OWNER,
       });
       const path = join(f.tmpRoot, `${OUTPUT_DIR_PREFIX}foreign`);
       mkdirSync(path);
+      writeFileSync(join(path, OWNER_FILE), `${STATE_OWNER}\n`);
       expect(await dirs.sweep("recovery")).toEqual([]);
       expect(existsSync(path)).toBe(true);
     }));

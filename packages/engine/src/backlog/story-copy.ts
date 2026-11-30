@@ -21,7 +21,7 @@ import { GitError } from "../git/runner";
 import { branchTip, commitTree, moveBranch } from "../git/write";
 import { TASK_FIELD_ERROR } from "../story-store/errors";
 import type { StoryEdit, StoryOnBranch } from "../story-store/store";
-import { BRANCH_READ_PREFIX } from "../worktree/sweep";
+import { BRANCH_READ_PREFIX, markScratch } from "../worktree/sweep";
 
 import {
   BACKLOG_FOLDER_ERROR,
@@ -122,7 +122,7 @@ async function inStoryBacklogCopy<T>(
   const config = await session.ok(session.repository, ["show", `${base}:${BACKLOG_CONFIG}`]);
   const root = git.worktreeRoot();
   mkdirSync(root, { recursive: true });
-  const scratch = mkdtempSync(join(root, BRANCH_READ_PREFIX));
+  const scratch = markScratch(mkdtempSync(join(root, BRANCH_READ_PREFIX)), git.stateOwner());
   try {
     // The CLI's folder is a child of the scratch folder, which also holds the temporary index.
     const cwd = join(scratch, "copy");
