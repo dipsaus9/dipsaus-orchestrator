@@ -1,10 +1,10 @@
 ---
 id: DIPO-526
 title: 'Chat: always in view as a panel, strip or line, toggled with \, focused with `'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-30 10:48'
+updated_date: '2026-11-30 10:52'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -59,13 +59,13 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The chat is on by default in every room and \ shows and hides it; the choice is remembered
-- [ ] #2 The panel shows where the room keeps its minimum width beside 56 columns, the strip from 100 columns up to that, the chat line below 100
-- [ ] #3 The room keeps the keyboard until ` moves it to the chat; the input is dim without it and acc with it; esc gives it back
-- [ ] #4 ` twice or 5 opens Chat full screen; the draft survives every step and a restart
-- [ ] #5 The context line follows the room's focus and ask about this sends nothing until a question is picked
-- [ ] #6 Retro's d and Roles' c move the keyboard to the chat with their context
-- [ ] #7 The five screens pass expectScreen and keymap.json carries the new keys
+- [x] #1 The chat is on by default in every room and \ shows and hides it; the choice is remembered
+- [x] #2 The panel shows where the room keeps its minimum width beside 56 columns, the strip from 100 columns up to that, the chat line below 100
+- [x] #3 The room keeps the keyboard until ` moves it to the chat; the input is dim without it and acc with it; esc gives it back
+- [x] #4 ` twice or 5 opens Chat full screen; the draft survives every step and a restart
+- [x] #5 The context line follows the room's focus and ask about this sends nothing until a question is picked
+- [x] #6 Retro's d and Roles' c move the keyboard to the chat with their context
+- [x] #7 The five screens pass expectScreen and keymap.json carries the new keys
 <!-- AC:END -->
 
 ## Implementation Notes
