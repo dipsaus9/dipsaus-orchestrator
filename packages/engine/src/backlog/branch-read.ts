@@ -23,7 +23,7 @@ import type { GitSession, OfficeGit } from "../git/office";
 import { GitError } from "../git/runner";
 import { TASK_FIELD_ERROR } from "../story-store/errors";
 import type { ListedStory, StoryOnBranch, StoryRead } from "../story-store/store";
-import { BRANCH_READ_PREFIX } from "../worktree/sweep";
+import { BRANCH_READ_PREFIX, markScratch } from "../worktree/sweep";
 
 import { readStory } from "./read";
 import {
@@ -95,7 +95,7 @@ export async function readOnBranch(
   }
   const root = git.worktreeRoot();
   mkdirSync(root, { recursive: true });
-  const scratch = mkdtempSync(join(root, BRANCH_READ_PREFIX));
+  const scratch = markScratch(mkdtempSync(join(root, BRANCH_READ_PREFIX)), git.stateOwner());
   try {
     const backlog = join(scratch, BACKLOG_DIR);
     cpSync(join(basePath, BACKLOG_DIR), backlog, { recursive: true });

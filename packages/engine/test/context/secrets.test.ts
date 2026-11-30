@@ -72,6 +72,84 @@ describe("isSecretPath", () => {
 });
 
 // DIPO-312: the common credential files, by name, for the context provider and for a box part.
+// DIPO-437: Yarn's configuration file can hold npmAuthToken.
+describe("Yarn's token file (DIPO-437)", () => {
+  it("is a secret name in any case and at any depth, for the context and for a part", () => {
+    for (const path of [
+      ".yarnrc.yml",
+      ".YARNRC.YML",
+      ".YarnRC.yaml",
+      "app/.yarnrc.yml",
+      "a/b/c/.Yarnrc.Yml",
+      "./.yarnrc.yml",
+      "\\.yarnrc.yml",
+    ]) {
+      expect([path, isSecretPath(path), isSecretPartPath(path)]).toEqual([path, true, true]);
+    }
+  });
+
+  it("is no template: a .yarnrc.yml.example is no secret name", () => {
+    expect(isSecretPath(".yarnrc.yml.example")).toBe(false);
+  });
+});
+
+// One example of each name in the secret list, in any case and in a subfolder.
+describe("every secret file name in the list", () => {
+  const EXAMPLES = [
+    ".env",
+    ".env.local",
+    ".envrc",
+    ".npmrc",
+    ".netrc",
+    "_netrc",
+    ".git-credentials",
+    ".pgpass",
+    ".dockercfg",
+    "credentials",
+    "credentials.json",
+    "secrets.yml",
+    "secrets.yaml",
+    "secrets.json",
+    "service-account.json",
+    "service-account-prod.json",
+    "a.pem",
+    "a.key",
+    "a.p12",
+    "a.pfx",
+    "a.keystore",
+    "a.jks",
+    "a.p8",
+    "a.ppk",
+    "id_rsa",
+    "id_dsa",
+    "id_ecdsa",
+    "id_ed25519",
+    "id_rsa.pub",
+    ".credentials.json",
+    "application_default_credentials.json",
+    "client_secret.json",
+    "client_secret_1-a.json",
+    ".pypirc",
+    ".vault-token",
+    ".dev.vars",
+    ".dev.vars.staging",
+    "a.tfstate",
+    "a.tfstate.backup",
+    "a.tfvars",
+    "a.tfvars.json",
+    "kubeconfig",
+    "kubeconfig.yml",
+    "kubeconfig.yaml",
+  ];
+  for (const example of EXAMPLES) {
+    it(`still matches ${example}, in any case and in a subfolder`, () => {
+      for (const path of [example, `deep/er/${example}`, example.toUpperCase()]) {
+        expect([path, isSecretPath(path)]).toEqual([path, true]);
+      }
+    });
+  }
+});
+
 describe("credential file names (DIPO-312)", () => {
   const CREDENTIAL_FILES: readonly (readonly [string, string])[] = [
     ["Claude's login", ".claude/.credentials.json"],
@@ -119,7 +197,9 @@ describe("credential file names (DIPO-312)", () => {
       "src/vault-token.ts",
       "docs/pypirc.md",
       "src/app.p8.ts",
-      ".yarnrc.yml",
+      "docs/yarnrc.yml.md",
+      "src/yarnrc.ts",
+      ".yarnrc.yml.bak",
     ]) {
       expect([path, isSecretPath(path), isSecretPartPath(path)]).toEqual([path, false, false]);
     }

@@ -58,6 +58,11 @@ export interface SpawnOutputFile {
    * to this user or be a shared world-writable folder with the sticky bit, else the spawn throws.
    */
   readonly tempRoot: string;
+  /**
+   * The owner written into the folder's `.dipo-owner` file: the hash of the caller's state
+   * folder. A sweep of left-over folders removes only those whose owner is its own.
+   */
+  readonly owner?: string;
 }
 
 export interface ChildStdin {

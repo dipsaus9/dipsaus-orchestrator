@@ -41,7 +41,7 @@ import { codeTreeKeyOf } from "../run/story-git";
 import { treeFiles } from "../story-store/folder";
 import { inStoryFolder } from "../story-store/paths";
 import type { StoryEditor, StoryStore } from "../story-store/store";
-import { BRANCH_READ_PREFIX } from "../worktree/sweep";
+import { BRANCH_READ_PREFIX, markScratch } from "../worktree/sweep";
 
 import { closeOutFields, DONE_STATUS } from "./close-out";
 import { adrPathsOf } from "./adr-path";
@@ -375,7 +375,9 @@ function conflictMergeIn(
     // one a killed daemon left behind (the branch reads' prefix).
     const root = git.worktreeRoot();
     mkdirSync(root, { recursive: true });
-    const scratch = await realpath(await mkdtemp(join(root, BRANCH_READ_PREFIX)));
+    const scratch = await realpath(
+      markScratch(await mkdtemp(join(root, BRANCH_READ_PREFIX)), git.stateOwner()),
+    );
     try {
       const input = {
         stories,

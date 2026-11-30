@@ -12,7 +12,9 @@
 //   the read.
 // - The folder is removed after the read, also when it fails. A folder a crash left between the
 //   start and the read is removed by `sweepOutputDirs` once it is older than `OUTPUT_SWEEP_AGE_MS`,
-//   from the run temp sweep at daemon start.
+//   from the run temp sweep at daemon start, and only when its owner file names the sweeping
+//   daemon's state folder (DIPO-437, `owner-file.ts`): the temp root is shared by every daemon on
+//   the machine. A folder with no owner file, a link as owner file or another owner stays.
 
 import {
   closeSync,
@@ -30,6 +32,8 @@ import {
 import { join } from "node:path";
 
 import type { SpawnOutputFile } from "@dipsaus-orchestrator/contract";
+
+import { ownedBy, writeOwnerFile } from "./owner-file";
 
 /** The name prefix of the private folder a child's output files are made in. */
 export const OUTPUT_DIR_PREFIX = "dipo-out-";
@@ -84,6 +88,7 @@ export function openOutputFiles(output: SpawnOutputFile): OutputFiles {
   const dir = mkdtempSync(join(output.tempRoot, OUTPUT_DIR_PREFIX));
   const opened: number[] = [];
   try {
+    if (output.owner !== undefined) writeOwnerFile(dir, output.owner);
     opened.push(openNew(join(dir, "stdout")));
     opened.push(openNew(join(dir, "stderr")));
     const [stdout = -1, stderr = -1] = opened;
@@ -151,10 +156,15 @@ function newestChange(dir: string, mtimeMs: number): number {
 
 /**
  * Removes the output folders a crash left under `root`: real folders (not links) named
- * `dipo-out-*`, owned by `uid`, with nothing in them changed for `OUTPUT_SWEEP_AGE_MS` before
- * `now`. Returns the folders removed; one that cannot be checked stays.
+ * `dipo-out-*`, owned by `uid`, whose owner file names `owner`, with nothing in them changed for
+ * `OUTPUT_SWEEP_AGE_MS` before `now`. Returns the folders removed; one that cannot be checked stays.
  */
-export function sweepOutputDirs(root: string, now: number, uid = currentUid()): string[] {
+export function sweepOutputDirs(
+  root: string,
+  now: number,
+  owner: string,
+  uid = currentUid(),
+): string[] {
   let names: string[];
   try {
     names = readdirSync(root);
@@ -169,6 +179,7 @@ export function sweepOutputDirs(root: string, now: number, uid = currentUid()): 
       const info = lstatSync(dir);
       if (info.isSymbolicLink() || !info.isDirectory()) continue;
       if (uid !== undefined && info.uid !== uid) continue;
+      if (!ownedBy(dir, owner)) continue;
       if (now - newestChange(dir, info.mtimeMs) < OUTPUT_SWEEP_AGE_MS) continue;
       rmSync(dir, { recursive: true, force: true });
       removed.push(dir);

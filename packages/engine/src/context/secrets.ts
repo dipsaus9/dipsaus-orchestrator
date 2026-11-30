@@ -11,6 +11,7 @@ import { open } from "node:fs/promises";
 const SECRET_NAMES: readonly RegExp[] = [
   /^\.env/i, // .env, .env.local, .envrc
   /^\.npmrc$/i,
+  /^\.yarnrc\.ya?ml$/i, // Yarn Berry: npmAuthToken (DIPO-437)
   /^\.netrc$/i,
   /^_netrc$/i,
   /^\.git-credentials$/i,
