@@ -281,3 +281,46 @@ describe("the story reader", () => {
     expectScreen(view.ui, "04-story-reader.txt", "S4 Story");
   });
 });
+
+describe("steering the Run (DIPO-539)", () => {
+  /** The Run of the S3 mock with the Composer open on a two-line message. */
+  async function steering() {
+    const { snapshot } = merging();
+    const view = await mount({
+      columns: 113,
+      rows: 30,
+      snapshots: new Map([[OFFICES.dipsaus, snapshot]]),
+      now: "2026-10-14T10:42:00.000Z",
+      outputTailBytes: 100_000,
+    });
+    mounted.push(view.ui);
+    const { text, markers } = mockOutput();
+    view.session.output.set(`${RUN_47}:worker`, text);
+    view.session.markers.set(`${RUN_47}:worker`, markers);
+    await view.ui.waitFor("DIPO-447");
+    await view.ui.press("enter");
+    await view.ui.waitFor("following");
+    await view.ui.press("s");
+    await view.ui.waitFor("steer DIPO-447");
+    await view.ui.press("Don’t raise the timeout. The real host must");
+    await view.ui.press("\u001b[13;2u");
+    await view.ui.press("bind within 4.5 s; find why it doesn’t.");
+    return view;
+  }
+
+  it("matches the ux-spec's S7 with the Composer open", async () => {
+    const view = await steering();
+    expectScreen(view.ui, "03-run.txt", "S7 Steer open");
+  });
+
+  it("matches the ux-spec's S7 once sent: the `you` line and the Composer closed", async () => {
+    const view = await steering();
+    view.session.commandReply = (name) =>
+      name === "work.steer"
+        ? { ok: true, result: { run: RUN_47, delivered: "next-turn" }, changed: true }
+        : undefined;
+    await view.ui.press("enter");
+    await view.ui.waitFor("delivered next turn");
+    expectScreen(view.ui, "03-run.txt", "S7 The sent");
+  });
+});
