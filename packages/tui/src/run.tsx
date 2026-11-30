@@ -20,6 +20,7 @@ import {
   officeDesk,
   officeDigest,
   officeRetro,
+  chatHistory,
   officeRoles,
   type OfficeId,
   officeOpen,
@@ -423,6 +424,16 @@ async function runTuiScreen(args: readonly string[], deps: TuiDeps, mouse: Mouse
       readRetro: async (office, period) => {
         try {
           return await connected.read(officeRetro, { office, period });
+        } catch (error) {
+          return {
+            ok: false,
+            error: { code: "client.failed", message: errorText(error), retryable: false },
+          };
+        }
+      },
+      readHistory: async (office) => {
+        try {
+          return await connected.read(chatHistory, { office });
         } catch (error) {
           return {
             ok: false,

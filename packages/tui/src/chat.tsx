@@ -251,28 +251,27 @@ export interface ChatView {
 /** True while no card, form, dialog or end question has the keys: Esc and Tab are the chat's own. */
 function idle(planning: Planning): boolean {
   return (
-    planning.focused === null &&
+    planning.asking === null &&
     planning.editing === null &&
     planning.dialog === null &&
     planning.ending === null
   );
 }
 
-/** The arrows and Enter that pick one of the questions under `ask about this`; true when a key was taken. */
+/**
+ * The arrows and Enter that pick one of the questions under `ask about this`; true when a key was
+ * taken. Down goes into the questions and Up back out of them; Up from the input recalls the
+ * earlier messages (DIPO-546).
+ */
 function pickKey(chat: Chat, planning: Planning, asks: readonly string[], key: Key): boolean {
-  const cards = (planning.view?.proposals ?? []).some(
-    (card) => card.state === "open" || card.state === "failed",
-  );
-  if (planning.draft !== "" || cards || asks.length === 0) return false;
-  // An open card takes the arrows: they move between the cards.
-  if (planning.chatCards.open.length > 0) return false;
+  if (planning.draft !== "" || planning.answering || asks.length === 0) return false;
   const pick = chat.pick;
-  if (key.upArrow) {
-    chat.setPick(pick === null ? asks.length - 1 : Math.max(0, pick - 1));
+  if (key.downArrow) {
+    chat.setPick(pick === null ? 0 : Math.min(asks.length - 1, pick + 1));
     return true;
   }
-  if (key.downArrow && pick !== null) {
-    chat.setPick(pick + 1 >= asks.length ? null : pick + 1);
+  if (key.upArrow && pick !== null) {
+    chat.setPick(pick === 0 ? null : pick - 1);
     return true;
   }
   if (key.return && pick !== null) {
@@ -306,8 +305,11 @@ export function chatKey(options: {
     return;
   }
   if (free && key.escape) {
-    if (chat.pick === null) chat.blur();
-    else chat.setPick(null);
+    // Esc stops an answer in progress and clears a recalled message; with neither it gives the
+    // keys back to the room.
+    if (chat.pick !== null) chat.setPick(null);
+    else if (planning.answering || planning.recalling) planning.onKey(input, key);
+    else chat.blur();
     return;
   }
   if (free && key.tab) {

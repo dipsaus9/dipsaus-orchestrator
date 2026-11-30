@@ -972,6 +972,8 @@ export const PlanningView = z.object({
   // (DIPO-526).
   thread: z.object({ n: Count, of: Count }).optional(),
   model: z.string(),
+  // The effort the thread's model thinks with, for the chat's head line (DIPO-546).
+  effort: z.string().optional(),
   state: PlanningState,
   health: Health.optional(),
   turns: Count,

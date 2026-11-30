@@ -1,6 +1,6 @@
-// The planning view's conversation as rows (0009, DIPO-486), pure. The answers are stored worker
-// output: tool calls and thinking blocks fold to one line each through the Run stream's rows
-// (DIPO-461, `stream.ts`) and open on demand; the rest is the agent's markdown (`markdown.ts`).
+// The chat's conversation as rows (0009, DIPO-546, chat-cli), pure. The answers are stored worker
+// output: each tool call is one `⏺ Name(input)` line with the result `chat.activity` told of it,
+// thinking blocks are not shown (DIPO-105), and the rest is the agent's markdown (`markdown.ts`).
 // The proposal, question and card blocks the engine reads (0022, DIPO-525) never show as text: the proposals and
 // the question view are their rendered form.
 
@@ -12,11 +12,12 @@ import {
   type PlanningView,
 } from "@dipsaus-orchestrator/contract";
 
+import type { ToolCall } from "./chat-activity";
 import { type Link, linkSpans } from "./links";
 import { markdownRows, wrapSpans } from "./markdown";
 import { splitLines } from "./output";
 import type { Span } from "./spans";
-import { isFoldLine, type StreamEntry, streamEntries, streamRows, tokensText } from "./stream";
+import { isFoldLine, type StreamEntry, streamEntries } from "./stream";
 import { clockTime } from "./views";
 
 const BLOCK_FENCES = [PLANNING_PROPOSAL_FENCE, PLANNING_QUESTIONS_FENCE, CHAT_CARD_FENCE];
@@ -89,25 +90,28 @@ function placeText(context: PlanningMessageView["context"]): string {
 const partsOf = (transcript: Transcript): readonly TranscriptPart[] =>
   typeof transcript === "string" ? [{ kind: "model", text: transcript }] : transcript;
 
-/** One row of the conversation; `fold` is the number of the fold it belongs to. */
+/** One row of the conversation. */
 export interface TranscriptRow {
   readonly spans: readonly Span[];
-  readonly fold?: number;
 }
 
 export interface TranscriptOptions {
   readonly dot: string;
   readonly ellipsis: string;
   readonly rule: string;
-  /** The focus bar and the list bullet, per `glyphs`. */
-  readonly bar: string;
-  readonly bullet: string;
-  /** The folds that are open, by number. */
-  readonly open: ReadonlySet<number>;
-  /** The fold under the focus bar, or null. */
-  readonly focus: number | null;
+  /** The glyph of an answer and of a tool call, and the one that starts a tool's result. */
+  readonly tool: string;
+  readonly result: string;
   /** The link of the latest answer that `tab` is on (DIPO-529), or null. */
   readonly link?: number | null;
+  /** The thread's tool calls from `chat.activity`, oldest first (DIPO-546). */
+  readonly tools?: readonly ToolCall[];
+  /** An answer is in progress: the last call without a result is still running. */
+  readonly working?: boolean;
+  /** Where the maintainer interrupted, as the number of their messages the thread had then. */
+  readonly interrupts?: readonly number[];
+  /** The words of an interrupted answer. */
+  readonly interrupted?: string;
 }
 
 /** True when `partial`, a last line still being written, can only become a block's opening fence. */
@@ -157,54 +161,106 @@ function groups(lines: readonly string[]): Group[] {
   return found;
 }
 
-/**
- * One fold line's words for the tool and thinking entries of an answer (DIPO-521): the tools by
- * verb with their counts, then the thoughts, their seconds and their tokens.
- */
-function foldSummary(entries: readonly StreamEntry[], dot: string): string {
-  const verbs = new Map<string, number>();
-  let thoughts = 0;
-  let seconds: number | null = null;
-  let tokens: number | null = null;
-  for (const entry of entries) {
-    if (entry.kind === "tool") verbs.set(entry.verb, (verbs.get(entry.verb) ?? 0) + 1);
-    if (entry.kind !== "thinking") continue;
-    thoughts += entry.count;
-    seconds = entry.seconds === null ? seconds : (seconds ?? 0) + entry.seconds;
-    tokens = entry.tokens === null ? tokens : (tokens ?? 0) + entry.tokens;
-  }
-  return [
-    ...[...verbs].map(([verb, count]) => `${verb} ${count}`),
-    ...(thoughts === 0 ? [] : [`${thoughts} ${thoughts === 1 ? "thought" : "thoughts"}`]),
-    ...(seconds === null ? [] : [`${seconds.toFixed(1)}s`]),
-    ...(tokens === null ? [] : [`${tokensText(tokens)} tokens`]),
-  ].join(` ${dot} `);
+/** What the CLI calls each tool of the model. */
+const TOOL_NAMES: Readonly<Record<string, string>> = {
+  grep: "Search",
+  glob: "Search",
+  websearch: "Web Search",
+  webfetch: "Fetch",
+};
+
+/** A tool's name as the chat shows it. */
+export function toolName(tool: string): string {
+  return TOOL_NAMES[tool.toLowerCase()] ?? `${tool.charAt(0).toUpperCase()}${tool.slice(1)}`;
 }
 
-/** How many folds the conversation has: one for each run of tool and thinking lines (DIPO-521). */
-export function foldCount(transcript: Transcript): number {
-  let count = 0;
-  for (const part of partsOf(transcript)) {
-    if (part.kind !== "model") continue;
-    for (const group of groups(visibleLines(part.text))) {
-      if (group.fold) count += 1;
-    }
+/** `text` cut in the middle to `width` cells, its extension kept: `docs/very-lo….md`. */
+export function cutMiddle(text: string, width: number, ellipsis: string): string {
+  const chars = Array.from(text);
+  if (chars.length <= width) return text;
+  const dot = text.lastIndexOf(".");
+  const tail = dot >= 0 && text.length - dot <= 6 ? text.slice(dot) : text.slice(-6);
+  const head = Math.max(1, width - tail.length - ellipsis.length);
+  return `${chars.slice(0, head).join("")}${ellipsis}${tail}`;
+}
+
+/** A tool call as the chat draws it, before it is cut into rows. */
+interface ToolView {
+  readonly name: string;
+  readonly input: string;
+  readonly state: ToolCall["state"];
+  readonly summary: string | undefined;
+}
+
+/** The input of a search, as the CLI words it: `pattern: "x", path: "y"`. */
+function searchInput(pattern: string, path: string): string {
+  return `pattern: "${pattern}"${path === "" ? "" : `, path: "${path}"`}`;
+}
+
+/** The input of a search with its pattern and path, else the call's own text. */
+function searchOr(verb: string, pattern: string, path: string): string {
+  if (verb === "grep") return searchInput(pattern, path);
+  return verb === "glob" ? searchInput(path, "") : path;
+}
+
+/** The stored line's call (name and input), with the state and result of the call `made` it. */
+function toolView(
+  entry: Extract<StreamEntry, { kind: "tool" }>,
+  made: ToolCall | undefined,
+  running: boolean,
+): ToolView {
+  return {
+    name: toolName(entry.verb),
+    input: searchOr(entry.verb, entry.input, entry.target),
+    state: made?.state ?? (running ? "running" : "done"),
+    summary: made?.summary,
+  };
+}
+
+/** The rows of one tool call: `⏺ Read(path)` and, once it has one, its `⎿` result. */
+function toolRows(view: ToolView, width: number, options: TranscriptOptions): TranscriptRow[] {
+  const role = view.state === "running" ? "brand" : view.state === "failed" ? "danger" : "success";
+  const room = Math.max(4, width - options.tool.length - view.name.length - 3);
+  const input = cutMiddle(view.input, room, options.ellipsis);
+  const spans: Span[] = [
+    { text: options.tool, role },
+    { text: " " },
+    { text: view.name, bold: true },
+    ...(input === "" ? [] : [{ text: `(${input})` }]),
+  ];
+  const rows: TranscriptRow[] = [{ spans }];
+  if (view.summary !== undefined && view.summary !== "") {
+    rows.push({
+      spans: [
+        {
+          text: `  ${options.result}  ${view.summary}`,
+          role: view.state === "failed" ? "danger" : "subtle",
+        },
+      ],
+    });
   }
-  return count;
+  return rows;
 }
 
 /**
- * The rows of a message the maintainer sent, as its own block (DIPO-491): a blank row before and
- * after, and each line behind a `>` prefix on the shade background. The blank rows and the prefix
- * mark it under NO_COLOR too.
+ * The rows of a message the maintainer sent (DIPO-491, DIPO-546): `>` in subtle and the text, each
+ * line on the shade background; the lines after the first sit under the text.
  */
-function youRows(text: string, width: number): Span[][] {
-  const lines = splitLines(text)
-    .flatMap((line) =>
-      wrapSpans([{ text: line }], width, { prefix: [{ text: "> ", role: "acc" }] }),
+function youRows(text: string, width: number): TranscriptRow[] {
+  return splitLines(text)
+    .flatMap((line, at) =>
+      wrapSpans([{ text: line }], width, { prefix: [{ text: at === 0 ? "> " : "  " }] }),
     )
-    .map((spans) => spans.map((span) => ({ ...span, shade: true })));
-  return [[], ...lines, []];
+    .map((spans, row) => ({
+      spans: spans.flatMap((span, i): Span[] =>
+        i === 0 && row === 0 && span.text === "> "
+          ? [
+              { text: ">", role: "subtle", shade: true },
+              { text: " ", shade: true },
+            ]
+          : [{ ...span, shade: true }],
+      ),
+    }));
 }
 
 /** The links of the latest answer, in reading order: what `tab` moves over (DIPO-529). */
@@ -221,121 +277,124 @@ export function latestLinks(transcript: Transcript): Link[] {
   return found;
 }
 
-/** The conversation `transcript` as rows `width` cells wide, with its folds numbered from 0. */
+/** The tool entries of the stored output of every model part, in order. */
+function storedTools(parts: readonly TranscriptPart[], dot: string) {
+  return parts.flatMap((part) =>
+    part.kind !== "model"
+      ? []
+      : streamEntries(visibleLines(part.text).filter(isFoldLine), dot).filter(
+          (entry): entry is Extract<StreamEntry, { kind: "tool" }> => entry.kind === "tool",
+        ),
+  );
+}
+
+/**
+ * The conversation `transcript` as rows `width` cells wide (DIPO-546): blocks, each behind a blank
+ * row. The maintainer's message is `> text`, an answer's words start behind `⏺`, each tool call
+ * is its own `⏺ Name(input)` with its `⎿` result, and a divider names a new place. Thinking lines
+ * and the proposal, question and card blocks never show: the tool lines come from the stored
+ * output, with the state and result `chat.activity` told of them (`options.tools`, the last
+ * stored call matched with the last event).
+ */
 export function transcriptRows(
   transcript: Transcript,
   width: number,
   options: TranscriptOptions,
 ): TranscriptRow[] {
-  const rows: TranscriptRow[] = [];
-  let fold = 0;
   const parts = partsOf(transcript);
+  const tools = options.tools ?? [];
+  const stored = storedTools(parts, options.dot);
+  // The events are the thread's last calls: those before the TUI opened have no event.
+  const first = Math.max(0, stored.length - tools.length);
   const latest = parts.findLastIndex((part) => part.kind === "model");
+  const blocks: { rows: TranscriptRow[]; model: boolean }[] = [];
+  const block = (rows: TranscriptRow[], model = false) => {
+    if (rows.length > 0) blocks.push({ rows, model });
+  };
+  let tool = 0;
+  let said = 0;
+  const interrupt = () => {
+    if (options.interrupted === undefined) return;
+    for (const _ of (options.interrupts ?? []).filter((n) => n === said)) {
+      const row: TranscriptRow = {
+        spans: [{ text: `  ${options.result}  ${options.interrupted}`, role: "danger" }],
+      };
+      const last = blocks.at(-1);
+      if (last?.model === true) last.rows.push(row);
+      else block([row], true);
+    }
+  };
   for (const [at, part] of parts.entries()) {
     if (part.kind === "you") {
-      rows.push(...youRows(part.text, width).map((spans) => ({ spans })));
-      continue;
+      interrupt();
+      said += 1;
+      block(youRows(part.text, width));
+    } else if (part.kind === "place") {
+      if (part.text === "") continue;
+      block([
+        {
+          spans: [
+            {
+              text: ` ${options.rule}${options.rule} ${part.text} ${options.rule}${options.rule}`,
+              role: "subtle",
+            },
+          ],
+        },
+      ]);
+    } else if (part.kind === "note") {
+      block(wrapSpans([{ text: part.text, role: "subtle" }], width).map((spans) => ({ spans })));
+    } else {
+      const links = { found: [] as Link[], focus: at === latest ? (options.link ?? null) : null };
+      for (const group of groups(visibleLines(part.text))) {
+        if (!group.fold) {
+          block(textRows(group.lines, width, options, links), true);
+          continue;
+        }
+        for (const entry of streamEntries(group.lines, options.dot)) {
+          if (entry.kind !== "tool") continue;
+          const index = tool++;
+          const made = index < first ? undefined : tools[index - first];
+          const running = options.working === true && index === stored.length - 1;
+          block(toolRows(toolView(entry, made, running), width, options), true);
+        }
+      }
     }
-    if (part.kind === "place") {
-      if (part.text !== "")
-        rows.push(
-          { spans: [] },
-          {
-            spans: [
-              {
-                text: `${options.rule}${options.rule} ${part.text} ${options.rule}${options.rule}`,
-                role: "dim",
-              },
-            ],
-          },
-        );
-      continue;
-    }
-    if (part.kind === "note") {
-      rows.push(
-        ...wrapSpans([{ text: part.text, role: "dim" }], width).map((spans) => ({ spans })),
-      );
-      continue;
-    }
-    const answer: TranscriptRow[] = [];
-    const links = { found: [] as Link[], focus: at === latest ? (options.link ?? null) : null };
-    fold = modelRows(part.text, Math.max(10, width - 2), { ...options, links }, answer, fold);
-    rows.push(...underMarker(answer, options));
   }
-  return rows;
+  interrupt();
+  // The calls the events told of before their lines came: they close the conversation.
+  for (const call of tools.slice(Math.max(0, stored.length - first))) {
+    block(
+      toolRows(
+        {
+          name: toolName(call.tool),
+          input: searchOr(call.tool.toLowerCase(), call.input ?? "", ""),
+          state: call.state,
+          summary: call.summary,
+        },
+        width,
+        options,
+      ),
+      true,
+    );
+  }
+  return blocks.flatMap((one) => [{ spans: [] }, ...one.rows]);
 }
 
-/**
- * An answer's rows under its marker (DIPO-491): `●` starts the first line, and the rest, the fold
- * lines included, sit indented under it. An answer that opens with a fold gets the marker on a row
- * of its own. The focus bar of a fold takes the place of its indent.
- */
-function underMarker(
-  answer: readonly TranscriptRow[],
-  options: TranscriptOptions,
-): TranscriptRow[] {
-  const [first] = answer;
-  if (first === undefined) return [];
-  const marker: Span = { text: `${options.bullet} `, role: "acc" };
-  const rows: TranscriptRow[] = [];
-  if (first.fold !== undefined) rows.push({ spans: [{ text: options.bullet, role: "acc" }] });
-  answer.forEach((row, i) => {
-    const [head] = row.spans;
-    const bar = head?.text.startsWith(`${options.bar} `) === true && head.role === "acc";
-    const lead: Span[] =
-      i === 0 && first.fold === undefined
-        ? [marker]
-        : bar || head === undefined
-          ? []
-          : [{ text: "  " }];
-    rows.push({ ...row, spans: [...lead, ...row.spans] });
-  });
-  return rows;
-}
-
-/** Adds the rows of the model's `text` to `rows`; returns the number of the next fold. */
-function modelRows(
-  text: string,
+/** The rows of a run of the model's text: its first row behind the answer glyph, the rest under it. */
+function textRows(
+  lines: readonly string[],
   width: number,
-  options: TranscriptOptions & {
-    /** The links the answer's rows collect, and the one `tab` is on (DIPO-529). */
-    readonly links: { readonly found: Link[]; readonly focus: number | null };
-  },
-  rows: TranscriptRow[],
-  start: number,
-): number {
-  const { links } = options;
-  let fold = start;
-  for (const group of groups(visibleLines(text))) {
-    if (!group.fold) {
-      // List items take the dot; the bullet marks the answer (DIPO-521).
-      const block = markdownRows(group.lines, width, { bullet: options.dot });
-      // A blank row between two blocks stays; one at an edge goes.
-      while (block.at(-1)?.length === 0) block.pop();
-      while (block[0]?.length === 0) block.shift();
-      rows.push(...block.map((spans) => ({ spans: linkSpans(spans, links.found, links.focus) })));
-      continue;
-    }
-    // One fold line for the run; opened, its lines follow it in full (DIPO-521).
-    const entries = streamEntries(group.lines, options.dot);
-    const summary: Span[] = [
-      { text: `${options.dot.repeat(2)} ${foldSummary(entries, options.dot)}`, role: "dim" },
-    ];
-    rows.push({
-      spans:
-        options.focus === fold ? [{ text: `${options.bar} `, role: "acc" }, ...summary] : summary,
-      fold,
-    });
-    if (options.open.has(fold)) {
-      const full = streamRows(entries, width, {
-        full: true,
-        dot: options.dot,
-        ellipsis: options.ellipsis,
-        rule: options.rule,
-      });
-      for (const spans of full) rows.push({ spans, fold });
-    }
-    fold++;
-  }
-  return fold;
+  options: TranscriptOptions,
+  links: { readonly found: Link[]; readonly focus: number | null },
+): TranscriptRow[] {
+  // List items take the dot; the glyph marks the answer (DIPO-521).
+  const rows = markdownRows(lines, Math.max(10, width - 2), { bullet: options.dot });
+  // A blank row between two blocks stays; one at an edge goes.
+  while (rows.at(-1)?.length === 0) rows.pop();
+  while (rows[0]?.length === 0) rows.shift();
+  return rows.map((spans, i) => {
+    const linked = linkSpans(spans, links.found, links.focus);
+    if (i === 0) return { spans: [{ text: `${options.tool} ` }, ...linked] };
+    return { spans: spans.length === 0 ? [] : [{ text: "  " }, ...linked] };
+  });
 }

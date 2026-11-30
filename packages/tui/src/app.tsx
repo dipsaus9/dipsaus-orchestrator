@@ -66,7 +66,7 @@ import { type ReadDigest } from "./digest";
 import type { ActionId } from "./keys";
 import { initialMode, type Mode, type ModeAction, modeReducer, typesText } from "./mode";
 import { useOverlays } from "./overlays";
-import { type Planning, type PlanningArgs, usePlanning } from "./planning";
+import { type Planning, type PlanningArgs, type ReadHistory, usePlanning } from "./planning";
 import { type ReadRetro, useRetro } from "./retro";
 import { type ReadRoles, useRoles } from "./roles";
 import { memoryViewerStore, type ViewerRoom, type ViewerStore } from "./viewer";
@@ -220,6 +220,8 @@ export interface TuiActions {
   readRetro: ReadRetro;
   /** `office.roles` (DIPO-473). */
   readRoles: ReadRoles;
+  /** `chat.history`: the maintainer's earlier messages, for Up in the chat (DIPO-546). */
+  readHistory: ReadHistory;
   /** A fresh request id for a new action; a retry reuses the old one. */
   newRequestId(): RequestId;
   /** Puts text on the clipboard (`c`, DIPO-458). */
@@ -337,7 +339,6 @@ function planningArgs(
   acts: ReturnType<typeof useActions>,
 ) {
   return {
-    leave: () => dispatch({ type: "home" }),
     clock,
     startPrompt: (action: "drop" | "discard", story: string) => {
       dispatch({ type: "home" });
@@ -550,8 +551,16 @@ export function App(props: AppProps) {
   const modeKey = (input: string, key: Key) => {
     if (mode.kind === "path") onPathKey(mode, input, key, modeKeys);
     else if (mode.kind === "confirm-privacy") onConfirmPrivacyKey(mode, input, modeKeys);
-    else if (planning.keysIn(mode.kind)) planning.onKey(input, key);
-    else if (chat.focused && room !== null)
+    else if (planning.keysIn(mode.kind)) {
+      // On an empty input `` ` `` and the room digits leave Chat; with text in it they are text.
+      if (!planning.leaveKey(input)) planning.onKey(input, key);
+      else if (input === "4") dispatch({ type: "retro" });
+      else if (input === "6") dispatch({ type: "roles" });
+      else {
+        dispatch({ type: "home" });
+        if (input !== "`") home.onKey(input, key);
+      }
+    } else if (chat.focused && room !== null)
       chatKey({ chat, planning, place, input, key, fullScreen });
     else if (overlays.onKey(mode, input, key)) return;
     else if (onQuitKey(input)) return;

@@ -576,6 +576,7 @@ interface Open {
   rolesSchema: boolean;
   readonly goal: string;
   readonly model: string;
+  readonly effort: string;
   readonly startedAt: number;
   state: PlanningState;
   turns: number;
@@ -2426,6 +2427,7 @@ export class PlanningSessions {
       rolesSchema: args.kind === "roles",
       goal: args.goal,
       model: settings.model,
+      effort: settings.effort,
       startedAt,
       state: "starting",
       turns: 0,
@@ -3128,6 +3130,7 @@ export class PlanningSessions {
       goal: open.goal,
       title: threadTitle(open.goal),
       model: open.model,
+      effort: open.effort,
       state: open.state,
       // Quiet or stuck only while it works on an answer, never while it waits (DIPO-447).
       ...(open.state === "working"

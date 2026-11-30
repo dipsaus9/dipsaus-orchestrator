@@ -9,7 +9,6 @@ import { useWindowSize } from "ink";
 import { type ReactNode, useEffect } from "react";
 
 import type { useActions } from "./actions";
-import { dropTarget } from "./chat-cards";
 import { type FocusView, unseenAnswer } from "./focus";
 import { ChatBlock, type ChatView, ChatPanel, lineRow, stripRows, useSeen } from "./chat";
 import { chatRows } from "./chat-rows";
@@ -39,9 +38,12 @@ import {
   OfflineLines,
 } from "./states";
 import { SpanLine } from "./spans";
+import { useTick } from "./tick";
 import { type TickerEvent, tickerLine } from "./ticker";
 import {
+  backgroundChip,
   backgroundTicker,
+  dollars,
   glyphs,
   Header,
   type HeaderLevel,
@@ -149,13 +151,6 @@ function levelOf(state: OfficeStoreState, home: Home): HeaderLevel | null {
   return null;
 }
 
-/** The focused chat card, as the footer's keys read it (DIPO-525). */
-function chatCardOf(planning: Planning) {
-  const focused = planning.chatCards.open.find((card) => card.n === planning.focusedCard);
-  if (focused === undefined) return null;
-  return { kind: focused.card.kind, prompt: dropTarget(focused.card)?.action ?? null };
-}
-
 /** The footer keys: a daemon screen's own, else the mode's from the registry. */
 function screenKeys(props: ScreenProps, columns: number): Hint[] {
   const { mode, state, display, home, acts, planning, chat } = props;
@@ -184,13 +179,9 @@ function screenKeys(props: ScreenProps, columns: number): Hint[] {
       session: planning.view !== null,
       sending: planning.sending !== null,
       ending: endingKind(planning),
-      card: planning.focused !== null || planning.focusedCard !== null,
+      asking: planning.asking !== null,
+      answering: planning.answering,
       editing: planning.editing,
-      editingCard: planning.editingCard,
-      chatCard: chatCardOf(planning),
-      cards:
-        (planning.view?.proposals ?? []).some((p) => p.state === "open" || p.state === "failed") ||
-        planning.chatCards.open.length > 0,
       dialog:
         planning.dialog === null
           ? null
@@ -352,6 +343,7 @@ function chatInputOf(props: ScreenProps) {
     focused: chat.chat.focused,
     lane: state.lane,
     pick: chat.chat.pick,
+    now: props.clock.now(),
   };
 }
 
@@ -456,6 +448,8 @@ function RoomBody(props: { props: ScreenProps; columns: number; height: number }
           columns={columns}
           height={height}
           lane={state.lane}
+          now={clock.now()}
+          chip={chatChip(state, display.ascii)}
         />
       }
       retro={retroBody}
@@ -474,6 +468,24 @@ function RoomBody(props: { props: ScreenProps; columns: number; height: number }
       home={homeBody}
     />
   );
+}
+
+/** `$0.84 this thread`: what the open thread has cost; null before the engine counted it. */
+function threadSpend(planning: Planning): string | null {
+  const cost = planning.view?.usage.estimatedCost;
+  return cost === undefined ? null : `${dollars(cost)} this thread`;
+}
+
+/** What else runs, at the right of the chat's hint row: `◌ 2 in background · 1 run` (chat-cli 01). */
+function chatChip(state: OfficeStoreState, ascii: boolean): string {
+  const { dot } = glyphs(ascii);
+  const chip = backgroundChip(state, ascii);
+  const running =
+    state.offices.find((entry) => entry.office === state.office)?.summary?.running ?? 0;
+  return [
+    ...(chip === null ? [] : [`${chip.glyph} ${chip.words}`]),
+    ...(running === 0 ? [] : [`${running} ${running === 1 ? "run" : "runs"}`]),
+  ].join(` ${dot} `);
 }
 
 /** True while a thread has filed stories that wait on a Ready step. */
@@ -534,7 +546,9 @@ function RoomScreen(props: ScreenProps) {
   const panelOn = chat.placement === "panel" && chat.room !== null;
   const width = columns - 1;
   const roomColumns = panelOn ? columns - PANEL_WIDTH : columns;
-  const ticker = tickerFor(props, columns);
+  // Chat full screen draws its own foot, and says only what needs the maintainer now (DIPO-546).
+  const own = mode.kind === "planning" && screen === null;
+  const ticker = own ? props.message : tickerFor(props, columns);
   const { level, room } = placeOf(props, screen === null);
   const bare = home.expanded && home.detail !== null && screen === null;
   const tickerRows =
@@ -542,13 +556,16 @@ function RoomScreen(props: ScreenProps) {
   // The bands and the lines under the body stay on screen; the view gets the rest.
   const room0 =
     rows -
-    frameRows(room !== null, tickerRows, level === null) -
+    frameRows(room !== null, tickerRows, level === null, !own) -
     panelRows(props, roomColumns).length -
     promptHeight(mode, roomColumns) -
     (isOffline(state) && screen === null ? OFFLINE_LINES : 0);
   const dockRows = dockRowsOf(props, width, room0);
   const height = bare ? rows - 1 : room0 - belowRows(chat, bare, dockRows);
   const sizes = { width, dockRows, height, tickerRows, bare };
+
+  // The working line counts seconds wherever the chat shows it.
+  useTick(clock, planning.answering);
 
   const seen = chat.placement !== "line" || mode.kind === "planning";
   useSeen(chat.chat, seen, planning.view?.turns ?? 0);
@@ -570,12 +587,14 @@ function RoomScreen(props: ScreenProps) {
           planOpen={room === "desk" && planOpenIn(state)}
           forYou={props.focus.count}
           {...(level === null ? {} : { level })}
+          {...(own ? { level: { room: "", leaf: "Chat" }, thread: threadSpend(planning) } : {})}
           {...(inSwitcherMode(mode) ? { title: "Offices" } : {})}
         />
       }
       rooms={roomsBand(room, state, display, columns, switcher)}
       ticker={ticker}
       topRule={level === null}
+      footer={!own}
       keys={screenKeys(props, columns)}
       bare={bare}
       {...(chatSide === undefined ? {} : { panel: chatSide })}
