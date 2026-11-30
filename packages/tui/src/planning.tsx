@@ -397,6 +397,7 @@ type CardKey =
   | "tab"
   | "confirm"
   | "decline"
+  | "copyText"
   | "edit"
   | "dropStory"
   | "discardStory"
@@ -415,6 +416,7 @@ function cardKey(text: string, key: Key): CardKey {
   if (key.ctrl || key.meta || text.length === 0 || text.charCodeAt(0) < 32) return "ignore";
   if (text === "c") return "confirm";
   if (text === "x") return "decline";
+  if (text === "y") return "copyText";
   if (text === "X") return "dropStory";
   if (text === "D") return "discardStory";
   return text === "e" ? "edit" : "type";
@@ -571,6 +573,8 @@ function useCards(
     if (act === "confirm") {
       chat.send(n);
       if (card?.card.kind !== "command") leave("card", n);
+    } else if (act === "copyText") {
+      chat.copyText(n);
     } else if (act === "decline") {
       chat.hide(n);
       leave("card", n);
@@ -594,7 +598,8 @@ function useCards(
   const onFocused = (text: string, key: Key, on: Focus): boolean => {
     const act = cardKey(text, key);
     // The drop and discard keys belong to the chat's command cards; on a proposal they type.
-    const typed = act === "type" || (on.kind === "proposal" && act.endsWith("Story"));
+    const typed =
+      act === "type" || (on.kind === "proposal" && (act.endsWith("Story") || act === "copyText"));
     if (typed) setFocus(null);
     else if (act === "up" || act === "down") setFocus(stepFocus(order, on, act === "up" ? -1 : 1));
     else if (act === "leave") setFocus(null);

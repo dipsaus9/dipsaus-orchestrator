@@ -61,6 +61,38 @@ export function cardText(card: ChatCard, edited?: string): string {
   }
 }
 
+/** What `y` copies from a card: its text as edited, a resume's note, a ready card's ids; null for none. */
+export function copyText(card: ChatCard, edited?: string): string | null {
+  switch (card.kind) {
+    case "command":
+      return null;
+    case "resume": {
+      const note = edited ?? card.note;
+      return note === undefined || note === "" ? null : note;
+    }
+    case "ready":
+      return edited ?? card.stories.join(" ");
+    case "steer":
+    case "answer":
+      return edited ?? card.text;
+  }
+}
+
+/** `y`: copies the card's text and says so; a command card does nothing, a resume without a note says so. */
+export function copyCard(
+  card: ChatCard | undefined,
+  edited: string | undefined,
+  copy: (text: string) => void,
+  say: (message: string) => void,
+): void {
+  if (card === undefined || card.kind === "command") return;
+  const text = copyText(card, edited);
+  if (text === null) return say("this card has no note to copy");
+  copy(text);
+  const line = text.replace(/\s+/g, " ").trim();
+  say(`copied: ${line.length > 60 ? `${line.slice(0, 59)}…` : line}`);
+}
+
 /** The command a card sends with `c`, as the maintainer's own (origin `chat`); null for a command card. */
 export function cardRequest(
   card: ChatCard,
@@ -205,7 +237,7 @@ export function sendLine(view: ChatCardView, send: CardSend, ascii: boolean): Sp
 
 /** The keys a focused card shows, as its last line. */
 function keysLine(card: ChatCard): string {
-  if (card.kind !== "command") return "c send   e edit   x drop   esc to the input";
+  if (card.kind !== "command") return "c send   y copy text   e edit   x drop   esc to the input";
   return dropTarget(card) === null
     ? "c copy   x drop   esc to the input"
     : `c copy   ${dropTarget(card)?.action === "drop" ? "X drop here" : "D discard here"} (asks first)   esc to the input`;

@@ -11,6 +11,7 @@ import type { CommandOutcome, CommandRequest } from "./actions";
 import {
   type CardSend,
   cardRequest,
+  copyCard,
   deliveredWords,
   dropTarget,
   resumeNoteRequest,
@@ -43,6 +44,8 @@ export interface ChatCards {
   readonly open: readonly ChatCardView[];
   /** `c`: sends the card's command, or copies a command card's line. */
   send(n: number): void;
+  /** `y`: copies the card's text, edited or not; nothing is sent and the card stays. */
+  copyText(n: number): void;
   /** `x`: takes the card out of the view; nothing is sent. */
   hide(n: number): void;
   /** `X` or `D` on a command card that names a story: the existing prompt opens. */
@@ -130,6 +133,7 @@ export function useChatCards(planning: ChatCardArgs): ChatCards {
       );
       if (request !== null) dispatch(n, request);
     },
+    copyText: (n) => copyCard(card(n)?.card, current.edited.get(n), actions.copy, args.setMessage),
     hide: (n) => update((base) => ({ hidden: [...base.hidden, n] })),
     startPrompt: (n, action) => {
       const found = card(n);

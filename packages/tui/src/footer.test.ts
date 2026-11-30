@@ -148,6 +148,21 @@ describe("the footer registry", () => {
     ]);
   });
 
+  it("offers y copy text on a focused steer, answer, resume or ready card, not a command card (DIPO-537)", () => {
+    const session = { ...ctx.planning, session: true, cards: true, card: true };
+    for (const view of ["planning", "dock"] as const) {
+      for (const kind of ["steer", "answer", "resume", "ready"]) {
+        const planning = { ...session, chatCard: { kind, prompt: null } };
+        expect(texts(view, { ...ctx, planning })).toContain("y copy text");
+      }
+      const command = { ...session, chatCard: { kind: "command", prompt: null } };
+      expect(texts(view, { ...ctx, planning: command })).not.toContain("y copy text");
+      expect(texts(view, { ...ctx, planning: { ...session, card: false } })).not.toContain(
+        "y copy text",
+      );
+    }
+  });
+
   it("reads the card keys, the edit keys and the end keys of the planning view (DIPO-487, DIPO-497)", () => {
     const session = { ...ctx.planning, session: true, cards: true };
     expect(texts("planning", { ...ctx, planning: session })).toEqual([
@@ -285,6 +300,8 @@ describe("the key table of DIPO-479", () => {
     expect(entries.get("planSend")).toBe("⏎");
     expect(entries.get("planNewLine")).toBe("shift-⏎");
     expect(entries.get("planEnd")).toBe("/end");
+    expect(entries.get("cardCopyText")).toBe("y");
+    expect(FOOTER_KEYS.find((key) => key.id === "cardCopyText")?.key).toBe("y");
   });
 });
 
