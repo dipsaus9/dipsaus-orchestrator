@@ -116,6 +116,42 @@ export function readPlanningRecord(office: OfficeHandle, session: string): Plann
     }));
 }
 
+/** One maintainer message of the office's chat, from any thread (DIPO-545). */
+export interface HistoryEntry {
+  readonly session: string;
+  readonly kind: "goal" | "message";
+  readonly subject: string | null;
+  readonly text: string;
+  readonly at: number;
+}
+
+/**
+ * The office's earlier maintainer messages, the opening goals of its threads and the messages
+ * after them, newest first, across threads and daemon restarts (DIPO-545).
+ */
+export function readMessageHistory(office: OfficeHandle, limit: number): HistoryEntry[] {
+  return office
+    .all<{
+      session_id: string;
+      kind: "goal" | "message";
+      subject: string | null;
+      text: string;
+      at: number;
+    }>(
+      `select session_id, kind, subject, text, at from planning_records
+        where office_id = $office_id and kind in ('goal', 'message')
+        order by at desc, seq desc, session_id desc limit $limit`,
+      { limit },
+    )
+    .map((row) => ({
+      session: row.session_id,
+      kind: row.kind,
+      subject: row.subject,
+      text: row.text,
+      at: row.at,
+    }));
+}
+
 /**
  * Keeps `answer` as the last answer of the model session `run`: an older answer entry of that
  * run is dropped, so the record holds one answer per model session.
