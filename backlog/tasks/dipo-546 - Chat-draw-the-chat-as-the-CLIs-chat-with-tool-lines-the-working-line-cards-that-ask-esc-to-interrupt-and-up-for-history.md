@@ -3,10 +3,10 @@ id: DIPO-546
 title: >-
   Chat: draw it as the CLI draws its chat: tool lines, working line, asking
   cards, esc, up history
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-11-30 17:28'
+updated_date: '2026-11-30 17:54'
 labels:
   - 'tier:M'
   - 'role:developer'
