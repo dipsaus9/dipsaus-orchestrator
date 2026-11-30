@@ -1229,6 +1229,7 @@ export function conversationRows(
     working: planning.answering,
     interrupts: planning.activity.interrupts,
     interrupted: "Interrupted · What should dipo do instead?",
+    places: options.short !== true,
   });
   const all: TranscriptRow[] = planning.answering
     ? [

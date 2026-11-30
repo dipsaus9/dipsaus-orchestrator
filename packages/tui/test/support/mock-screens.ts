@@ -463,13 +463,15 @@ function rowText(screen: Screen, row: number): string {
  * Holds the last frame of `rendered` to the mock `file`, caption part `title`, in every cell, header,
  * rooms row, rules, ticker and footer included. Fails with each differing cell and both rows; the
  * cells of a `KNOWN_GAPS` entry are the only ones allowed to differ. A mock of a few rows is a
- * piece of a screen: `at` is the 1-based row of the frame where it starts.
+ * piece of a screen: `at` is the 1-based row of the frame where it starts, and `left` the cells of
+ * each row it leaves out before it: the chat panel's mock starts after the panel's rule.
  */
 export function expectScreen(
   rendered: Pick<Rendered, "rawFrame">,
   file: string,
   title?: string,
   at = 1,
+  left = 0,
 ): void {
   const caption = mockCaptions().filter(
     (entry) => entry.file === file && (title === undefined || entry.title.includes(title)),
@@ -483,7 +485,12 @@ export function expectScreen(
     .replace(/\n$/, "")
     .split("\n")
     .slice(at - 1, at - 1 + mock.rows);
-  const frame = frameCells(piece.join("\n"), mock.cols, mock.rows);
+  const whole = frameCells(piece.join("\n"), left + mock.cols, mock.rows);
+  const frame: Screen = {
+    ...whole,
+    cols: mock.cols,
+    cells: whole.cells.map((row) => row.slice(left, left + mock.cols)),
+  };
   const diffs = screenDiff(mock, frame);
   const specs = KNOWN_GAPS[key]?.cells ?? [];
   const stale = specs.filter((spec) => !diffs.some((diff) => covers(spec, diff)));

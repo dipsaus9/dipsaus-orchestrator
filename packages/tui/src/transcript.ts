@@ -112,6 +112,8 @@ export interface TranscriptOptions {
   readonly interrupts?: readonly number[];
   /** The words of an interrupted answer. */
   readonly interrupted?: string;
+  /** False in the panel and the dock, whose context line says where the chat is (default true). */
+  readonly places?: boolean;
 }
 
 /** True when `partial`, a last line still being written, can only become a block's opening fence. */
@@ -330,7 +332,7 @@ export function transcriptRows(
       said += 1;
       block(youRows(part.text, width));
     } else if (part.kind === "place") {
-      if (part.text === "") continue;
+      if (part.text === "" || options.places === false) continue;
       block([
         {
           spans: [

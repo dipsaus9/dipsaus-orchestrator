@@ -4,12 +4,13 @@
 
 import { afterEach, describe, expect, it } from "bun:test";
 
-import type {
-  ChatCardView,
-  Event,
-  OfficeSnapshot,
-  PlanningView,
-  RunId,
+import {
+  type ChatCardView,
+  DeskItem,
+  type Event,
+  type OfficeSnapshot,
+  type PlanningView,
+  type RunId,
 } from "@dipsaus-orchestrator/contract";
 
 import { goldenSnapshots, OFFICES } from "../test/support/fake-session";
@@ -80,11 +81,11 @@ function snapshot(planning: PlanningView): OfficeSnapshot {
 }
 
 /** Chat full screen at 113 columns, the width of the mocks, with two things in the background. */
-async function openChat(planning: PlanningView, output: string, rows = 30) {
+async function openChat(planning: PlanningView, output: string, at = NOON) {
   const view = await mount({
     columns: 113,
-    rows,
-    now: NOON,
+    rows: 30,
+    now: at,
     snapshots: new Map([[OFFICES.dipsaus, snapshot(planning)]]),
     output: new Map([[`${RUN}:worker`, output]]),
   });
@@ -155,5 +156,135 @@ describe("the chat's full screen draws 01-chat-working.txt", () => {
     await ui.waitFor("↑ 9.9k tokens");
     await Bun.sleep(150);
     expectScreen(ui, "01-chat-working.txt");
+  });
+});
+
+/** The command card of 02-chat-card.txt: drop DIPO-116, which nothing needs any more. */
+const DROP_CARD: ChatCardView = {
+  n: 1,
+  card: {
+    kind: "command",
+    line: "dipo drop DIPO-116",
+    effect: "Archives DIPO-116 and releases its claim. It has no branch or PR, so nothing is lost.",
+  },
+  target: "dipo drop DIPO-116",
+  consequence: "",
+  at: ago(30),
+};
+
+const CARD_OUTPUT = [
+  "[tool] Grep backlog DIPO-519\n",
+  "DIPO-519 merged at 10:11. DIPO-518 waits on it and starts by itself once a slot frees. One thing is\n",
+  "left: DIPO-116 will never run, because its work moved to 519 and 518.\n",
+].join("");
+
+/** The chat of 02-chat-card.txt at 10:16, with the drop card asking. */
+async function openAsking(cards: readonly ChatCardView[] = [DROP_CARD]) {
+  const planning = planningView({
+    state: "waiting",
+    usage: { ...planningView().usage, estimatedCost: 0.91 },
+    messages: [
+      {
+        run: RUN,
+        text: "How about now?",
+        outputOffset: 0,
+        at: ago(60),
+        context: { room: "floor", item: "DIPO-519" },
+      },
+    ],
+    cards: [...cards],
+  });
+  const view = await openChat(planning, CARD_OUTPUT, new Date(2026, 10, 30, 10, 16).getTime());
+  const office = view.session.active(STREAM);
+  office?.options.onEvent(activity(60, { kind: "tool-start", id: "toolu_1", tool: "Grep" }));
+  office?.options.onEvent(
+    activity(61, {
+      kind: "tool-end",
+      id: "toolu_1",
+      tool: "Grep",
+      summary: "Found 3 files",
+      ok: true,
+    }),
+  );
+  await view.ui.waitFor("Do you want to");
+  await Bun.sleep(150);
+  return view;
+}
+
+describe("a card asks as 02-chat-card.txt draws it", () => {
+  it("shows the command card with its numbered choices in the place of the input, cell for cell", async () => {
+    const { ui } = await openAsking();
+    expectScreen(ui, "02-chat-card.txt");
+  });
+});
+
+const Q512 = "qst_01J9ZK5Q8W3V4X6Y7Z8A9B0Q12";
+
+const question512 = DeskItem.parse({
+  kind: "QUESTION",
+  story: "DIPO-512",
+  key: "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C12",
+  question: Q512,
+  detail: "Should acquire delete a stale pid file?",
+  since: ago(180),
+  blocks: [],
+  actions: [{ command: "work.answer", cli: `dipo answer ${Q512} --text "<answer>"` }],
+});
+
+const PANEL_OUTPUT = [
+  "[tool] Grep backlog DIPO-512\n",
+  "[tool] Read packages/daemon/src/lock.ts\n",
+  "It asks whether a restart may take over the lock\n",
+  "of a daemon whose pid is gone. Yes is safe: the\n",
+  "lock file names the pid, and the check at\n",
+  "lock.ts:142 already reads it.\n",
+  "[tool] Read packages/daemon/test/lock.test.ts\n",
+].join("");
+
+describe("the chat panel draws 05-panel.txt", () => {
+  it("shows the tool lines and the short working line beside the Desk, cell for cell", async () => {
+    const planning = planningView({
+      title: "What does it need from me?",
+      messages: [
+        {
+          run: RUN,
+          text: "What does it need from me?",
+          outputOffset: 0,
+          at: ago(6),
+          context: { room: "desk", item: "DIPO-512" },
+        },
+      ],
+    });
+    const view = await mount({
+      columns: 155,
+      rows: 35,
+      now: NOON,
+      chat: true,
+      snapshots: new Map([[OFFICES.dipsaus, snapshot(planning)]]),
+      output: new Map([[`${RUN}:worker`, PANEL_OUTPUT]]),
+    });
+    mounted.push(view.ui);
+    view.session.desk = [question512];
+    await view.ui.waitFor("daemon live");
+    await view.ui.press("1");
+    await view.ui.waitFor("DIPO-512");
+    const office = view.session.active(STREAM);
+    const calls = [
+      ["toolu_1", "Grep", "Found 2 files"],
+      ["toolu_2", "Read", "Read 188 lines"],
+    ] as const;
+    let seq = 60;
+    for (const [id, tool, summary] of calls) {
+      office?.options.onEvent(activity(seq++, { kind: "tool-start", id, tool }));
+      office?.options.onEvent(activity(seq++, { kind: "tool-end", id, tool, summary, ok: true }));
+    }
+    office?.options.onEvent(activity(seq++, { kind: "tool-start", id: "toolu_3", tool: "Read" }));
+    office?.options.onEvent(
+      activity(seq++, { kind: "progress", outputTokens: 2_100, elapsedMs: 6_000 }),
+    );
+    await view.ui.waitFor("↑ 2.1k · esc");
+    await Bun.sleep(150);
+    // The panel starts after the room's 98 columns; the mock starts after its rule and two spaces.
+    expectScreen(view.ui, "05-panel.txt", undefined, 4, 154 - 56 + 3);
   });
 });
