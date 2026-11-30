@@ -16,6 +16,8 @@ import {
   readdirSync,
   readFileSync,
   statSync,
+  symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -26,7 +28,10 @@ import {
   checkTempRoot,
   OUTPUT_DIR_PREFIX,
   OUTPUT_MAX_BYTES,
+  OUTPUT_SWEEP_AGE_MS,
+  sweepOutputDirs,
 } from "../../src/platform/output-files";
+import { OWNER_FILE } from "../../src/platform/owner-file";
 import { systemSpawn } from "../../src/platform/process";
 
 /** Runs `script` with this Bun, output through files under `tempRoot`. */
@@ -246,4 +251,76 @@ describe("systemSpawn with output to files (DIPO-333)", () => {
     const child = systemSpawn({ cmd: [process.execPath, "-e", `console.log("piped")`] });
     expect((await outputOf(child)).stdout).toBe("piped\n");
   });
+});
+
+describe("the output folder's owner and its sweep (DIPO-437)", () => {
+  const OWNER = "c".repeat(32);
+  const NOW = 10 * 365 * 24 * 3_600_000;
+  const OLD = (NOW - OUTPUT_SWEEP_AGE_MS - 60_000) / 1000;
+
+  /** An old output folder under `root`; its owner file is `owner` (none when null). */
+  function oldFolder(root: string, name: string, owner: string | null): string {
+    const dir = join(root, `${OUTPUT_DIR_PREFIX}${name}`);
+    mkdirSync(dir);
+    if (owner !== null) {
+      writeFileSync(join(dir, OWNER_FILE), `${owner}\n`);
+      utimesSync(join(dir, OWNER_FILE), OLD, OLD);
+    }
+    utimesSync(dir, OLD, OLD);
+    return dir;
+  }
+
+  it("writes the owner file, mode 0600, when the spawn names an owner", async () => {
+    await withTempDir(async (root) => {
+      const child = systemSpawn({
+        cmd: [process.execPath, "-e", `await Bun.sleep(300);`],
+        output: { to: "file", tempRoot: root, owner: OWNER },
+      });
+      const [dir] = leftovers(root);
+      const folder = join(root, dir ?? "");
+      expect(readdirSync(folder).toSorted()).toEqual([OWNER_FILE, "stderr", "stdout"]);
+      expect(readFileSync(join(folder, OWNER_FILE), "utf8")).toBe(`${OWNER}\n`);
+      expect(statSync(join(folder, OWNER_FILE)).mode & 0o777).toBe(0o600);
+      await outputOf(child);
+      expect(leftovers(root)).toEqual([]);
+    });
+  });
+
+  it("removes an old folder of its own state folder and leaves every other", () =>
+    withTempDir((root) => {
+      const own = oldFolder(root, "own", OWNER);
+      const other = oldFolder(root, "other", "d".repeat(32));
+      const unmarked = oldFolder(root, "unmarked", null);
+      writeFileSync(join(root, "target"), `${OWNER}\n`);
+      const linked = oldFolder(root, "linked", null);
+      symlinkSync(join(root, "target"), join(linked, OWNER_FILE));
+      const relative = oldFolder(root, "relative", null);
+      symlinkSync("../target", join(relative, OWNER_FILE));
+      const chained = oldFolder(root, "chained", null);
+      symlinkSync(join(linked, OWNER_FILE), join(chained, OWNER_FILE));
+      // A fail-closed case: the owner file cannot be read as a file.
+      const unreadable = oldFolder(root, "unreadable", null);
+      mkdirSync(join(unreadable, OWNER_FILE));
+      const fresh = oldFolder(root, "fresh", OWNER);
+      utimesSync(fresh, NOW / 1000, NOW / 1000);
+
+      expect(sweepOutputDirs(root, NOW, OWNER)).toEqual([own]);
+      for (const path of [other, unmarked, linked, relative, chained, unreadable, fresh]) {
+        expect(existsSync(path)).toBe(true);
+      }
+    }));
+
+  it("still leaves another uid's folder, a link and a file named like a folder", () =>
+    withTempDir((root) => {
+      const foreign = oldFolder(root, "foreign", OWNER);
+      expect(sweepOutputDirs(root, NOW, OWNER, (process.getuid?.() ?? 0) + 1)).toEqual([]);
+      expect(existsSync(foreign)).toBe(true);
+      const target = oldFolder(root, "target", OWNER);
+      symlinkSync(target, join(root, `${OUTPUT_DIR_PREFIX}link`));
+      writeFileSync(join(root, `${OUTPUT_DIR_PREFIX}file`), "");
+      expect(sweepOutputDirs(root, NOW, OWNER, process.getuid?.()).toSorted()).toEqual(
+        [foreign, target].toSorted(),
+      );
+      expect(existsSync(join(root, `${OUTPUT_DIR_PREFIX}file`))).toBe(true);
+    }));
 });

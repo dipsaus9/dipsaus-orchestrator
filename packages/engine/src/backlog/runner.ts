@@ -51,6 +51,7 @@ import { isAbsolute, join, normalize, resolve } from "node:path";
 import type { ChildProcess, Clock, Spawn } from "@dipsaus-orchestrator/contract";
 
 import { systemClock } from "../platform/clock";
+import { stateOwnerOf } from "../platform/paths";
 import {
   CALL_DEADLINE_MS,
   TIMED_OUT,
@@ -559,7 +560,11 @@ async function callBacklog(
       cmd: command,
       cwd,
       env: backlogEnv(cli.env ?? process.env),
-      output: { to: "file", tempRoot: process.env["DIPO_TMP"] || tmpdir() },
+      output: {
+        to: "file",
+        tempRoot: process.env["DIPO_TMP"] || tmpdir(),
+        owner: stateOwnerOf(cli.env ?? process.env),
+      },
       // Its own process group, so the deadline kills what it started too (DIPO-314).
       detached: true,
     });

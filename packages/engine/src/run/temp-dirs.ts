@@ -29,19 +29,7 @@
 // synchronous, so a reopened run never loses the new directories.
 
 import { createHash } from "node:crypto";
-import {
-  chmodSync,
-  closeSync,
-  constants,
-  fstatSync,
-  lstatSync,
-  mkdirSync,
-  openSync,
-  readdirSync,
-  readSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, lstatSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import type { Clock, OfficeId, RunId } from "@dipsaus-orchestrator/contract";
@@ -50,7 +38,8 @@ import type { StateDatabase } from "../db/database";
 import type { OfficeHandle } from "../db/office";
 import { systemClock } from "../platform/clock";
 import { sweepOutputDirs } from "../platform/output-files";
-import { ensurePrivateDir, errorCode } from "../platform/paths";
+import { OWNER_FILE, readOneLine, writeFreshLine } from "../platform/owner-file";
+import { errorCode, stateOwnerOf } from "../platform/paths";
 import type { ProcessProbe } from "../platform/process";
 import type { RunLaunchPaths } from "../workers/port";
 import { hostAlive, workerHostsOf, type WorkerHostRow } from "../records/worker-hosts";
@@ -66,7 +55,7 @@ export const RUN_TEMP_SWEEP_STEP = "run-temp-sweep";
 export const RUN_TEMP_PREFIX = "dipo-run-";
 
 /** The file in a run temp directory that names the database of the daemon that made it. */
-export const RUN_TEMP_OWNER_FILE = ".dipo-owner";
+export const RUN_TEMP_OWNER_FILE = OWNER_FILE;
 
 /** The name prefix of a run's short temp root, the worker's `DIPO_TMP` (DIPO-118). */
 export const SHORT_TEMP_PREFIX = "dipo-t-";
@@ -88,9 +77,6 @@ const SHORT_TEMP_HASH_LENGTH = 10;
 
 /** A run id as it may appear in a directory name: no separator, no dots. */
 const RUN_ID_NAME = /^[A-Za-z0-9_-]{1,128}$/;
-
-/** The owner file is one short line; anything longer is not ours. */
-const OWNER_MAX_BYTES = 128;
 
 /** `<tmpRoot>/dipo-run-<run id>`. */
 export function runTempDir(tmpRoot: string, runId: string): string {
@@ -116,15 +102,36 @@ export function runTempOwner(databasePath: string): string {
 }
 
 /**
- * Makes the run temp directory (0700) and, given an owner, its owner file. The file is created
- * anew (`wx`), so a link left in its place is removed, never written through.
+ * Makes `dir` (0700) when it is missing and throws unless it is a real directory this user owns,
+ * before anything in it or its mode is changed: a link (also to a link, or relative), a file or
+ * another user's directory is never adopted.
  */
-export function prepareRunTempDir(tmpDir: string, owner: string | undefined): void {
-  ensurePrivateDir(tmpDir);
-  if (owner === undefined) return;
-  const file = join(tmpDir, RUN_TEMP_OWNER_FILE);
-  rmSync(file, { force: true });
-  writeFileSync(file, `${owner}\n`, { flag: "wx", mode: 0o600 });
+function makeOwnDir(dir: string, uid: number | undefined): void {
+  mkdirSync(dirname(dir), { recursive: true });
+  try {
+    mkdirSync(dir, { mode: 0o700 });
+  } catch (error) {
+    if (errorCode(error) !== "EEXIST") throw error;
+  }
+  const info = lstatSync(dir);
+  if (info.isSymbolicLink() || !info.isDirectory() || (uid !== undefined && info.uid !== uid)) {
+    throw new Error(`${dir} is not a directory of this user; remove it and start the run again`);
+  }
+}
+
+/**
+ * Makes the run temp directory (0700) and, given an owner, its owner file. A directory already
+ * there is reused only when it is a real directory this user owns (`makeOwnDir`); the owner file
+ * is created anew (`wx`), so a link left in its place is removed, never written through.
+ */
+export function prepareRunTempDir(
+  tmpDir: string,
+  owner: string | undefined,
+  uid = currentUid(),
+): void {
+  makeOwnDir(tmpDir, uid);
+  chmodSync(tmpDir, 0o700);
+  if (owner !== undefined) writeFreshLine(join(tmpDir, RUN_TEMP_OWNER_FILE), owner);
 }
 
 /**
@@ -139,25 +146,16 @@ export function prepareShortTempDir(
   owner: string | undefined,
   uid = currentUid(),
 ): void {
-  mkdirSync(dirname(dir), { recursive: true });
-  try {
-    mkdirSync(dir, { mode: 0o700 });
-  } catch (error) {
-    if (errorCode(error) !== "EEXIST") throw error;
-  }
-  const info = lstatSync(dir);
-  if (info.isSymbolicLink() || !info.isDirectory() || (uid !== undefined && info.uid !== uid)) {
-    throw new Error(`${dir} is not a directory of this user; remove it and start the run again`);
-  }
-  const named = readTempLine(dir, SHORT_TEMP_RUN_FILE);
+  makeOwnDir(dir, uid);
+  const named = readOneLine(dir, SHORT_TEMP_RUN_FILE);
   if (named !== null && named !== runId) {
     throw new Error(
       `${dir} belongs to run ${named}, not ${runId}; remove it and start the run again`,
     );
   }
   chmodSync(dir, 0o700);
-  writeFresh(join(dir, SHORT_TEMP_RUN_FILE), runId);
-  if (owner !== undefined) writeFresh(join(dir, RUN_TEMP_OWNER_FILE), owner);
+  writeFreshLine(join(dir, SHORT_TEMP_RUN_FILE), runId);
+  if (owner !== undefined) writeFreshLine(join(dir, RUN_TEMP_OWNER_FILE), owner);
 }
 
 /** Both temp directories of a run session (DIPO-102, DIPO-118), made before every launch. */
@@ -170,44 +168,14 @@ export function prepareRunTempDirs(
   prepareShortTempDir(paths.shortTmpDir, runId, owner);
 }
 
-/** Writes `line` into a new file; a link left in its place is removed, never written through. */
-function writeFresh(file: string, line: string): void {
-  rmSync(file, { force: true });
-  writeFileSync(file, `${line}\n`, { flag: "wx", mode: 0o600 });
-}
-
 /** The owner file's text, or null. Never follows a link and never blocks on a FIFO. */
 export function readRunTempOwner(tmpDir: string): string | null {
-  return readTempLine(tmpDir, RUN_TEMP_OWNER_FILE);
+  return readOneLine(tmpDir, RUN_TEMP_OWNER_FILE);
 }
 
 /** The run a short temp root's run file names, or null. Read like the owner file. */
 export function readShortTempRun(dir: string): string | null {
-  return readTempLine(dir, SHORT_TEMP_RUN_FILE);
-}
-
-/** A one-line file in a temp directory, trimmed, or null. */
-function readTempLine(dir: string, name: string): string | null {
-  let fd: number;
-  try {
-    fd = openSync(
-      join(dir, name),
-      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
-    );
-  } catch {
-    return null;
-  }
-  try {
-    const info = fstatSync(fd);
-    if (!info.isFile() || info.size > OWNER_MAX_BYTES) return null;
-    const buffer = Buffer.alloc(OWNER_MAX_BYTES);
-    const read = readSync(fd, buffer, 0, OWNER_MAX_BYTES, 0);
-    return buffer.subarray(0, read).toString("utf8").trim();
-  } catch {
-    return null;
-  } finally {
-    closeSync(fd);
-  }
+  return readOneLine(dir, SHORT_TEMP_RUN_FILE);
 }
 
 /** The uid of this process, or undefined where it has none. */
@@ -284,6 +252,8 @@ export interface RunTempDirsDeps {
   /** The uid the directories must belong to; this process's by default. */
   readonly uid?: number;
   readonly warn?: (message: string, fields: Readonly<Record<string, unknown>>) => void;
+  /** The state folder's owner an output folder's owner file must name (DIPO-437); this process's. */
+  readonly stateOwner?: string;
   /** The age of a left-over output folder is taken against it; the system clock by default. */
   readonly clock?: Clock;
 }
@@ -358,7 +328,12 @@ export class RunTempDirs {
     // Output folders of spawned children a crash left behind (DIPO-333).
     const removed =
       mode === "recovery"
-        ? sweepOutputDirs(tmpRoot, (this.#deps.clock ?? systemClock).now(), uid)
+        ? sweepOutputDirs(
+            tmpRoot,
+            (this.#deps.clock ?? systemClock).now(),
+            this.#deps.stateOwner ?? stateOwnerOf(process.env),
+            uid,
+          )
         : [];
     for (const runId of runs) {
       try {
