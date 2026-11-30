@@ -3,10 +3,10 @@ id: DIPO-529
 title: >-
   Focus: the next thing for me on !, back on ', my place kept in every room,
   links in answers
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-30 12:58'
+updated_date: '2026-11-30 12:59'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -20,6 +20,30 @@ references:
   - packages/tui/src/keys.ts
   - docs/design/chat-and-activity/screens/06-desk-jump-and-line.txt
   - docs/design/chat-and-activity/keymap-additions.json
+modified_files:
+  - docs/design/chat-and-activity/screens/03-floor-background.txt
+  - docs/design/chat-and-activity/screens/06-desk-jump-and-line.txt
+  - docs/design/chat-and-activity/screens/07-states.txt
+  - packages/tui/src/app.tsx
+  - packages/tui/src/attention.ts
+  - packages/tui/src/chat.test.tsx
+  - packages/tui/src/chat.tsx
+  - packages/tui/src/desk-preview.ts
+  - packages/tui/src/desk.test.tsx
+  - packages/tui/src/focus.test.tsx
+  - packages/tui/src/focus.ts
+  - packages/tui/src/footer.ts
+  - packages/tui/src/home.tsx
+  - packages/tui/src/keys.ts
+  - packages/tui/src/links.ts
+  - packages/tui/src/mode.ts
+  - packages/tui/src/planning.tsx
+  - packages/tui/src/screen.tsx
+  - packages/tui/src/transcript.ts
+  - packages/tui/src/viewer.ts
+  - packages/tui/src/views.tsx
+  - packages/tui/test/support/mock-screens.ts
+  - packages/tui/test/support/setup.tsx
 priority: medium
 type: feature
 ordinal: 490000
@@ -76,3 +100,19 @@ Parked 2026-11-30 12:39 UTC: ambiguous-spec
 
 Resumed 2026-11-30 12:49 UTC; grants: none; note: I cant see the issue
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-11-30 12:59 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 464,125 of 800,000 tokens
+- Runs: 1; resumes: 1
+- Parks: 1
+  - 2026-11-30 12:39 UTC ambiguous-spec: 06-desk-jump-and-line.txt cannot pass until you decide four cells; I reverted my edit to the mock and the 9:50-88 widening, and kept the rest. (a) Row 27: the mock draws " > ask about Desk · DIPO-512…
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
