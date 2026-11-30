@@ -1,10 +1,10 @@
 ---
 id: DIPO-526
 title: 'Chat: always in view as a panel, strip or line, toggled with \, focused with `'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-30 11:47'
+updated_date: '2026-11-30 11:54'
 labels:
   - 'tier:M'
   - 'role:developer'
