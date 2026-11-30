@@ -1,6 +1,6 @@
 // `office.milestones` (DIPO-532): what the Queue shows, counted and ordered here so a client groups
 // nothing. `now` lists the stories that can start (Ready with every dependency Done, the engine's
-// `ready` column) in next-up order: the earliest milestone first, then the story number. `plan`
+// `ready` column) in the engine's next-up order (`nextUpOrder`: milestone, priority, ordinal, id). `plan`
 // lists every milestone in the backlog's order with its counts, its open stories in chain order
 // (the pieces of the dependency chain, then the stories that wait on nothing and nothing waits
 // on), the chain pieces they are in, the first story to act on and the story the rest wait on.
@@ -18,6 +18,7 @@ import type { FeatureRegistry, ReadContext } from "../commands/registry";
 import type { OfficeHandle } from "../db/office";
 import { activeStoryViews } from "../views/story";
 
+import { nextUpOrder } from "../run/next-up";
 import { chainOf, firstGateFailure } from "./chain";
 
 type Result = z.output<typeof officeMilestones.result>;
@@ -36,6 +37,8 @@ export type MilestoneSource = (repository: string) => readonly MilestoneDef[];
 export interface StoryFact {
   readonly milestone?: string;
   readonly type?: string;
+  readonly priority?: string;
+  readonly ordinal?: number;
 }
 
 function numberOf(id: string): number {
@@ -149,13 +152,20 @@ export function milestonesOf(
   if (loose.length > 0) {
     milestones.push(milestoneOf({ title: "NO MILESTONE", description: "" }, loose, rows, facts));
   }
-  const rank = (view: StoryView): number => {
-    const def = defOf(view);
-    return def === undefined ? Number.MAX_SAFE_INTEGER : defs.indexOf(def);
-  };
-  const canStart = stories
-    .filter((view) => view.column === "ready")
-    .toSorted((a, b) => rank(a) - rank(b) || byStoryNumber(a, b));
+  const canStart = nextUpOrder(
+    stories
+      .filter((view) => view.column === "ready")
+      .map((view) => {
+        const fact = facts.get(String(view.key));
+        return {
+          view,
+          id: String(view.story),
+          ...(fact?.priority === undefined ? {} : { priority: fact.priority }),
+          ...(fact?.ordinal === undefined ? {} : { ordinal: fact.ordinal }),
+          ...(fact?.milestone === undefined ? {} : { milestone: fact.milestone }),
+        };
+      }),
+  ).map((entry) => entry.view);
   const notReady = stories.filter((view) => ["refined", "desk"].includes(view.column)).length;
   return {
     now: {
@@ -172,12 +182,14 @@ interface FactRow {
   key: string;
   milestone: string | null;
   story_type: string | null;
+  priority: string | null;
+  ordinal: number | null;
 }
 
 /** What the index keeps of each story of the office: its milestone and its type. */
 function storyFacts(office: OfficeHandle): Map<string, StoryFact> {
   const rows = office.all<FactRow>(
-    `select key, milestone, story_type from stories where office_id = $office_id`,
+    `select key, milestone, story_type, priority, ordinal from stories where office_id = $office_id`,
   );
   return new Map(
     rows.map((row) => [
@@ -185,6 +197,8 @@ function storyFacts(office: OfficeHandle): Map<string, StoryFact> {
       {
         ...(row.milestone === null ? {} : { milestone: row.milestone }),
         ...(row.story_type === null ? {} : { type: row.story_type }),
+        ...(row.priority === null ? {} : { priority: row.priority }),
+        ...(row.ordinal === null ? {} : { ordinal: row.ordinal }),
       },
     ]),
   );

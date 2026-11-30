@@ -121,6 +121,26 @@ describe("milestonesOf", () => {
     expect(done).toBe(1);
   });
 
+  it("orders what can start by milestone, priority, ordinal and id, as next up does", () => {
+    const ready = [
+      story(610, "ready"),
+      story(611, "ready"),
+      story(612, "ready"),
+      story(613, "ready"),
+    ];
+    const order = milestonesOf(
+      ready,
+      facts([
+        [610, { milestone: "m-5", priority: "low" }],
+        [611, { milestone: "m-5", priority: "high", ordinal: 2000 }],
+        [612, { milestone: "m-5", priority: "high", ordinal: 1000 }],
+        [613, { milestone: "m-4", priority: "low" }],
+      ]),
+      defs,
+    );
+    expect(order.now.canStart.map((s) => s.story)).toEqual([id(613), id(612), id(611), id(610)]);
+  });
+
   it("leaves a Ready story with an open dependency out of what can start", () => {
     const only = milestonesOf([story(1, "waiting", { waitingOn: [2] })], new Map(), defs);
     expect(only.now.canStart).toEqual([]);

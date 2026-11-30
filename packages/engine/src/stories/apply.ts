@@ -372,6 +372,8 @@ export function writeMirror(
   office.run(
     `update stories set story_type = coalesce($type, story_type),
        milestone = case when $parsed = 1 then $milestone else milestone end,
+       priority = case when $parsed = 1 then $priority else priority end,
+       ordinal = case when $parsed = 1 then $ordinal else ordinal end,
        ready_at = case when $ready = 1 then coalesce(ready_at, $at) else ready_at end
       where office_id = $office_id and key = $key`,
     {
@@ -379,6 +381,8 @@ export function writeMirror(
       type: story.storyType ?? null,
       parsed: story.criteria === undefined ? 0 : 1,
       milestone: story.milestone ?? null,
+      priority: story.priority ?? null,
+      ordinal: story.ordinal ?? null,
       ready: story.kind === "task" && story.status === READY_STATUS ? 1 : 0,
       at,
     },
