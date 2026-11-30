@@ -1,10 +1,10 @@
 ---
 id: DIPO-526
 title: 'Chat: always in view as a panel, strip or line, toggled with \, focused with `'
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-30 10:37'
+updated_date: '2026-11-30 10:41'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -51,10 +51,6 @@ test_plan:
       check: "(unit) the Desk shows the panel at 154 columns and the strip at 153, the Queue at 168 and 167, every room the line at 99; the hide key survives a restart"
     - kind: "automated"
       check: "(unit) keymap.json holds every entry of keymap-additions.json and footer.test reads them"
-park:
-  reason: "conflict"
-  from: "In Progress"
-  note: "2 conflict hand-offs failed (the conflict cap is 2); conflict markers or unresolved paths remain in packages/client/src/store/office-store.ts, packages/tui/src/app.tsx, packages/tui/src/detail.test.tsx, packages/tui/src/footer.test.ts, packages/tui/src/footer.ts, packages/tui/src/frame.tsx, packages/tui/src/header.test.ts, packages/tui/src/keys.ts, packages/tui/src/overview.test.tsx, packages/tui/src/planning.tsx, packages/tui/src/retro.test.tsx, packages/tui/src/roles.test.tsx, packages/tui/src/screen.tsx, packages/tui/src/views.tsx, packages/tui/test/support/mock-screens.ts, packages/tui/test/support/setup.tsx. dipo's merge of the base stays on the branch and in the box for the worker to finish."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -113,4 +109,6 @@ Parked 2026-11-30 10:37 UTC: conflict
 - Review rounds: 0, failed 0 of 3
 - Budget used: 1,197,588 of 2,000,000 tokens; 463 of 500 turns; 63 of 225 minutes
 - Last good commit: 90273209377e48b6790a7ce151bef026df72a001
+
+Resumed 2026-11-30 10:41 UTC; grants: +1 conflict hand-off; note: 2 conflict hand-offs failed (the conflict cap is 2); conflict markers or unresolved paths remain in packages/client/src/store/office-store.ts, packages/tui/src/app.tsx, packages/tui/src/detail.test.t…
 <!-- SECTION:NOTES:END -->
