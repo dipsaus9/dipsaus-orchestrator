@@ -1,10 +1,10 @@
 ---
 id: DIPO-535
 title: Check that each mock gap names a story that is open and names the screen
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-11-30 10:28'
-updated_date: '2026-11-30 10:34'
+updated_date: '2026-11-30 14:24'
 labels:
   - 'tier:S'
   - 'role:developer'
