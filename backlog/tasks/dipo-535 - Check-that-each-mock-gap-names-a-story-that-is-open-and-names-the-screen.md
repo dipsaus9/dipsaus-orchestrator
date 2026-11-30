@@ -1,10 +1,10 @@
 ---
 id: DIPO-535
 title: Check that each mock gap names a story that is open and names the screen
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-11-30 10:28'
-updated_date: '2026-11-30 14:35'
+updated_date: '2026-11-30 15:30'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -32,7 +32,10 @@ The Done check depends on backlog status, and a backlog-only PR takes CI's light
 
 ```dipo
 branch: "DIPO-535/gap-list-owner-check"
-unknowns: []
+unknowns:
+  - q: "Who owns each of the 46 KNOWN_GAPS entries that fail on the base: an open story, or a new one you file? They fail because their story is Done: DIPO-530 (29 entries), DIPO-526 (14), DIPO-532 (2), DIPO-523 (1); the full keys are in notes, and the screen files are listed per story there."
+    status: "resolved"
+    answer: "Choose the best option"
 test_plan:
   entries:
     - kind: "automated"
@@ -41,10 +44,6 @@ test_plan:
       check: "(unit) the guard over the real KNOWN_GAPS and backlog/tasks passes, with each entry the maintainer re-owned"
     - kind: "automated"
       check: "(unit) check-ready-gate fails a checkout whose KNOWN_GAPS entry names a Done or archived story, with the entry and the story"
-park:
-  reason: "ambiguous-spec"
-  from: "In Progress"
-  note: "Who owns each of the 46 KNOWN_GAPS entries that fail on the base: an open story, or a new one you file? They fail because their story is Done: DIPO-530 (29 entries), DIPO-526 (14), DIPO-532 (2), DIPO-523 (1); the full keys are in notes, and the screen files are listed per story there."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -68,4 +67,6 @@ Parked 2026-11-30 14:35 UTC: ambiguous-spec
 - Review rounds: 0, failed 0 of 3
 - Budget used: 86,625 of 300,000 tokens; 31 of 90 turns; 3 of 45 minutes
 - Last good commit: 83ba2118c1ac3f017d065ea49fc836b765a1807a
+
+Resumed 2026-11-30 15:30 UTC; grants: none; note: Choose the best option
 <!-- SECTION:NOTES:END -->
