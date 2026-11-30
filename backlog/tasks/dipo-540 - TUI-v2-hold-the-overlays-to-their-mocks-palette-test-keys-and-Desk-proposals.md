@@ -3,10 +3,10 @@ id: DIPO-540
 title: >-
   TUI v2: hold the overlays to their mocks: palette, test, keys and Desk
   proposals
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-11-30 15:41'
-updated_date: '2026-11-30 19:51'
+updated_date: '2026-11-30 19:53'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -41,6 +41,10 @@ test_plan:
       check: "(integration) every caption of 09-palette.txt, 10-test-overlay.txt, 13-keys-overlay.txt, 14-desk-proposals.txt passes expectScreen"
     - kind: "automated"
       check: "(unit) mock-screens.test.ts: the guard passes with no KNOWN_GAPS entry left for these files"
+park:
+  reason: "ambiguous-spec"
+  from: "In Progress"
+  note: "Is 13-keys-overlay.txt the design, so the overlay lists only the keys the mock shows (t, y, n, o, enter, a disabled r; room 5 as plan; no 6 roles; no p, i, X or D), or is the code right (room 5 chat, room 6 roles, the full item key set), so the mock changes to match?"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -50,3 +54,16 @@ test_plan:
 - [ ] #2 No KNOWN_GAPS entry is left for these files
 - [ ] #3 A mock found wrong is changed in the same PR and named in the PR
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-11-30 19:53 UTC: ambiguous-spec
+- Detail: Is 13-keys-overlay.txt the design, so the overlay lists only the keys the mock shows (t, y, n, o, enter, a disabled r; room 5 as plan; no 6 roles; no p, i, X or D), or is the code right (room 5 chat,…
+- Run: run_01M8Q067JXJTPFRB8ZV2EJSKCZ
+- Criteria met: 0 of 3 (as the worker reported them)
+- Loops: 0 of 3; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 91,103 of 300,000 tokens; 20 of 90 turns; 1 of 45 minutes
+- Last good commit: d7c52469ca9376ee37c8c466172ab3164b1d9994
+<!-- SECTION:NOTES:END -->
