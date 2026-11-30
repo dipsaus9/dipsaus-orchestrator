@@ -1,10 +1,10 @@
 ---
 id: DIPO-533
 title: Back off when the daemon asks the TUI to reload again and again
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-11-30 10:10'
-updated_date: '2026-11-30 10:25'
+updated_date: '2026-11-30 10:33'
 labels:
   - 'tier:S'
   - 'role:developer'
