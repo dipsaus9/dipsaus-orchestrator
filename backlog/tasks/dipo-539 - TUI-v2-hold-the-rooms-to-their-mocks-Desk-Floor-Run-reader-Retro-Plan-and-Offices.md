@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-11-30 15:41'
-updated_date: '2026-11-30 15:41'
+updated_date: '2026-11-30 17:27'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -31,7 +31,7 @@ ordinal: 497000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Story: As maintainer I want the rooms to match their mocks cell for cell, so that what I see is what was designed and no screen is left without an owner.
 
-Why (2026-11-30, maintainer): DIPO-535 found 8 KNOWN_GAPS entries in packages/tui/test/support/mock-screens.ts for these screens whose stories are Done (DIPO-520, DIPO-526, DIPO-530, DIPO-532), so no open story owned them. This story owns them: 01-desk.txt, 02-floor.txt, 03-run.txt, 04-story-reader.txt, 06-retro.txt, 07-plan.txt, 08-offices.txt in docs/design/tui-v2/screens/.
+Why (2026-11-30, maintainer): DIPO-535 found 8 KNOWN_GAPS entries in packages/tui/test/support/mock-screens.ts for these screens whose stories are Done (DIPO-526 and DIPO-530), so no open story owned them. This story owns them: 01-desk.txt, 02-floor.txt, 03-run.txt, 04-story-reader.txt, 06-retro.txt, 07-plan.txt, 08-offices.txt in docs/design/tui-v2/screens/.
 
 Change: for every caption of these files, the TUI draws the mock cell for cell (character, role, bold, underline, focus background) and a test holds it with expectScreen; the KNOWN_GAPS entry of each caption is removed. The mocks win over the code (DIPO-520); where a mock is wrong, the story changes the mock in the same PR and says so in the PR. A run short of budget hands what passes and leaves the rest of its entries named on this story (DIPO-534).
 

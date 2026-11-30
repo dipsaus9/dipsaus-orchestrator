@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-11-30 17:21'
+updated_date: '2026-11-30 17:28'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -52,4 +52,5 @@ test_plan:
 - [ ] #1 chat.activity carries each tool call's start and end with name, cut input, a code-built result summary and ok or failed, a thinking marker without its text, output tokens and elapsed time
 - [ ] #2 chat.interrupt stops the running answer at once, keeps what came marked interrupted, and keeps the thread open
 - [ ] #3 chat.history returns the office's earlier maintainer messages newest first, across threads and restarts
+- [ ] #4 On chat.interrupt a queued message is not sent: it goes back to the input
 <!-- AC:END -->

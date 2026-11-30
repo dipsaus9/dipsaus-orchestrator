@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-11-30 17:21'
+updated_date: '2026-11-30 17:28'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -40,13 +40,15 @@ unknowns: []
 test_plan:
   entries:
     - kind: "automated"
-      check: "(integration) every caption of 03-input-menus.txt except the @ caption, and the /model, /effort, /context, /cost and /compact captions of 04-pickers.txt, pass expectScreen"
+      check: "(integration) every caption of 03-input-menus.txt except the @ and Up recalls captions, and the /model, /effort, /context, /cost and /compact captions of 04-pickers.txt, pass expectScreen"
     - kind: "automated"
       check: "(unit) /model and /effort store the thread's choice and the next model session uses it; the office's chat.model is the default, planning.model is read as an alias"
     - kind: "automated"
       check: "(unit) /context shows the last context block byte for byte as sent"
     - kind: "automated"
       check: "(unit) /compact starts a fresh session with the handover summary and keeps the thread"
+    - kind: "automated"
+      check: "(unit) /clear starts a new thread and keeps the old one in /resume; /resume switches thread; /new and /end keep their behaviour; /help lists every command and shortcut"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
