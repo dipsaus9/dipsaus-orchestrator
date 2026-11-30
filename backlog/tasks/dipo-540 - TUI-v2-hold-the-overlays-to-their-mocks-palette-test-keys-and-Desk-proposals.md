@@ -3,10 +3,10 @@ id: DIPO-540
 title: >-
   TUI v2: hold the overlays to their mocks: palette, test, keys and Desk
   proposals
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-11-30 15:41'
-updated_date: '2026-11-30 19:47'
+updated_date: '2026-11-30 19:51'
 labels:
   - 'tier:S'
   - 'role:developer'
