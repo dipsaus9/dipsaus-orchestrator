@@ -131,6 +131,7 @@ import {
   unreadSteers,
 } from "./feedback";
 import { Interventions } from "./intervene";
+import { budgetGrantCount, sendWrapUps, wrapUpsDue } from "./wrap-up";
 import { outcomeOfIntent, resolveIntent } from "../records/intents";
 import {
   INTENT_TAGS,
@@ -521,6 +522,44 @@ export class RunControl implements RunEnder {
     // A crossing that waited for this pass and saw no done turn caps now.
     if (waited !== null && tracked.waitingCrossing === waited && tracked.capped === null) {
       this.#cap(tracked, waited.cap, waited.detail);
+      return;
+    }
+    this.#wrapUp(tracked);
+  }
+
+  /**
+   * At 80% of a cap the run's developer is told to wrap up, once per cap and grant (DIPO-534,
+   * `wrap-up.ts`): now when its session can take it, else held for the next session. A decision
+   * under way (an ending, verify and commit, a held done report) never gets a message mid-way.
+   */
+  #wrapUp(tracked: Tracked): void {
+    if (tracked.ending !== null || tracked.capped !== null || reviewing(tracked)) return;
+    const office = this.#deps.offices.get(tracked.office);
+    const run = office === undefined ? null : findRun(office, tracked.runId);
+    if (office === undefined || run === null) return;
+    // A cap already reached ends the run; there is nothing to wrap up.
+    if (tracked.waitingCrossing !== null || this.#fired(office, tracked) !== null) return;
+    const now = this.#deps.clock.now();
+    const due = wrapUpsDue(
+      runCaps(office, run, tracked.caps),
+      runTotals(office, tracked.runId, tracked.startedAt, now),
+      budgetGrantCount(office, run.runId),
+    );
+    if (due.length === 0) return;
+    const deciding = tracked.finishing || tracked.heldDone !== null;
+    const sent = sendWrapUps(office, run, due, {
+      at: now,
+      ...(deciding ? {} : { sender: this.#deps }),
+    });
+    for (const one of sent) {
+      void one.done.then((error) => {
+        if (error !== null) {
+          this.#endings.writer(
+            office,
+            tracked.office,
+          )(() => [notSentNotice(run, "wrap-up", error)]);
+        }
+      });
     }
   }
 
@@ -975,7 +1014,9 @@ export class RunControl implements RunEnder {
       // A turn problem whose intent failed is decided now, before the caps (DIPO-123).
       const retry = tracked.unstored;
       if (retry !== null && this.act(tracked.runId, retry)) return;
-      if (!this.#checkCaps(tracked, true)) this.#arm(tracked);
+      if (this.#checkCaps(tracked, true)) return;
+      this.#wrapUp(tracked);
+      this.#arm(tracked);
     }, this.#deps.tickMs ?? CAP_TICK_MS);
   }
 
