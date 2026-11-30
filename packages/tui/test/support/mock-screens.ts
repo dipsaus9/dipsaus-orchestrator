@@ -281,33 +281,6 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
     { story: "DIPO-530" },
   "03-run.txt#S7 Steer open at the foot of the stream, then the sent `you` line · ux-spec mock 21":
     { story: "DIPO-530" },
-<<<<<<< f32e2cd923f4484bf034b2d13c7c0245fa210d9a
-  "05-queue.txt#S2b Queue: what's next and why it waits · ux-spec mock 9": {
-    story: "DIPO-530",
-    cells: [
-      "1",
-      "2",
-      "5:64-112",
-      "6:64-112",
-      "7:64-112",
-      "8:64-112",
-      "9:64-112",
-      "10:64-112",
-      "11:64-112",
-      "12:64-112",
-      "13:64-112",
-      "14:64-112",
-      "15:64-112",
-      "16:64-112",
-      "17:64-112",
-      "18:64-112",
-      "19:64-112",
-      "28",
-      "30",
-    ],
-  },
-=======
->>>>>>> 976a1eeaa57329afe9f8faa79ef64b34ddabbffc
   // The header's spend and clock and the rooms row's counts and last two rooms are DIPO-530's; the period at the right end is held.
   // The chat line and its keys, the "! n for you" chip and the rooms row of the chat (DIPO-526) are not in this older mock.
   "06-retro.txt#S2c Retro: how to prepare work better (30d) · ux-spec mock 10": {
@@ -366,17 +339,11 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
   "01-queue-with-dock.txt#C1 Queue with the chat docked (too narrow for the panel, after `) · a command card in focus":
     {
       story: "DIPO-532",
+      // The Queue above the dock is the old waiting and refined groups of 05-queue.txt; the room draws the milestones' plan view (10-queue-now.txt, 11-queue-plan.txt, DIPO-532), so its rows are held there.
       cells: [
         "1:31-103",
-        "2:8-34",
-        "5:24-112",
-        "6:66-104",
-        "8:3-108",
-        "9:24-61",
-        "10:24-105",
-        "11:66-75",
-        "12:66-70",
-        "13:66-112",
+        "2",
+        ...rowsOf(4, 13),
         "16:2-55",
         "17:2-55",
         "18:2-2",
@@ -430,33 +397,27 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
       ],
     },
   "09-queue-chat-strip.txt#C7 Queue with the chat strip (the Queue below 168 columns) · the keyboard in the room":
-<<<<<<< f32e2cd923f4484bf034b2d13c7c0245fa210d9a
     {
       story: "DIPO-532",
+      // The rows of the list and the preview are the plan view of DIPO-532 (11-queue-plan.txt), not 05-queue.txt's groups.
       cells: [
         "1:36-52",
-        "5:1-62",
-        "6:64-112",
-        "8:1-62",
-        "11:64-112",
-        "12:64-112",
-        "13:64-112",
-        "14:64-112",
+        "2:104-112",
+        "4",
+        "5:45-112",
+        ...rowsOf(6, 9),
+        ...rowsOf(11, 13),
         "28:1-112",
-        "30:60-112",
+        "30:51-112",
       ],
     },
-=======
-    { story: "DIPO-526" },
-  // The rooms row's counts (acc in these mocks), the ticker's Ready lines and the footer's whole row are DIPO-526's and DIPO-530's; the views' switch, the lists and the previews are held (DIPO-532).
->>>>>>> 976a1eeaa57329afe9f8faa79ef64b34ddabbffc
   "10-queue-now.txt#C8 Queue · now: only what can start (chat hidden with \\)": {
     story: "DIPO-526",
-    cells: ["2:21-21", "2:34-36", "28", "30"],
+    cells: ["1:61-73", "28", "30"],
   },
   "11-queue-plan.txt#C8 Queue · plan: every open story by milestone (chat hidden with \\)": {
     story: "DIPO-526",
-    cells: ["2:21-21", "2:34-48", "28", "30"],
+    cells: ["1:61-73", "2:34-48", "28", "30"],
   },
 };
 

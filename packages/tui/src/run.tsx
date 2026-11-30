@@ -88,13 +88,10 @@ export interface TuiDeps extends TuiStreams {
   readonly openLog?: () => Promise<string | null>;
   /** Opens an https URL in the browser (`o`, a PR); resolves to why it did not open, or null. */
   readonly openUrl?: (url: string) => Promise<string | null>;
-<<<<<<< f32e2cd923f4484bf034b2d13c7c0245fa210d9a
   /** What this viewer keeps between runs: the chat's setting and its drafts (DIPO-526); in memory without it. */
   readonly viewer?: ViewerStore;
-=======
   /** Keeps the Queue's view between runs (DIPO-532); in memory when absent. */
   readonly queueView?: QueueViewStore;
->>>>>>> 976a1eeaa57329afe9f8faa79ef64b34ddabbffc
 }
 
 /** The one line printed when stdin is not a terminal (0009). */

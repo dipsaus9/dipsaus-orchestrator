@@ -38,6 +38,18 @@ export function parseViewer(text: string): ViewerPrefs {
   }
 }
 
+/** The other keys of the file (the Queue's view, DIPO-532), which a save leaves as they are. */
+function otherKeys(path: string): Record<string, unknown> {
+  try {
+    const value: unknown = JSON.parse(readFileSync(path, "utf8"));
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
 /** The prefs in a file at `path`: written whole, by renaming a temporary file over it. */
 export function fileViewerStore(path: string): ViewerStore {
   return {
@@ -52,7 +64,9 @@ export function fileViewerStore(path: string): ViewerStore {
       try {
         mkdirSync(dirname(path), { recursive: true });
         const temporary = `${path}.${process.pid}.tmp`;
-        writeFileSync(temporary, `${JSON.stringify(prefs)}\n`, { mode: 0o600 });
+        writeFileSync(temporary, `${JSON.stringify({ ...otherKeys(path), ...prefs })}\n`, {
+          mode: 0o600,
+        });
         renameSync(temporary, path);
       } catch {
         // The choice then lasts until the TUI closes.

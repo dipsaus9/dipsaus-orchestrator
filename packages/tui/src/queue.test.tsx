@@ -225,13 +225,7 @@ describe("queue view", () => {
     // A waiting, a Refined, a running and a draft story are not in the list of what can start.
     for (const id of ["DIPO-31", "DIPO-33", "DIPO-24"]) expect(ui.frame()).not.toContain(id);
     expect(ui.frame()).not.toContain("DRAFT");
-<<<<<<< f32e2cd923f4484bf034b2d13c7c0245fa210d9a
-    expect(frame.at(-1)).toBe(
-      `↑↓ move   r run now   p park   X drop   ⏎ story   . done${" ".repeat(22)}\` ask   \\ show chat   : commands   ? keys`,
-    );
-=======
     expect(frame.at(-1)).toMatch(/⏎ story {3}←→ view/);
->>>>>>> 976a1eeaa57329afe9f8faa79ef64b34ddabbffc
   });
 
   it("leaves a Ready story with a dependency that is not Done out of the list and out of its Ready count", async () => {

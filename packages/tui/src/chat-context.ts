@@ -7,6 +7,7 @@ import type { OfficeStoreState } from "@dipsaus-orchestrator/client";
 import type { ChatContext, DeskItem } from "@dipsaus-orchestrator/contract";
 
 import type { ChatRoom } from "./chat-layout";
+import { storyOf } from "./queue";
 import type { Home } from "./home";
 import type { Mode } from "./mode";
 import type { Roles } from "./roles";
@@ -86,8 +87,8 @@ function runPlace(detail: NonNullable<Home["detail"]>, state: OfficeStoreState):
 }
 
 function queuePlace(home: Home): ChatPlace {
-  const row = home.queue[home.queueSelected];
-  if (row === undefined) return place("queue", null, null);
+  const row = storyOf(home.queue[home.queueSelected]);
+  if (row === null) return place("queue", null, null);
   const failure = row.view.gateFailures?.[0];
   const lifecycle = String(row.view.lifecycle);
   const words = failure === undefined ? lifecycle : `${lifecycle}, gate ✗ ${failure.rule}`;

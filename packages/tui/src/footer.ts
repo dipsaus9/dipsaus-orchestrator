@@ -168,6 +168,9 @@ export function footerKeys(
     offline,
     office: state.office !== null,
     hasRow: shown === "desk" ? extras.desk : shown === "queue" ? true : floorHasRow(state),
+    ...(extras.queue === undefined
+      ? {}
+      : { queueView: extras.queue.view, queueHead: extras.queue.head }),
     planningOpen: state.planning !== null,
     planning: extras.planning,
     chat: extras.chat === null ? null : { ...extras.chat },
@@ -182,23 +185,7 @@ export function footerKeys(
     // The Floor reads move and open first, then the focused run's verbs (02-floor.txt).
     if (shown !== "overview") hints.push(...extras.row);
   }
-<<<<<<< f32e2cd923f4484bf034b2d13c7c0245fa210d9a
   hints.push(...registry.filter((hint) => hint.lead !== true));
-=======
-  hints.push(
-    ...footerHints(shown, {
-      offline,
-      office: state.office !== null,
-      hasRow: shown === "desk" ? extras.desk : shown === "queue" ? true : floorHasRow(state),
-      ...(extras.queue === undefined
-        ? {}
-        : { queueView: extras.queue.view, queueHead: extras.queue.head }),
-      planningOpen: state.planning !== null,
-      planning: extras.planning,
-      narrow: width < 99,
-    }),
-  );
->>>>>>> 976a1eeaa57329afe9f8faa79ef64b34ddabbffc
   if (shown === "overview" && !offline) hints.push(...extras.row);
   if (!offline) return fit(hints);
   // Offline the keys read as one line: `↑↓ move   ⏎ read   q q quit   actions off while offline`.

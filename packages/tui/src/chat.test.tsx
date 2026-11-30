@@ -16,6 +16,7 @@ import {
 
 import { goldenSnapshots, OFFICES } from "../test/support/fake-session";
 import { expectScreen } from "../test/support/mock-screens";
+import { memoryQueueView } from "./queue-view";
 import { mount } from "../test/support/setup";
 import { memoryViewerStore } from "./viewer";
 
@@ -272,6 +273,7 @@ async function openQueue(options: OpenOptions & { readonly now?: number } = {}) 
     unblocks: level(...unblocks),
   });
   const view = await mount({
+    queueView: memoryQueueView("plan"),
     columns: options.columns ?? 113,
     rows: 30,
     now: options.now ?? new Date(2026, 10, 28, 13, 20).getTime(),
@@ -332,6 +334,7 @@ describe("the chat strip (DIPO-526)", () => {
       output: "519 starts when a slot frees; 518 and 520 follow it in that order.\n",
     });
     await ui.waitFor("⏎ more");
+    await ui.press("j");
     // The ticker row is there, as in the mock; its words are the events' (DIPO-530).
     await ui.press("q");
     await ui.waitFor("press q again to quit");
@@ -368,6 +371,7 @@ async function openDock(
     ...Array.from({ length: 469 }, (_, i) => queued(1000 + i, `Done ${i}`, "done")),
   ];
   const view = await mount({
+    queueView: memoryQueueView("plan"),
     columns: options.columns ?? 113,
     rows: 30,
     now: new Date(2026, 10, 28, 10, 12).getTime(),
@@ -446,6 +450,7 @@ describe("the chat dock (DIPO-526)", () => {
   it("draws the thread's command card in the dock and no questions beside it", async () => {
     const { ui } = await openDock();
     await ui.press("j");
+    await ui.press("j");
     await ui.press("`");
     const frame = await ui.waitFor("◆ command · dipo drop DIPO-116");
     expect(frame).toContain("in Queue · on DIPO-116 · Refined, gate ✗ R15");
@@ -457,6 +462,7 @@ describe("the chat dock (DIPO-526)", () => {
 describe("the chat dock against its mock (DIPO-526)", () => {
   it("matches screens/01-queue-with-dock.txt at 113 columns", async () => {
     const { ui } = await openDock();
+    await ui.press("j");
     await ui.press("j");
     await ui.press("`");
     await Bun.sleep(50);
@@ -576,6 +582,7 @@ async function openLine(options: {
   const base = snapshot(options.planning);
   const runStory = options.story ?? "DIPO-446";
   const view = await mount({
+    queueView: memoryQueueView("plan"),
     columns: options.columns ?? 113,
     rows: 30,
     now: options.now ?? NOON,
@@ -619,6 +626,7 @@ describe("the chat line (DIPO-526, 07-states.txt C5)", () => {
   it("invites a question about the Queue's focused story while the chat is hidden", async () => {
     const { ui } = await openDock({ columns: 113 });
     await ui.press("\\");
+    await ui.press("j");
     await ui.press("j");
     await Bun.sleep(50);
     expectScreen(ui, "07-states.txt", "C5 Chat line, idle", rowOf(ui.frame(), "ask about Queue"));
