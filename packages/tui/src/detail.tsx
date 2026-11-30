@@ -24,7 +24,7 @@ import {
   percent,
   usageTokens,
 } from "@dipsaus-orchestrator/client";
-import { cleanText } from "@dipsaus-orchestrator/contract";
+import { cleanText, KNOWN_PHASES } from "@dipsaus-orchestrator/contract";
 import type {
   AgentId,
   Clock,
@@ -42,10 +42,10 @@ import { Box, Text, useInput } from "ink";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { composerRows } from "./composer";
-import { budgetBar, elapsed, truncate } from "./format";
+import { budgetBar, elapsed, shortModel, truncate } from "./format";
 import type { Display } from "./options";
 import { endedLine, shortAge } from "./now";
-import { pipelineSpans } from "./pipeline";
+import { type Mark, pipelineSpans } from "./pipeline";
 import { cutSpans, type Span, SpanLine, spread } from "./spans";
 import {
   filterEntries,
@@ -179,6 +179,41 @@ function criteriaBoxes(met: number, total: number): string {
   return "[x]".repeat(checked) + "[ ]".repeat(total - checked);
 }
 
+const PHASES: readonly string[] = KNOWN_PHASES;
+
+/** The health as the mocks draw it: `● busy`, and `! looping` in err for a run that needs a look. */
+function healthSpans(health: string, g: ReturnType<typeof glyphs>): Span[] {
+  if (health === "looping" || health === "stuck" || health === "lost") {
+    return [{ text: `! ${health}`, role: "err" }];
+  }
+  return [{ text: `${g.live} `, role: health === "busy" ? "ok" : "acc" }, { text: health }];
+}
+
+/** True once the story is past a phase. */
+function pastPhase(view: WorkView, phase: string): boolean {
+  return PHASES.indexOf(view.phase) > PHASES.indexOf(phase);
+}
+
+/** The review passed: a round ran and the story went on to test or merge. */
+function reviewPassed(view: WorkView): boolean {
+  return view.progress.reviewRound > 0 && pastPhase(view, "review");
+}
+
+/** The pipeline's marks for the Run: the build and the review that passed (S3). */
+export function phaseMarks(view: WorkView): Readonly<Record<string, Mark>> {
+  const { criteriaMet, criteriaTotal } = view.progress;
+  return {
+    ...(pastPhase(view, "build") && criteriaMet >= criteriaTotal ? { build: "met" as const } : {}),
+    ...(reviewPassed(view) ? { review: "met" as const } : {}),
+  };
+}
+
+/** The VERIFY row: the story is in merge only after its verify passed. */
+function verifyWords(view: WorkView): string {
+  if (pastPhase(view, "test")) return "passed";
+  return view.phase === "test" ? "running" : "not yet";
+}
+
 /** The values of the facts panel. */
 function facts(view: WorkView) {
   const { progress, usage } = view;
@@ -208,6 +243,9 @@ function row(label: string, value: string | readonly Span[]): Span[] {
   ];
 }
 
+/** The cells the stream leaves free at the right of its pane, as the mock draws it. */
+const STREAM_MARGIN = 6;
+
 /** The width of the bar under the budget line. */
 const BUDGET_BAR_CELLS = 25;
 
@@ -226,15 +264,18 @@ export function factRows(view: WorkView, width: number, ascii: boolean): Span[][
   const { run: totals } = usage;
   const rows: Span[][] = [
     row("PHASE", view.phase),
-    row("HEALTH", [
-      { text: `${g.live} `, role: view.health === "busy" ? "ok" : "acc" },
-      { text: f.health },
-    ]),
+    row("HEALTH", healthSpans(view.health, g)),
     row(
       "CRITERIA",
       done ? [{ text: `${f.criteria} ${g.met}`, role: "ok" }] : [{ text: f.criteria }],
     ),
-    row("REVIEW", f.review),
+    row(
+      "REVIEW",
+      progress.reviewRound > 0 && reviewPassed(view)
+        ? [{ text: `${f.review} ` }, { text: g.met, role: "ok" }]
+        : f.review,
+    ),
+    row("VERIFY", verifyWords(view)),
     [],
     [{ text: "USAGE", role: "dim" }],
     row("in", usageTokens(totals.inputTokens)),
@@ -249,8 +290,8 @@ export function factRows(view: WorkView, width: number, ascii: boolean): Span[][
       { text: bar.repeat(BUDGET_BAR_CELLS - filled), role: "faint" },
     ],
     [],
-    row("MODEL", view.work.model),
-    row("RUN", run.length > 12 ? `${g.ellipsis}${run.slice(-10)}` : run),
+    row("MODEL", shortModel(view.work.model)),
+    row("RUN", run.length > 12 ? `${g.ellipsis}${run.slice(-9)}` : run),
   ];
   return rows.map((spans) => cutSpans(spans, width));
 }
@@ -405,7 +446,9 @@ export function useRunView(state: OfficeStoreState, target: DetailTarget): WorkV
 }
 
 export function Detail(props: DetailProps) {
-  const { state, store, clock, display, target, columns, height } = props;
+  const { state, store, clock, display, target, height } = props;
+  // The Frame leaves the last column of the terminal free.
+  const columns = props.columns - 1;
   const { dot, ellipsis } = glyphs(display.ascii);
   const view = useRunView(state, target);
   const [filter, setFilter] = useState<StreamFilter>("all");
@@ -503,7 +546,7 @@ export function Detail(props: DetailProps) {
       (current ? 0 : 1) -
       questionText.length -
       (side ? 0 : factText.length) -
-      1 -
+      2 -
       steerRows,
   );
   const factsWidth = view === undefined ? RECORD_FACTS_WIDTH : FACTS_WIDTH;
@@ -517,7 +560,13 @@ export function Detail(props: DetailProps) {
       streamEntries(worker.feed.lines, dot),
       streamEntries(verify.feed.lines, dot, "verify"),
     );
-    return streamRows(entries, paneWidth, { full, dot, ellipsis, rule });
+    return streamRows(entries, Math.max(10, paneWidth - STREAM_MARGIN), {
+      full,
+      dot,
+      ellipsis,
+      rule,
+      ...(current ? { cursor: display.ascii ? "_" : "▍" } : {}),
+    });
   }, [
     worker.feed,
     worker.version,
@@ -529,6 +578,8 @@ export function Detail(props: DetailProps) {
     dot,
     ellipsis,
     rule,
+    current,
+    display.ascii,
   ]);
   const youRows = useMemo(
     () =>
@@ -673,6 +724,7 @@ export function Detail(props: DetailProps) {
   const pane = (
     <Box flexDirection="column" width={paneWidth}>
       <SpanLine display={display} spans={tabRow} />
+      <Text> </Text>
       {rows.map((line, i) => (
         <SpanLine key={i} display={display} spans={cutSpans(line, paneWidth)} />
       ))}
@@ -715,13 +767,15 @@ export function Detail(props: DetailProps) {
         <SpanLine
           display={display}
           spans={spread(
-            pipelineSpans({ phase: view.phase, ascii: display.ascii }),
+            pipelineSpans({ phase: view.phase, marks: phaseMarks(view), ascii: display.ascii }),
             loopLine,
             columns,
           )}
         />
       )}
-      <Text wrap="truncate-end">{rule.repeat(columns)}</Text>
+      <Colored display={display} role="faint" wrap="truncate-end">
+        {rule.repeat(columns)}
+      </Colored>
       {ended === undefined ? null : (
         <Colored display={display} role="dim" wrap="truncate-end">
           {` ${truncate(endedLine(ended, dot, record), columns - 1, ellipsis)}`}
@@ -757,11 +811,11 @@ export function Detail(props: DetailProps) {
                 </Text>
               ))
             : factRows(view, FACTS_WIDTH, display.ascii)
-                .slice(0, paneHeight + 1 + steerRows)
+                .slice(0, paneHeight + 2 + steerRows)
                 .map((spans, i) => <SpanLine key={i} display={display} spans={spans} />)}
         </Box>
         <Box width={1} flexDirection="column">
-          {Array.from({ length: paneHeight + 1 + steerRows }, (_, i) => (
+          {Array.from({ length: paneHeight + 2 + steerRows }, (_, i) => (
             <Colored key={i} display={display} role="faint">
               {display.ascii ? "|" : "│"}
             </Colored>

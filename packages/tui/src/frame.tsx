@@ -29,9 +29,12 @@ export function bodyTop(rooms: boolean): number {
   return 3 + (rooms ? 1 : 0);
 }
 
-/** The rows the Frame takes around the body: header, the two rules and the keys, rooms and the ticker's rows. */
-export function frameRows(rooms: boolean, tickerRows: number): number {
-  return 4 + (rooms ? 1 : 0) + tickerRows;
+/**
+ * The rows the Frame takes around the body: header, the two rules and the keys, rooms and the
+ * ticker's rows. A level (the Run, the story reader) has no rule under its header: the body draws it.
+ */
+export function frameRows(rooms: boolean, tickerRows: number, topRule = true): number {
+  return 3 + (topRule ? 1 : 0) + (rooms ? 1 : 0) + tickerRows;
 }
 
 export interface FrameProps {
@@ -44,10 +47,15 @@ export interface FrameProps {
   readonly ticker: string | null;
   /** The footer keys, fitted to the width by the caller. */
   readonly keys: readonly Hint[];
+<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
   /** The chat panel, `PANEL_WIDTH` columns at the right of the body and the ticker. */
   readonly panel?: ReactNode;
   /** The chat's rows between the body and the ticker: the strip, the dock or the line. */
   readonly below?: ReactNode;
+=======
+  /** False at a level: the body draws the rule under its own head. */
+  readonly topRule?: boolean;
+>>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
   /** Only the body, for the expanded run stream. */
   readonly bare?: boolean;
   /** The body: the mode that shows. */
@@ -119,14 +127,34 @@ export function FooterLine(props: {
 export function Frame(props: FrameProps) {
   const { columns, rows } = useWindowSize();
   if (tooSmall(columns, rows)) return <Text wrap="truncate-end">{WIDEN_MESSAGE}</Text>;
-  if (props.bare === true) return <Box flexDirection="column">{props.children}</Box>;
+  if (props.bare === true) {
+    return (
+      <Box flexDirection="column" height={rows}>
+        {props.children}
+      </Box>
+    );
+  }
   const width = columns - 1;
+<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
   const left = props.panel === undefined ? width : width - PANEL_WIDTH;
   const ticker = props.ticker === null ? [] : tickerLines(props.ticker, left);
   const middle = (
     <>
       {props.children}
       {props.below ?? null}
+=======
+  const ticker = props.ticker === null ? [] : tickerLines(props.ticker, width);
+  // The body takes the rows the bands leave, so the ticker, the rule and the keys sit on the last
+  // rows of the terminal in every room and level.
+  return (
+    <Box flexDirection="column" height={rows}>
+      {props.header}
+      {props.rooms ?? null}
+      {props.topRule === false ? null : <Rule display={props.display} columns={width} />}
+      <Box flexDirection="column" flexGrow={1} flexShrink={1} overflow="hidden">
+        {props.children}
+      </Box>
+>>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
       {ticker.map((line, i) => (
         <Colored key={i} display={props.display} role="dim" wrap="truncate-end">
           {line}

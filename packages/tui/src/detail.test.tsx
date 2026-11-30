@@ -33,15 +33,18 @@ afterEach(async () => {
   for (const ui of mounted.splice(0)) await ui.unmount();
 });
 
-/** The Frame's bands (DIPO-458): header, rooms and a rule above the body; a rule and the keys under it. */
-const HEADER = expect.stringMatching(
-  /^dipo \/ dipsaus-orchestrator .*● daemon live {4}\d\d:\d\d$/,
+/** The path of a level has no rooms band and no rule under it: the Run's own rule follows its head. */
+const HEADER_RUN = expect.stringMatching(
+  /^dipo \/ dipsaus-orchestrator \/ Floor \/ DIPO-24 .*● live {4}\d\d:\d\d$/,
 ) as unknown as string;
+<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
 const ROOMS = expect.stringMatching(/^1 Desk .*4 Retro$/) as unknown as string;
 /** The chat line above the footer while the chat is hidden (DIPO-526). */
 const CHAT_LINE = expect.stringMatching(
   /^ > ask about Run · DIPO-24 +` chat$/,
 ) as unknown as string;
+=======
+>>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
 const RULE = expect.stringMatching(/^─+$/) as unknown as string;
 const keys = (pattern: RegExp) => expect.stringMatching(pattern) as unknown as string;
 
@@ -105,12 +108,11 @@ describe("live agent detail", () => {
     for (const output of goldenOutputEvents) session.storeOutput(output);
     await ui.waitFor("(live)");
     expect(lines(ui.frame())).toEqual([
-      HEADER,
-      ROOMS,
-      RULE,
+      HEADER_RUN,
       "Add verify retry",
-      "setup ━━ ● build ┄┄ review ┄┄ test ┄┄ merge                                                            loop 2 of 3 · 22m",
+      "setup ━━ ● build ┄┄ review ┄┄ test ┄┄ merge                                                           loop 2 of 3 · 22m",
       RULE,
+<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
       "PHASE     build             │  all   worker   reviewer   verify   prompt                                     following ↓",
       "HEALTH    ● looping @       │         edit   src/retry.ts (step 35)",
       "CRITERIA  2/3               │         says   Step 36: retries now stop at the cap in src/verify.ts.",
@@ -130,6 +132,29 @@ describe("live agent detail", () => {
       RULE,
       keys(
         /^p park {3}s steer {3}v stream {3}↑↓ scroll {3}G follow {3}z expand {3}c copy id +esc back {3}` ask {3}\\ show chat {3}\? keys$/,
+=======
+      "PHASE     build             │  all   worker   reviewer   verify   prompt                                    following ↓",
+      "HEALTH    ! looping         │",
+      "CRITERIA  2/3               │         read   src/notice.ts (step 34)",
+      "REVIEW    round 0           │         edit   src/retry.ts (step 35)",
+      "VERIFY    not yet           │         says   Step 36: retries now stop at the cap in src/verify.ts.",
+      "                            │         read   test/retry.test.ts (step 37)",
+      "USAGE                       │         edit   src/log.ts (step 38)",
+      "in        1k                │         says   Step 39: retries now stop at the cap in src/notice.ts.",
+      "out       100               │         bash",
+      "cache w   0                 │         edit   src/retry.ts (live)",
+      "cache r   0                 │",
+      "turns     22                │  ── verify ─────────────────────────────────────────────────────────────────",
+      "                            │                $ bun run verify",
+      "BUDGET    78% of 300k       │                oxfmt --check: ok",
+      "━━━━━━━━━━━━━━━━━━━━━━━━━   │                oxlint: ok",
+      "                            │                tsc -b: ok",
+      "MODEL     sonnet            │                FAIL test/retry.test.ts > caps at 3 retries",
+      "RUN       …Z8A9B0C24        │                  expected 3, received 4",
+      RULE,
+      keys(
+        /^s steer {3}p park {3}v stream {3}↑↓ scroll {3}G follow {3}c copy id +esc back {3}\? keys$/,
+>>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
       ),
     ]);
     // The tail came from work.outputRange reads to the end; the live text came from the stream.
@@ -172,7 +197,7 @@ describe("live agent detail", () => {
       ?.options.onEvent(
         event(8, "work.observed", { work: base.work, signal: "no-output", since, view: updated }),
       );
-    const frame = await ui.waitFor("HEALTH    ● quiet .");
+    const frame = await ui.waitFor("HEALTH    ● quiet");
     // The watchdog fact is evidence on work.observed only; the detail shows the one health value.
     expect(frame).not.toContain("signals");
     expect(frame).not.toContain("no-output");
@@ -249,7 +274,7 @@ describe("live agent detail", () => {
 
     await ui.press("G");
     frame = await ui.waitFor("following");
-    expect(frame).toMatch(/│ +bash\n/);
+    expect(frame).toMatch(/│ +bash +\n/);
   });
 
   it("z expands the stream to the whole screen and z or Esc brings the frame back", async () => {
@@ -266,16 +291,28 @@ describe("live agent detail", () => {
     }
     const expanded = ui.frame();
     expect(expanded).not.toContain("dipo / ");
+<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
     expect(expanded).not.toContain("? keys");
     expect(expanded).toContain("following");
     expect(lines(expanded).length).toBeLessThanOrEqual(24);
     await ui.press("escape");
     await ui.waitFor("? keys");
+=======
+    expect(expanded).not.toContain("esc back");
+    expect(expanded).toContain("following");
+    expect(lines(expanded).length).toBeLessThanOrEqual(24);
+    await ui.press("escape");
+    await ui.waitFor("esc back");
+>>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
     // Esc closed only the expansion: the detail is still open.
     await ui.waitFor("following");
     await ui.press("z");
     await ui.press("z");
+<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
     await ui.waitFor("? keys");
+=======
+    await ui.waitFor("esc back");
+>>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
   });
 
   it("reads the gap when a work.output range was missed", async () => {
@@ -285,7 +322,7 @@ describe("live agent detail", () => {
     session.storeOutput(missed!, false);
     session.storeOutput(next!);
     const frame = await ui.waitFor("(live)");
-    expect(frame).toMatch(/│ +bash\n/);
+    expect(frame).toMatch(/│ +bash +\n/);
     expect(rangeReads(session).slice(before)[0]).toMatchObject({ source: "worker", from: 1705 });
   });
 
@@ -562,7 +599,7 @@ describe("open questions and the command opt-in in the detail (DIPO-83)", () => 
       );
     }
     const frame = await ui.waitFor("May I drop the build folder?");
-    expect(lines(frame).slice(6, 10)).toEqual([
+    expect(lines(frame).slice(4, 8)).toEqual([
       " ? question 4m ago · Which greeting should the CLI print?",
       `   answer: dipo answer ${Q1} <text>`,
       " ? question 30s ago · May I drop the build folder?",
@@ -756,7 +793,7 @@ describe("the detail across a daemon restart (DIPO-327)", () => {
     session.setState("reconnecting");
     await ui.waitFor("offline since");
     session.setState("open");
-    await ui.waitFor("daemon live");
+    await ui.waitFor("● live");
     expect(ui.frame()).not.toContain("stream ended");
   });
 
@@ -783,7 +820,7 @@ describe("the detail across a daemon restart (DIPO-327)", () => {
       type: "daemon.state",
       data: { from: "recovering", to: "running" },
     } as Event);
-    await ui.waitFor("daemon live");
+    await ui.waitFor("● live");
     expect(session.active(STREAM)?.after).toEqual(last);
 
     const build: WorkView = { ...golden24(), phase: "build", health: "busy" };

@@ -31,11 +31,14 @@ afterEach(async () => {
   for (const ui of mounted.splice(0)) await ui.unmount();
 });
 
+<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
 /** The Frame's bands (DIPO-458): header, rooms and a rule above the body; a rule and the keys under it. */
 const HEADER = expect.stringMatching(
   /^dipo \/ dipsaus-orchestrator .*● daemon live {4}\d\d:\d\d$/,
 ) as unknown as string;
 const ROOMS = expect.stringMatching(/^1 Desk .*4 Retro$/) as unknown as string;
+=======
+>>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
 const RULE = expect.stringMatching(/^─+$/) as unknown as string;
 
 function lines(frame: string): string[] {
@@ -269,6 +272,12 @@ function floorScenario() {
   return { snapshot, chain, output: new Map([[`${running.work.run}:worker`, "thinking 1.1s\n"]]) };
 }
 
+/** An idea a reviewer's finding raised, for the ticker. */
+const idea = (n: number) => ({
+  idea: `ida_01J9ZK5Q8W3V4X6Y7Z8A9B0D0${n}`,
+  origin: "finding",
+  title: "t",
+});
 /** DIPO-506's open test, the one the TEST row names. */
 const testView = {
   test: "tst_01J9ZK5Q8W3V4X6Y7Z8A9B0T06",
@@ -393,15 +402,53 @@ describe("the Floor", () => {
       snapshots: new Map([[OFFICES.dipsaus, snapshot]]),
       chain,
       output,
+      now: "2026-10-14T10:42:00.000Z",
     });
     mounted.push(view.ui);
     await view.ui.waitFor("daemon live");
-    view.session.active("software")?.options.onEvent({
-      cursor: { stream: "software", seq: 90 },
-      at: "2026-10-14T10:04:00.000Z",
-      type: "office.summary",
-      data: { ...goldenHello.offices[0], slots: 3 },
-    } as Event);
+    // The office's counts, today's spend and nothing waiting in the other offices (the mock's header).
+    const summary = (office: OfficeId, seq: number, fields: object) =>
+      view.session.active("software")?.options.onEvent({
+        cursor: { stream: "software", seq },
+        at: "2026-10-14T10:04:00.000Z",
+        type: "office.summary",
+        data: { ...goldenHello.offices[0], office, ...fields },
+      } as Event);
+    summary(OFFICES.dipsaus, 90, {
+      slots: 3,
+      waitingOnMaintainer: 3,
+      running: 2,
+      ready: 0,
+      dayUsage: { tokens: 1_200_000, alert: false, estimatedCost: 19.14 },
+    });
+    summary(OFFICES.couchcade, 91, { waitingOnMaintainer: 0 });
+    summary(OFFICES.slaydoku, 92, { waitingOnMaintainer: 0 });
+    // The events of the ticker, oldest first: two proposals, a phase and a merge.
+    const office = view.session.active(STREAM);
+    const stamp = (seq: number, time: string, type: string, data: object) =>
+      office?.options.onEvent({
+        cursor: { stream: STREAM, seq },
+        at: `2026-10-14T${time}:00.000Z`,
+        type,
+        data,
+      } as Event);
+    stamp(100, "10:38", "idea.passed", idea(1));
+    stamp(101, "10:38", "idea.passed", idea(2));
+    const running = floorScenario().snapshot.work[0]!;
+    stamp(102, "10:40", "work.phase", {
+      work: running.work,
+      phase: "merge",
+      progress: running.progress,
+      view: running,
+    });
+    const merged = { ...waiting(444, 1), lifecycle: "Done", column: "done" } as StoryView;
+    stamp(103, "10:41", "story.state", {
+      story: "DIPO-444",
+      key: merged.key,
+      from: "In Review",
+      to: "Done",
+      view: merged,
+    });
     const frame = await view.ui.waitFor("When DIPO-447 merges");
     await view.ui.waitFor("1 of 3 slots");
     expectScreen(view.ui, "02-floor.txt");
@@ -751,7 +798,7 @@ describe("the Floor", () => {
     expect(reads()).toBe(before);
   });
 
-  it("keeps q q quit visible and no line wider than the terminal at every width", async () => {
+  it("keeps ? keys visible and no line wider than the terminal at every width", async () => {
     for (const columns of [120, 100, 80, 79, 70, 60]) {
       for (const rows of [30, 16]) {
         const { ui } = await open(columns, rows, boardSnapshot());
@@ -853,20 +900,26 @@ describe("opening any card (DIPO-81)", () => {
     await ui.press("enter");
     let frame = await ui.waitFor("Done.");
     const shown = lines(frame);
-    expect(shown.slice(0, 8)).toEqual([
-      HEADER,
-      ROOMS,
-      RULE,
-      `DIPO-28 Show the merge queue · developer · L · claude-haiku · ${RUN_28}`,
+    expect(shown.slice(0, 6)).toEqual([
+      expect.stringMatching(
+        /^dipo \/ dipsaus-orchestrator \/ Floor \/ DIPO-28 .*● live {4}\d\d:\d\d$/,
+      ),
+      `DIPO-28 Show the merge queue · developer · L · haiku · ${RUN_28}`,
       RULE,
       " run ended · DIPO-28 is In Review",
       expect.stringMatching(/^run      ended 2h ago \(completed\)   │ +all   worker/),
-      expect.stringMatching(/^role     developer                  │ +says +Reading the story\./),
+      expect.stringMatching(/^role     developer                  │ *$/),
     ]);
-    expect(frame).toContain("model    claude-haiku");
+    expect(shown[6]).toMatch(/^model    haiku                      │ +says +Reading the story\./);
+    expect(frame).toContain("model    haiku");
     expect(frame).toContain("usage    in 12k out 3k");
+<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
     expect(shown.at(-1)).toMatch(
       /^v stream {3}↑↓ scroll {3}G follow {3}z expand {3}c copy id +esc back {3}` ask {3}\\ show chat {3}\? keys$/,
+=======
+    expect(shown.at(-1)).toBe(
+      `v stream   ↑↓ scroll   G follow   c copy id${" ".repeat(59)}esc back   ? keys`,
+>>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
     );
     expect(session.reads).toContainEqual({
       name: "story.detail",
@@ -939,7 +992,7 @@ describe("opening any card (DIPO-81)", () => {
     await shows(undefined, "2026-10-05T08:00:00.000Z", "no output stored");
   });
 
-  it("keeps q q quit visible in an ended run's detail at every width", async () => {
+  it("keeps ? keys visible in an ended run's detail at every width", async () => {
     for (const columns of [120, 80, 70, 60]) {
       const { ui, session } = await open(columns, 24, boardSnapshot());
       session.runs.set(KEY_28, [record28()]);

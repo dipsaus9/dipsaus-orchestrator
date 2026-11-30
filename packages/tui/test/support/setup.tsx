@@ -65,12 +65,17 @@ export interface MountOptions extends RenderSize {
   readonly gates?: ReadonlyMap<string, unknown>;
   /** Stored output by `<run>:<source>`, there before the office opens (a session left open). */
   readonly output?: ReadonlyMap<string, string>;
+<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
   /** Whether the chat shows at the start; the rooms' own tests leave it off, the chat's turn it on. */
   readonly chat?: boolean;
   /** The clock's start, in milliseconds; 2026-10-14 10:04 UTC by default. */
   readonly now?: number;
   /** The viewer's store, to restart the TUI over the same one; else one in memory. */
   readonly viewer?: ViewerStore;
+=======
+  /** The test clock's start, an ISO time; 10:04 on 2026-10-14 by default. */
+  readonly now?: string | number;
+>>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
 }
 
 export async function mount(options: MountOptions = {}) {
@@ -80,7 +85,9 @@ export async function mount(options: MountOptions = {}) {
   for (const [key, text] of options.output ?? []) session.output.set(key, text);
   if (options.chain !== undefined) session.chain = options.chain;
   for (const [story, gate] of options.gates ?? []) session.gates.set(story, gate);
-  const clock = new TestClock(options.now);
+  const clock = new TestClock(
+    typeof options.now === "string" ? Date.parse(options.now) : options.now,
+  );
   const store = new OfficeStore({
     client: session,
     clock,
@@ -176,10 +183,10 @@ export async function mount(options: MountOptions = {}) {
         { name: "office.digest" } as never,
         { office: opened, since } as never,
       )) as DigestOutcome,
-    readRetro: async (opened) =>
+    readRetro: async (opened, period) =>
       (await session.read(
         { name: "office.retro" } as never,
-        { office: opened } as never,
+        { office: opened, period } as never,
       )) as RetroOutcome,
     readRoles: async (opened) =>
       (await session.read(

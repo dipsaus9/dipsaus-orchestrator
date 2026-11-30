@@ -86,6 +86,8 @@ export interface FooterExtras {
   } | null;
   /** `--ascii`: the keys and labels in ASCII. */
   readonly ascii: boolean;
+  /** True while the retro room lists the stories behind a row (DIPO-531). */
+  readonly retroList?: boolean;
 }
 
 /** The ASCII twins of the footer's key glyphs. */
@@ -142,12 +144,19 @@ export function footerKeys(
   const fit = (hints: readonly Hint[]) =>
     fitHints(extras.ascii ? hints.map(asciiHint) : hints, width);
   if (extras.prompt !== null) return fit(extras.prompt);
+<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
   const shown = extras.chat?.focused === true ? "dock" : footerView(mode, view);
+=======
+  const shown =
+    mode.kind === "retro" && extras.retroList === true ? "retroList" : footerView(mode, view);
+  const hints: Hint[] = [];
+>>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
   const ownKeys: readonly FooterView[] = [
     "dock",
     "path",
     "planning",
     "retro",
+    "retroList",
     "roles",
     "palette",
     "help",
@@ -169,9 +178,24 @@ export function footerKeys(
     if (extras.retry || (run?.status === "failed" && run.error?.retryable === true)) {
       hints.push({ key: "^R", label: "retry", priority: 80 });
     }
-    hints.push(...extras.row);
+    // The Floor reads move and open first, then the focused run's verbs (02-floor.txt).
+    if (shown !== "overview") hints.push(...extras.row);
   }
+<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
   hints.push(...registry.filter((hint) => hint.lead !== true));
+=======
+  hints.push(
+    ...footerHints(shown, {
+      offline,
+      office: state.office !== null,
+      hasRow: shown === "desk" ? extras.desk : shown === "queue" ? true : floorHasRow(state),
+      planningOpen: state.planning !== null,
+      planning: extras.planning,
+      narrow: width < 99,
+    }),
+  );
+  if (shown === "overview" && !offline) hints.push(...extras.row);
+>>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
   if (!offline) return fit(hints);
   // Offline the keys read as one line: `↑↓ move   ⏎ read   q q quit   actions off while offline`.
   const reading = hints.map((hint): Hint => ({

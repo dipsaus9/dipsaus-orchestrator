@@ -31,6 +31,8 @@ export type StreamEntry =
       readonly time: string;
       readonly verb: string;
       readonly target: string;
+      /** What follows the path in a search, such as its pattern: dim, two spaces after it. */
+      readonly input: string;
       readonly reviewer: boolean;
     }
   | {
@@ -122,11 +124,16 @@ function addThinking(
 function textEntry(text: string, time: string, reviewer: boolean): StreamEntry {
   const tool = TOOL.exec(text);
   if (tool !== null) {
+    const verb = (tool[1] ?? "").toLowerCase();
+    const target = tool[2] ?? "";
+    // A search stores its path, then its pattern.
+    const split = verb === "grep" ? target.indexOf(" ") : -1;
     return {
       kind: "tool",
       time,
-      verb: (tool[1] ?? "").toLowerCase(),
-      target: tool[2] ?? "",
+      verb,
+      target: split < 0 ? target : target.slice(0, split),
+      input: split < 0 ? "" : target.slice(split + 1).trim(),
       reviewer,
     };
   }
@@ -183,6 +190,8 @@ export function filterEntries(
 /** Columns taken before the target: two of lead, the time, two, the verb and one. */
 export const GUTTER = 16;
 const VERB_WIDTH = 7;
+/** The cells a section's rule stops short of the stream's right edge, as the mock draws it. */
+const HEAD_SHORT = 7;
 /** Said after a tool target cut short: Enter shows it whole. */
 const FULL_HINT = " ⏎ full";
 
@@ -251,6 +260,8 @@ export function streamRows(
     readonly dot: string;
     readonly ellipsis: string;
     readonly rule: string;
+    /** Shown after the last row while the worker thinks: the run is live and waits for more. */
+    readonly cursor?: string;
   },
 ): StreamRow[] {
   const rows: StreamRow[] = [];
@@ -258,8 +269,10 @@ export function streamRows(
   let previous: StreamEntry["kind"] | null = null;
   for (const entry of entries) {
     if (entry.kind === "head") {
+      // A section after another one starts under a blank row.
+      if (rows.length > 0) rows.push([]);
       const label = `${options.rule}${options.rule} ${entry.text} `;
-      const fill = options.rule.repeat(Math.max(2, width - 2 - label.length));
+      const fill = options.rule.repeat(Math.max(2, width - 2 - label.length - HEAD_SHORT));
       rows.push([{ text: `  ${label}${fill}`, role: "dim" }]);
     } else if (entry.kind === "gap") {
       rows.push([{ text: `  ${entry.text}`, role: "dim" }]);
@@ -276,11 +289,14 @@ export function streamRows(
       const body = options.full
         ? wrapWords(entry.target, room)
         : [cut ? `${entry.target.slice(0, kept)}${options.ellipsis}` : entry.target];
-      const first = lead(entry.time, entry.verb, undefined);
+      const first = lead(entry.time, entry.verb, "dim");
       body.forEach((text, i) => {
         rows.push([
           ...(i === 0 ? first : [gutter()]),
           { text },
+          ...(entry.input === "" || i > 0
+            ? []
+            : [{ text: `  ${entry.input}`, role: "dim" as const }]),
           ...(cut && i === 0 ? [{ text: FULL_HINT, role: "dim" as const }] : []),
         ]);
       });
@@ -295,6 +311,10 @@ export function streamRows(
       });
     }
     previous = entry.kind;
+  }
+  const last = rows.at(-1);
+  if (options.cursor !== undefined && previous === "thinking" && last !== undefined) {
+    rows[rows.length - 1] = [...last, { text: ` ${options.cursor}`, role: "acc" }];
   }
   return rows;
 }

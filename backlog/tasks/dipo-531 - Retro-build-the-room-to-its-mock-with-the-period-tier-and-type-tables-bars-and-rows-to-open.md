@@ -3,10 +3,10 @@ id: DIPO-531
 title: >-
   Retro: build the room to its mock, with the period, tier and type tables, bars
   and rows to open
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-28 18:14'
+updated_date: '2026-11-28 22:02'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -21,6 +21,28 @@ references:
   - docs/design/tui-v2/screens/06-retro.txt
   - docs/design/tui-v2/spec.md
   - docs/design/chat-and-activity/spec.md
+modified_files:
+  - docs/design/tui-v2/spec.md
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/src/office.ts
+  - packages/contract/test/fixtures.ts
+  - packages/engine/src/overview/retro.ts
+  - packages/engine/src/records/retro.ts
+  - packages/engine/test/records/retro.test.ts
+  - packages/tui/src/app.tsx
+  - packages/tui/src/footer.test.ts
+  - packages/tui/src/footer.ts
+  - packages/tui/src/home.tsx
+  - packages/tui/src/keys.ts
+  - packages/tui/src/palette.test.tsx
+  - packages/tui/src/retro.test.tsx
+  - packages/tui/src/retro.tsx
+  - packages/tui/src/run.tsx
+  - packages/tui/src/screen.tsx
+  - packages/tui/src/views.tsx
+  - packages/tui/test/support/fake-session.ts
+  - packages/tui/test/support/mock-screens.ts
+  - packages/tui/test/support/setup.tsx
 priority: high
 type: feature
 ordinal: 492000
@@ -53,10 +75,25 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 office.retro returns the headline numbers, the tier and type rows, the park reasons and the origins per period as data, counted by the engine
-- [ ] #2 The room matches 06-retro.txt cell for cell, roles included, with a value twice the median in err
-- [ ] #3 The period switch sits on the rooms row and the arrow keys change it; tab switches tier and type
-- [ ] #4 Enter on a row lists the stories behind it, and Enter on one opens it in the story reader
-- [ ] #5 d hands the period's numbers to a planning session today and to the chat once DIPO-526 is done
-- [ ] #6 DRAFT-21 is archived with a pointer to this story
+- [x] #1 office.retro returns the headline numbers, the tier and type rows, the park reasons and the origins per period as data, counted by the engine
+- [x] #2 The room matches 06-retro.txt cell for cell, roles included, with a value twice the median in err
+- [x] #3 The period switch sits on the rooms row and the arrow keys change it; tab switches tier and type
+- [x] #4 Enter on a row lists the stories behind it, and Enter on one opens it in the story reader
+- [x] #5 d hands the period's numbers to a planning session today and to the chat once DIPO-526 is done
+- [x] #6 DRAFT-21 is archived with a pointer to this story
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-11-28 22:02 UTC
+- Criteria met: 6 of 6 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 244,036 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->

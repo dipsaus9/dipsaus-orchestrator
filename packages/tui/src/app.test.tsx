@@ -32,6 +32,27 @@ function daemonState(to: string, seq: number): Event {
 }
 
 describe("office switcher", () => {
+  it("/ narrows the offices, n N step between the matches and esc clears it (DIPO-530)", async () => {
+    const { ui } = await open();
+    await ui.waitFor("dipo / dipsaus-orchestrator");
+    await ui.press("O");
+    await ui.waitFor("slaydoku");
+    await ui.press("/");
+    await ui.press("c");
+    const narrowed = await ui.waitFor("/ c▍");
+    expect(narrowed).toContain("couchcade");
+    expect(narrowed).not.toContain("slaydoku");
+    await ui.press("enter");
+    await ui.waitFor("n N next, previous");
+    await ui.waitFor("▌ ● dipsaus-orchestrator");
+    await ui.press("n");
+    await ui.waitFor("▌ ● couchcade");
+    await ui.press("N");
+    await ui.waitFor("▌ ● dipsaus-orchestrator");
+    await ui.press("escape");
+    expect(await ui.waitFor("slaydoku")).not.toContain("n N next, previous");
+  });
+
   it("lists the three offices of the golden event log; arrows and Enter select one", async () => {
     const { ui, session, store } = await open();
     await ui.waitFor("dipo / dipsaus-orchestrator");

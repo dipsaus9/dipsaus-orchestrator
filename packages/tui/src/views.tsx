@@ -9,7 +9,11 @@
 // 13:40 · view frozen`, `✗ daemon stopped`.
 
 import { type OfficeEntry, type OfficeStoreState, percent } from "@dipsaus-orchestrator/client";
-import type { OfficeSummary } from "@dipsaus-orchestrator/contract";
+import {
+  type OfficeSummary,
+  RETRO_PERIODS,
+  type RetroPeriod,
+} from "@dipsaus-orchestrator/contract";
 import { Box, Text } from "ink";
 
 import { Colored, type Role } from "./colour";
@@ -28,6 +32,7 @@ export function glyphs(ascii: boolean) {
     failed: ascii ? "x" : "✗",
     met: ascii ? "+" : "✓",
     done: ascii ? "=" : "━",
+    arrow: ascii ? "->" : "→",
   };
 }
 
@@ -171,11 +176,18 @@ export interface HeaderText {
   readonly right: string;
 }
 
+<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
 /** What waits on the maintainer in the open office: the number on the Desk, `! 2 for you`. */
 export function forYou(state: OfficeStoreState): number {
   return (
     state.offices.find((entry) => entry.office === state.office)?.summary?.waitingOnMaintainer ?? 0
   );
+=======
+/** A level below a room: the path `dipo / office / Floor / DIPO-447` (spec.md, The frame). */
+export interface HeaderLevel {
+  readonly room: string;
+  readonly leaf: string;
+>>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
 }
 
 /** The background chip: what is going and not done, or the failed ones when one failed (DIPO-528). */
@@ -201,26 +213,37 @@ export function headerText(
   state: OfficeStoreState,
   ascii: boolean,
   now: number,
-  title?: string,
-  planOpen = false,
+  place: {
+    readonly title?: string;
+    readonly planOpen?: boolean;
+    readonly level?: HeaderLevel;
+  } = {},
 ): HeaderText {
+  const { title, level } = place;
+  const planOpen = place.planOpen === true;
   const g = glyphs(ascii);
   const offices = title !== undefined;
-  const place = title ?? officeName(state) ?? "no office";
-  const others = offices ? 0 : elsewhere(state);
+  const office = title ?? officeName(state) ?? "no office";
+  const others = offices || level !== undefined ? 0 : elsewhere(state);
   const chip = daemonChip(state, ascii);
-  const background = offices ? null : backgroundChip(state, ascii);
-  const spend = spendText(state, offices);
+  // A level reads `● live`, with no spend: the chip's word shortens where the daemon is live.
+  const word = level !== undefined && chip.word === "daemon live" ? "live" : chip.word;
+  const spend = level === undefined ? spendText(state, offices) : null;
+  const background = offices || level !== undefined ? null : backgroundChip(state, ascii);
   // Offline the chip says when the view froze; spend and time would read as live.
   const offline = isOffline(state);
   return {
-    left: `dipo / ${place}`,
+    left: `dipo / ${office}${level === undefined ? "" : ` / ${level.room} / ${level.leaf}`}`,
     elsewhere: others === 0 ? "" : `   +${others} elsewhere ${g.dot} O`,
+<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
     plan: planOpen && !offline ? `${g.live} plan open    ` : "",
     forYou: offices || offline || forYou(state) === 0 ? "" : `! ${forYou(state)} for you    `,
+=======
+    plan: planOpen && !offline && level === undefined ? `${g.live} plan open    ` : "",
+>>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
     background: background === null ? "" : `${background.glyph} ${background.words}    `,
     right: [
-      `${chip.glyph} ${chip.word}`,
+      `${chip.glyph} ${word}`,
       ...(offline || spend === null ? [] : [spend]),
       ...(offline ? [] : [clockTime(now)]),
     ].join("    "),
@@ -278,18 +301,27 @@ export function Header(props: {
   readonly title?: string;
   /** On the Desk while a planning session is open: `● plan open` at the right. */
   readonly planOpen?: boolean;
+  /** A level below a room: the path is dim and ends in the leaf. */
+  readonly level?: HeaderLevel;
 }) {
   const { state, display, now, columns } = props;
   const chip = daemonChip(state, display.ascii);
   const g = glyphs(display.ascii);
-  const chipText = `${chip.glyph} ${chip.word}`;
+  const word = props.level !== undefined && chip.word === "daemon live" ? "live" : chip.word;
+  const chipText = `${chip.glyph} ${word}`;
   const text = fitHeader(
-    headerText(state, display.ascii, now, props.title, props.planOpen === true),
+    headerText(state, display.ascii, now, {
+      ...(props.title === undefined ? {} : { title: props.title }),
+      planOpen: props.planOpen === true,
+      ...(props.level === undefined ? {} : { level: props.level }),
+    }),
     chipText,
     columns,
     g.ellipsis,
   );
   const place = text.left.slice("dipo / ".length);
+  const leaf = props.level === undefined ? "" : props.level.leaf;
+  const path = props.level === undefined ? place : place.slice(0, place.length - leaf.length);
   const others = text.elsewhere === "" ? 0 : elsewhere(state);
   const tail = text.right.slice(chipText.length);
   const used =
@@ -308,7 +340,16 @@ export function Header(props: {
       <Colored display={display} role="dim">
         {" / "}
       </Colored>
-      {place}
+      {props.level === undefined ? (
+        place
+      ) : (
+        <>
+          <Colored display={display} role="dim">
+            {path}
+          </Colored>
+          {leaf}
+        </>
+      )}
       {others === 0 ? null : (
         <>
           {"   "}
@@ -352,7 +393,7 @@ export function Header(props: {
         {chip.glyph}
       </Colored>
       <Colored display={display} role={chip.wordRole}>
-        {` ${chip.word}`}
+        {` ${word}`}
       </Colored>
       <Colored display={display} role="dim">
         {tail}
@@ -364,8 +405,12 @@ export function Header(props: {
 /** The rooms of an office, with the keys that switch to them. */
 export type Room = "desk" | "floor" | "queue" | "retro" | "plan" | "roles";
 
+<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
 // The rooms band holds the four rooms; Chat (`5`) and Roles (`6`) open with their keys and the
 // palette (DIPO-526, P1).
+=======
+// The band shows rooms 1 to 4 only; 5 (Plan) and 6 (Roles) keep their keys and palette rows.
+>>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
 const ROOMS: readonly { readonly room: Room; readonly key: string; readonly name: string }[] = [
   { room: "desk", key: "1", name: "Desk" },
   { room: "floor", key: "2", name: "Floor" },
@@ -390,7 +435,7 @@ export function roomCounts(
   };
 }
 
-/** The rooms band as plain text: `1 Desk 6    2 Floor 2    3 Queue 1·4    4 Retro    5 Plan    6 Roles`. */
+/** The rooms band as plain text: `1 Desk 6    2 Floor 2    3 Queue 1·4    4 Retro`. */
 export function roomsText(state: OfficeStoreState, ascii: boolean): string {
   const counts = roomCounts(state, ascii);
   return ROOMS.map(
@@ -403,9 +448,18 @@ export function Rooms(props: {
   readonly state: OfficeStoreState;
   readonly display: Display;
   readonly current: Room | null;
+  /** The band's width, for what sits at its right end. */
+  readonly width?: number;
+  /** The retro room's period, `7d  30d  all` at the right end with the current one hi and underlined. */
+  readonly period?: RetroPeriod;
 }) {
-  const { state, display, current } = props;
+  const { state, display, current, period } = props;
   const counts = roomCounts(state, display.ascii);
+  const switcher = period === undefined ? "" : RETRO_PERIODS.join("  ");
+  const gap = Math.max(
+    1,
+    (props.width ?? 0) - roomsText(state, display.ascii).length - switcher.length,
+  );
   return (
     <Text wrap="truncate-end">
       {ROOMS.map(({ room, key, name }, i) => {
@@ -425,6 +479,23 @@ export function Rooms(props: {
           </Text>
         );
       })}
+      {period === undefined ? null : (
+        <>
+          {" ".repeat(gap)}
+          {RETRO_PERIODS.map((each, i) => (
+            <Text key={each}>
+              {i === 0 ? "" : "  "}
+              <Colored
+                display={display}
+                role={each === period ? "hi" : "dim"}
+                underline={each === period}
+              >
+                {each}
+              </Colored>
+            </Text>
+          ))}
+        </>
+      )}
     </Text>
   );
 }

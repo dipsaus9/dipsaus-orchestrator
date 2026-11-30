@@ -37,7 +37,16 @@ import { previewLines } from "./desk-preview";
 import { DOUBLE_CLICK_MS, type DeskHitMap, deskHit, type MouseEvent, WHEEL_ROWS } from "./mouse";
 import { Detail, type DetailTarget } from "./detail";
 import { useSteering } from "./steering";
+import { useTickerLog } from "./ticker";
 import { useChain, useGate } from "./chain";
+import {
+  type Filter,
+  filterDesk,
+  filterLine,
+  filterState,
+  stepWrapped,
+  typeFilter,
+} from "./filter";
 import { skipReason } from "./format";
 import { useDigest } from "./digest";
 import { NO_KEY } from "./input";
@@ -64,12 +73,17 @@ import {
   type CardOutcome,
   type DiffOutcome,
   nextOpen,
+  readerLines,
+  reviewRounds,
   SECTIONS,
   type Section,
   StoryCard,
 } from "./story-card";
 import { glyphs } from "./views";
 import { Shaded } from "./colour";
+
+/** The views `/` filters. */
+const FILTERED: readonly string[] = ["overview", "queue", "desk"];
 
 export type View = "overview" | "queue" | "settings" | "desk" | "checklist";
 
@@ -82,6 +96,10 @@ interface CardState {
   readonly section: Section;
   readonly open: readonly number[];
   readonly diff: DiffOutcome | null;
+  /** The advisory findings of the newest round that `f` raised as proposals so far. */
+  readonly raised?: number;
+  /** The room the story was opened from, when it is not the Desk. */
+  readonly from?: "retro";
 }
 
 /** The live agent detail and the view Esc returns to. */
@@ -203,6 +221,8 @@ export interface HomeArgs {
   readonly refusedOffline: () => boolean;
   /** `O`: opens Offices. */
   readonly openSwitcher: () => void;
+  /** Esc from a story the retro room opened: back to the retro room. */
+  readonly openRetro: () => void;
   /** `c`: copies a story or run id to the clipboard. */
   readonly copy: (text: string) => void;
   /** Asks to confirm a privacy change (the mode `confirm-privacy`). */
@@ -213,9 +233,16 @@ export interface HomeArgs {
 
 /** The state, the keys and the footer facts of the home mode. */
 export function useHome(args: HomeArgs) {
-  const { store, clock, display, actions, state, ellipsis, acts, act, setMessage } = args;
+  const { store, clock, display, actions, ellipsis, acts, act, setMessage } = args;
   const { columns } = useWindowSize();
   const [view, setView] = useState<View>("overview");
+  // The `/` filter of the Desk, the Queue and the Floor (keymap.json); the rows below are the
+  // matching ones, and `state` is the office state as the Floor and the Queue show it.
+  const [filter, setFilter] = useState<Filter | null>(null);
+  useEffect(() => setFilter(null), [view]);
+  const filtering = filter !== null && FILTERED.includes(view);
+  const whole = args.state;
+  const state = filtering ? filterState(whole, filter.text) : whole;
   // `z` on the run stream: the stream takes the whole screen (DIPO-458).
   const [expanded, setExpanded] = useState(false);
   // The selected queue row by story key, so it follows the story when the queue changes.
@@ -228,7 +255,7 @@ export function useHome(args: HomeArgs) {
   const [refusal, setRefusal] = useState<string | null>(null);
   const [detail, setDetail] = useState<DetailState | null>(null);
   // The steer Composer in the stream and the `you` lines it sent (DIPO-461).
-  const steering = useSteering({ actions, state, clock });
+  const steering = useSteering({ actions, state: whole, clock });
   // The selected overview row by story key, so it follows the story when rows come and go.
   const [overviewKey, setOverviewKey] = useState<string | null>(null);
   // The selected privacy setting, and whether one was written (the comments warning is then gone).
@@ -247,9 +274,9 @@ export function useHome(args: HomeArgs) {
     store,
     clock,
     readOutput: actions.readOutput,
-    office: state.office,
-    runs: state.work.map((candidate) => candidate.work.run),
-    snapshots: state.snapshots,
+    office: whole.office,
+    runs: whole.work.map((candidate) => candidate.work.run),
+    snapshots: whole.snapshots,
   });
   // Every board row is selectable: running stories first, then needs you, in review and Ready.
   const board = boardEntries(state, clock.now());
@@ -290,7 +317,7 @@ export function useHome(args: HomeArgs) {
   const chain = useChain({
     readChain: actions.readChain,
     office: state.office,
-    stories: state.stories,
+    stories: whole.stories,
     active: view === "overview" || view === "queue",
   });
   const gate = useGate({
@@ -322,7 +349,7 @@ export function useHome(args: HomeArgs) {
   const pressed = useRef<MouseEvent | null>(null);
   // The digest whose Since band any key dismissed, by its `since`.
   const [sinceDismissed, setSinceDismissed] = useState<string | null>(null);
-  const desk = useDesk({
+  const deskRead = useDesk({
     store,
     clock,
     readDesk: actions.readDesk,
@@ -330,6 +357,10 @@ export function useHome(args: HomeArgs) {
     active: view === "desk" && detail === null,
     snapshots: state.snapshots,
   });
+  const desk =
+    filtering && deskRead.items !== null && view === "desk"
+      ? { ...deskRead, items: filterDesk(deskRead.items, filter.text) }
+      : deskRead;
   const deskAll = desk.items === null ? [] : deskGroups(desk.items).all;
   const deskIndex = selectedRow(deskAll, deskSelection);
   const deskItem = deskAll[deskIndex] ?? null;
@@ -421,11 +452,19 @@ export function useHome(args: HomeArgs) {
    * Enter on a desk row: the story with its park record and review verdicts; a proposed story's
    * card is the desk item itself, its proposed user story in full (DIPO-454).
    */
-  const openCard = (item: DeskItem) => {
+  const openCard = (item: DeskItem, from?: "retro") => {
     if (item.idea !== undefined) {
       setMessage(null);
       setDeskSelection({ id: deskRowId(item), key: item.key ?? null, index: deskIndex });
-      setCard({ item, outcome: null, top: 0, section: "Story", open: [], diff: null });
+      setCard({
+        item,
+        outcome: null,
+        top: 0,
+        section: "Story",
+        open: [],
+        diff: null,
+        ...(from === undefined ? {} : { from }),
+      });
       return;
     }
     if (item.key === undefined || state.office === null) {
@@ -435,7 +474,15 @@ export function useHome(args: HomeArgs) {
     const office = state.office;
     setMessage(null);
     setDeskSelection({ id: deskRowId(item), key: item.key, index: deskIndex });
-    setCard({ item, outcome: null, top: 0, section: "Story", open: [], diff: null });
+    setCard({
+      item,
+      outcome: null,
+      top: 0,
+      section: "Story",
+      open: [],
+      diff: null,
+      ...(from === undefined ? {} : { from }),
+    });
     void actions.readStory({ office, story: item.key }).then((outcome) => {
       if (store.state.office !== office) return;
       const read: CardOutcome = outcome.ok
@@ -612,6 +659,7 @@ export function useHome(args: HomeArgs) {
     if (key.escape) {
       setCard(null);
       setMessage(null);
+      if (open.from === "retro") args.openRetro();
       return true;
     }
     const at = SECTIONS.indexOf(open.section);
@@ -625,12 +673,48 @@ export function useHome(args: HomeArgs) {
       setCard({ ...open, open: nextOpen(open.outcome.verdicts, open.open), top: 0 });
       return true;
     }
+    if (input === "f" && open.section === "Reviews" && open.outcome?.ok === true) {
+      const newest = reviewRounds(open.outcome.verdicts)[0]?.review;
+      const raised = open.raised ?? 0;
+      const finding = newest?.findings.filter((found) => found.severity === "advisory")[raised];
+      if (finding === undefined) {
+        setMessage("no advisory left to raise as a proposal");
+        return true;
+      }
+      const story = open.item.story;
+      act("idea", {
+        ...(story === undefined ? {} : { story: String(story) }),
+        prefill: finding.text,
+      });
+      setCard({ ...open, raised: raised + 1 });
+      return true;
+    }
     if (input === "o" && open.section === "Reviews" && open.outcome?.ok === true) {
       const url = open.outcome.verdicts
         .flatMap((verdict) => (verdict.review === undefined ? [] : [verdict.review]))
         .toSorted((a, b) => b.round - a.round)[0]?.commentUrl;
       if (url === undefined) setMessage("the latest round has no comment on GitHub");
       else void args.openUrl(url).then((failure) => setMessage(failure ?? `opened ${url}`));
+      return true;
+    }
+    if (input === "g") {
+      setCard({ ...open, top: 0 });
+      return true;
+    }
+    if (input === "G") {
+      setCard({
+        ...open,
+        top: readerLines({
+          item: open.item,
+          outcome: open.outcome,
+          now: clock.now(),
+          display,
+          section: open.section,
+          open: open.open,
+          diff: open.diff,
+          raised: open.raised ?? 0,
+        }).length,
+      });
       return true;
     }
     if (key.downArrow || input === "j") {
@@ -747,6 +831,18 @@ export function useHome(args: HomeArgs) {
     } else if (input === "a" && overviewEntry !== null) {
       if (overviewEntry.run === null) setMessage("no question waits on this row");
       else answerRun(overviewEntry.run);
+    } else if ((input === "s" || input === "p") && overviewEntry !== null) {
+      if (overviewEntry.run === null) {
+        setMessage("no run is going on this row");
+      } else {
+        // `s` opens the run's stream with its Composer; `p` parks the story, which asks first.
+        if (input === "s") {
+          openDetail(overviewEntry.run, "overview");
+          steering.open();
+        } else {
+          steerOrPark("park", overviewEntry.run);
+        }
+      }
     } else if (input === "c" && overviewEntry !== null) {
       copyId(String(overviewEntry.story));
     }
@@ -1016,6 +1112,60 @@ export function useHome(args: HomeArgs) {
       ? null
       : (state.tests.find((test) => String(test.key) === String(item.key)) ?? null);
 
+  /** `n` and `N` step to the next and previous match of the open filter, wrapping round. */
+  const stepMatch = (step: 1 | -1) => {
+    if (view === "overview") {
+      const entry = board[stepWrapped(overviewIndex, step, board.length)];
+      if (entry !== undefined) setOverviewKey(String(entry.key));
+    } else if (view === "queue") {
+      selectQueue(stepWrapped(queueSelected, step, queue.length));
+    } else {
+      selectDesk(stepWrapped(deskIndex, step, deskAll.length));
+    }
+  };
+
+  /** `g` and `G`: the first and the last row of the list in focus. */
+  const jump = (last: boolean) => {
+    if (view === "overview") {
+      const entry = board[last ? board.length - 1 : 0];
+      if (entry !== undefined) setOverviewKey(String(entry.key));
+    } else if (view === "queue") {
+      selectQueue(last ? queue.length - 1 : 0);
+    } else {
+      setDeskPreview(false);
+      setDeskScroll(0);
+      selectDesk(last ? deskAll.length - 1 : 0);
+    }
+  };
+
+  /** The `/` filter and the list motions `g G` `n N`; true when the key was theirs. */
+  const onFilterKey = (input: string, key: Key): boolean => {
+    if (filter !== null && filter.editing) {
+      setFilter(typeFilter(filter, input, key));
+      return true;
+    }
+    if (input === "g" || input === "G") {
+      jump(input === "G");
+      return true;
+    }
+    if (input === "/") {
+      setFilter({ text: filter?.text ?? "", editing: true });
+      return true;
+    }
+    if (filter === null) return false;
+    if (key.escape) {
+      setFilter(null);
+      return true;
+    }
+    if (input === "n" || input === "N") {
+      stepMatch(input === "n" ? 1 : -1);
+      return true;
+    }
+    // Enter opens the row, and the filter has done its work.
+    if (key.return) setFilter(null);
+    return false;
+  };
+
   /** An open detail or card first, then Ctrl-R, the shared view keys and the view's own. */
   const onKey = (input: string, key: Key) => {
     if (sinceShown && digest !== null) {
@@ -1024,6 +1174,15 @@ export function useHome(args: HomeArgs) {
       return;
     }
     if (detail !== null && onDetailKey(detail, input, key)) return;
+    if (
+      detail === null &&
+      card === null &&
+      levelItem === null &&
+      FILTERED.includes(view) &&
+      onFilterKey(input, key)
+    ) {
+      return;
+    }
     if (key.ctrl && input === "r") {
       onRetryKey();
       return;
@@ -1056,7 +1215,10 @@ export function useHome(args: HomeArgs) {
         view: "overview",
         label: String(overviewEntry.story),
         story: String(overviewEntry.story),
-        commands: new Set(asks(overviewEntry.run) ? ["work.answer"] : []),
+        commands: new Set([
+          ...(asks(overviewEntry.run) ? ["work.answer"] : []),
+          ...(overviewEntry.run === null ? [] : ["story.park", "work.steer"]),
+        ]),
         running: overviewEntry.run !== null,
       };
     }
@@ -1119,6 +1281,10 @@ export function useHome(args: HomeArgs) {
     if (overviewEntry !== null && asks(overviewEntry.run)) {
       rowHintList.push(hintOf(binding("answer")));
     }
+    if (overviewEntry?.run !== null && overviewEntry !== null) {
+      const commands = new Set(["story.park", "work.steer"]);
+      for (const entry of viewKeys("overview", { commands })) rowHintList.push(hintOf(entry));
+    }
   } else if (view === "queue") {
     if (queue[queueSelected] !== undefined) {
       const commands = new Set(["story.park", "story.drop"]);
@@ -1145,6 +1311,19 @@ export function useHome(args: HomeArgs) {
         ? "card"
         : view;
 
+  const ticker = useTickerLog({
+    store,
+    clock,
+    state,
+    display,
+    runResult:
+      run?.status === "done"
+        ? {
+            id: String(run.request.requestId),
+            text: runSummary(run, state, ellipsis, glyphs(display.ascii).dot) ?? "",
+          }
+        : null,
+  });
   return {
     store,
     clock,
@@ -1193,6 +1372,29 @@ export function useHome(args: HomeArgs) {
       setView("settings");
     },
     steering,
+    /** A story named by another room (the retro's list): its reader, with Esc back to the retro room. */
+    openStoryCard(key: StoryKey) {
+      const found = state.stories.find((candidate) => candidate.key === key);
+      if (found === undefined) {
+        setMessage("that story is not in the office's list");
+        return;
+      }
+      setDetail(null);
+      setView("desk");
+      openCard(
+        {
+          kind: "STORY",
+          story: found.story,
+          key,
+          detail: found.title,
+          fullDetail: found.title,
+          since: new Date(clock.now()).toISOString(),
+          blocks: [],
+          actions: [],
+        },
+        "retro",
+      );
+    },
     /** A key while the steer Composer is open on the detail's live run; true when it took it. */
     onSteerKey(input: string, key: Key): boolean {
       if (detail === null || steering.draft === null) return false;
@@ -1207,12 +1409,19 @@ export function useHome(args: HomeArgs) {
     sendPrivacy,
     rowHintList,
     expanded,
-    /** The run's one ticker line until the next key after it is done (DIPO-458). */
-    runSummary: run === null ? null : runSummary(run, state, ellipsis, glyphs(display.ascii).dot),
+    /** The run's one ticker line while it is on its way (DIPO-458). */
+    runSummary:
+      run === null || run.status === "done"
+        ? null
+        : runSummary(run, state, ellipsis, glyphs(display.ascii).dot),
+    /** The ticker's events, newest first: the office's and the runs' results (DIPO-530). */
+    ticker,
     refusal: activeRefusal,
     failure,
     /** The view the footer names. */
     footerView,
+    /** The open `/` filter as the ticker's line, or null. */
+    filterLine: filtering ? filterLine(filter, glyphs(display.ascii).dot, "▍") : null,
     /** The maintainer switched office: what was selected there is gone. */
     reset() {
       setQueueKey(null);
@@ -1331,6 +1540,7 @@ export function HomeMode(props: HomeModeProps) {
         section={card.section}
         open={card.open}
         diff={card.diff}
+        raised={card.raised ?? 0}
       />
     );
   }
@@ -1406,7 +1616,7 @@ export function HomeMode(props: HomeModeProps) {
   }
   return (
     <Overview
-      state={state}
+      state={home.state}
       display={display}
       columns={columns}
       height={height}

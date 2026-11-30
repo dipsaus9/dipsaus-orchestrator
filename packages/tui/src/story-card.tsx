@@ -23,7 +23,7 @@ import {
 } from "@dipsaus-orchestrator/contract";
 import { Box } from "ink";
 
-import { age, wrapWords } from "./format";
+import { age, elapsed, shortModel, wrapWords } from "./format";
 import type { Display } from "./options";
 import { parkWords } from "./desk";
 import { fitLine, type Seg, type SegLine, SegRow, seg, spread } from "./segments";
@@ -91,6 +91,50 @@ function hanging(lead: SegLine, width: number, text: string, role?: Seg["role"])
 
 const BLANK: SegLine = [seg("")];
 
+/**
+ * `text` wrapped like `hanging`, with a span in backticks shown in acc and without its backticks.
+ * A span wraps on its spaces like the words around it.
+ */
+function hangingCode(lead: SegLine, width: number, text: string): SegLine[] {
+  const indent = lead.reduce((sum, piece) => sum + piece.text.length, 0);
+  const size = Math.max(10, width - indent);
+  // Words with whether a space comes before them; a span's edge is no space.
+  const words: { text: string; code: boolean; space: boolean }[] = [];
+  let space = false;
+  text.split(/`([^`]*)`/).forEach((part, i) => {
+    for (const token of part.match(/\S+|\s+/g) ?? []) {
+      if (token.trim() === "") space = true;
+      else {
+        words.push({ text: token, code: i % 2 === 1, space });
+        space = false;
+      }
+    }
+  });
+  const rows: Seg[][] = [[]];
+  let used = 0;
+  for (const word of words) {
+    let rest = word.text;
+    if (used > 0 && used + (word.space ? 1 : 0) + rest.length > size) {
+      rows.push([]);
+      used = 0;
+    }
+    const row = () => rows[rows.length - 1] ?? [];
+    // A word longer than a row breaks across rows, from the start of a row.
+    while (rest.length > size) {
+      if (used > 0) rows.push([]);
+      used = 0;
+      row().push(word.code ? seg(rest.slice(0, size), "acc") : seg(rest.slice(0, size)));
+      rows.push([]);
+      rest = rest.slice(size);
+    }
+    const gap = used > 0 && word.space ? 1 : 0;
+    if (gap > 0) row().push(seg(" "));
+    row().push(word.code ? seg(rest, "acc") : seg(rest));
+    used += gap + rest.length;
+  }
+  return rows.map((row, i): SegLine => [...(i === 0 ? lead : [seg(" ".repeat(indent))]), ...row]);
+}
+
 /** The criteria results of a round: one wrapped line each, with the mark of its status. */
 function criteriaLines(review: ReviewVerdict, ascii: boolean): SegLine[] {
   const out: SegLine[] = [];
@@ -99,7 +143,7 @@ function criteriaLines(review: ReviewVerdict, ascii: boolean): SegLine[] {
     const mark = met ? (ascii ? "+" : "✓") : result.status === "unmet" ? (ascii ? "x" : "✗") : "?";
     const role = met ? "ok" : result.status === "unmet" ? "err" : "acc";
     out.push(
-      ...hanging(
+      ...hangingCode(
         [seg(`${mark} ${result.n}  `, role)],
         READER_MEASURE,
         result.evidence.trim() === "" ? result.status : result.evidence,
@@ -152,7 +196,7 @@ function foldedLine(round: ReviewedVerdict, open: boolean, ascii: boolean): SegL
   return spread(
     [
       seg(open ? (ascii ? "v " : "▾ ") : ascii ? "> " : "▸ ", "dim"),
-      seg(`ROUND ${review.round}`, "hi", true),
+      seg(`ROUND ${review.round}`, undefined, true),
       seg(
         ` · ${review.commit.slice(0, 7)} · ${clockTime(Date.parse(round.at))}${counts.length === 0 ? "" : ` · ${counts.join(" · ")}`}`,
         "dim",
@@ -164,7 +208,12 @@ function foldedLine(round: ReviewedVerdict, open: boolean, ascii: boolean): SegL
 }
 
 /** One round, open: its header, criteria, findings, override and comment. */
-function roundLines(round: ReviewedVerdict, ascii: boolean, header: boolean): SegLine[] {
+function roundLines(
+  round: ReviewedVerdict,
+  ascii: boolean,
+  header: boolean,
+  raise: boolean,
+): SegLine[] {
   const { review } = round;
   const out: SegLine[] = [
     ...(header
@@ -194,9 +243,20 @@ function roundLines(round: ReviewedVerdict, ascii: boolean, header: boolean): Se
       ),
     );
   }
-  if (review.commentUrl !== undefined) {
-    out.push(BLANK, [seg("o", "acc"), seg(" open comment on GitHub", "dim")]);
-  }
+  const hints: Seg[] = [
+    ...(review.commentUrl === undefined
+      ? []
+      : [seg("o", "acc"), seg(" open comment on GitHub", "dim")]),
+    ...(raise
+      ? [
+          seg(review.commentUrl === undefined ? "f" : "   f", "acc"),
+          seg(" raise as proposal", "dim"),
+        ]
+      : []),
+  ];
+  // The advisory's own keys sit under it; a round with none keeps them after a blank line.
+  if (hints.length > 0)
+    out.push(...(review.findings.length === 0 ? [BLANK] : []), [seg("     "), ...hints]);
   return out;
 }
 
@@ -208,19 +268,28 @@ export function reviewLines(
   verdicts: readonly Verdict[],
   open: readonly number[],
   ascii: boolean,
+  raised = 0,
 ): SegLine[] {
   const rounds = reviewRounds(verdicts);
   if (rounds.length === 0) return [[seg("No review verdicts yet.", "dim")]];
   const rule: SegLine = [seg("─".repeat(READER_MEASURE), "faint")];
   const out: SegLine[] = [];
   rounds.forEach((round, index) => {
-    if (index > 0) out.push(rule);
+    const before = rounds[index - 1];
+    const wasOpen = index === 1 || (before !== undefined && open.includes(before.review.round));
+    if (index > 0) out.push(...(wasOpen ? [BLANK] : []), rule);
     const shown = index === 0 || open.includes(round.review.round);
-    if (index === 0) out.push(...roundLines(round, ascii, true));
-    else if (shown) out.push(foldedLine(round, true, ascii), ...roundLines(round, ascii, false));
-    else out.push(foldedLine(round, false, ascii));
+    if (index === 0) out.push(...roundLines(round, ascii, true, advisories(round.review) > raised));
+    else if (shown) {
+      out.push(foldedLine(round, true, ascii), ...roundLines(round, ascii, false, false));
+    } else out.push(foldedLine(round, false, ascii));
   });
   return out;
+}
+
+/** The advisory findings of a round. */
+export function advisories(review: ReviewVerdict): number {
+  return review.findings.filter((finding) => finding.severity === "advisory").length;
 }
 
 /** The rounds a press of Enter shows: the next folded round, and none once all are open. */
@@ -256,7 +325,7 @@ function runsSection(runs: readonly RunRecord[]): SegLine[] {
       ...hanging(
         [seg(`${run.role} `, "hi", true)],
         READER_MEASURE,
-        `${run.model} · tier ${run.tier} · started ${clockTime(Date.parse(run.startedAt))} · ${ended}${run.outcome === undefined ? "" : ` · ${run.outcome}`}`,
+        `${shortModel(run.model)} · tier ${run.tier} · started ${clockTime(Date.parse(run.startedAt))} · ${ended}${run.outcome === undefined ? "" : ` · ${run.outcome}`}`,
         "dim",
       ),
     );
@@ -362,6 +431,8 @@ export interface ReaderOptions {
   /** The earlier review rounds shown open, by round number. */
   readonly open: readonly number[];
   readonly diff: DiffOutcome | null;
+  /** How many advisory findings of the newest round `f` raised as proposals already. */
+  readonly raised?: number;
 }
 
 /** The lines of the section shown, each at most `READER_MEASURE` cells wide. */
@@ -385,7 +456,8 @@ export function readerLines(options: ReaderOptions): SegLine[] {
     );
   }
   if (section === "Criteria") return criteriaSection(outcome.verdicts, ascii);
-  if (section === "Reviews") return reviewLines(outcome.verdicts, options.open, ascii);
+  if (section === "Reviews")
+    return reviewLines(outcome.verdicts, options.open, ascii, options.raised ?? 0);
   if (section === "Runs") return runsSection(outcome.runs);
   return diffSection(options.diff, ellipsis);
 }
@@ -405,39 +477,77 @@ function tabLine(options: ReaderOptions): SegLine {
   for (const name of SECTIONS) {
     if (line.length > 0) line.push(seg("    "));
     const text = counts[name] === null ? name : `${name} ${counts[name]}`;
-    line.push(name === section ? { ...seg(text, "hi", true), underline: true } : seg(text, "dim"));
+    line.push(name === section ? { ...seg(text, "hi"), underline: true } : seg(text, "dim"));
   }
   return line;
+}
+
+/** `2 review rounds`, `1 run`: a count with its noun. */
+function counted(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+/**
+ * The dim status line under the title: a Done story says when it merged, how long and how much it
+ * took and what it raised; a parked one its reason and age; any other its lifecycle (screens/04).
+ */
+function statusLine(options: ReaderOptions): SegLine | null {
+  const { outcome, now } = options;
+  const { dot } = glyphs(options.display.ascii);
+  const ascii = options.display.ascii;
+  if (outcome?.ok !== true) return null;
+  const { view, runs } = outcome;
+  const rounds = reviewRounds(outcome.verdicts).length;
+  const ended = runs.flatMap((run) => (run.endedAt === undefined ? [] : [run.endedAt])).at(-1);
+  const roundsText = rounds === 0 ? [] : [counted(rounds, "review round")];
+  if (view.lifecycle === "Done") {
+    const cost = runs.reduce((sum, run) => sum + (run.usage.estimatedCost ?? 0), 0);
+    const spent = runs.reduce((sum, run) => sum + run.usage.elapsedMs, 0);
+    const raised = runs.reduce((sum, run) => sum + (run.doneReport?.proposals ?? []).length, 0);
+    const parts = [
+      ...(ended === undefined ? [] : [`merged ${clockTime(Date.parse(ended))}`]),
+      ...roundsText,
+      ...(spent === 0 ? [] : [elapsed(spent)]),
+      ...(cost === 0 ? [] : [`$${cost.toFixed(2)}`]),
+      ...(raised === 0 ? [] : [`${raised} proposal${raised === 1 ? "" : "s"} raised`]),
+    ];
+    return [
+      seg(ascii ? "+ Done" : "✓ Done", "ok"),
+      ...(parts.length === 0 ? [] : [seg(` ${dot} ${parts.join(` ${dot} `)}`, "dim")]),
+    ];
+  }
+  if (view.parked !== undefined) {
+    const since = age(now - Date.parse(view.parked.since));
+    return [
+      seg(ascii ? "x Parked" : "✗ Parked", "err"),
+      seg(
+        ` ${dot} ${view.parked.reason} ${dot} ${since} ago ${dot} ${counted(runs.length, "run")}`,
+        "dim",
+      ),
+    ];
+  }
+  return [
+    seg(view.lifecycle, "hi"),
+    seg(` ${dot} ${[...roundsText, counted(runs.length, "run")].join(` ${dot} `)}`, "dim"),
+  ];
 }
 
 /** The header's lines: the title, the state, the tabs and a rule across `columns`. */
 function headerLines(options: ReaderOptions, columns: number): SegLine[] {
   const { item, outcome } = options;
-  const { dot, ellipsis } = glyphs(options.display.ascii);
+  const { ellipsis } = glyphs(options.display.ascii);
   const view = outcome?.ok === true ? outcome.view : null;
   const title = view?.title ?? String(item.story ?? item.kind);
-  const lines: SegLine[] = wrapWords(
-    `${view === null ? "" : `${view.story} `}${title}`,
-    columns - 2,
-  ).map((row): SegLine => [seg(row, "hi", true)]);
-  if (view !== null) {
-    const rounds = outcome?.ok === true ? reviewRounds(outcome.verdicts).length : 0;
-    const done = view.lifecycle === "Done";
-    lines.push([
-      seg(
-        `${done ? (options.display.ascii ? "+ " : "✓ ") : ""}${view.lifecycle}`,
-        done ? "ok" : "hi",
-      ),
-      seg(
-        `${rounds === 0 ? "" : ` ${dot} ${rounds} review round${rounds === 1 ? "" : "s"}`}${outcome?.ok === true ? ` ${dot} ${outcome.runs.length} run${outcome.runs.length === 1 ? "" : "s"}` : ""}`,
-        "dim",
-      ),
-    ]);
-  } else if (outcome === null && item.idea === undefined) {
+  const lines: SegLine[] = wrapWords(title, columns - 1).map((row): SegLine => [
+    seg(row, "hi", true),
+  ]);
+  const status = statusLine(options);
+  if (status !== null) lines.push(status);
+  else if (outcome === null && item.idea === undefined) {
     lines.push([seg(`reading the story${ellipsis}`, "dim")]);
   }
   if (item.idea === undefined) {
-    lines.push(tabLine(options), [seg("─".repeat(Math.max(0, columns - 2)), "faint")]);
+    lines.push(tabLine(options), [seg("─".repeat(Math.max(0, columns - 1)), "faint")]);
   }
   return lines;
 }
@@ -459,7 +569,7 @@ export function StoryCard(
   return (
     <Box flexDirection="column">
       {header.map((line, i) => (
-        <Box key={`h${i}`} paddingLeft={1}>
+        <Box key={`h${i}`}>
           <SegRow line={line} display={display} />
         </Box>
       ))}

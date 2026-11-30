@@ -260,16 +260,16 @@ const rowsOf = (from: number, to: number): string[] =>
 export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readonly string[] }>> = {
   "01-desk.txt#S1b Desk: a full day, every kind (setup first, then engine order; MERGE in focus; a planning session open) · ux-spec mock 2":
     { story: "DIPO-530" },
+<<<<<<< 74ee78901ae3a919b9ffb7b7a0b530f6a9cc8cbf
   "02-floor.txt#S2 Floor: what the team is doing · ux-spec mock 8": {
     story: "DIPO-530",
     cells: ["1", "2", "9", "13", "20", "21", "22", "28", "29", "30"],
   },
   "03-run.txt#S3 Run: watch and steer a live box · ux-spec mock 13": { story: "DIPO-530" },
+=======
+>>>>>>> 5eb68d829a1dc228aa99d44ed9590f931333698d
   "03-run.txt#S7 Steer open at the foot of the stream, then the sent `you` line · ux-spec mock 21":
     { story: "DIPO-530" },
-  "04-story-reader.txt#S4 Story: read the reviews (Reviews tab) · ux-spec mock 14": {
-    story: "DIPO-530",
-  },
   "05-queue.txt#S2b Queue: what's next and why it waits · ux-spec mock 9": {
     story: "DIPO-530",
     cells: [
@@ -294,8 +294,10 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
       "30",
     ],
   },
+  // The header's spend and clock and the rooms row's counts and last two rooms are DIPO-530's; the period at the right end is held.
   "06-retro.txt#S2c Retro: how to prepare work better (30d) · ux-spec mock 10": {
-    story: "DIPO-531",
+    story: "DIPO-530",
+    cells: ["1", "2:1-100"],
   },
   "07-plan.txt#S2d Plan: a conversation with the planner · ux-spec mock 11, changed by DIPO-487": {
     story: "DIPO-530",
@@ -353,7 +355,7 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
   "02-chat-room.txt#C2 Chat, full screen (5): one conversation in threads, led by context · changes 07-plan.txt":
     { story: "DIPO-523" },
   "03-floor-background.txt#C3 Floor: the BACKGROUND group, the header chip and the chat line (chat hidden with \\)":
-    { story: "DIPO-526", cells: ["2", "26", "27", "28", "29", "30"] },
+    { story: "DIPO-526", cells: ["2", "27", "30"] },
   "04-background-detail.txt#C3 Floor › a background item: a story PR's checks (chat hidden with \\)":
     { story: "DIPO-526", cells: ["27", "30"] },
   // Only the focused steer card's cells (rows 13 to 17, from the dock's `│`) are held (DIPO-525); the Run's own chrome of the mock (a breadcrumb header, no rooms band, the pipeline above a full-width rule) is DIPO-530's, and the panel cannot line up with it before that.
