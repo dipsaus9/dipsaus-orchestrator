@@ -1,10 +1,10 @@
 ---
 id: DIPO-537
 title: Copy a chat card's text to the clipboard without sending it
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30 12:53'
-updated_date: '2026-11-30 13:14'
+updated_date: '2026-11-30 13:16'
 labels:
   - 'tier:M'
   - 'role:developer'
