@@ -10,6 +10,7 @@ import type { Event, LaneProgress, PlanningView, RunId } from "@dipsaus-orchestr
 import { goldenSnapshots, OFFICES } from "../test/support/fake-session";
 import { expectScreen } from "../test/support/mock-screens";
 import { mount } from "../test/support/setup";
+import { conversationRows, type Planning } from "./planning";
 
 const mounted: { unmount(): Promise<void> }[] = [];
 const STREAM = `office:${OFFICES.dipsaus}`;
@@ -1085,5 +1086,49 @@ describe("one conversation per planning session (DIPO-490)", () => {
     const fresh = await ui.waitFor("A new session's first answer.");
     expect(fresh).not.toContain("First idea: split it.");
     expect(fresh).not.toContain("> Why two");
+  });
+});
+
+const thread = (count: number) =>
+  Array.from({ length: count }, (_, i) => `line ${String(i + 1).padStart(2, "0")}`).join("\n\n");
+const texts = (rows: ReturnType<typeof conversationRows>) =>
+  rows.map((row) => row.spans.map((span) => span.text).join(""));
+
+const planning = (count: number, scroll: number | null) =>
+  ({
+    transcript: thread(count),
+    open: new Set(),
+    focus: null,
+    link: null,
+    scroll,
+    window: { room: 0, total: 0, area: null },
+  }) as unknown as Planning;
+const display = { ascii: false } as never;
+
+describe("conversationRows with a scroll position (DIPO-536)", () => {
+  it("returns the last rows at the bottom", () => {
+    const rows = texts(conversationRows(planning(10, null), 40, display, 4));
+    expect(rows).toHaveLength(4);
+    expect(rows.at(-1)).toContain("line 10");
+    expect(rows.join("")).not.toContain("paused");
+  });
+
+  it("returns the earlier rows above the bottom, with the paused line", () => {
+    const bottom = texts(conversationRows(planning(10, null), 40, display, 4));
+    const total = conversationRows(planning(10, null), 40, display, 100).length;
+    const up = texts(conversationRows(planning(10, total - 4), 40, display, 4));
+    expect(up).toHaveLength(4);
+    expect(up.at(-1)).toBe("paused · PgDn to follow");
+    expect(up.slice(0, -1)).not.toEqual(bottom.slice(0, -1));
+  });
+
+  it("holds the rows still when the thread grows, and follows once back at the bottom", () => {
+    const total = conversationRows(planning(10, null), 40, display, 100).length;
+    const before = texts(conversationRows(planning(10, total - 4), 40, display, 4));
+    const after = texts(conversationRows(planning(14, total - 4), 40, display, 4));
+    expect(after).toEqual(before);
+    expect(texts(conversationRows(planning(14, null), 40, display, 4)).join("")).toContain(
+      "line 14",
+    );
   });
 });

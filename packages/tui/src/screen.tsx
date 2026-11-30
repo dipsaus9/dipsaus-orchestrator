@@ -6,17 +6,17 @@
 import type { OfficeStoreState } from "@dipsaus-orchestrator/client";
 import { type BackgroundItem, type Clock, RETRO_PERIODS } from "@dipsaus-orchestrator/contract";
 import { useWindowSize } from "ink";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 
 import type { useActions } from "./actions";
 import { dropTarget } from "./chat-cards";
 import { type FocusView, unseenAnswer } from "./focus";
 import { ChatBlock, type ChatView, ChatPanel, lineRow, stripRows, useSeen } from "./chat";
 import { chatRows } from "./chat-rows";
-import { PANEL_WIDTH, STRIP_ROWS } from "./chat-layout";
+import { chatArea, PANEL_WIDTH, STRIP_ROWS } from "./chat-layout";
 import { Shaded } from "./colour";
 import { footerKeys, type Hint } from "./footer";
-import { Frame, frameRows } from "./frame";
+import { bodyTop, Frame, frameRows } from "./frame";
 import { tickerLines } from "./format";
 import { type Home, HomeMode } from "./home";
 import { inSwitcherMode, type Mode } from "./mode";
@@ -511,6 +511,22 @@ function roomsBand(
   );
 }
 
+/** Tells the chat where it is on the screen, for the wheel's hit test (DIPO-536). */
+function useChatArea(props: ScreenProps, sizes: Sizes & { readonly rooms: boolean }): void {
+  const { mode, planning, chat } = props;
+  const area = chatArea({
+    placement: mode.kind === "planning" ? "full" : chat.room === null ? "line" : chat.placement,
+    width: sizes.width,
+    bodyTop: bodyTop(sizes.rooms),
+    height: sizes.height,
+    ticker: sizes.tickerRows,
+    dockRows: sizes.dockRows,
+  });
+  useEffect(() => {
+    planning.window.area = area;
+  });
+}
+
 function RoomScreen(props: ScreenProps) {
   const { mode, state, clock, display, home, planning, chat, retro } = props;
   const { columns, rows } = useWindowSize();
@@ -536,6 +552,8 @@ function RoomScreen(props: ScreenProps) {
 
   const seen = chat.placement !== "line" || mode.kind === "planning";
   useSeen(chat.chat, seen, planning.view?.turns ?? 0);
+
+  useChatArea(props, { ...sizes, rooms: room !== null });
 
   const chatBelow = chatBelowOf(props, sizes);
   const chatSide = panelOn ? chatSideOf(props, sizes) : undefined;

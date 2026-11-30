@@ -344,7 +344,11 @@ describe("the chat strip (DIPO-526)", () => {
 
 /** The Queue of 01-queue-with-dock.txt: DIPO-116 refused by the gate, 518 waiting on 519, 469 done. */
 async function openDock(
-  options: { readonly columns?: number; readonly planning?: Partial<PlanningView> } = {},
+  options: {
+    readonly columns?: number;
+    readonly planning?: Partial<PlanningView>;
+    readonly output?: string;
+  } = {},
 ) {
   const base = goldenSnapshots.get(OFFICES.dipsaus)!;
   const failure = {
@@ -417,7 +421,8 @@ async function openDock(
     output: new Map([
       [
         `${RUN}:worker`,
-        "[thinking] 4.1s ~900 tokens\n[tool] Read a.ts\n[tool] Read b.ts\n[tool] Grep x\nIt fails R15: its field block has no `unknowns` list (`backlog/lane/stories.ts:13`). Its work moved to\nDIPO-519, which merged at 10:11, and DIPO-518 now waits on 519. Nothing needs DIPO-116 any more.\n",
+        options.output ??
+          "[thinking] 4.1s ~900 tokens\n[tool] Read a.ts\n[tool] Read b.ts\n[tool] Grep x\nIt fails R15: its field block has no `unknowns` list (`backlog/lane/stories.ts:13`). Its work moved to\nDIPO-519, which merged at 10:11, and DIPO-518 now waits on 519. Nothing needs DIPO-116 any more.\n",
       ],
     ]),
   });
@@ -689,5 +694,146 @@ describe("the header chips (DIPO-526, 07-states.txt C6)", () => {
     const headers = views.map(({ ui }) => ui.rawFrame().split("\n")[0]);
     const rendered = { rawFrame: () => headers.join("\n") };
     expectScreen(rendered, "07-states.txt", "C6 Header chips");
+  });
+});
+
+/** An answer of `count` short lines, "answer line 01" and on. */
+const longAnswer = (count: number) =>
+  Array.from({ length: count }, (_, i) => `answer line ${String(i + 1).padStart(2, "0")}`).join(
+    "\n",
+  ) + "\n";
+
+const ESC = String.fromCharCode(27);
+const wheel = (ui: { press(key: string): Promise<void> }, x: number, y: number, down: boolean) =>
+  ui.press(`${ESC}[<${down ? 65 : 64};${x};${y}M`);
+const lines = (frame: string) =>
+  [...frame.matchAll(/answer line (\d\d)/g)].map((m) => Number(m[1]));
+
+async function docked() {
+  const view = await openDock({ output: longAnswer(40) });
+  await view.ui.press("j");
+  await view.ui.press("j");
+  await view.ui.press("`");
+  await view.ui.waitFor("answer line 40");
+  return view;
+}
+
+describe("scrolling the chat (DIPO-536)", () => {
+  it("scrolls the dock a page up and back with PgUp and PgDn", async () => {
+    const { ui } = await docked();
+    const bottom = lines(ui.frame());
+    expect(bottom.at(-1)).toBe(40);
+    expect(ui.frame()).not.toContain("paused");
+    await ui.press("pageup");
+    const frame = await ui.waitFor("paused · PgDn to follow");
+    const up = lines(frame);
+    expect(up.at(-1)).toBeLessThan(40);
+    expect(up.at(-1)).toBeGreaterThanOrEqual(bottom[0]! - 1);
+    await ui.press("pagedown");
+    await ui.waitFor("answer line 40");
+    expect(ui.frame()).not.toContain("paused");
+  });
+
+  it("reaches the top of an answer taller than the window", async () => {
+    const { ui } = await docked();
+    for (let i = 0; i < 12; i++) await ui.press("pageup");
+    await ui.waitFor("answer line 01");
+    await ui.waitFor("Why can't this one go Ready");
+  });
+
+  it("starts a new thread at the bottom after scrolling up", async () => {
+    const { ui, session } = await openDesk({
+      planning: planningView({
+        messages: [{ run: RUN, text: "what changed?", outputOffset: 0, at: ago(3) }],
+      }),
+      output: longAnswer(60),
+    });
+    await ui.waitFor("answer line 60");
+    await wheel(ui, 150, 8, false);
+    await ui.waitFor("paused · PgDn to follow");
+    const OTHER = "run_01J9ZK5Q8W3V4X6Y7Z8A9B0P09" as RunId;
+    session.output.set(`${OTHER}:worker`, longAnswer(60).replaceAll("answer", "fresh"));
+    session.active(STREAM)?.options.onEvent({
+      cursor: { stream: STREAM, seq: 90 },
+      at: new Date(NOON).toISOString(),
+      type: "planning.started",
+      data: {
+        run: OTHER,
+        view: planningView({
+          run: OTHER,
+          session: OTHER,
+          messages: [{ run: OTHER, text: "next?", outputOffset: 0, at: ago(1) }],
+        }),
+      },
+    } as Event);
+    const frame = await ui.waitFor("fresh line 60");
+    expect(frame).not.toContain("paused");
+  });
+
+  it("scrolls by the wheel over the dock, and not over the room above it", async () => {
+    const { ui } = await docked();
+    const y = rowOf(ui.frame(), "answer line 40");
+    await wheel(ui, 5, 6, false);
+    await Bun.sleep(80);
+    expect(ui.frame()).not.toContain("paused");
+    await wheel(ui, 5, y, false);
+    await ui.waitFor("paused · PgDn to follow");
+    await wheel(ui, 5, y, true);
+    await ui.waitFor("answer line 40");
+    expect(ui.frame()).not.toContain("paused");
+  });
+
+  it("scrolls the panel by the wheel while the room has the keyboard", async () => {
+    const { ui } = await openDesk({
+      planning: planningView({
+        messages: [{ run: RUN, text: "what changed?", outputOffset: 0, at: ago(3) }],
+      }),
+      output: longAnswer(60),
+    });
+    await ui.waitFor("answer line 60");
+    await wheel(ui, 5, 8, false);
+    await Bun.sleep(80);
+    expect(ui.frame()).not.toContain("paused");
+    await wheel(ui, 150, 8, false);
+    await ui.waitFor("paused · PgDn to follow");
+  });
+
+  it("keeps one position for the panel and Chat full screen", async () => {
+    const { ui } = await openDesk({
+      planning: planningView({
+        messages: [{ run: RUN, text: "what changed?", outputOffset: 0, at: ago(3) }],
+      }),
+      output: longAnswer(60),
+    });
+    await ui.waitFor("answer line 60");
+    await wheel(ui, 150, 8, false);
+    await ui.waitFor("paused · PgDn to follow");
+    await ui.press("`");
+    await ui.press("`");
+    await ui.waitFor("paused · PgDn to follow");
+    expect(ui.frame()).not.toContain("answer line 60");
+    await ui.press("pagedown");
+    await ui.press("pagedown");
+    await ui.press("pagedown");
+    await ui.waitFor("answer line 60");
+    expect(ui.frame()).not.toContain("paused");
+  });
+
+  it("leaves PgDn to the Desk preview while the room has the keyboard", async () => {
+    const { ui } = await openDesk({
+      planning: planningView({
+        messages: [{ run: RUN, text: "what changed?", outputOffset: 0, at: ago(3) }],
+      }),
+      output: longAnswer(60),
+    });
+    await ui.waitFor("answer line 60");
+    await ui.press("pagedown");
+    await Bun.sleep(80);
+    expect(ui.frame()).not.toContain("paused");
+  });
+
+  it("offers PgUp PgDn scroll in the footer of the dock", async () => {
+    const { ui } = await docked();
+    expect(ui.frame()).toContain("PgUp PgDn scroll");
   });
 });

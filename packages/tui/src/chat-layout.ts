@@ -48,3 +48,41 @@ export function chatPlacement(options: {
   if (width >= STRIP_MIN_WIDTH) return focused ? "dock" : "strip";
   return "line";
 }
+
+/** Where the chat is on the screen, in cells counted from 1 (the wheel's hit test, DIPO-536). */
+export interface ChatArea {
+  readonly left: number;
+  readonly top: number;
+  /** The last row; Infinity for the full-screen chat. */
+  readonly bottom: number;
+}
+
+/** True when a report at (`x`, `y`) lies over `area`. */
+export function inChatArea(area: ChatArea | null, x: number, y: number): boolean {
+  return area !== null && x >= area.left && y >= area.top && y <= area.bottom;
+}
+
+/**
+ * The chat's screen area: the panel at the right of the body and the ticker, the dock below the
+ * body, the whole screen in Chat full screen; null for the strip and the line, which do not scroll.
+ * `bodyTop` is the screen row of the body's first row, `height` the body's and `below` the rows the
+ * ticker takes.
+ */
+export function chatArea(options: {
+  readonly placement: ChatPlacement | "full";
+  readonly width: number;
+  readonly bodyTop: number;
+  readonly height: number;
+  readonly ticker: number;
+  readonly dockRows: number;
+}): ChatArea | null {
+  const { placement, width, bodyTop, height, ticker, dockRows } = options;
+  if (placement === "full") return { left: 1, top: 1, bottom: Infinity };
+  if (placement === "panel") {
+    return { left: width - PANEL_WIDTH + 1, top: bodyTop, bottom: bodyTop + height + ticker - 1 };
+  }
+  if (placement === "dock") {
+    return { left: 1, top: bodyTop + height, bottom: bodyTop + height + dockRows };
+  }
+  return null;
+}

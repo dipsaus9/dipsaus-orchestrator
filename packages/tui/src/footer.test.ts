@@ -168,6 +168,7 @@ describe("the footer registry", () => {
     expect(texts("planning", { ...ctx, planning: session })).toEqual([
       "⏎ send",
       "shift-⏎ new line",
+      "PgUp PgDn scroll",
       "/end close thread",
       "↑ cards",
       "tab stories",
@@ -183,6 +184,7 @@ describe("the footer registry", () => {
     expect(texts("planning", { ...ctx, planning: { ...session, editing: 2 } })).toEqual([
       "⏎ save proposal 2",
       "shift-⏎ new line",
+      "PgUp PgDn scroll",
       "esc cancel the edit",
     ]);
     expect(texts("planning", { ...ctx, planning: { ...session, ending: "listed" } })).toEqual([
@@ -272,6 +274,7 @@ describe("the key table of DIPO-479", () => {
     expect(texts("planning", { ...ctx, planning: session })).toEqual([
       "⏎ send",
       "shift-⏎ new line",
+      "PgUp PgDn scroll",
       "/end close thread",
       "tab stories",
       "esc back",

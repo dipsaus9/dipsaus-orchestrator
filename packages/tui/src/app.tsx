@@ -66,7 +66,7 @@ import { type ReadDigest } from "./digest";
 import type { ActionId } from "./keys";
 import { initialMode, type Mode, type ModeAction, modeReducer, typesText } from "./mode";
 import { useOverlays } from "./overlays";
-import { type PlanningArgs, usePlanning } from "./planning";
+import { type Planning, type PlanningArgs, usePlanning } from "./planning";
 import { type ReadRetro, useRetro } from "./retro";
 import { type ReadRoles, useRoles } from "./roles";
 import { memoryViewerStore, type ViewerRoom, type ViewerStore } from "./viewer";
@@ -308,12 +308,19 @@ function onDaemonScreenKey(
 }
 
 /**
- * Only the Desk answers the mouse (DIPO-515), and only where its keys act: not while a prompt, a
+ * The wheel over the chat scrolls it (DIPO-536); otherwise only the Desk answers the mouse (DIPO-515), and only where its keys act: not while a prompt, a
  * steer or an overlay has the keys, not on a daemon screen, not offline. It always has the rooms
  * band above it.
  */
-function useDeskMouse(state: OfficeStoreState, free: boolean, home: Home): void {
+function useDeskMouse(
+  state: OfficeStoreState,
+  free: boolean,
+  home: Home,
+  planning: Planning,
+): void {
   useMouse((event: MouseEvent) => {
+    // The wheel over the chat scrolls it, whatever has the keyboard (DIPO-536).
+    if (planning.wheel(event)) return;
     if (!free || home.steering.draft !== null) return;
     if (daemonScreen(state) !== null || isOffline(state)) return;
     home.onDeskMouse(event, bodyTop(true));
@@ -529,7 +536,7 @@ export function App(props: AppProps) {
     fullScreen,
     focus,
   } = useOffice({ shared, mode, dispatch, acts, act, clock, display, ellipsis, viewer });
-  useDeskMouse(state, mode.kind === "home" && acts.flow === null, home);
+  useDeskMouse(state, mode.kind === "home" && acts.flow === null, home, planning);
   const modeKeys: ModeKeys = {
     ...shared,
     ellipsis,

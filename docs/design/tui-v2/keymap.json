@@ -1221,6 +1221,17 @@
       "priority": 2
     },
     {
+      "id": "chatScroll",
+      "key": "PgUp PgDn",
+      "label": "scroll",
+      "views": [
+        "chat",
+        "dock"
+      ],
+      "when": "scrolls the conversation a page; the wheel over the chat does the same, whatever has the keyboard; scrolled up it pauses: 'paused · PgDn to follow'",
+      "priority": 4
+    },
+    {
       "id": "chatCards",
       "key": "↑",
       "label": "cards",

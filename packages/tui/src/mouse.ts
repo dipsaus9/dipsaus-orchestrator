@@ -2,7 +2,7 @@
 // drops each CSI sequence it cannot map to a key before `useInput`, so a report never reaches the
 // key handler; `useMouse` listens to stdin's data events, which see every chunk Ink reads without
 // taking it away. Reporting is press, release and wheel only (`?1000`), in SGR form (`?1006`), with
-// no drag or motion. The Desk is the one screen that acts on it (`desk.tsx`, `home.tsx`).
+// no drag or motion. The Desk acts on it (`desk.tsx`, `home.tsx`) and the wheel scrolls the chat (DIPO-536).
 
 import { useStdin } from "ink";
 import { useEffect, useRef } from "react";
