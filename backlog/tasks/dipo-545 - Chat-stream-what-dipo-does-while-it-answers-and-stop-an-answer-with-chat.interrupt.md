@@ -3,10 +3,10 @@ id: DIPO-545
 title: >-
   Chat: stream what dipo does while it answers, and stop an answer with
   chat.interrupt
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-11-30 18:06'
+updated_date: '2026-11-30 18:14'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -49,8 +49,8 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 chat.activity carries each tool call's start and end with name, cut input, a code-built result summary and ok or failed, a thinking marker without its text, output tokens and elapsed time
-- [ ] #2 chat.interrupt stops the running answer at once, keeps what came marked interrupted, and keeps the thread open
-- [ ] #3 chat.history returns the office's earlier maintainer messages newest first, across threads and restarts
-- [ ] #4 On chat.interrupt a queued message is not sent: it goes back to the input
+- [x] #1 chat.activity carries each tool call's start and end with name, cut input, a code-built result summary and ok or failed, a thinking marker without its text, output tokens and elapsed time
+- [x] #2 chat.interrupt stops the running answer at once, keeps what came marked interrupted, and keeps the thread open
+- [x] #3 chat.history returns the office's earlier maintainer messages newest first, across threads and restarts
+- [x] #4 On chat.interrupt a queued message is not sent: it goes back to the input
 <!-- AC:END -->
