@@ -14,7 +14,14 @@ import type {
 import { Box } from "ink";
 import { createElement } from "react";
 
-import { cardRequest, cardRows, dropTarget, retryKind, type CardSend } from "./chat-cards";
+import {
+  cardRequest,
+  cardRows,
+  copyText,
+  dropTarget,
+  retryKind,
+  type CardSend,
+} from "./chat-cards";
 import { type Span, SpanLine } from "./spans";
 import { goldenSnapshots, OFFICES } from "../test/support/fake-session";
 import { render } from "../test/support/harness";
@@ -82,6 +89,15 @@ describe("what a card sends", () => {
       story: "DIPO-512",
       text: "Do it.",
     });
+  });
+
+  it("copies a card's text, the edited one first, and nothing for a command or an empty note", () => {
+    expect(copyText(steer.card)).toBe("Stop changing the wait. Clear the pid file on acquire.");
+    expect(copyText(steer.card, "Do it.")).toBe("Do it.");
+    expect(copyText({ kind: "resume", story: "DIPO-9" })).toBeNull();
+    expect(copyText({ kind: "resume", story: "DIPO-9" }, "Go")).toBe("Go");
+    expect(copyText({ kind: "ready", stories: ["A-1", "A-2"] })).toBe("A-1 A-2");
+    expect(copyText(drop.card)).toBeNull();
   });
 
   it("sends nothing for a command card, which only names a line to copy", () => {
@@ -161,7 +177,7 @@ describe("the cards of the chat view", () => {
 
     await ui.press("up");
     const focused = await ui.waitFor("▌ ◆ steer");
-    expect(focused).toContain("c send   e edit   x drop   esc to the input");
+    expect(focused).toContain("c send   y copy text   e edit   x drop   esc to the input");
     session.commandReply = (name) =>
       name === "work.steer"
         ? { ok: true, result: { run: RUN, delivered: "next-turn" }, changed: true }
@@ -254,6 +270,50 @@ describe("the cards of the chat view", () => {
     await Bun.sleep(50);
     // The prompt asks first: no drop was sent.
     expect(session.commands.filter((c) => c.name === "story.drop")).toEqual([]);
+  });
+
+  it("copies a card's text with y, edited or not, and sends nothing (DIPO-537)", async () => {
+    const resume: ChatCardView = {
+      ...steer,
+      n: 3,
+      card: { kind: "resume", story: "DIPO-9", note: "Pick up at the pid file." },
+      target: "DIPO-9",
+    };
+    const ready: ChatCardView = {
+      ...steer,
+      n: 4,
+      card: { kind: "ready", stories: ["DIPO-9", "DIPO-10"] },
+      target: "2 stories",
+    };
+    const bare: ChatCardView = { ...resume, n: 5, card: { kind: "resume", story: "DIPO-9" } };
+    const { ui, session, copied } = await open([steer]);
+    await ui.press("up");
+    await ui.waitFor("▌ ◆ steer");
+    await ui.press("y");
+    await ui.waitFor("copied: Stop changing the wait.");
+    expect(copied).toEqual(["Stop changing the wait. Clear the pid file on acquire."]);
+    await Bun.sleep(30);
+    expect(session.commands.filter((c) => c.name === "work.steer")).toEqual([]);
+    expect(ui.frame()).toContain("▌ ◆ steer");
+    expect(ui.frame()).toContain("c send   y copy text");
+
+    const second = await open([ready, bare, resume, drop], "◆ ready");
+    await second.ui.press("up");
+    await second.ui.waitFor("▌ ◆ command");
+    await second.ui.press("y");
+    await Bun.sleep(30);
+    expect(second.copied).toEqual([]);
+    await second.ui.press("up");
+    await second.ui.waitFor("▌ ◆ resume · DIPO-9");
+    await second.ui.press("y");
+    await second.ui.waitFor("copied: Pick up at the pid file.");
+    await second.ui.press("up");
+    await second.ui.press("y");
+    await second.ui.waitFor("has no note to copy");
+    await second.ui.press("up");
+    await second.ui.press("y");
+    await second.ui.waitFor("copied: DIPO-9 DIPO-10");
+    expect(second.copied).toEqual(["Pick up at the pid file.", "DIPO-9 DIPO-10"]);
   });
 
   it("drops a card from view with x without sending anything", async () => {

@@ -599,6 +599,17 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     priority: NEVER,
   },
   {
+    id: "cardCopyText",
+    key: "y",
+    label: "copy text",
+    views: ["planning", "dock"],
+    when: (ctx) => {
+      const card = chatCard(ctx);
+      return carding(ctx) && card !== null && card.kind !== "command";
+    },
+    priority: 91,
+  },
+  {
     id: "cardEdit",
     key: "e",
     label: "edit",

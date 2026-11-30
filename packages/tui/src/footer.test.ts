@@ -282,6 +282,8 @@ describe("the key table of DIPO-479", () => {
     expect(entries.get("planSend")).toBe("⏎");
     expect(entries.get("planNewLine")).toBe("shift-⏎");
     expect(entries.get("planEnd")).toBe("/end");
+    expect(entries.get("cardCopyText")).toBe("y");
+    expect(FOOTER_KEYS.find((key) => key.id === "cardCopyText")?.key).toBe("y");
   });
 });
 
