@@ -1,5 +1,5 @@
 === S3 Run: watch and steer a live box · ux-spec mock 13 · 112 cols × 30 rows ===
-[acc]**dipo**[/][dim] / dipsaus-orchestrator / Floor / [/]DIPO-447                                                   [ok]●[/] live[dim]    10:42[/]
+[acc]**dipo**[/][dim] / dipsaus-orchestrator / Floor / [/]DIPO-447                                    [acc]![/] 2 for you    [ok]●[/] live[dim]    10:42[/]
 [hi]**Run a planning session with Claude in a read-only box that I talk to turn by turn**[/]
 [ok]setup ━━ build ✓ ━━ review ✓ ━━ test ━━ [/][acc]● merge[/]                                                [dim]loop 1 of 8 · 36m[/]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -26,9 +26,9 @@
                             [faint]│[/]  [dim]10:40  ··     thinking 1.1s[/][acc] ▍[/]
                             [faint]│[/]
                             [faint]│[/]
-                            [faint]│[/]
+ [acc]>[/] [dim]ask about Run · DIPO-447[/]                                                                               [dim][acc]`[/] chat[/]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-[acc]s[/] steer   [acc]p[/] park   [acc]v[/] stream   [acc]↑↓[/] scroll   [acc]G[/] follow   [acc]c[/] copy id                                 [dim][acc]esc[/] back   [acc]?[/] keys[/]
+[acc]s[/] steer   [acc]p[/] park   [acc]v[/] stream   [acc]↑↓[/] scroll   [acc]G[/] follow   [acc]c[/] copy id           [dim][acc]esc[/] back   [acc]`[/] ask   [acc]\[/] show chat   [acc]?[/] keys[/]
 === S7 Steer open at the foot of the stream, then the sent `you` line · ux-spec mock 21 · 112 cols × 13 rows ===
 [dim]10:40  read   engine/src/box/review-box.ts[/]
 [dim]10:41  ··     2 thoughts · 0.6k tokens[/]

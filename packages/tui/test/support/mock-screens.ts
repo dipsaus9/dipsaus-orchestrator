@@ -262,37 +262,6 @@ const rowsOf = (from: number, to: number): string[] =>
  * still hide a difference, so the list only shrinks.
  */
 export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readonly string[] }>> = {
-  // The chat line and its keys, the "! n for you" chip and the rooms row of the chat (DIPO-526) are not in this older mock.
-  "04-story-reader.txt#S4 Story: read the reviews (Reviews tab) · ux-spec mock 14": {
-    story: "DIPO-526",
-    cells: ["1:83-93", "28:2-112", "30:74-103"],
-  },
-  // The chat line and its keys, the "! n for you" chip and the rooms row of the chat (DIPO-526) are not in this older mock.
-  "03-run.txt#S3 Run: watch and steer a live box · ux-spec mock 13": {
-    story: "DIPO-526",
-    cells: ["1:83-93", "28:2-112", "30:74-103"],
-  },
-  // The chat line and its keys, the "! n for you" chip and the rooms row of the chat (DIPO-526) are not in this older mock.
-  "02-floor.txt#S2 Floor: what the team is doing · ux-spec mock 8": {
-    story: "DIPO-526",
-    cells: ["1:60-70", "2:21-36", "27:2-112", "30:72-90"],
-  },
-  "01-desk.txt#S1b Desk: a full day, every kind (setup first, then engine order; MERGE in focus; a planning session open) · ux-spec mock 2":
-    { story: "DIPO-530" },
-  "03-run.txt#S7 Steer open at the foot of the stream, then the sent `you` line · ux-spec mock 21":
-    { story: "DIPO-530" },
-  // The header's spend and clock and the rooms row's counts and last two rooms are DIPO-530's; the period at the right end is held.
-  // The chat line and its keys, the "! n for you" chip and the rooms row of the chat (DIPO-526) are not in this older mock.
-  "06-retro.txt#S2c Retro: how to prepare work better (30d) · ux-spec mock 10": {
-    story: "DIPO-526",
-    cells: ["1:31-112", "2:8-36", "28:2-112", "30:80-90"],
-  },
-  "07-plan.txt#S2d Plan: a conversation with the planner · ux-spec mock 11, changed by DIPO-487": {
-    story: "DIPO-530",
-    // Rows 3 and 4 are the chat room's head (02-chat-room.txt), which replaces this mock's (DIPO-526).
-    cells: ["1", "3", "4", "15", "16", "17", "28:2-2"],
-  },
-  "08-offices.txt#S2e Offices · ux-spec mock 12": { story: "DIPO-530" },
   "09-palette.txt#S5 Command palette over the Floor (body behind in shade) · ux-spec mock 15": {
     story: "DIPO-530",
   },
