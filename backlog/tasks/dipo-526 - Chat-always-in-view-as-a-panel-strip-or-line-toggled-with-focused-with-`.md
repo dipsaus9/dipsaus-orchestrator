@@ -1,10 +1,10 @@
 ---
 id: DIPO-526
 title: 'Chat: always in view as a panel, strip or line, toggled with \, focused with `'
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-30 10:00'
+updated_date: '2026-11-30 10:08'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -51,6 +51,10 @@ test_plan:
       check: "(unit) the Desk shows the panel at 154 columns and the strip at 153, the Queue at 168 and 167, every room the line at 99; the hide key survives a restart"
     - kind: "automated"
       check: "(unit) keymap.json holds every entry of keymap-additions.json and footer.test reads them"
+park:
+  reason: "budget-exceeded"
+  from: "In Progress"
+  note: "turn cap (--max-turns) after 41 turns"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -89,4 +93,13 @@ Parked 2026-11-28 22:05 UTC: ambiguous-spec
 - Last good commit: 81f35ace28f88c3cb8d477b0a1815b841b75d730
 
 Resumed 2026-11-30 10:00 UTC; grants: none; note: Neither: both have landed. DIPO-530 is merged, so the Run header is on main and 05-run-with-dock-wide.txt is this story's (the gap list in mock-screens.ts already names DIPO-526). DIPO-523 is merged…
+
+Parked 2026-11-30 10:08 UTC: budget-exceeded
+- Detail: turn cap (--max-turns) after 41 turns
+- Run: run_01M8HVTVH3GCF9MTK4X271TYW6
+- Criteria met: 6 of 7 (as the worker reported them)
+- Loops: 1 of 5; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 1,037,891 of 1,600,000 tokens; 401 of 400 turns; 52 of 180 minutes
+- Last good commit: dc1208d219e8c076f3651a81e8d131ae8a8997ab
 <!-- SECTION:NOTES:END -->
