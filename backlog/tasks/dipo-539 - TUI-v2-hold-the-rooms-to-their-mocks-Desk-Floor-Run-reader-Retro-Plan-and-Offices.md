@@ -3,10 +3,10 @@ id: DIPO-539
 title: >-
   TUI v2: hold the rooms to their mocks: Desk, Floor, Run, reader, Retro, Plan
   and Offices
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30 15:41'
-updated_date: '2026-11-30 19:51'
+updated_date: '2026-11-30 20:05'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -49,7 +49,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every caption of 01-desk.txt, 02-floor.txt, 03-run.txt, 04-story-reader.txt, 06-retro.txt, 07-plan.txt, 08-offices.txt passes expectScreen
-- [ ] #2 No KNOWN_GAPS entry is left for these files
-- [ ] #3 A mock found wrong is changed in the same PR and named in the PR
+- [x] #1 Every caption of 01-desk.txt, 02-floor.txt, 03-run.txt, 04-story-reader.txt, 06-retro.txt, 07-plan.txt, 08-offices.txt passes expectScreen
+- [x] #2 No KNOWN_GAPS entry is left for these files
+- [x] #3 A mock found wrong is changed in the same PR and named in the PR
 <!-- AC:END -->
