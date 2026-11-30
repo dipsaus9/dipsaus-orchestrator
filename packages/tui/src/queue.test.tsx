@@ -1,15 +1,14 @@
-// The queue (DIPO-54 and DIPO-460 test plans): the three groups with counts and the reason
-// column, the preview with the gate, the chain and the pointer to the Desk, the ux-spec's S2b cell
-// for cell, `.` for the Done stories, `R` on the selected story through `work.run`, started and
-// skipped stories with reasons on one ticker line that clears on the next key, read-your-writes on
-// the reply cursor, and errors with ^R retry.
+// The queue (DIPO-54, DIPO-460 and DIPO-532 test plans): `now` lists what can start and `plan` the
+// open stories by milestone, each with the reason column and the preview with the gate; `.` for the
+// Done stories, `R` on the selected story through `work.run`, started and skipped stories with
+// reasons on one ticker line that clears on the next key, read-your-writes on the reply cursor, and
+// errors with ^R retry. The two views held to their mocks are in `queue-views.test.tsx`.
 
 import { afterEach, describe, expect, it } from "bun:test";
 
 import type { Event, StoryView } from "@dipsaus-orchestrator/contract";
 
 import { goldenSnapshots, OFFICES } from "../test/support/fake-session";
-import { expectScreen } from "../test/support/mock-screens";
 import { mount } from "../test/support/setup";
 
 const mounted: { unmount(): Promise<void> }[] = [];
@@ -17,13 +16,57 @@ const STREAM = `office:${OFFICES.dipsaus}`;
 const KEY_30 = "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C02";
 const KEY_31 = "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C31";
 
-async function openQueue(columns = 120) {
+async function openQueue(columns = 120, shown: "now" | "plan" = "now") {
   const view = await mount({ columns, rows: 30 });
   mounted.push(view.ui);
   await view.ui.waitFor("daemon live");
   await view.ui.press("3");
-  await view.ui.waitFor("READY");
+  await view.ui.waitFor("CAN START NOW");
+  if (shown === "plan") {
+    await view.ui.press("right");
+    await view.ui.waitFor("NO MILESTONE");
+  }
   return view;
+}
+
+/** Moves the focus down to the row of `story` in `plan`, unfolding a `+ N more` line on the way. */
+async function focus(ui: Awaited<ReturnType<typeof mount>>["ui"], story: string) {
+  for (let i = 0; i < 40; i++) {
+    const row = lines(ui.frame()).find((line) => line.startsWith("▌")) ?? "";
+    if (row.includes(story)) return;
+    await ui.press(row.includes("more ·") ? "enter" : "j");
+  }
+  throw new Error(`no row of ${story} to focus`);
+}
+
+/** The queue scenario opened on `plan`, where its waiting and Refined stories are listed. */
+async function openScenario(
+  options: {
+    columns?: number;
+    display?: { color: boolean; ascii: boolean };
+    chain?: unknown;
+    milestones?: unknown;
+    stories?: StoryView[];
+  } = {},
+) {
+  const { snapshot, chain, gates, milestones } = queueScenario();
+  const view = await mount({
+    columns: options.columns ?? 120,
+    rows: 30,
+    ...(options.display === undefined ? {} : { display: options.display }),
+    snapshots: new Map([
+      [OFFICES.dipsaus, { ...snapshot, stories: options.stories ?? snapshot.stories }],
+    ]),
+    chain: options.chain ?? chain,
+    milestones: options.milestones ?? milestones,
+    gates,
+  });
+  mounted.push(view.ui);
+  await view.ui.waitFor("daemon live");
+  await view.ui.press("3");
+  await view.ui.press("right");
+  await view.ui.waitFor("NO MILESTONE");
+  return { view, scenario: { snapshot, chain, gates } };
 }
 
 afterEach(async () => {
@@ -41,6 +84,19 @@ function storyEvent(seq: number, view: StoryView, from: string): Event {
     type: "story.state",
     data: { story: view.story, key: view.key, from, to: view.lifecycle, view },
   } as Event;
+}
+
+/** What the engine answers once DIPO-30 started: only DIPO-32 can start. */
+function leaveReady(session: { milestones: unknown }) {
+  session.milestones = {
+    now: {
+      canStart: [{ story: "DIPO-32", key: "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C32" }],
+      waiting: 1,
+      notReady: 1,
+    },
+    milestones: [],
+    done: 1,
+  };
 }
 
 function golden(key: string): StoryView {
@@ -66,6 +122,11 @@ const failure = (rule: string, text: string) => ({
   message: `ready X failed ${rule}: ${text}`,
 });
 const level = (...ids: number[]) => ids.map((n) => `DIPO-${n}`);
+
+const ref = (n: number) => ({
+  story: `DIPO-${n}`,
+  key: `sto_01J9ZK5Q8W3V4X6Y7Z8A9B${String(n).padStart(3, "0")}`,
+});
 
 /** The ux-spec's S2b scenario: DIPO-447 parked on the Desk, DIPO-452 next up, 418 Done. */
 function queueScenario() {
@@ -117,84 +178,111 @@ function queueScenario() {
   return {
     snapshot: { ...base, work: [], stories, questions: [], gates: [] } as typeof base,
     chain,
+    // The engine's answer: one group of the stories without a milestone, with the chain of the mock.
+    milestones: {
+      now: { canStart: [ref(452)], waiting: 4, notReady: 2 },
+      milestones: [
+        {
+          title: "NO MILESTONE",
+          description: "",
+          done: 418,
+          total: 425,
+          ready: 1,
+          notYet: { unknowns: 0, waiting: 4, other: 2 },
+          open: [452, 448, 449, 450, 453, 116, 288].map(ref),
+          chain: chain.rows,
+        },
+      ],
+      done: 418,
+    },
     gates: new Map([["DIPO-452", gate]]),
   };
 }
 
 describe("queue view", () => {
-  it("lists READY, WAITING ON A DEPENDENCY and REFINED with the reason column, and previews the first story", async () => {
+  it("now lists only what can start, with the slots and a count of what it leaves out", async () => {
     const { ui } = await openQueue();
+    await ui.waitFor("Gate     ✓ 28 rules");
     const frame = lines(ui.frame());
     expect(frame[0]).toMatch(
       /^dipo \/ dipsaus-orchestrator {3}\+1 elsewhere · O +● daemon live {4}\d\d:\d\d$/,
     );
-    expect(frame.slice(1, 15)).toEqual([
-      "1 Desk 2    2 Floor 3    3 Queue 2·1    4 Retro",
+    expect(frame.slice(1, 14)).toEqual([
+      "1 Desk 2    2 Floor 3    3 Queue 2·1    4 Retro                                                               now  plan",
       "─".repeat(119),
-      "READY                                                      2  │  READY · tier S · offered as next up",
+      "CAN START NOW                                              2  │  READY · tier S · next up",
       "▌ → DIPO-30   Add park reasons to digest      S  next up      │  DIPO-30 Add park reasons to digest",
       "  → DIPO-32   Desk sort order                 M  ready        │",
       "                                                              │  Gate     ✓ 28 rules",
-      "WAITING ON A DEPENDENCY                                    1  │  Needs    all done",
-      "  ○ DIPO-31   Cost view                       M  needs 21     │  Unblocks -",
-      "                                                              │  Touches  -",
-      "REFINED · not Ready yet                                    1  │",
-      "  ✗ DIPO-33   Office forget flow              M  2 unknowns o…│",
-      "                                                              │",
-      "  . show done (1)                                             │",
+      "SLOTS                                              3 running  │  Needs    all done",
+      "                                                              │  Unblocks -",
+      "  1 waiting on a dependency · 2 not Ready yet                 │  Touches  -",
+      "  → plan view shows them by milestone                         │",
+      "                                                              │  Starts on r, or by itself as next up once",
+      "                                                              │  its files overlap no running story.",
       "                                                              │",
     ]);
-    // Running, drafts and parked stories are not queued: the Floor and the Desk show them.
-    expect(ui.frame()).not.toContain("DIPO-24");
+    // A waiting, a Refined, a running and a draft story are not in the list of what can start.
+    for (const id of ["DIPO-31", "DIPO-33", "DIPO-24"]) expect(ui.frame()).not.toContain(id);
     expect(ui.frame()).not.toContain("DRAFT");
-    expect(frame.at(-1)).toBe(
-      `p park   X drop   ↑↓ move   ⏎ story   r run   space mark   . show done${" ".repeat(7)}: commands   ? keys   O offices   q q quit`,
-    );
+    expect(frame.at(-1)).toMatch(/⏎ story {3}←→ view/);
   });
 
-  it("matches the ux-spec's S2b: reasons, preview, chain picture and the pointer to the Desk", async () => {
-    const { snapshot, chain, gates } = queueScenario();
-    const view = await mount({
-      columns: 113,
-      rows: 30,
-      snapshots: new Map([[OFFICES.dipsaus, snapshot]]),
-      chain,
-      gates,
-    });
-    mounted.push(view.ui);
-    await view.ui.waitFor("daemon live");
-    await view.ui.press("3");
-    await view.ui.waitFor("Everything below 447 waits on the park");
-    await view.ui.waitFor("1 warning");
-    expectScreen(view.ui, "05-queue.txt");
-  });
-
-  it("prints Gate ✓ N rules from story.gate and reads it for each selected story", async () => {
-    const { snapshot, chain, gates } = queueScenario();
+  it("leaves a Ready story with a dependency that is not Done out of the list and out of its Ready count", async () => {
+    const { snapshot, chain } = queueScenario();
     const view = await mount({
       columns: 120,
       rows: 30,
       snapshots: new Map([[OFFICES.dipsaus, snapshot]]),
       chain,
-      gates,
     });
     mounted.push(view.ui);
     await view.ui.waitFor("daemon live");
     await view.ui.press("3");
-    await view.ui.waitFor("Gate     ✓ 31 rules · 1 warning R29");
-    expect(view.session.reads.filter((read) => read.name === "story.gate")).toEqual([
-      { name: "story.gate", args: { office: OFFICES.dipsaus, story: "DIPO-452" } },
+    await view.ui.waitFor("CAN START NOW");
+    const frame = view.ui.frame();
+    // 452 can start; 448, 449, 450 and 453 wait on a dependency that is not Done.
+    expect(frame).toContain("DIPO-452");
+    expect(frame).not.toMatch(/○ DIPO-4/);
+    expect(frame).toContain("4 waiting on a dependency · 2 not Ready yet");
+    expect(frame).toMatch(/CAN START NOW +1 /);
+  });
+
+  it("plan lists the open stories of a group with the reason column, folds past the fourth and previews the focused group", async () => {
+    const { view } = await openScenario();
+    const frame = lines(view.ui.frame());
+    expect(frame.slice(3, 10)).toEqual([
+      "▌ NO MILESTONE                        ━━━━━━━━━━━━━━ 418/425  │  STORIES · NO MILESTONE",
+      "  → DIPO-452  File every idea as a draft    M  next up        │",
+      "  ○ DIPO-448  Keep session decisions        M  needs 447✗     │  Progress ━━━━━━━━━━━━━━ 418 of 425 done",
+      "  ○ DIPO-449  Plan in the TUI               M  needs 447✗     │  Ready    1",
+      "  ○ DIPO-450  File confirmed stories        M  needs 449      │  Not yet  4 wait, 2 other",
+      "    + 3 more · ⏎ unfolds                                      │",
+      "                                                              │  CHAIN",
     ]);
+    expect(frame[10]).toMatch(/^ {2}\. show done stories \(418\)/);
+  });
+
+  it("prints Gate ✓ N rules from story.gate and reads it for each selected story", async () => {
+    const { view } = await openScenario();
+    await view.ui.press("j");
+    await view.ui.waitFor("Gate     ✓ 31 rules · 1 warning R29");
+    const gates = () => view.session.reads.filter((read) => read.name === "story.gate");
+    expect(gates().at(-1)).toEqual({
+      name: "story.gate",
+      args: { office: OFFICES.dipsaus, story: "DIPO-452" },
+    });
+    const before = gates().length;
     await view.ui.press("j");
     await view.ui.waitFor("▌ ○ DIPO-448");
     await view.ui.waitFor("WAITING ON A DEPENDENCY · tier M");
     expect(view.ui.frame()).toContain("Waiting on DIPO-447");
     expect(view.ui.frame()).toContain("Needs    447✗");
-    expect(view.session.reads.filter((read) => read.name === "story.gate")).toHaveLength(2);
+    expect(gates()).toHaveLength(before + 1);
   });
 
   it("never shows a Refined row and its preview with different gate states (DIPO-530)", async () => {
-    const { snapshot, chain, gates } = queueScenario();
+    const { snapshot, chain, gates, milestones } = queueScenario();
     const read = new Map<string, unknown>([
       [
         "DIPO-116",
@@ -213,12 +301,14 @@ describe("queue view", () => {
       rows: 30,
       snapshots: new Map([[OFFICES.dipsaus, snapshot]]),
       chain,
+      milestones,
       gates: read,
     });
     mounted.push(view.ui);
     await view.ui.waitFor("daemon live");
     await view.ui.press("3");
-    for (let i = 0; i < 5; i++) await view.ui.press("j");
+    await view.ui.press("right");
+    await focus(view.ui, "DIPO-116");
     // The snapshot lists a failed rule for DIPO-116; the read says the gate passes: both say so.
     await view.ui.waitFor("Gate     ✓ 28 rules");
     const frame = view.ui.frame();
@@ -227,7 +317,7 @@ describe("queue view", () => {
   });
 
   it("shows a failed gate rule with its text for a Refined story", async () => {
-    const { snapshot, chain, gates } = queueScenario();
+    const { snapshot, chain, gates, milestones } = queueScenario();
     const refined = new Map<string, unknown>([
       [
         "DIPO-116",
@@ -246,18 +336,20 @@ describe("queue view", () => {
       rows: 30,
       snapshots: new Map([[OFFICES.dipsaus, snapshot]]),
       chain,
+      milestones,
       gates: refined,
     });
     mounted.push(view.ui);
     await view.ui.waitFor("daemon live");
     await view.ui.press("3");
-    for (let i = 0; i < 5; i++) await view.ui.press("j");
+    await view.ui.press("right");
+    await focus(view.ui, "DIPO-116");
     await view.ui.waitFor("▌ ✗ DIPO-116");
     await view.ui.waitFor("Gate     ✗ R15 2 unknowns");
   });
 
-  it("shows a Refined dependency as Refined, not Ready yet with its first gate failure, in the needs column and the preview (DIPO-484)", async () => {
-    const { snapshot, chain, gates } = queueScenario();
+  it("shows a Refined dependency as Refined, not Ready yet with its first gate failure, in the preview (DIPO-484)", async () => {
+    const { snapshot, chain, gates, milestones } = queueScenario();
     const stories = [
       ...snapshot.stories,
       queued(454, "Show the spend", "waiting", { waitingOn: ["DIPO-116"] }),
@@ -275,55 +367,55 @@ describe("queue view", () => {
         },
       ],
     };
+    const open = [
+      ...milestones.milestones[0]!.open,
+      { story: "DIPO-454", key: "sto_01J9ZK5Q8W3V4X6Y7Z8A9B454" },
+    ];
     const view = await mount({
       columns: 120,
       rows: 30,
       snapshots: new Map([[OFFICES.dipsaus, { ...snapshot, stories }]]),
       chain: refinedChain,
+      milestones: { ...milestones, milestones: [{ ...milestones.milestones[0]!, open }] },
       gates,
     });
     mounted.push(view.ui);
     await view.ui.waitFor("daemon live");
     await view.ui.press("3");
-    for (let i = 0; i < 5; i++) await view.ui.press("j");
-    await view.ui.waitFor("▌ ○ DIPO-454");
+    await view.ui.press("right");
+    await focus(view.ui, "DIPO-454");
     const frame = await view.ui.waitFor("Refined  DIPO-116");
-    expect(frame).toMatch(/needs 116◌ Re/);
+    // The row says the number; the preview says why it is not Ready.
+    expect(frame).toMatch(/needs 116 /);
+    expect(frame).toContain("Needs    116◌ Refined");
     expect(frame).toContain("Refined  DIPO-116 Refined, not Ready yet: 2 unknowns");
-    expect(frame).toContain("116◌ → 454");
   });
 
   it("draws the arrows and marks of the chain with the ascii twins", async () => {
-    const { snapshot, chain, gates } = queueScenario();
-    const view = await mount({
-      columns: 120,
-      rows: 30,
-      display: { color: false, ascii: true },
-      snapshots: new Map([[OFFICES.dipsaus, snapshot]]),
-      chain,
-      gates,
-    });
-    mounted.push(view.ui);
-    await view.ui.waitFor("daemon live");
-    await view.ui.press("3");
+    const { view } = await openScenario({ display: { color: false, ascii: true } });
     const frame = await view.ui.waitFor("CHAIN");
     expect(frame).toContain("447x -> 448 - 449 -> 450 -> 451");
     expect(frame).toContain("452  -> 453");
-    expect(frame).toMatch(/needs 447x/);
-    expect(frame).toMatch(/needs 452>/);
+    await view.ui.press("j");
+    await view.ui.press("j");
+    expect(await view.ui.waitFor("needs 447x")).toMatch(/needs 447x/);
   });
 
   it("shows Done stories after ., with the count on the toggle", async () => {
-    const { ui } = await openQueue();
+    const { ui } = await openQueue(120, "plan");
     expect(ui.frame()).not.toContain("DIPO-12");
-    expect(ui.frame()).toContain(". show done (1)");
+    expect(ui.frame()).toContain(". show done stories (1)");
     await ui.press(".");
-    const frame = await ui.waitFor("DONE");
+    const frame = await ui.waitFor("✓ DIPO-12");
     expect(frame).toContain("✓ DIPO-12   Office registry");
-    expect(frame).toContain(". hide done (1)");
+    expect(frame).toContain(". hide done stories (1)");
     await ui.press(".");
-    await ui.waitFor(". show done (1)");
+    await ui.waitFor(". show done stories (1)");
     expect(ui.frame()).not.toContain("DIPO-12");
+    // `now` has no Done stories to show: the key is not offered there.
+    await ui.press("left");
+    await ui.waitFor("CAN START NOW");
+    expect(ui.frame()).not.toContain("show done");
   });
 
   it("shows no preview below 100 columns and keeps every line in the terminal", async () => {
@@ -379,6 +471,7 @@ describe("R runs stories", () => {
     await ui.press("r");
     await ui.waitFor("waiting for the office stream");
     const starting = { ...golden(KEY_30), column: "running" } as StoryView;
+    leaveReady(session);
     session.active(STREAM)?.options.onEvent(storyEvent(9, starting, "Ready"));
     const done = await ui.waitFor("run DIPO-30: done");
     expect(done).toContain("started DIPO-30");
@@ -420,6 +513,7 @@ describe("R runs stories", () => {
     // Seq 8 is not yet the reply cursor; seq 9 is.
     const office = session.active(STREAM);
     const running = { ...golden(KEY_30), lifecycle: "In Progress", column: "running" } as StoryView;
+    leaveReady(session);
     office?.options.onEvent(storyEvent(8, running, "Ready"));
     await ui.waitFor("▌ → DIPO-32");
     expect(ui.frame()).toContain("waiting for the office stream");
@@ -510,8 +604,8 @@ describe("R runs stories", () => {
   });
 
   it("sends the waiting story when it is selected", async () => {
-    const { ui, session } = await openQueue();
-    for (let i = 0; i < 2; i++) await ui.press("down");
+    const { ui, session } = await openQueue(120, "plan");
+    await focus(ui, "DIPO-31");
     await ui.waitFor("▌ ○ DIPO-31");
     await ui.press("r");
     await ui.waitFor("run DIPO-31: done");
@@ -603,7 +697,8 @@ async function openRefined(columns = 120) {
   mounted.push(view.ui);
   await view.ui.waitFor("daemon live");
   await view.ui.press("3");
-  await view.ui.waitFor("REFINED");
+  await view.ui.press("right");
+  await view.ui.waitFor("NO MILESTONE");
   return view;
 }
 
@@ -613,9 +708,9 @@ describe("setting Refined stories Ready from the Queue (DIPO-482)", () => {
   it("shows on each Refined row that the gate passes, or its first failure", async () => {
     const { ui } = await openRefined();
     const frame = ui.frame();
-    expect(frame).toMatch(/✓ DIPO-501 +Passing s… +M +gate passes · space Y to set Ready/);
-    expect(frame).toMatch(/✗ DIPO-502 +Failing s… +M +no test plan/);
-    expect(frame).toMatch(/✓ DIPO-503 +Second pa… +M +gate passes · space Y to set Ready/);
+    expect(frame).toMatch(/✓ DIPO-501 +Passing story +M +gate passes/);
+    expect(frame).toMatch(/✗ DIPO-502 +Failing story +M +no test plan/);
+    expect(frame).toMatch(/✓ DIPO-503 +Second passing +M +gate passes/);
   });
 
   it("ends the preview of a Refined story with the next step (DIPO-496)", async () => {
@@ -647,8 +742,9 @@ describe("setting Refined stories Ready from the Queue (DIPO-482)", () => {
     mounted.push(view.ui);
     await view.ui.waitFor("daemon live");
     await view.ui.press("3");
+    await view.ui.press("right");
     // The selected row shows what its preview read; the others show the stored decision (none).
-    await view.ui.waitFor("gate not checked yet");
+    await view.ui.waitFor("not checked");
   });
 
   it("marks with space, lists the marked ones in one confirm on Y, and shows the result per story", async () => {

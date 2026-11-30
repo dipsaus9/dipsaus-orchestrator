@@ -66,7 +66,16 @@ import {
   isBackgroundEntry,
   Overview,
 } from "./overview";
-import { doneCount, Queue, queueRows } from "./queue";
+import { useMilestones } from "./milestones";
+import {
+  nowEntries,
+  planEntries,
+  Queue,
+  QUEUE_VIEWS,
+  type QueueView,
+  SHOWN_STORIES,
+  storyOf,
+} from "./queue";
 import { readyLines } from "@dipsaus-orchestrator/client";
 import { privacySettings, Settings, settingName, appliesWords } from "./settings";
 import {
@@ -125,6 +134,16 @@ function oneLine(text: string): string {
   // oxlint-disable-next-line no-control-regex
   return text.replace(/[\s\u0000-\u001f\u007f-\u009f]+/g, " ").trim();
 }
+
+/** `set` with `key` added, or removed when it is there. */
+function toggled(set: ReadonlySet<string>, key: string): ReadonlySet<string> {
+  const next = new Set(set);
+  if (!next.delete(key)) next.add(key);
+  return next;
+}
+
+/** The milestone key a `+ N more` entry key carries. */
+const milestoneKeyOfMore = (key: string): string => key.replace(/^more:/, "");
 
 /** The rows PgUp and PgDn move the desk's preview by (DIPO-483). */
 const DESK_SCROLL_STEP = 8;
@@ -248,6 +267,11 @@ export function useHome(args: HomeArgs) {
   // The selected queue row by story key, so it follows the story when the queue changes.
   const [queueKey, setQueueKey] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
+  // The Queue's view, `now` or `plan` (DIPO-532): the one the maintainer left it on, kept between runs.
+  const [queueView, setQueueView] = useState<QueueView>(() => actions.queueView.read());
+  // The milestones whose head hides its stories, and those that show every open story.
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   // The Refined rows marked with space, by story key; `Y` sets them Ready (DIPO-482).
   const [marks, setMarks] = useState<ReadonlySet<string>>(new Set());
   const [run, setRun] = useState<RunAction | null>(null);
@@ -301,15 +325,28 @@ export function useHome(args: HomeArgs) {
       : (backgroundItems(state, clock.now()).find(
           (item) => backgroundKey(item) === backgroundLevel,
         ) ?? null);
-  const queue = queueRows(state.stories, showDone);
+  const milestones = useMilestones({
+    readMilestones: actions.readMilestones,
+    office: state.office,
+    stories: whole.stories,
+    active: view === "queue",
+  });
+  const queue =
+    queueView === "now"
+      ? nowEntries(milestones, state.stories)
+      : planEntries(milestones, state.stories, { folded, unfolded, showDone });
   const queueSelected = Math.max(
     0,
-    queue.findIndex((row) => row.view.key === queueKey),
+    queue.findIndex((entry) => entry.key === queueKey),
   );
-  const queueRow = queue[queueSelected] ?? null;
+  const queueEntry = queue[queueSelected];
+  const queueRow = storyOf(queueEntry);
   // What `Y` sets Ready: the marked rows that are still Refined, else the focused one if it is.
   const readyTargets = (() => {
-    const marked = queue.filter((row) => marks.has(String(row.view.key)) && isRefined(row));
+    const marked = queue.flatMap((entry) => {
+      const row = storyOf(entry);
+      return row !== null && marks.has(String(row.view.key)) && isRefined(row) ? [row] : [];
+    });
     if (marked.length > 0) return marked;
     return queueRow !== null && isRefined(queueRow) ? [queueRow] : [];
   })();
@@ -328,8 +365,8 @@ export function useHome(args: HomeArgs) {
     active: view === "queue",
   });
   const selectQueue = (index: number) => {
-    const row = queue[Math.max(0, Math.min(queue.length - 1, index))];
-    setQueueKey(row === undefined ? null : row.view.key);
+    const entry = queue[Math.max(0, Math.min(queue.length - 1, index))];
+    setQueueKey(entry === undefined ? null : entry.key);
   };
   // The desk (DIPO-308): read while it or a story opened from it shows; the selection by row id,
   // else its story key, else its place.
@@ -576,8 +613,8 @@ export function useHome(args: HomeArgs) {
       );
       return;
     }
-    const row = queue[queueSelected];
-    if (row === undefined) {
+    const row = queueRow;
+    if (row === null) {
       setMessage("select a story to run");
       return;
     }
@@ -911,8 +948,8 @@ export function useHome(args: HomeArgs) {
   };
 
   const markSelected = () => {
-    const row = queue[queueSelected];
-    if (row === undefined || !isRefined(row)) {
+    const row = queueRow;
+    if (row === null || !isRefined(row)) {
       setMessage("only a Refined story can be marked to set Ready");
       return;
     }
@@ -934,11 +971,24 @@ export function useHome(args: HomeArgs) {
       selectQueue(queueSelected + 1);
     } else if (key.upArrow || input === "k") {
       selectQueue(queueSelected - 1);
+    } else if (key.leftArrow || key.rightArrow) {
+      const to = QUEUE_VIEWS[QUEUE_VIEWS.indexOf(queueView) + (key.leftArrow ? -1 : 1)];
+      if (to === undefined) return;
+      setQueueView(to);
+      actions.queueView.write(to);
+      setQueueKey(null);
     } else if (key.return) {
-      const row = queue[queueSelected];
-      if (row === undefined) return;
-      openStory(row.view.key, String(row.view.story), "queue");
-    } else if (input === ".") {
+      if (queueEntry?.kind === "head") {
+        setFolded(toggled(folded, queueEntry.key));
+      } else if (queueEntry?.kind === "more") {
+        setUnfolded(toggled(unfolded, milestoneKeyOfMore(queueEntry.key)));
+        // The focus goes to the first story the line unfolded.
+        const first = queueEntry.milestone.open[SHOWN_STORIES];
+        if (first !== undefined) setQueueKey(String(first.key));
+      } else if (queueRow !== null) {
+        openStory(queueRow.view.key, String(queueRow.view.story), "queue");
+      }
+    } else if (input === "." && queueView === "plan") {
       setShowDone(!showDone);
     } else if (input === " ") {
       markSelected();
@@ -953,15 +1003,13 @@ export function useHome(args: HomeArgs) {
       if (args.refusedOffline()) return;
       runSelected();
     } else if (input === "p" || input === "X") {
-      const row = queue[queueSelected];
-      if (row === undefined) {
+      if (queueRow === null) {
         setMessage("select a story to park or drop");
         return;
       }
-      act(input === "p" ? "park" : "drop", { story: String(row.view.story) });
+      act(input === "p" ? "park" : "drop", { story: String(queueRow.view.story) });
     } else if (input === "c") {
-      const row = queue[queueSelected];
-      if (row !== undefined) copyId(String(row.view.story));
+      if (queueRow !== null) copyId(String(queueRow.view.story));
     }
   };
 
@@ -1222,8 +1270,8 @@ export function useHome(args: HomeArgs) {
         running: overviewEntry.run !== null,
       };
     }
-    const row = queue[queueSelected];
-    if (view === "queue" && row !== undefined) {
+    const row = queueRow;
+    if (view === "queue" && row !== null) {
       return {
         ...NO_FOCUS,
         view: "queue",
@@ -1286,7 +1334,7 @@ export function useHome(args: HomeArgs) {
       for (const entry of viewKeys("overview", { commands })) rowHintList.push(hintOf(entry));
     }
   } else if (view === "queue") {
-    if (queue[queueSelected] !== undefined) {
+    if (queueRow !== null) {
       const commands = new Set(["story.park", "story.drop"]);
       if (readyTargets.length > 0) commands.add("story.ready");
       for (const entry of viewKeys("queue", { commands })) rowHintList.push(hintOf(entry));
@@ -1341,7 +1389,16 @@ export function useHome(args: HomeArgs) {
     showDone,
     marks,
     readyResult: acts.action?.ready === undefined ? [] : readyLines(acts.action.ready),
-    doneTotal: doneCount(state.stories),
+    queueView,
+    /** The Queue's focus is a milestone's head (DIPO-532). */
+    queueHead: queueEntry?.kind === "head",
+    milestones,
+    /** The run slots, from the office's summary: null while it is not known. */
+    slots: (() => {
+      const summary = state.offices.find((entry) => entry.office === state.office)?.summary;
+      return summary === undefined ? null : { running: summary.running, total: summary.slots };
+    })(),
+    doneTotal: milestones?.done ?? 0,
     overviewEntry,
     /** The selected board row, a story's key or a BACKGROUND row's. */
     overviewSelected: overviewPick === null ? null : String(overviewPick.key),
@@ -1569,7 +1626,10 @@ export function HomeMode(props: HomeModeProps) {
   if (view === "queue") {
     return (
       <Queue
-        rows={home.queue}
+        view={home.queueView}
+        entries={home.queue}
+        read={home.milestones}
+        slots={home.slots}
         selected={home.queueSelected}
         display={display}
         columns={columns}

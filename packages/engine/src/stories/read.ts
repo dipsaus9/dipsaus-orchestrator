@@ -28,6 +28,11 @@ export interface BacklogStory {
   readonly role?: string;
   /** The story type (feature, bug, ...) as the CLI printed it, when it has one (DIPO-453). */
   readonly storyType?: string;
+  /** The milestone as the CLI printed it (its id or its title), when the story has one (DIPO-532). */
+  readonly milestone?: string;
+  /** The priority and ordinal as the CLI printed them: the pickup order of next up (DIPO-532). */
+  readonly priority?: string;
+  readonly ordinal?: number;
   /** The frozen branch from the field block (0012 F15), when the block parses and holds one. */
   readonly frozenBranch?: string;
   /** The store's hash of what it read, the same wherever the checkout lies. */
@@ -121,6 +126,9 @@ function derive(read: StoryRead): BacklogStory {
     ...(tier === undefined ? {} : { tier }),
     ...(role === undefined ? {} : { role }),
     ...(view.type === undefined || view.type === "" ? {} : { storyType: view.type.toLowerCase() }),
+    ...(view.milestone === undefined || view.milestone === "" ? {} : { milestone: view.milestone }),
+    ...(view.priority === undefined || view.priority === "" ? {} : { priority: view.priority }),
+    ...(view.ordinal === undefined ? {} : { ordinal: view.ordinal }),
     ...(frozenBranch === undefined ? {} : { frozenBranch }),
     contentHash: hash,
     waitingOn: openDependencies(view),

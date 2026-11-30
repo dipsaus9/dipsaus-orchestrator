@@ -1086,6 +1086,47 @@ export const officeChain = defineRead({
   result: z.object({ rows: z.array(ChainRow), nodes: z.array(ChainNode) }),
 });
 
+// One milestone of the backlog for the Queue (DIPO-532): its counts, its open stories in chain
+// order and the chain picture of them, so a client groups and counts nothing. `open` holds the
+// stories that are not Done (drafts and removed stories are in no milestone). `notYet` says why the
+// open stories that are not Ready are not: an open unknown (a Refined story whose gate fails), a
+// wait on a dependency, or something else. `next` is the first story to act on and `blocker` the
+// story the rest wait on, each with the engine's words.
+export const MilestoneStory = z.object({ story: StoryId, key: StoryKey });
+export const Milestone = z.object({
+  // The milestone's id in the backlog (`m-5`); absent for the stories that have none.
+  id: z.string().min(1).optional(),
+  title: z.string(),
+  description: z.string(),
+  done: Count,
+  total: Count,
+  ready: Count,
+  notYet: z.object({ unknowns: Count, waiting: Count, other: Count }),
+  open: z.array(MilestoneStory),
+  chain: z.array(ChainRow),
+  next: z.object({ story: StoryId, text: z.string() }).optional(),
+  blocker: z.object({ story: StoryId, why: z.string() }).optional(),
+});
+export type Milestone = z.infer<typeof Milestone>;
+
+// What the Queue shows (DIPO-532): `now` is the stories that can start, in next-up order, with how
+// many stories it leaves out; `milestones` is every milestone in the backlog's order, the stories
+// that have none last.
+export const officeMilestones = defineRead({
+  name: "office.milestones",
+  args: OfficeArgs,
+  result: z.object({
+    now: z.object({
+      canStart: z.array(MilestoneStory),
+      waiting: Count,
+      notReady: Count,
+    }),
+    milestones: z.array(Milestone),
+    // Every Done story, for the Queue's `. show done` line.
+    done: Count,
+  }),
+});
+
 // Size of one office-scoped table for one office (0007 "Size"): its row count and the approximate
 // bytes of its column data, so the retention periods can be tuned. Not a file size: indexes, page
 // overhead and free pages are not counted.
@@ -1775,6 +1816,7 @@ export const officeReads = [
   workOutputRange,
   officeDigest,
   officeChain,
+  officeMilestones,
   storyGate,
   storyLosses,
   officeStats,

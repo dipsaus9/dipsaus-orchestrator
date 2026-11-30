@@ -44,6 +44,7 @@ import { activeWorkViews, workView } from "../views/work";
 import { DESK_SOURCES, type DeskSources, registerDesk } from "./desk";
 import { registerChain } from "./chain";
 import { registerDigest } from "./digest";
+import { type MilestoneSource, registerMilestones } from "./milestones";
 import { registerRetro } from "./retro";
 import { openGateViews } from "./summary";
 
@@ -351,6 +352,7 @@ export function viewsFeatureWith(
   planning?: (office: OfficeHandle) => PlanningView | null,
   diffSource?: BranchDiffSource,
   lane?: (office: OfficeHandle) => LaneProgress | null,
+  milestones?: MilestoneSource,
 ): FeatureModule {
   const sources: DeskSources = { ...DESK_SOURCES, ...desk };
   return {
@@ -383,6 +385,8 @@ export function viewsFeatureWith(
       registerDigest(registry);
       // `office.chain` (DIPO-460): the dependency graph as levels.
       registerChain(registry);
+      // `office.milestones` (DIPO-532): the Queue's now and plan views.
+      registerMilestones(registry, milestones);
       // `office.retro` (DIPO-453): the numbers for the retro view, counted by code.
       registerRetro(registry);
     },

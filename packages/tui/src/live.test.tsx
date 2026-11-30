@@ -99,8 +99,14 @@ describe("an open TUI after a daemon restart", () => {
     await ui.waitFor("now reviewing");
 
     await ui.press("3");
-    await ui.waitFor("READY");
+    await ui.waitFor("CAN START NOW");
     const running = { ...goldenStory(KEY_30), lifecycle: "In Progress", column: "running" };
+    // The engine's answer without the story, which the Queue reads again on the change.
+    session.milestones = {
+      now: { canStart: [], waiting: 1, notReady: 1 },
+      milestones: [],
+      done: 1,
+    };
     session.active(STREAM)?.options.onEvent(
       officeEvent(9, "story.state", {
         story: running.story,

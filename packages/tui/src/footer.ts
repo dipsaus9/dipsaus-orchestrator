@@ -77,6 +77,8 @@ export interface FooterExtras {
   readonly ascii: boolean;
   /** True while the retro room lists the stories behind a row (DIPO-531). */
   readonly retroList?: boolean;
+  /** The Queue's view and whether its focus is a milestone's head (DIPO-532). */
+  readonly queue?: { readonly view: "now" | "plan"; readonly head: boolean };
 }
 
 /** The ASCII twins of the footer's key glyphs. */
@@ -159,6 +161,9 @@ export function footerKeys(
       offline,
       office: state.office !== null,
       hasRow: shown === "desk" ? extras.desk : shown === "queue" ? true : floorHasRow(state),
+      ...(extras.queue === undefined
+        ? {}
+        : { queueView: extras.queue.view, queueHead: extras.queue.head }),
       planningOpen: state.planning !== null,
       planning: extras.planning,
       narrow: width < 99,

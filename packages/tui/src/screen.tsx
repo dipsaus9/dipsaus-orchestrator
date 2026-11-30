@@ -4,7 +4,7 @@
 // body stays, frozen in shade, with what happened under it.
 
 import type { OfficeStoreState } from "@dipsaus-orchestrator/client";
-import type { BackgroundItem, Clock } from "@dipsaus-orchestrator/contract";
+import { type BackgroundItem, type Clock, RETRO_PERIODS } from "@dipsaus-orchestrator/contract";
 import { useWindowSize } from "ink";
 import type { ReactNode } from "react";
 
@@ -23,6 +23,7 @@ import type { SegLine } from "./segments";
 import type { LaneProgress } from "@dipsaus-orchestrator/contract";
 import { endingKind, type Planning, PlanningMode } from "./planning";
 import { dialogOnSubmit } from "./question-dialog";
+import { QUEUE_VIEWS, type QueueView } from "./queue";
 import { type Retro, RetroMode } from "./retro";
 import { type Roles, RolesMode } from "./roles";
 import type { Display } from "./options";
@@ -161,6 +162,7 @@ function screenKeys(props: ScreenProps, columns: number): Hint[] {
     desk: home.deskItem !== null,
     ascii: display.ascii,
     retroList: props.retro.list !== null,
+    queue: { view: home.queueView, head: home.queueHead },
     planning: {
       session: planning.view !== null,
       sending: planning.sending !== null,
@@ -321,13 +323,23 @@ export function Screen(props: ScreenProps) {
   return level === null ? <RoomScreen {...props} /> : <LevelScreen props={props} item={level} />;
 }
 
+/** What the room's `←→` switches, at the right end of the rooms band: the Retro's period, the Queue's view. */
+function roomSwitcher(
+  room: Room | null,
+  period: Retro["period"],
+  view: QueueView,
+): { readonly items: readonly string[]; readonly current: string } | undefined {
+  if (room === "retro") return { items: RETRO_PERIODS, current: period };
+  return room === "queue" ? { items: QUEUE_VIEWS, current: view } : undefined;
+}
+
 /** The rooms band under the header; none outside an office's rooms. */
 function roomsBand(
   room: Room | null,
   state: OfficeStoreState,
   display: Display,
   columns: number,
-  period: Retro["period"],
+  switcher?: { readonly items: readonly string[]; readonly current: string },
 ) {
   if (room === null) return undefined;
   return (
@@ -336,7 +348,7 @@ function roomsBand(
       display={display}
       current={room}
       width={columns - 1}
-      {...(room === "retro" ? { period } : {})}
+      {...(switcher === undefined ? {} : { switcher })}
     />
   );
 }
@@ -411,7 +423,7 @@ function RoomScreen(props: ScreenProps) {
       home={homeBody}
     />
   );
-
+  const switcher = roomSwitcher(room, retro.period, home.queueView);
   return (
     <Frame
       display={display}
@@ -426,7 +438,7 @@ function RoomScreen(props: ScreenProps) {
           {...(inSwitcher ? { title: "Offices" } : {})}
         />
       }
-      rooms={roomsBand(room, state, display, columns, retro.period)}
+      rooms={roomsBand(room, state, display, columns, switcher)}
       ticker={ticker}
       topRule={level === null}
       keys={keys}

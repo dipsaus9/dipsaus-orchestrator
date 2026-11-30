@@ -124,8 +124,13 @@ describe("a Refined dependency (DIPO-484)", () => {
     expect(spansText(needsSpans([id(448)], refinedChain, false))).toBe("448");
     const [piece] = refinedChain.rows;
     const picture = chainPictureSpans(piece as ChainRow, refinedChain, "→", "·", false);
-    expect(spansText(picture)).toBe("470◌ → 471");
-    expect(picture[0]?.role).toBe("acc");
+    // A gate that fails makes it `✗` in err, as a parked story is (DIPO-532).
+    expect(spansText(picture)).toBe("470✗ → 471");
+    expect(picture[0]?.role).toBe("err");
+    const unchecked = { ...refinedChain, nodes: [node(470, "refined", [471])] };
+    const plain = chainPictureSpans(piece as ChainRow, unchecked, "→", "·", false);
+    expect(spansText(plain)).toBe("470◌ → 471");
+    expect(plain[0]?.role).toBe("acc");
   });
 
   it("says in the UP NEXT sentence that the maintainer's Ready is what it waits for", () => {

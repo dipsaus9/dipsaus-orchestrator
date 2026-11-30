@@ -7,6 +7,7 @@ import type { PlanningView } from "@dipsaus-orchestrator/contract";
 import { backlogFeature } from "./backlog";
 import { failedHoldDeskItems } from "./backlog/lane/desk";
 import { snapshotLane } from "./backlog/lane/progress";
+import { readMilestoneDefs } from "./backlog/milestone-files";
 import { backlogPrDeskItems } from "./backlog/pr/desk";
 import type { BacklogCli } from "./backlog/runner";
 import { backlogStoryStore } from "./backlog/store";
@@ -57,6 +58,8 @@ export function engineFeatures(options: EngineFeatureOptions): readonly FeatureM
       options.branchDiff,
       // The planning lane's work in progress (DIPO-481).
       snapshotLane,
+      // The milestones the Queue's plan view groups by (DIPO-532).
+      readMilestoneDefs,
     ),
   ];
 }

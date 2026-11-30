@@ -569,6 +569,26 @@
       "priority": 4
     },
     {
+      "id": "queueView",
+      "key": "←→",
+      "label": "view",
+      "views": [
+        "queue"
+      ],
+      "when": "switches now and plan; remembered",
+      "priority": 5
+    },
+    {
+      "id": "milestoneFold",
+      "key": "⏎",
+      "label": "fold",
+      "views": [
+        "queue"
+      ],
+      "when": "a milestone head in the plan view",
+      "priority": 2
+    },
+    {
       "id": "goDesk",
       "key": "1",
       "label": "go there",

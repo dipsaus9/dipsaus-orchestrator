@@ -16,6 +16,8 @@ import type { DiffOutcome } from "../../src/story-card";
 import type { DeskOutcome } from "../../src/desk";
 import type { PromptOutcome } from "../../src/detail";
 import type { ChainOutcome, GateOutcome } from "../../src/chain";
+import type { MilestonesOutcome } from "../../src/milestones";
+import { memoryQueueView, type QueueViewStore } from "../../src/queue-view";
 import type { DigestOutcome } from "../../src/digest";
 import type { RetroOutcome } from "../../src/retro";
 import type { RolesOutcome } from "../../src/roles";
@@ -60,6 +62,10 @@ export interface MountOptions extends RenderSize {
   readonly snapshots?: ReadonlyMap<OfficeId, OfficeSnapshot>;
   /** What `office.chain` answers (DIPO-460); nothing waits by default. */
   readonly chain?: unknown;
+  /** What `office.milestones` answers; the office's snapshot as the engine would group it by default. */
+  readonly milestones?: unknown;
+  /** Where the Queue's view is kept; shared by two mounts, the choice survives a restart. */
+  readonly queueView?: QueueViewStore;
   /** What `story.gate` answers by story id; a story not listed passes with 28 rules. */
   readonly gates?: ReadonlyMap<string, unknown>;
   /** Stored output by `<run>:<source>`, there before the office opens (a session left open). */
@@ -74,6 +80,7 @@ export async function mount(options: MountOptions = {}) {
     session.nextSnapshots.set(office, snapshot);
   for (const [key, text] of options.output ?? []) session.output.set(key, text);
   if (options.chain !== undefined) session.chain = options.chain;
+  if (options.milestones !== undefined) session.milestones = options.milestones;
   for (const [story, gate] of options.gates ?? []) session.gates.set(story, gate);
   const clock = new TestClock(
     typeof options.now === "string" ? Date.parse(options.now) : options.now,
@@ -162,6 +169,12 @@ export async function mount(options: MountOptions = {}) {
         { name: "office.chain" } as never,
         { office: opened } as never,
       )) as ChainOutcome,
+    readMilestones: async (opened) =>
+      (await session.read(
+        { name: "office.milestones" } as never,
+        { office: opened } as never,
+      )) as MilestonesOutcome,
+    queueView: options.queueView ?? memoryQueueView(),
     readGate: async (opened, story) =>
       (await session.read(
         { name: "story.gate" } as never,

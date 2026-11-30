@@ -422,7 +422,7 @@ describe("live agent detail", () => {
     await ui.press("enter");
     await ui.waitFor("DIPO-30 Add park reasons to digest · developer");
     await ui.press("escape");
-    frame = await ui.waitFor("READY");
+    frame = await ui.waitFor("CAN START NOW");
     expect(frame).toContain("▌ → DIPO-30");
   });
 
@@ -431,7 +431,7 @@ describe("live agent detail", () => {
     mounted.push(view.ui);
     await view.ui.waitFor("daemon live");
     await view.ui.press("3");
-    await view.ui.waitFor("READY");
+    await view.ui.waitFor("CAN START NOW");
     await view.ui.press("enter");
     await view.ui.waitFor("DIPO-30 Add park reasons to digest · Ready, not run yet");
   });
