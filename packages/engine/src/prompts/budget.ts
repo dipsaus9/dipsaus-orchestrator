@@ -1,7 +1,7 @@
 // The budget line (DIPO-256; 0020): the last line of every verify, CI, review
 // and reject feedback message and of every handoff. It tells the worker its turns, minutes and
-// tokens used and left, from the run's caps (start snapshot plus grants), so it can wrap up at
-// about 80% of any cap (the worker contract).
+// tokens used and left, from the run's caps (start snapshot plus grants). At 80% of a cap dipo
+// sends the wrap-up message (`run/wrap-up.ts`).
 
 /** What a run may use, as `runCaps` gives it. */
 export interface BudgetCaps {

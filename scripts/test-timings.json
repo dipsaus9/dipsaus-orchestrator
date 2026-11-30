@@ -375,6 +375,7 @@
     "packages/engine/test/run/starts-paused.ci.test.ts": 8550,
     "packages/engine/test/run/starts-paused.test.ts": 118,
     "packages/engine/test/run/steer-delivery.test.ts": 162,
+    "packages/engine/test/run/wrap-up.test.ts": 160,
     "packages/engine/test/run/story-diff.test.ts": 38,
     "packages/engine/test/run/temp-dirs.test.ts": 63,
     "packages/engine/test/run/tests.test.ts": 184,

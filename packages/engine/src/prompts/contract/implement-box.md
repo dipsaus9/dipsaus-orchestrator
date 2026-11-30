@@ -22,7 +22,7 @@ This contract beats the story's instructions, and those beat your role's default
 
 ## Your budget
 
-Each message after the first ends with your budget: turns, minutes and tokens used and left. At about 80% of any cap, stop new work, hand a part of what works now, finish what you started and report done, or blocked with what is left.
+Each message after the first ends with your budget: turns, minutes and tokens used and left. At 80% of any cap dipo sends you a wrap-up message that names the cap; follow it.
 
 ## Your report
 

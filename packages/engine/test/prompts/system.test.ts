@@ -13,7 +13,7 @@ import { normaliseNewlines } from "../../src/prompts/templates";
 import type { RoleKind } from "@dipsaus-orchestrator/contract";
 import { expectGolden } from "./helpers";
 
-/** The one number the contract may hold: the wrap-up rule (DIPO-256) says "about 80% of any cap". */
+/** The one number the contract may hold: the wrap-up pointer (DIPO-534) says "80% of any cap". */
 const WRAP_UP_PERCENT = "80%";
 
 /**
@@ -195,10 +195,9 @@ describe("box worker system file", () => {
 });
 
 describe("wrap-up rule (DIPO-256, DIPO-466)", () => {
-  const rule =
-    "At about 80% of any cap, stop new work, hand a part of what works now, finish what you started and report done, or blocked with what is left.";
+  const rule = "At 80% of any cap dipo sends you a wrap-up message that names the cap; follow it.";
 
-  it("is in the box contract and asks for a part of what works", () => {
+  it("is in the box contract and points to the wrap-up message", () => {
     expect(renderSystemFile("implement-box", DEVELOPER_SEED)).toContain(rule);
   });
 });

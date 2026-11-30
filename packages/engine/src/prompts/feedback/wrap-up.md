@@ -1,0 +1,1 @@
+dipo says: this run has reached 80% of its {{cap}}: {{used}} used, {{left}} left. Stop new work. Push what passes with `dipo-part`, then report done with what is left listed, or blocked with what is left.
