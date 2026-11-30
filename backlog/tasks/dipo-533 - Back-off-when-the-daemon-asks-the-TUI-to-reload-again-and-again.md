@@ -1,10 +1,10 @@
 ---
 id: DIPO-533
 title: Back off when the daemon asks the TUI to reload again and again
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-30 10:10'
-updated_date: '2026-11-30 10:37'
+updated_date: '2026-11-30 10:38'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -12,6 +12,9 @@ milestone: m-4
 dependencies: []
 references:
   - packages/client/src/store/office-store.ts
+modified_files:
+  - packages/client/src/store/office-store.ts
+  - packages/client/test/unit/office-store.test.ts
 priority: low
 type: bug
 ordinal: 494000
@@ -44,3 +47,18 @@ test_plan:
 - [x] #2 A second stream.resetRequired within a short window reloads only after the store's retry backoff, for the office and the software stream
 - [x] #3 A stream that runs again starts the backoff over
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-11-30 10:38 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 56,153 of 300,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
