@@ -594,7 +594,7 @@ export function App(props: AppProps) {
       retro={retro}
       roles={roles}
       chat={chatView}
-      focus={{ count: focus.count, back: focus.canBack }}
+      focus={{ count: focus.count, beyondDesk: focus.beyondDesk, back: focus.canBack }}
       message={message}
       {...(props.outputTailBytes === undefined ? {} : { outputTailBytes: props.outputTailBytes })}
     />

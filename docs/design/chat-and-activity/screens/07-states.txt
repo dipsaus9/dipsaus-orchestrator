@@ -27,7 +27,7 @@
 [dim]   messages send when the daemon is back · your draft is kept[/]
 === C6 Header chips · 112 cols × 3 rows ===
 [acc]**dipo**[/][dim] / [/]dipsaus-orchestrator                           [acc]◌[/] 3 in background    [ok]●[/] daemon live[dim]    $4.86 today    10:12[/]
-[acc]**dipo**[/][dim] / [/]dipsaus-orchestrator                    [err]✗[/] 1 failed in background    [ok]●[/] daemon live[dim]    $5.12 today    10:31[/]
+[acc]**dipo**[/][dim] / [/]dipsaus-orchestrator     [acc]![/] 1 for you    [err]✗[/] 1 failed in background    [ok]●[/] daemon live[dim]    $5.12 today    10:31[/]
 [acc]**dipo**[/][dim] / [/]dipsaus-orchestrator     [acc]![/] 4 for you    [err]✗[/] 1 failed in background    [ok]●[/] daemon live[dim]    $5.40 today    11:05[/]
 === C6 Too narrow for a dock (below 100 columns): ` opens the chat full screen; esc returns to the room · 80 cols × 1 rows ===
 [acc]**dipo**[/][dim] / [/][dim]dipsaus-orch… / [/]Chat

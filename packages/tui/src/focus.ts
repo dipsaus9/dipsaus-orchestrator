@@ -16,6 +16,8 @@ import type { Planning } from "./planning";
 /** What the Screen needs of focus: the number for the header and whether `'` has a place to go. */
 export interface FocusView {
   readonly count: number;
+  /** The list holds a background failure or an answer not seen: only then the footer offers `!`. */
+  readonly beyondDesk: boolean;
   readonly back: boolean;
 }
 
@@ -98,6 +100,7 @@ export function useFocus(args: FocusArgs) {
 
   return {
     count: list.count,
+    beyondDesk: list.items.some((item) => item.kind !== "desk"),
     canBack: back !== null,
     /** `!`: the next item of the list; the place before the first one is kept for `'`. */
     next() {

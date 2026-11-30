@@ -175,7 +175,7 @@ function screenKeys(props: ScreenProps, columns: number): Hint[] {
     row: home.rowHintList,
     retry: acts.retryable,
     desk: home.deskItem !== null,
-    attention: props.focus.count > 0,
+    attention: props.focus.beyondDesk,
     back: props.focus.back,
     ascii: display.ascii,
     retroList: props.retro.list !== null,

@@ -684,7 +684,7 @@ describe("the header chips (DIPO-526, 07-states.txt C6)", () => {
         ],
       }),
       await open({ now: at(10, 31), waiting: 0, cost: 5.12, background: [["#698", "failed"]] }),
-      await open({ now: at(11, 5), waiting: 4, cost: 5.4, background: [["#698", "failed"]] }),
+      await open({ now: at(11, 5), waiting: 3, cost: 5.4, background: [["#698", "failed"]] }),
     ];
     const headers = views.map(({ ui }) => ui.rawFrame().split("\n")[0]);
     const rendered = { rawFrame: () => headers.join("\n") };
