@@ -1,10 +1,10 @@
 ---
 id: DIPO-526
 title: 'Chat: always in view as a panel, strip or line, toggled with \, focused with `'
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-30 10:41'
+updated_date: '2026-11-30 10:43'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -51,6 +51,10 @@ test_plan:
       check: "(unit) the Desk shows the panel at 154 columns and the strip at 153, the Queue at 168 and 167, every room the line at 99; the hide key survives a restart"
     - kind: "automated"
       check: "(unit) keymap.json holds every entry of keymap-additions.json and footer.test reads them"
+park:
+  reason: "ambiguous-spec"
+  from: "In Progress"
+  note: "Criterion 7 needs 02-chat-room.txt to pass cell for cell, but that needs thread data the contract does not give the TUI: the thread's index and the count of threads, and each message's place (room and item). Should I add those fields to PlanningView and to the engine and store in this story, or should 02 stay a known gap owned by DIPO-523 and criterion 7 be read as the four screens plus the keymap?"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -111,4 +115,13 @@ Parked 2026-11-30 10:37 UTC: conflict
 - Last good commit: 90273209377e48b6790a7ce151bef026df72a001
 
 Resumed 2026-11-30 10:41 UTC; grants: +1 conflict hand-off; note: 2 conflict hand-offs failed (the conflict cap is 2); conflict markers or unresolved paths remain in packages/client/src/store/office-store.ts, packages/tui/src/app.tsx, packages/tui/src/detail.test.t…
+
+Parked 2026-11-30 10:43 UTC: ambiguous-spec
+- Detail: Criterion 7 needs 02-chat-room.txt to pass cell for cell, but that needs thread data the contract does not give the TUI: the thread's index and the count of threads, and each message's place (room an…
+- Run: run_01M8HVTVH3GCF9MTK4X271TYW6
+- Criteria met: 6 of 7 (as the worker reported them)
+- Loops: 1 of 5; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 1,234,719 of 2,000,000 tokens; 477 of 500 turns; 64 of 225 minutes
+- Last good commit: 0769eb974045e775b42ebb398367c94c171ea18e
 <!-- SECTION:NOTES:END -->
