@@ -1,6 +1,6 @@
 # A secret that never left the box: DIPO-544, 2026-11-30
 
-A worked example of how dipo protects the maintainer. A worker wrote two secret-shaped strings into a decision file. dipo saw them before anything was committed, kept them in the box, and stopped the run, without quoting the strings or naming the file anywhere.
+A worked example of how dipo protects the maintainer. A worker wrote two secret-shaped strings into a decision file. dipo saw them before anything was committed, kept them in the box, and stopped the run, without quoting the strings and without naming the file in anything the maintainer or GitHub sees.
 
 ## What the maintainer saw
 
@@ -34,10 +34,10 @@ The worker did what a careful engineer would do. It designed a probe that plants
 1. **18:06:16.** The run starts in its own box (setup, then build).
 2. In 11 turns, the worker reads the code and decisions it was pointed at. It writes the ADR, corrects two sentences with `sed`, and hands the result to dipo as one part (`dipo-part "Add ADR 0025 on read-only dipo tools for the chat"`).
 3. **Before committing,** dipo scans the part.
-   - The scan uses the same patterns that keep secrets out of a worker's context pack (`packages/engine/src/context/secrets.ts`). Here two of them matched: a private key header, and an access key of the form `AKIA` or `ASIA` plus 16 capitals or digits.
+   - The scan uses the same content patterns that scrub secrets from stored tool lines and logs (`packages/engine/src/context/secrets.ts`). Here two of them matched: a private key header, and an access key of the form `AKIA` or `ASIA` plus 16 capitals or digits.
    - Both matched, so dipo refused the part (`packages/engine/src/box/parts.ts`).
 4. **18:08:17.** dipo parks the story `scope-violation`. Nothing is committed, nothing is pushed, and the file stays inside the box.
-   - The park detail names only the kinds and the number of files. It never names the path and never quotes the match (`secretDetail` in `parts.ts`), so even a real key reaches no log, desk, PR or chat.
+   - The park detail names only the kinds and the number of files. It never names the path and never quotes the match (`secretDetail` in `parts.ts`), so even a real key reaches no log, desk, PR or chat. Only the run's own part record in its run folder lists the path that hit, never the key.
 5. The run cost about 64k of its 800k budget tokens, 11 turns, two minutes and $0.30.
 
 ## Why this is the right behaviour
