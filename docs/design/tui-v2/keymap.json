@@ -1315,6 +1315,17 @@
       "priority": 1
     },
     {
+      "id": "cardCopyText",
+      "key": "y",
+      "label": "copy text",
+      "views": [
+        "chat",
+        "dock"
+      ],
+      "when": "a steer, answer, resume or ready card; copies its text, nothing is sent",
+      "priority": 1
+    },
+    {
       "id": "cardEdit",
       "key": "e",
       "label": "edit",

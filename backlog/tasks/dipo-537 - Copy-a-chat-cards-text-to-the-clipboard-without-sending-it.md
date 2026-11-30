@@ -1,10 +1,10 @@
 ---
 id: DIPO-537
 title: Copy a chat card's text to the clipboard without sending it
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-11-30 12:53'
-updated_date: '2026-11-30 12:53'
+updated_date: '2026-11-30 13:17'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -18,6 +18,15 @@ references:
   - docs/design/tui-v2/keymap.json
   - packages/tui/src/chat-cards.test.tsx
   - packages/tui/src/footer.test.ts
+modified_files:
+  - docs/design/chat-and-activity/screens/05-run-with-dock-wide.txt
+  - docs/design/tui-v2/keymap.json
+  - packages/tui/src/chat-card-state.ts
+  - packages/tui/src/chat-cards.test.tsx
+  - packages/tui/src/chat-cards.ts
+  - packages/tui/src/footer.test.ts
+  - packages/tui/src/keys.ts
+  - packages/tui/src/planning.tsx
 type: feature
 ordinal: 496000
 ---
@@ -74,12 +83,27 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 With a steer or answer card focused, y puts the card's text on the clipboard through the TUI's copy and the footer reads copied: with the start of that text
-- [ ] #2 With a resume card focused, y copies its note; a resume card with no note copies nothing and the footer says it has no note to copy
-- [ ] #3 With a ready card focused, y copies its story ids joined by spaces
-- [ ] #4 After the maintainer edited a card, y copies the edited text, not the original
-- [ ] #5 Pressing y sends no command: the card stays open, keeps the focus and c still sends it
-- [ ] #6 On a command card, y does nothing and c still copies the card's line
-- [ ] #7 A focused steer, answer, resume or ready card shows y copy text in its keys line and in the footer, in the dock and in Chat full screen
-- [ ] #8 docs/design/tui-v2/keymap.json holds a cardCopyText entry for y in the chat and dock views, and the footer registry matches it
+- [x] #1 With a steer or answer card focused, y puts the card's text on the clipboard through the TUI's copy and the footer reads copied: with the start of that text
+- [x] #2 With a resume card focused, y copies its note; a resume card with no note copies nothing and the footer says it has no note to copy
+- [x] #3 With a ready card focused, y copies its story ids joined by spaces
+- [x] #4 After the maintainer edited a card, y copies the edited text, not the original
+- [x] #5 Pressing y sends no command: the card stays open, keeps the focus and c still sends it
+- [x] #6 On a command card, y does nothing and c still copies the card's line
+- [x] #7 A focused steer, answer, resume or ready card shows y copy text in its keys line and in the footer, in the dock and in Chat full screen
+- [x] #8 docs/design/tui-v2/keymap.json holds a cardCopyText entry for y in the chat and dock views, and the footer registry matches it
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-11-30 13:17 UTC
+- Criteria met: 8 of 8 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 1
+- Budget used: 91,397 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
