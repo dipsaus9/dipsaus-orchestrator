@@ -19,7 +19,7 @@ import {
   feedbackIntents,
   heldFeedback,
 } from "../../src/run/feedback";
-import { sendWrapUps, storeStartWrapUps, wrapUpsDue } from "../../src/run/wrap-up";
+import { sendWrapUps, storeStartWrapUps } from "../../src/run/wrap-up";
 import { encode } from "../../src/workers/claude-cli/encode";
 import type { HostOp, WorkerReport } from "../../src/workers/types";
 import { ingestFixture, type IngestFixture } from "../ingest/helpers";
@@ -190,7 +190,26 @@ describe("a run that reaches 80% of a cap (AC #1, #2)", () => {
     c.onWorkerEvents(f.run, [NOTHING]);
     await c.idle();
     expect(sent).toHaveLength(2);
-    expect(wrapUps().map((i) => i.key)).toEqual(["wrap-up-turns-0", "wrap-up-turns-1"]);
+    expect(wrapUps().map((i) => i.key)).toEqual([
+      "wrap-up-turns-0",
+      "wrap-up-turns-rearm-0",
+      "wrap-up-turns-1",
+    ]);
+  });
+
+  it("sends nothing again after a grant that leaves the cap at or above 80%", async () => {
+    const c = control();
+    use(0, 9);
+    c.onWorkerEvents(f.run, [NOTHING]);
+    await c.idle();
+    grantBudget(1);
+    c.onWorkerEvents(f.run, [NOTHING]);
+    await c.idle();
+    use(0, 10);
+    c.onWorkerEvents(f.run, [NOTHING]);
+    await c.idle();
+    expect(sent).toHaveLength(1);
+    expect(wrapUps().map((i) => i.key)).toEqual(["wrap-up-turns-0"]);
   });
 
   it("sends nothing for a cap with no limit, and is not the maintainer's words", async () => {
@@ -276,7 +295,7 @@ describe("a session that starts at or above 80% (AC #3)", () => {
     const totals = { budgetTokens: 0, turns: 8, elapsedMs: 0 };
     const caps = { budgetTokens: CAPS.budgetTokens, maxTurns: 10, maxMinutes: 10 };
     const now = f.t.clock.now();
-    f.office.immediate(() => sendWrapUps(f.office, run, wrapUpsDue(caps, totals, 0), { at: now }));
+    f.office.immediate(() => sendWrapUps(f.office, run, caps, totals, { at: now }));
     expect(heldFeedback(f.office, f.run).texts).toHaveLength(1);
     start();
     expect(wrapUps()).toHaveLength(1);

@@ -131,7 +131,7 @@ import {
   unreadSteers,
 } from "./feedback";
 import { Interventions } from "./intervene";
-import { budgetGrantCount, sendWrapUps, wrapUpsDue } from "./wrap-up";
+import { sendWrapUps } from "./wrap-up";
 import { outcomeOfIntent, resolveIntent } from "../records/intents";
 import {
   INTENT_TAGS,
@@ -528,7 +528,7 @@ export class RunControl implements RunEnder {
   }
 
   /**
-   * At 80% of a cap the run's developer is told to wrap up, once per cap and grant (DIPO-534,
+   * At 80% of a cap the run's developer is told to wrap up, once per cap until it is under 80% again (DIPO-534,
    * `wrap-up.ts`): now when its session can take it, else held for the next session. A decision
    * under way (an ending, verify and commit, a held done report) never gets a message mid-way.
    */
@@ -540,17 +540,14 @@ export class RunControl implements RunEnder {
     // A cap already reached ends the run; there is nothing to wrap up.
     if (tracked.waitingCrossing !== null || this.#fired(office, tracked) !== null) return;
     const now = this.#deps.clock.now();
-    const due = wrapUpsDue(
+    const deciding = tracked.finishing || tracked.heldDone !== null;
+    const sent = sendWrapUps(
+      office,
+      run,
       runCaps(office, run, tracked.caps),
       runTotals(office, tracked.runId, tracked.startedAt, now),
-      budgetGrantCount(office, run.runId),
+      { at: now, ...(deciding ? {} : { sender: this.#deps }) },
     );
-    if (due.length === 0) return;
-    const deciding = tracked.finishing || tracked.heldDone !== null;
-    const sent = sendWrapUps(office, run, due, {
-      at: now,
-      ...(deciding ? {} : { sender: this.#deps }),
-    });
     for (const one of sent) {
       void one.done.then((error) => {
         if (error !== null) {

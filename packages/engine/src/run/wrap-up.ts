@@ -3,9 +3,11 @@
 // push what passes and report what is left. It is a code-built message of the one feedback path
 // (`feedback.ts`, source `wrap-up`), never the maintainer's words, and never resolved `unread`.
 //
-// - Once per cap per grant. The mark is the stored intent's key, `<cap>-<budget grants so far>`,
-//   so a restart sends nothing twice and a `--budget` grant that brings the run under 80% arms the
-//   next crossing again.
+// - Once per cap until it is back under 80%. The mark is the stored intents' keys: a send is
+//   `wrap-up-<cap>-<n>`, and a cap seen under 80% after a send (a `--budget` grant brought it
+//   there) gets a resolved marker `wrap-up-<cap>-rearm-<n>`. A cap whose last stored key is a send
+//   waits, so a restart sends nothing twice and a grant that leaves the cap at or above 80% arms
+//   nothing.
 // - A live session gets it now; a run that stands still or is deciding holds it for the next
 //   session's first message (`control.ts` decides which).
 // - A session that starts at or above 80% carries it in its first message (`storeStartWrapUps`):
@@ -31,8 +33,6 @@ export const WRAP_UP_SHARE = 0.8;
 /** A cap the run reached 80% of, with the text the worker reads. */
 export interface WrapUp {
   readonly cap: CapName;
-  /** The intent key: the cap and the number of budget grants. */
-  readonly key: string;
   readonly text: string;
 }
 
@@ -71,53 +71,98 @@ function facts(
   };
 }
 
-/** The number of budget grants a run has: the mark that arms a wrap-up again. */
-export function budgetGrantCount(office: OfficeHandle, runId: string): number {
-  return (
-    office.get<{ n: number }>(
-      `select count(*) as n from run_grants
-        where office_id = $office_id and run_id = $run and kind = 'budget'`,
-      { run: runId },
-    )?.n ?? 0
-  );
-}
-
 /** Pure: the caps `totals` reached 80% of, in the order tokens, turns, minutes. */
-export function wrapUpsDue(caps: Caps, totals: RunTotals, grants: number): WrapUp[] {
+export function wrapUpsDue(caps: Caps, totals: RunTotals): WrapUp[] {
   const due: WrapUp[] = [];
   for (const cap of CAP_ORDER) {
     const f = facts(cap, caps, totals);
     if (f === null || !f.reached) continue;
     due.push({
       cap,
-      key: `${KEY_NAMES[cap]}-${grants}`,
       text: renderTemplate(wrapUpTemplate, { cap: f.label, used: f.used, left: f.left }),
     });
   }
   return due;
 }
 
-const keyOf = (wrapUp: WrapUp): string => `wrap-up-${wrapUp.key}`;
-
-/** The key prefix of a cap's wrap-ups, any grant count. */
+/** The key prefix of a cap's wrap-ups. */
 const capPrefix = (cap: CapName): string => `wrap-up-${KEY_NAMES[cap]}-`;
 
+type Stored = ReturnType<typeof feedbackIntents>;
+
+const storedWrapUps = (office: OfficeHandle, run: StoredRun): Stored =>
+  feedbackIntents(office, run.runId, "wrap-up").filter((item) => item.state !== "failed");
+
+/** A cap's stored wrap-ups: the sends and re-arms so far, and whether no send waits since the last re-arm. */
+function capState(stored: Stored, cap: CapName): { sends: number; rearms: number; armed: boolean } {
+  let sends = 0;
+  let rearms = 0;
+  let armed = true;
+  for (const item of stored) {
+    if (!item.key.startsWith(capPrefix(cap))) continue;
+    if (item.key.startsWith(`${capPrefix(cap)}rearm-`)) {
+      rearms += 1;
+      armed = true;
+    } else {
+      sends += 1;
+      armed = false;
+    }
+  }
+  return { sends, rearms, armed };
+}
+
 /**
- * Sends or holds the wrap-ups of the caps reached that none was stored for with this grant count.
- * `sender` is given when the live session can take them now. Returns the stored ones' sends.
+ * Stores a resolved re-arm marker for each cap that was sent a wrap-up and is under 80% now, so
+ * its next crossing sends again. Returns the stored wrap-ups after that.
+ */
+function rearm(
+  office: OfficeHandle,
+  run: StoredRun,
+  caps: Caps,
+  totals: RunTotals,
+  at: number,
+): Stored {
+  let stored = storedWrapUps(office, run);
+  const due = wrapUpsDue(caps, totals);
+  for (const cap of CAP_ORDER) {
+    const state = capState(stored, cap);
+    if (state.armed || due.some((item) => item.cap === cap)) continue;
+    office.immediate(() => {
+      const { intentId } = sendFeedback(
+        office,
+        run.runId,
+        { source: "wrap-up", key: `${capPrefix(cap)}rearm-${state.rearms}`, text: "" },
+        { at },
+      );
+      office.run(
+        `update run_intents set state = 'resolved', resolved_at = $at, outcome = 'rearmed'
+          where office_id = $office_id and run_id = $run and intent_id = $id`,
+        { run: run.runId as RunId, id: intentId, at },
+      );
+    });
+    stored = storedWrapUps(office, run);
+  }
+  return stored;
+}
+
+/**
+ * Sends or holds the wrap-up of each cap `totals` reached 80% of that none was sent for since it
+ * was last under 80%. `sender` is given when the live session can take them now. Returns the sends.
  */
 export function sendWrapUps(
   office: OfficeHandle,
   run: StoredRun,
-  due: readonly WrapUp[],
+  caps: Caps,
+  totals: RunTotals,
   options: { readonly sender?: FeedbackSender; readonly at: number },
 ): ReturnType<typeof sendFeedback>[] {
   if (isUncapped(run)) return [];
-  const stored = feedbackIntents(office, run.runId, "wrap-up").filter((i) => i.state !== "failed");
+  const stored = rearm(office, run, caps, totals, options.at);
   const sent: ReturnType<typeof sendFeedback>[] = [];
-  for (const wrapUp of due) {
-    const key = keyOf(wrapUp);
-    if (stored.some((item) => item.key === key)) continue;
+  for (const wrapUp of wrapUpsDue(caps, totals)) {
+    const state = capState(stored, wrapUp.cap);
+    if (!state.armed) continue;
+    const key = `${capPrefix(wrapUp.cap)}${state.sends}`;
     sent.push(
       sendFeedback(office, run.runId, { source: "wrap-up", key, text: wrapUp.text }, options),
     );
@@ -126,8 +171,8 @@ export function sendWrapUps(
 }
 
 /**
- * Before a developer session's first message: stores, held for it, a wrap-up for each cap at or
- * above 80% that has none held, and drops the held ones whose cap is under 80% again.
+ * Before a developer session's first message: drops the held wrap-ups whose cap is under 80%
+ * again, and holds one for each cap at or above 80% that has none (a held one is that same item).
  */
 export function storeStartWrapUps(
   office: OfficeHandle,
@@ -137,8 +182,7 @@ export function storeStartWrapUps(
   at: number,
 ): void {
   if (isUncapped(run)) return;
-  const grants = budgetGrantCount(office, run.runId);
-  const due = wrapUpsDue(caps, totals, grants);
+  const due = wrapUpsDue(caps, totals);
   const heldNow = feedbackIntents(office, run.runId, "wrap-up").filter(
     (item) => item.via === "next" && item.state === "pending",
   );
@@ -150,15 +194,5 @@ export function storeStartWrapUps(
       { run: run.runId as RunId, id: item.intentId, at },
     );
   }
-  for (const wrapUp of due) {
-    if (heldNow.some((item) => item.key.startsWith(capPrefix(wrapUp.cap)))) continue;
-    office.immediate(() =>
-      sendFeedback(
-        office,
-        run.runId,
-        { source: "wrap-up", key: keyOf(wrapUp), text: wrapUp.text },
-        { at },
-      ),
-    );
-  }
+  office.immediate(() => sendWrapUps(office, run, caps, totals, { at }));
 }
