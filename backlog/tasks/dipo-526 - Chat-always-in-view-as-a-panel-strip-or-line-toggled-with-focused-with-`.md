@@ -1,10 +1,10 @@
 ---
 id: DIPO-526
 title: 'Chat: always in view as a panel, strip or line, toggled with \, focused with `'
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-11-28 14:11'
-updated_date: '2026-11-28 22:05'
+updated_date: '2026-11-30 10:00'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -37,7 +37,10 @@ Design: docs/design/chat-and-activity/ (screens/08-desk-chat-panel.txt, 09-queue
 
 ```dipo
 branch: "DIPO-526/chat-everywhere"
-unknowns: []
+unknowns:
+  - q: "Test plan entry 1 asks for 02-chat-room.txt and 05-run-with-dock-wide.txt to pass full-screen expectScreen tests. 02 is the threads view that DIPO-523 builds. 05 needs the Run's new header, with its breadcrumb, pipeline row and rule, which DIPO-530 builds. May entry 1 be closed here for 08, 09 and 01 only, with 02 and 05 moved to DIPO-523 and DIPO-530 (their gap lists already name those stories), or should DIPO-526 wait until those two land?"
+    status: "resolved"
+    answer: "Neither: both have landed. DIPO-530 is merged, so the Run header is on main and 05-run-with-dock-wide.txt is this story's (the gap list in mock-screens.ts already names DIPO-526). DIPO-523 is merged too but left 02-chat-room.txt in the gap list; take it here, since ` twice or 5 opens that screen. Keep test plan entry 1 whole: all five screens pass expectScreen, and remove their entries from the gap list."
 test_plan:
   entries:
     - kind: "automated"
@@ -48,10 +51,6 @@ test_plan:
       check: "(unit) the Desk shows the panel at 154 columns and the strip at 153, the Queue at 168 and 167, every room the line at 99; the hide key survives a restart"
     - kind: "automated"
       check: "(unit) keymap.json holds every entry of keymap-additions.json and footer.test reads them"
-park:
-  reason: "ambiguous-spec"
-  from: "In Progress"
-  note: "Test plan entry 1 asks for 02-chat-room.txt and 05-run-with-dock-wide.txt to pass full-screen expectScreen tests. 02 is the threads view that DIPO-523 builds. 05 needs the Run's new header, with its breadcrumb, pipeline row and rule, which DIPO-530 builds. May entry 1 be closed here for 08, 09 and 01 only, with 02 and 05 moved to DIPO-523 and DIPO-530 (their gap lists already name those stories), or should DIPO-526 wait until those two land?"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -88,4 +87,6 @@ Parked 2026-11-28 22:05 UTC: ambiguous-spec
 - Review rounds: 0, failed 0 of 3
 - Budget used: 884,787 of 1,600,000 tokens; 360 of 400 turns; 44 of 180 minutes
 - Last good commit: 81f35ace28f88c3cb8d477b0a1815b841b75d730
+
+Resumed 2026-11-30 10:00 UTC; grants: none; note: Neither: both have landed. DIPO-530 is merged, so the Run header is on main and 05-run-with-dock-wide.txt is this story's (the gap list in mock-screens.ts already names DIPO-526). DIPO-523 is merged…
 <!-- SECTION:NOTES:END -->
