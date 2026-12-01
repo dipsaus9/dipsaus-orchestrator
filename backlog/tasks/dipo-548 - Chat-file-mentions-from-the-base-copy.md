@@ -1,10 +1,10 @@
 ---
 id: DIPO-548
 title: 'Chat: @ file mentions from the base copy'
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-12-01 08:47'
+updated_date: '2026-12-01 08:49'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -42,6 +42,10 @@ test_plan:
       check: "(integration) the @ caption of 03-input-menus.txt passes expectScreen"
     - kind: "automated"
       check: "(unit) a message with @path carries the path and the engine adds the file's text within the budget; a secret file is never read"
+park:
+  reason: "ambiguous-spec"
+  from: "In Progress"
+  note: "How should the TUI get the base copy's path list for the @ menu: a new read in packages/contract (reads.schema.json and office.ts, which DIPO-547 also changes), or a list the engine already sends with the chat state?"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -64,4 +68,13 @@ Parked 2026-12-01 08:23 UTC: ambiguous-spec
 - Last good commit: ff345e47e74b819f6684f7ffb37a39db2ffb3c5b
 
 Resumed 2026-12-01 08:47 UTC; grants: none; note: The mock is wrong. Use the palette's fuzzyMatch for @ (one matching rule in the TUI), ranking files whose name starts with the typed text first. Redraw the four rows of 03-input-menus.txt from the re…
+
+Parked 2026-12-01 08:49 UTC: ambiguous-spec
+- Detail: How should the TUI get the base copy's path list for the @ menu: a new read in packages/contract (reads.schema.json and office.ts, which DIPO-547 also changes), or a list the engine already sends wit…
+- Run: run_01M8RAZ955F7EP8853DFW4R50J
+- Criteria met: 1 of 2 (as the worker reported them)
+- Loops: 0 of 3; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 140,444 of 300,000 tokens; 55 of 90 turns; 5 of 45 minutes
+- Last good commit: cf936ea9eaddf9e6600c260ed2aee0791fc5329e
 <!-- SECTION:NOTES:END -->
