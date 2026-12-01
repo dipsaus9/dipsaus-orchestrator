@@ -3,10 +3,10 @@ id: DIPO-551
 title: >-
   Keep a running box's backlog in step with its branch when dipo merges main
   into the story
-status: Done
+status: In Progress
 assignee: []
 created_date: '2026-12-01 09:50'
-updated_date: '2026-12-01 10:20'
+updated_date: '2026-12-01 10:30'
 labels:
   - 'tier:M'
   - 'role:developer'
