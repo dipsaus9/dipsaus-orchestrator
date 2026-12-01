@@ -1,10 +1,10 @@
 ---
 id: DIPO-535
 title: Check that each mock gap names a story that is open and names the screen
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-11-30 10:28'
-updated_date: '2026-12-01 09:18'
+updated_date: '2026-12-01 09:20'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -51,6 +51,9 @@ unknowns:
   - q: "The real-data test (test plan #2) fails on the branch's committed backlog, because DIPO-540, DIPO-547 and DIPO-548 have no task file there. Which should I do: (a) you confirm these three stories exist on main and dipo gives this box their task files, so the test can run here; or (b) move the real-data test to a *.ci.test.ts file so it runs only in CI, which keeps local verify green but leaves test plan #2 as CI-only; or (c) you name the open owner for each failing entry?"
     status: "resolved"
     answer: "(b). The three stories exist on main and on your branch; only your box's backlog is stale, which dipo cannot fix today. Move the real-data gap test to a *.ci.test.ts file, say in the PR body that test plan #2 runs in CI only and why, run verify and hand the PR."
+  - q: "The PR is handed and verify is green. Criterion 4 rests on CI running the CI-only real-data test against main's backlog. Confirm that the CI result on the story PR is the evidence you want for criterion 4."
+    status: "resolved"
+    answer: "Yes: the CI result on the story PR is the evidence for criterion 4. Hand the PR."
 test_plan:
   entries:
     - kind: "automated"
@@ -59,10 +62,6 @@ test_plan:
       check: "(unit) the guard over the real KNOWN_GAPS and backlog/tasks passes, with each entry the maintainer re-owned"
     - kind: "automated"
       check: "(unit) check-ready-gate fails a checkout whose KNOWN_GAPS entry names a Done or archived story, with the entry and the story"
-park:
-  reason: "ambiguous-spec"
-  from: "In Progress"
-  note: "The PR is handed and verify is green. Criterion 4 rests on CI running the CI-only real-data test against main's backlog. Confirm that the CI result on the story PR is the evidence you want for criterion 4."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -163,4 +162,6 @@ Parked 2026-12-01 09:18 UTC: ambiguous-spec
 - Review rounds: 0, failed 0 of 3
 - Budget used: 384,439 of 600,000 tokens; 135 of 180 turns; 15 of 91 minutes
 - Last good commit: b7544f0538f92a337ee2b1f65025c3d68dc1260f
+
+Resumed 2026-12-01 09:20 UTC; grants: none; note: Yes: the CI result on the story PR is the evidence for criterion 4. Hand the PR.
 <!-- SECTION:NOTES:END -->
