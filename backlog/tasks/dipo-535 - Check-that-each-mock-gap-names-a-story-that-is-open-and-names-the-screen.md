@@ -1,10 +1,10 @@
 ---
 id: DIPO-535
 title: Check that each mock gap names a story that is open and names the screen
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-11-30 10:28'
-updated_date: '2026-12-01 08:47'
+updated_date: '2026-12-01 08:48'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -53,6 +53,10 @@ test_plan:
       check: "(unit) the guard over the real KNOWN_GAPS and backlog/tasks passes, with each entry the maintainer re-owned"
     - kind: "automated"
       check: "(unit) check-ready-gate fails a checkout whose KNOWN_GAPS entry names a Done or archived story, with the entry and the story"
+park:
+  reason: "conflict"
+  from: "In Progress"
+  note: "2 conflict hand-offs failed (the conflict cap is 2); conflict markers or unresolved paths remain in packages/tui/test/support/mock-screens.ts. dipo's merge of the base stays on the branch and in the box for the worker to finish."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -111,4 +115,13 @@ Parked 2026-12-01 08:25 UTC: ambiguous-spec
 - Last good commit: 98aa784312af7baa1b9b8ed1710439b0a142aec0
 
 Resumed 2026-12-01 08:47 UTC; grants: budget +150,000 tokens, +45 turns, +23 minutes; note: DIPO-540 and DIPO-543 exist: backlog/tasks/dipo-540 and dipo-543 on your branch (543 is Done since #817). Merge main again and take main's side of KNOWN_GAPS. On main 13 entries remain and the check…
+
+Parked 2026-12-01 08:48 UTC: conflict
+- Detail: 2 conflict hand-offs failed (the conflict cap is 2); conflict markers or unresolved paths remain in packages/tui/test/support/mock-screens.ts. dipo's merge of the base stays on the branch and in the…
+- Run: run_01M8PDXSR41VHTNCE64BBR8574
+- Criteria met: 4 of 5 (as the worker reported them)
+- Loops: 0 of 3; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 287,809 of 450,000 tokens; 95 of 135 turns; 9 of 68 minutes
+- Last good commit: 50e4eea0e56897cae7efe7e71b4f4e2911454f29
 <!-- SECTION:NOTES:END -->
