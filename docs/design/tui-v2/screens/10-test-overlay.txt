@@ -1,24 +1,27 @@
 === S1d Test overlay over the Desk (t on a MERGE item) · ux-spec mock 7 · 112 cols × 23 rows ===
-[shade]dipo / dipsaus-orchestrator                                                       ● daemon live    13:15[/]
-[shade]1 Desk 6    2 Floor 2    3 Queue 1·4    4 Retro[/]
-[shade]───────────[/][acc]┌────────────────────────────────────────────────────────────────────────────────────────┐[/][shade]───────────[/]
-[shade]MERGE[/]      [acc]│[/]  [hi]**TEST**[/][dim] · DIPO-446 at 5cdb387 · box test-446[/]                                  [ok]● running[/]  [acc]│[/]
-[shade] ○ DIPO-446[/][acc]│[/]  [dim]open   [/][acc]__http://localhost:4321__[/][dim]   o opens[/]                                                [acc]│[/]
-[shade]           [/][acc]│[/]  [dim]shell  [/]dipo test shell DIPO-446[dim]          c copies[/]                                     [acc]│[/]
-           [acc]│[/]  ────────────────────────────────────────────────────────────────────────────────────  [acc]│[/]
-           [acc]│[/]    [ok]✓ 1[/] [dim]Start a planning session from the TUI[/]                                           [acc]│[/]
-           [acc]│[/]        [dim]→ the planning view opens with kind and goal[/]                                    [acc]│[/]
-           [acc]│[/]    [ok]✓ 2[/] [dim]Send a two-line message[/]                                                         [acc]│[/]
-           [acc]│[/]        [dim]→ both lines arrive, the answer streams with spend[/]                              [acc]│[/]
-           [acc]│[/]  [sel][acc]▌[/] [acc]○ 3[/] [hi]Close the TUI, reopen it, ask a third question[/]                                [/]  [acc]│[/]
-           [acc]│[/]  [sel]      → the session continues where it stopped                                      [/]  [acc]│[/]
-           [acc]│[/]  ────────────────────────────────────────────────────────────────────────────────────  [acc]│[/]
-           [acc]│[/]  [acc]space[/] tick   [acc]y[/] pass   [acc]n[/] fail…   [acc]↑↓[/] step                   [dim][acc]esc[/] hide · test stays open[/]  [acc]│[/]
-           [acc]└────────────────────────────────────────────────────────────────────────────────────────┘[/]
+[acc]**dipo**[/][dim] / [/]dipsaus-orchestrator   [acc]+1[/][dim] elsewhere · [/][acc]O[/]                            [acc]![/] 2 for you    [ok]●[/] daemon live[dim]    10:42[/]
+[hi]__1 Desk __[/][acc]__2__[/]    [dim]2 Floor [/][acc]3[/]    [dim]3 Queue [/][acc]2·1[/]    [dim]4 Retro[/]
+[faint]───────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+[shade]NEEDS YOU  [/][acc]┌────────────────────────────────────────────────────────────────────────────────────────┐[/]
+[shade]           [/][acc]│[/]  [hi]**TEST**[/][dim] · DIPO-446 at 5cdb387 · box test-446[/]                                  [ok]● running[/]  [acc]│[/]
+[shade]MERGE      [/][acc]│[/]  [dim]open   [/][acc]__http://localhost:4321__[/][dim]   o opens[/]                                                [acc]│[/]
+[shade]▌ ○ DIPO-44[/][acc]│[/]  [dim]shell  [/]dipo test shell DIPO-446[dim]          c copies[/]                                     [acc]│[/]
+[shade]  ✓ test st[/][acc]│[/]  [faint]────────────────────────────────────────────────────────────────────────────────────[/]  [acc]│[/]
+[shade]           [/][acc]│[/]  [acc]  [/][ok]✓ 1 [/][dim]Start a planning session from the TUI[/]                                           [acc]│[/][shade]ard… ⟧[/]
+[shade]           [/][acc]│[/]        [dim]→ the planning view opens with kind and goal[/]                                    [acc]│[/]
+[shade]           [/][acc]│[/]  [acc]  [/][ok]✓ 2 [/][dim]Send a two-line message[/]                                                         [acc]│[/][shade] head.[/]
+[shade]           [/][acc]│[/]        [dim]→ both lines arrive, the answer streams with spend[/]                              [acc]│[/]
+[shade]           [/][acc]│[/]  [sel][acc]▌ ○ 3 [/][/][sel][hi]Close the TUI, reopen it, ask a third question[/][/][sel]                                [/]  [acc]│[/]
+[shade]           [/][acc]│[/]  [sel]      [/][sel][dim]→ the session continues where it stopped[/][/][sel]                                      [/]  [acc]│[/]
+[shade]           [/][acc]│[/]  [faint]────────────────────────────────────────────────────────────────────────────────────[/]  [acc]│[/]
+[shade]           [/][acc]│[/]  [acc]space[/] tick   [acc]y[/] pass   [acc]n[/] fail…   [acc]↑↓[/] step                   [acc]esc[/][dim] hide · test stays open[/]  [acc]│[/]
+[shade]           [/][acc]└────────────────────────────────────────────────────────────────────────────────────────┘[/]
+[shade]                                              │[/]
+[shade]                                              │[/]
+ [acc]>[/] [dim]ask about Desk · DIPO-446[/]                                                                             [acc]`[/][dim] chat[/]
+[dim]test DIPO-446: done[/]
+[faint]───────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+[acc]↑↓[/] step   [acc]space[/] tick   [acc]y[/] pass   [acc]n[/] fail…                                                     [acc]esc[/][dim] back[/]   [acc]q q[/][dim] quit[/]
 
-
-
-
-
-
-
+--- notes ---
+Redrawn for DIPO-540 from the rendered test overlay: the Desk's NEEDS YOU heading and the chat line, the test's shell line, steps 1 and 2 ticked, the step 3 focus, and the screen's own footer, which the mock left out. The footer repeats the box's keys, a point for the Desk story.
