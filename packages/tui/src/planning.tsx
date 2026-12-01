@@ -67,6 +67,7 @@ import {
   mentionQuery,
   mentionedPaths,
 } from "./mentions";
+import { batchedAppend } from "./batch";
 import { type ChatArea, inChatArea } from "./chat-layout";
 import type { Role } from "./colour";
 import { composerKey } from "./composer";
@@ -84,13 +85,15 @@ import {
   freshDialog,
 } from "./question-dialog";
 import { type Span, SpanLine } from "./spans";
-import type { ViewerStore } from "./viewer";
+import { DraftSaver, type ViewerStore } from "./viewer";
 import {
+  ConversationCache,
   conversationParts,
   latestLinks,
   type Transcript,
   type PendingMessage,
   type TranscriptPart,
+  type TranscriptOptions,
   type TranscriptRow,
   transcriptRows,
 } from "./transcript";
@@ -346,8 +349,7 @@ function useTranscript(args: PlanningArgs, pending: readonly OutgoingPart[]): Tr
       return;
     }
     const live = { cancelled: false };
-    const append = (run: string, text: string) =>
-      setOutputs((shown) => ({ ...shown, [run]: (shown[run] ?? "") + text }));
+    const { append, batcher } = batchedAppend(args.clock, setOutputs);
     const sync = async (run: string): Promise<void> => {
       if (syncing.current.has(run)) {
         again.current.add(run);
@@ -392,16 +394,21 @@ function useTranscript(args: PlanningArgs, pending: readonly OutgoingPart[]): Tr
     });
     return () => {
       live.cancelled = true;
+      batcher.stop();
       stop();
     };
-  }, [session, office, store, actions, state.snapshots]);
+  }, [session, office, store, actions, state.snapshots, args.clock]);
 
   // Each model session of the session is read once it is listed: a fresh one starts mid-session.
   useEffect(() => {
     for (const run of runKey === "" ? [] : runKey.split(",")) void syncer.current(run);
   }, [runKey, session, office, state.snapshots]);
 
-  return useMemo(() => conversationParts(view, outputs, pending), [view, outputs, pending]);
+  const cache = useRef(new ConversationCache());
+  return useMemo(
+    () => conversationParts(view, outputs, pending, cache.current),
+    [view, outputs, pending],
+  );
 }
 
 /** Sends one command of the planning view; `done` gets its result. */
@@ -676,18 +683,22 @@ function useResets(
  */
 function useDraft(
   viewer: ViewerStore,
+  clock: Clock,
   office: string | null,
 ): readonly [string, (draft: string) => void] {
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>(
     () => viewer.load().drafts,
   );
+  // Written 250 ms after the last key and when the TUI closes (a write per key would lag the input).
+  const saver = useMemo(() => new DraftSaver(viewer, clock), [viewer, clock]);
+  useEffect(() => () => saver.flush(), [saver]);
   const draft = office === null ? "" : (drafts[office] ?? "");
   const setDraft = (text: string) => {
     if (office === null) return;
     const next = { ...drafts, [office]: text };
     if (text === "") delete next[office];
     setDrafts(next);
-    viewer.save({ ...viewer.load(), drafts: next });
+    saver.save(next);
   };
   return [draft, setDraft];
 }
@@ -1239,7 +1250,7 @@ export function usePlanning(args: PlanningArgs): Planning {
   const view = state.planning;
   const office = state.office;
   const session = view === null ? null : (view.session ?? view.run);
-  const [draft, setDraft] = useDraft(args.viewer, office);
+  const [draft, setDraft] = useDraft(args.viewer, args.clock, office);
   const [sending, setSending] = useState<Sending | null>(null);
   const [rail, setRail] = useState(false);
   const [ending, setEnding] = useState<EndStep | null>(null);
@@ -1625,6 +1636,32 @@ export function endRows(step: EndStep, columns: number, display: Display): Row[]
     ]),
   ];
 }
+/** The rows of the last call: the dock asks for its size and then for its rows in one render. */
+let lastRows: {
+  readonly transcript: Transcript;
+  readonly columns: number;
+  readonly options: TranscriptOptions;
+  readonly rows: TranscriptRow[];
+} | null = null;
+
+const sameOptions = (a: TranscriptOptions, b: TranscriptOptions): boolean =>
+  (Object.keys(a) as (keyof TranscriptOptions)[]).every((key) => a[key] === b[key]);
+
+/** The transcript's rows, wrapped once for the same transcript, width and options. */
+function rowsOf(planning: Planning, columns: number, options: TranscriptOptions): TranscriptRow[] {
+  const { transcript } = planning;
+  if (
+    lastRows?.transcript === transcript &&
+    lastRows.columns === columns &&
+    sameOptions(lastRows.options, options)
+  ) {
+    return lastRows.rows;
+  }
+  const rows = transcriptRows(transcript, columns, options);
+  lastRows = { transcript, columns, options, rows };
+  return rows;
+}
+
 /**
  * The last `room` rows of the conversation, or those above the scroll position, with a subtle line
  * at the foot while scrolled up (DIPO-536, DIPO-546). While an answer runs the working line closes
@@ -1639,7 +1676,7 @@ export function conversationRows(
 ) {
   const { dot, ellipsis } = glyphs(display.ascii);
   const { tool, result } = glyphs(display.ascii);
-  const rows = transcriptRows(planning.transcript, columns, {
+  const rows = rowsOf(planning, columns, {
     dot,
     ellipsis,
     rule: display.ascii ? "-" : "─",

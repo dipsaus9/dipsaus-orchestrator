@@ -4,7 +4,7 @@ import { describe, expect, it } from "bun:test";
 
 import type { Clock, TimerHandle } from "@dipsaus-orchestrator/contract";
 
-import { Batcher, BATCH_MS } from "./batch";
+import { batchedAppend, Batcher, BATCH_MS } from "./batch";
 
 /** A clock whose timers fire only when the test moves time. */
 class StepClock implements Clock {
@@ -81,5 +81,25 @@ describe("Batcher", () => {
     clock.advance(BATCH_MS * 3);
     expect(flushes).toBe(2);
     expect(clock.pending).toBe(0);
+  });
+});
+
+describe("batchedAppend (DIPO-560)", () => {
+  it("shows the first chunk at once and the chunks after it together", () => {
+    const clock = new StepClock();
+    let shown: Record<string, string> = {};
+    let renders = 0;
+    const { append } = batchedAppend(clock, (update) => {
+      shown = { ...update(shown) };
+      renders += 1;
+    });
+    append("r1", "a");
+    expect(shown).toEqual({ r1: "a" });
+    for (const chunk of ["b", "c", "d"]) append("r1", chunk);
+    append("r2", "x");
+    expect(renders).toBe(1);
+    clock.advance(BATCH_MS);
+    expect(shown).toEqual({ r1: "abcd", r2: "x" });
+    expect(renders).toBe(2);
   });
 });

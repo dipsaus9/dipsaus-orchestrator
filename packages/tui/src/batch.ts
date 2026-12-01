@@ -49,6 +49,30 @@ export class Batcher {
   }
 }
 
+/** What streamed in waits for the batcher: the screen takes it at most 10 times per second (0009). */
+export function batchedAppend(
+  clock: Clock,
+  setOutputs: (
+    update: (shown: Readonly<Record<string, string>>) => Readonly<Record<string, string>>,
+  ) => void,
+) {
+  let waiting: Record<string, string> = {};
+  const batcher = new Batcher(clock, BATCH_MS, () => {
+    const added = waiting;
+    waiting = {};
+    setOutputs((shown) => {
+      const next = { ...shown };
+      for (const [run, text] of Object.entries(added)) next[run] = (next[run] ?? "") + text;
+      return next;
+    });
+  });
+  const append = (run: string, text: string) => {
+    waiting[run] = (waiting[run] ?? "") + text;
+    batcher.changed();
+  };
+  return { append, batcher };
+}
+
 /** The store's state, taken at most once per `intervalMs`. */
 export function useBatchedState(
   store: OfficeStore,
