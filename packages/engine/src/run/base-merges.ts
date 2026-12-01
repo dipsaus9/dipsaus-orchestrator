@@ -4,7 +4,8 @@
 // objects in dipo's own git, recorded as a merge the box still lacks, the branch moved, pushed
 // without force), and the box gets it through the copy before the next developer session
 // (`RunResumerDeps.boxSync`, `BoxCollisions.copyPending`), committed in the box's own git as a
-// commit of its own (`commitInBoxRepository`).
+// commit of its own (`commitInBoxRepository`). The copy also brings the box's story folders in
+// step with the merge's, so the worker sees the backlog as it is on its branch (DIPO-551).
 //
 // - Before a session (`beforeSession`). The resume of a park of any reason that starts a developer
 //   session, and each fix round's session, ask for it (`NextSessionRequest.catchUp`). dipo fetches,
@@ -109,6 +110,8 @@ export function caughtUpText(facts: {
   readonly base: string;
   readonly onto: string;
   readonly files: readonly string[];
+  /** The story-folder files the box gets with the merge (DIPO-551). */
+  readonly storyFiles: readonly string[];
   readonly conflicts: readonly ConflictFile[];
 }): string {
   const { base } = facts;
@@ -117,12 +120,16 @@ export function caughtUpText(facts: {
     facts.files.length === 0
       ? "The merge changed no file outside the story folders."
       : `The merge changed ${files(facts.files.length)}: ${shownPaths(facts.files)}. Read them again before you change them further.`;
+  const stories =
+    facts.storyFiles.length === 0
+      ? ""
+      : ` The story folders in your box now match your branch's: ${files(facts.storyFiles.length)} written or removed there (${shownPaths(facts.storyFiles)}); your story's own task file stays as it was. Other stories' task files are there as they are on ${base}.`;
   const conflicts =
     facts.conflicts.length === 0
       ? ""
       : ` ${files(facts.conflicts.length)} conflicted and ${facts.conflicts.length === 1 ? "stays" : "stay"} as git left ${facts.conflicts.length === 1 ? "it" : "them"}: resolve them as the next part of this message says.`;
   const fetch = `Your box cannot fetch ${base}: it has no route to the remote. Do not try to fetch, pull or merge ${base} yourself; dipo merges ${base} into your branch whenever it moves.`;
-  return `${merged} ${changed}${conflicts} ${fetch}`;
+  return `${merged} ${changed}${stories}${conflicts} ${fetch}`;
 }
 
 /** The merges of a moved base into story branches (see the file comment). */
@@ -318,6 +325,7 @@ export class BaseCatchUps {
       readonly onto: string;
       readonly commit: string;
       readonly files: readonly string[];
+      readonly storyFiles: readonly string[];
       readonly conflicts: readonly ConflictFile[];
     },
   ): void {
@@ -326,6 +334,10 @@ export class BaseCatchUps {
       merged.files.length === 0
         ? "no file outside the story folders"
         : `${files(merged.files.length)}: ${shownPaths(merged.files)}`;
+    const stories =
+      merged.storyFiles.length === 0
+        ? ""
+        : ` The box's story folders get ${files(merged.storyFiles.length)}: ${shownPaths(merged.storyFiles)}.`;
     const conflicted =
       merged.conflicts.length === 0
         ? ""
@@ -338,7 +350,7 @@ export class BaseCatchUps {
         level: merged.conflicts.length === 0 ? "info" : "warn",
         code:
           merged.conflicts.length === 0 ? BASE_MERGE_NOTICES.merged : BASE_MERGE_NOTICES.conflict,
-        text: `${story}: ${base} moved, so dipo merged ${base} at ${merged.onto.slice(0, 12)} into its branch (${merged.commit.slice(0, 12)}), which changed ${changed}.${conflicted} The box gets the merge before the worker's next turn.`,
+        text: `${story}: ${base} moved, so dipo merged ${base} at ${merged.onto.slice(0, 12)} into its branch (${merged.commit.slice(0, 12)}), which changed ${changed}.${stories}${conflicted} The box gets the merge before the worker's next turn.`,
       },
     };
     const at = this.#deps.clock.now();

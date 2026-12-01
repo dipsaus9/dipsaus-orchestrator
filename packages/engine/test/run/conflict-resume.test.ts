@@ -30,6 +30,7 @@ import {
   withBareRemote,
 } from "@dipsaus-orchestrator/testkit";
 
+import { boxChangesOf } from "../../src/box/collisions";
 import type { PartRun } from "../../src/box/parts";
 import { OFFICE_DEFAULTS } from "../../src/config";
 import { OfficeGit, spawnGitExec } from "../../src/git";
@@ -45,7 +46,9 @@ import type { ConflictPrepared } from "../../src/run/park-resume";
 import { findRun, insertRun, type StoredRun } from "../../src/records/run-records";
 import { addStory } from "../../src/records/story-keys";
 import { insertClaim } from "../../src/worktree/records";
-import { type IngestFixture, ingestFixture } from "../ingest/helpers";
+import { BASE_MERGE_NOTICES, BaseCatchUps } from "../../src/run/base-merges";
+import { heldFeedback } from "../../src/run/feedback";
+import { type IngestFixture, ingestFixture, loggedEvents } from "../ingest/helpers";
 import { backlogLayout } from "../story-store/backlog";
 
 const TASK = "backlog/tasks/dipo-1 - One.md";
@@ -59,6 +62,9 @@ interface World {
   readonly conflicts: StoryConflicts;
   readonly resumes: ConflictResumes;
   readonly part: PartRun;
+  readonly git: OfficeGit;
+  /** The merges of a moved base outside the box (DIPO-464), on the same office and git. */
+  readonly catchUps: BaseCatchUps;
   /** The status write-backs after a merge took the other side's task file. */
   readonly restored: number[];
   readonly parked: { reason: string; detail: string }[];
@@ -157,12 +163,24 @@ async function world(repo: TempRepoWithRemote): Promise<World> {
       self!.parked.push(park);
     },
   });
+  const catchUps = new BaseCatchUps({
+    stories: backlogLayout,
+    clock: f.t.clock,
+    offices,
+    git: (id) => (id === officeId ? git : undefined),
+    tmpRoot: repo.root,
+    restoreStatus: async () => {
+      self!.restored.push(1);
+    },
+  });
   self = {
     repo,
     f,
     startSha,
     conflicts,
     resumes,
+    catchUps,
+    git,
     part: {
       runId: run,
       office: officeId,
@@ -195,6 +213,15 @@ async function onBranch(w: World, files: Readonly<Record<string, string>>, messa
   const sha = await w.repo.commitAll(message);
   await w.repo.git("push", "--quiet", "origin", BRANCH);
   await w.repo.git("checkout", "--quiet", "main");
+  return sha;
+}
+
+/** Commits `files` on the base and pushes it; returns the base commit. */
+async function onBase(w: World, files: Readonly<Record<string, string>>): Promise<string> {
+  write(w.repo.dir, files);
+  const sha = await w.repo.commitAll("Change the base");
+  await w.repo.git("push", "--quiet", "origin", "main");
+  await w.repo.git("fetch", "--quiet", "origin");
   return sha;
 }
 
@@ -254,5 +281,36 @@ describe("a merge the merge slot made outside the box (DIPO-324)", () => {
       expect(pending).toEqual({ from: "a".repeat(40), ids: [2, 3], bases: ["main"] });
       office.immediate(() => markBoxCopied(office, w.f.run, pending!.ids));
       expect(pendingBoxCopy(office, w.f.run)).toBeNull();
+    }));
+
+  it("hands the box the story-folder files a moved base brought, and names them (DIPO-551)", () =>
+    inWorld(async (w) => {
+      const tip = await onBranch(w, { "src/mine.ts": "mine\n" }, "Mine");
+      const other = "backlog/tasks/dipo-9 - Nine.md";
+      await onBase(w, {
+        "docs/later.md": "later\n",
+        [other]: "---\nid: DIPO-9\nstatus: Ready\n---\n",
+        // The story's own task file: the box keeps its own copy.
+        [TASK]: "---\nid: DIPO-1\nstatus: Done\n---\n",
+      });
+      expect((await w.catchUps.beforeSession(w.part.office, runOf(w))).kind).toBe("merged");
+      const merge = (await w.repo.git("rev-parse", `refs/heads/${BRANCH}`)).trim();
+      // What the box is given when the session starts: the merge's story folders, minus its own task file.
+      const changes = await w.git.run((session) =>
+        boxChangesOf(session, tip, merge, backlogLayout, w.part),
+      );
+      expect(changes.written).toEqual([other, "docs/later.md"]);
+      expect(changes.removed).toEqual([]);
+      expect(changes.inFolders).toEqual([other]);
+      const message = heldFeedback(w.f.office, w.f.run).texts.join("\n\n");
+      expect(message).toContain("The merge changed 1 file: docs/later.md.");
+      expect(message).toContain(
+        `The story folders in your box now match your branch's: 1 file written or removed there (${other})`,
+      );
+      const notice = loggedEvents(w.f.office)
+        .filter((event) => event.type === "engine.notice")
+        .map((event) => JSON.stringify(event.data))
+        .find((text) => text.includes(BASE_MERGE_NOTICES.merged));
+      expect(notice).toContain(`The box's story folders get 1 file: ${other}.`);
     }));
 });

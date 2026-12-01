@@ -88,6 +88,11 @@ export interface StoredRun extends NewRun {
   readonly roleFile: RunRoleFile | null;
   /** Gate commands the story branch changed against the base profile; null when none (DIPO-49). */
   readonly gateChanges: readonly string[] | null;
+  /**
+   * The commit whose story folders the run's box holds (DIPO-551): the last merge dipo copied into
+   * it; null until one was, when the box holds the start commit's.
+   */
+  readonly boxViewSha?: string | null;
   /** Safe-Chain's refusals of the run's box sessions (DIPO-376); null before a session marked. */
   readonly safeChain: SafeChainRecord | null;
   /** When its last active period ended; set while it stays open at In Review (`lifecycle.ts`). */
@@ -145,17 +150,18 @@ interface RunRow {
   parked_ms: number;
   waiting: string | null;
   waiting_since: number | null;
+  box_view_sha: string | null;
 }
 
 const COLUMNS = `run_id, kind, key, story_id, tier, role, model, start_sha, branch, budget_unit, budget_limit, loop_cap, max_turns, max_minutes, review_round_cap, ci_cap,
   conflict_cap, review_max_turns, review_max_minutes, review_max_tokens, config_hash, override_keys,
   run_profile_id, started_at, scope, role_instructions, role_model, role_effort, role_kind, gate_changes,
   ended_at, end_kind, parked_ms, waiting,
-  waiting_since, safe_chain`;
+  waiting_since, safe_chain, box_view_sha`;
 
 /** The columns a run row is inserted with: those a run starts with. */
 const INSERTED = COLUMNS.replace(
-  /, gate_changes,\s+ended_at, end_kind, parked_ms, waiting,\s+waiting_since, safe_chain$/,
+  /, gate_changes,\s+ended_at, end_kind, parked_ms, waiting,\s+waiting_since, safe_chain, box_view_sha$/,
   "",
 );
 
@@ -206,6 +212,7 @@ function toRecord(row: RunRow): StoredRun {
     parkedMs: row.parked_ms,
     waiting: row.waiting,
     waitingSince: row.waiting_since,
+    boxViewSha: row.box_view_sha,
   };
 }
 
@@ -395,6 +402,14 @@ export function applyRunEvent(
     },
   );
   return { before, after };
+}
+
+/** Inside the caller's transaction: the run's box holds the story folders of `commit` (DIPO-551). */
+export function recordBoxView(office: OfficeHandle, runId: RunId | string, commit: string): void {
+  office.run(
+    "update runs set box_view_sha = $commit where office_id = $office_id and run_id = $run",
+    { run: runId, commit },
+  );
 }
 
 export function findRun(office: OfficeHandle, runId: RunId): StoredRun | null {

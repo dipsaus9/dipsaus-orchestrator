@@ -304,6 +304,10 @@ async function world(repo: TempRepoWithRemote): Promise<World> {
     taskStatus: async (run, status) => {
       self!.statuses.push({ runId: run.runId, status });
     },
+    // The run as dipo knows it now keeps the last copied merge (DIPO-551).
+    viewed: (run, commit) => {
+      runs.set(run.runId, { ...run, viewSha: commit });
+    },
   });
   self = {
     repo,
@@ -544,8 +548,12 @@ if (process.env["DIPO_TEST_CI"] === "1") {
         expect(readFileSync(join(w.b.work, "src/a.ts"), "utf8")).toBe("a\n");
         expect(existsSync(join(w.b.work, "src/old.ts"))).toBe(false);
         expect(readFileSync(join(w.b.work, "src/b.ts"), "utf8")).toBe("b in progress\n");
-        // dipo's task-file commits never reach the box: its backlog stays as it got it.
+        // The box's story folders are the merge's (DIPO-551): the first story's task file as its
+        // merge left it on the base, the story's own task file as the box got it.
         expect(readFileSync(join(w.b.work, "backlog/tasks/dipo-1 - One.md"), "utf8")).toContain(
+          "status: In Progress",
+        );
+        expect(readFileSync(join(w.b.work, "backlog/tasks/dipo-2 - Two.md"), "utf8")).toContain(
           "status: Ready",
         );
         expect(w.copies).toEqual(["dipo-run_2"]);
@@ -557,6 +565,7 @@ if (process.env["DIPO_TEST_CI"] === "1") {
         expect(message.runId).toBe("run_2");
         expect(message.text).toStartWith("dipo: fix round.");
         expect(message.text).toContain("2 files written, 1 file removed");
+        expect(message.text).toContain("(1 file: backlog/tasks/dipo-1 - One.md)");
 
         // The next part sees the merged box as delivered: nothing of the base comes back as a change.
         await handPart(w, w.b, "Nothing new");
@@ -1086,7 +1095,7 @@ if (process.env["DIPO_TEST_CI"] === "1") {
         expect((await w.repo.git("show", `${tip}:docs/notes.md`)).trim()).toBe("notes");
       }));
 
-    it("removes deleted and renamed paths, writes added and binary files, and leaves backlog/ out", () =>
+    it("removes deleted and renamed paths, and writes added and binary files and the story folders' changes", () =>
       inWorld(async (w) => {
         write(w.b.work, { "src/b.ts": "b\n" });
         await handPart(w, w.b, "B adds b");
@@ -1118,7 +1127,11 @@ if (process.env["DIPO_TEST_CI"] === "1") {
           spawnSync("git", args, { cwd: w.b.work, env, encoding: "utf8" }).stdout.trim();
         const start = boxGit("rev-parse", "HEAD");
         const copied = await w.collisions.copyPending(w.b.run, from, "main");
-        expect([...copied.written].toSorted()).toEqual(["assets/logo.png", "docs/README.md"]);
+        expect([...copied.written].toSorted()).toEqual([
+          "assets/logo.png",
+          "backlog/tasks/dipo-1 - One.md",
+          "docs/README.md",
+        ]);
         // The merge is a commit of its own in the box's git (DIPO-464): the base's changes in its
         // log, only the worker's own work in its diff.
         expect(boxGit("rev-parse", "HEAD^")).toBe(start);
@@ -1126,6 +1139,7 @@ if (process.env["DIPO_TEST_CI"] === "1") {
         // README.md was never in this box, so its removal changes nothing there.
         expect(boxGit("show", "--name-only", "--format=", "HEAD").split("\n")).toEqual([
           "assets/logo.png",
+          "backlog/tasks/dipo-1 - One.md",
           "docs/README.md",
           "src/old.ts",
         ]);
@@ -1135,9 +1149,9 @@ if (process.env["DIPO_TEST_CI"] === "1") {
         expect(existsSync(join(w.b.work, "README.md"))).toBe(false);
         expect(readFileSync(join(w.b.work, "docs/README.md"), "utf8")).toBe("# Collisions\n");
         expect(readFileSync(join(w.b.work, "assets/logo.png")).equals(logo)).toBe(true);
-        // dipo's own task-file commits never reach the box: backlog/ stays as the box got it.
+        // The box's story folders follow the merge (DIPO-551): another story's task file changed.
         expect(readFileSync(join(w.b.work, "backlog/tasks/dipo-1 - One.md"), "utf8")).toContain(
-          "status: Ready",
+          "status: Done",
         );
         // The worker's own change the merge did not touch stays as it was.
         expect(readFileSync(join(w.b.work, "src/b.ts"), "utf8")).toBe("b, still the worker's\n");
