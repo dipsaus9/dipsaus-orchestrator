@@ -3,10 +3,10 @@ id: DIPO-556
 title: >-
   The TUI goes back to the loading screen when the daemon restarts or the
   connection drops
-status: Done
+status: In Progress
 assignee: []
 created_date: '2026-12-01 12:36'
-updated_date: '2026-12-01 16:57'
+updated_date: '2026-12-01 17:13'
 labels:
   - 'tier:M'
   - 'role:developer'
