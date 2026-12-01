@@ -3,10 +3,10 @@ id: DIPO-554
 title: >-
   The background event carries the whole list so items that leave it drop off
   the screen
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 12:23'
-updated_date: '2026-12-01 12:35'
+updated_date: '2026-12-01 13:10'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -65,10 +65,10 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 background.changed carries the whole listed background list in the engine's order
-- [ ] #2 When an item leaves the list and nothing else changed, the engine appends one background.changed event that carries the list without it and no ticker line
-- [ ] #3 The client store sets its background list to the list of each background.changed event
-- [ ] #4 An event without a ticker line adds no ticker line
-- [ ] #5 item and line are still sent for each new or changed item, and the ticker shows them as before
-- [ ] #6 The contract's background.changed schema and the generated schema files match the new shape
+- [x] #1 background.changed carries the whole listed background list in the engine's order
+- [x] #2 When an item leaves the list and nothing else changed, the engine appends one background.changed event that carries the list without it and no ticker line
+- [x] #3 The client store sets its background list to the list of each background.changed event
+- [x] #4 An event without a ticker line adds no ticker line
+- [x] #5 item and line are still sent for each new or changed item, and the ticker shows them as before
+- [x] #6 The contract's background.changed schema and the generated schema files match the new shape
 <!-- AC:END -->
