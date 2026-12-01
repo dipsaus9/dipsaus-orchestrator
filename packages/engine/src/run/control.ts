@@ -137,7 +137,13 @@ import {
 import { Interventions } from "./intervene";
 import { sendWrapUps } from "./wrap-up";
 import { outcomeOfIntent, resolveIntent } from "../records/intents";
-import { initRejectedEnding, type RunAct, type RunEnder, startRefusedAct } from "./outcome-types";
+import {
+  INTENT_TAGS,
+  initRejectedEnding,
+  type RunAct,
+  type RunEnder,
+  startRefusedAct,
+} from "./outcome-types";
 import type { RunEnd } from "../records/lifecycle";
 import { type ParkOutcome } from "./park";
 import { findRun, type StoredRun } from "../records/run-records";
@@ -461,12 +467,25 @@ export class RunControl implements RunEnder {
           const step = this.#blockedPark(tracked, report);
           if ("remind" in step) {
             // The first question after an answer resume gets one feedback turn (DIPO-568).
-            void this.tellWorker(
+            // A reminder that cannot be sent parks the report as it would have without it.
+            const question = report.question ?? report.summary;
+            const parkAsked = () =>
+              this.#endings.begin(tracked, {
+                intent: "park",
+                ops: [{ closeStdin: true }],
+                reason: "ambiguous-spec",
+                detail: question,
+                question,
+                intentDetail: `${INTENT_TAGS.question} ${question}`,
+              });
+            this.tellWorker(
               tracked.runId,
               step.remind.text,
               "answer-reminder",
               step.remind.key,
-            );
+            ).then((sent) => {
+              if (!sent) parkAsked();
+            }, parkAsked);
             return;
           }
           this.#endings.begin(tracked, { intent: "park", ops: [{ closeStdin: true }], ...step });
