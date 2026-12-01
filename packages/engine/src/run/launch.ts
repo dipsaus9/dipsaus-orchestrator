@@ -159,7 +159,7 @@ export interface RunIngest {
 
 export interface RunLauncherDeps {
   /** The story store: the folders a box's tree takes from the start commit (`BoxLifetime`). */
-  readonly stories: Pick<StoryStore, "storyFolders">;
+  readonly stories: Pick<StoryStore, "fileAt" | "storyFolders">;
   readonly worker: WorkerPort;
   /** The office's git, attached by its load step. */
   readonly git: (office: OfficeId) => OfficeGit | undefined;

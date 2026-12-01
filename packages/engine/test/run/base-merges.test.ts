@@ -15,6 +15,7 @@ describe("the worker's message after a merge of a moved base (DIPO-464)", () => 
       base: "main",
       onto: ONTO,
       files: ["docs/later.md", "src/other.ts"],
+      storyFiles: [],
       conflicts: [],
     });
     expect(text).toStartWith(
@@ -34,6 +35,7 @@ describe("the worker's message after a merge of a moved base (DIPO-464)", () => 
       base: "trunk",
       onto: ONTO,
       files,
+      storyFiles: [],
       conflicts: [{ path: "src/f1.ts", kind: "content" }],
     });
     expect(text).toContain(`The merge changed ${SHOWN_PATHS_MAX + 3} files:`);
@@ -43,8 +45,8 @@ describe("the worker's message after a merge of a moved base (DIPO-464)", () => 
   });
 
   it("says so when the merge changed no file outside the story folders", () => {
-    expect(caughtUpText({ base: "main", onto: ONTO, files: [], conflicts: [] })).toContain(
-      "The merge changed no file outside the story folders.",
-    );
+    expect(
+      caughtUpText({ base: "main", onto: ONTO, files: [], storyFiles: [], conflicts: [] }),
+    ).toContain("The merge changed no file outside the story folders.");
   });
 });

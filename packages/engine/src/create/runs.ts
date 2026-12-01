@@ -99,7 +99,13 @@ import type { MergeReentry } from "../run/park-resume";
 import type { Places } from "../run-state/places";
 import { RunReattacher } from "../run/reattach";
 import { sendFeedback } from "../run/feedback";
-import { appendRunStep, findRun, recordSafeChain, type StoredRun } from "../records/run-records";
+import {
+  appendRunStep,
+  findRun,
+  recordBoxView,
+  recordSafeChain,
+  type StoredRun,
+} from "../records/run-records";
 import { baseStoryFacts } from "../run/resume";
 import type { Resumption } from "../run/resumption";
 import type { AdapterPauses, StartsPaused } from "../run/starts-paused";
@@ -682,6 +688,12 @@ function boxCollisions(
       const installed = await boxed.workers.install({ runId: run.runId, ...install });
       if (!installed.ok) throw new Error(installed.reason);
     },
+    // The box's story folders are the last copied merge's (DIPO-551), kept on the run.
+    viewed: (run, commit) => {
+      const handle = options.offices.get(run.office);
+      if (handle === undefined) throw new Error(`office ${run.office} is not loaded`);
+      handle.immediate(() => recordBoxView(handle, run.runId, commit));
+    },
     taskStatus: async (run, status) => {
       const lifted = await conflicts.unpark.lift(run.office, {
         story: run.story,
@@ -752,6 +764,7 @@ function runPathsOf(options: RunsOptions, tmpRoot: string): RunPaths {
         branch: run.branch,
         startSha: run.startSha,
         box: boxName(runId),
+        ...(run.boxViewSha == null ? {} : { viewSha: run.boxViewSha }),
         ...roleKindOf(run),
         ...(paths === null ? {} : { runDir: paths.runDir }),
       };

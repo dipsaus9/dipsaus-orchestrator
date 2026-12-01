@@ -430,6 +430,7 @@ describe("the texts", () => {
       conflicts: [] as ConflictFile[],
       written: 2,
       removed: 1,
+      storyFiles: [] as string[],
     };
     expect(catchUpNotice(facts)).toBe(
       `git merged main at ${"b".repeat(12)} into DIPO-2's branch with a conflict only in the story's task file. dipo took the base's version of it, kept the branch's status, and copied the merge into the box.`,

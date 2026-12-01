@@ -89,6 +89,11 @@ const COLLISIONS_KEPT: readonly string[] = [
   "backlog.md",
 ];
 
+/** The story DIPO-1 whose box was made at `startSha`: what `boxChangesOf` needs of the run. */
+function viewOf(startSha: string): { readonly story: string; readonly startSha: string } {
+  return { story: "DIPO-1", startSha };
+}
+
 // ---- the adapters ------------------------------------------------------------------------------------
 
 /** A repository with only a root `backlog.config.yml` holding `text`, or none, read by path. */
@@ -163,7 +168,7 @@ describe("the collisions guard keeps leaving out what it left out", () => {
     );
   });
 
-  it("on real git: never counts the folder as changed, nor writes it into a box", () =>
+  it("on real git: never counts the folder as changed, and writes it into a box but the own task file", () =>
     inRepo(async ({ repo, git }) => {
       const start = await commit(repo, { "src/a.ts": "a\n", "backlog/config.yml": "x: 1\n" });
       await repo.git("checkout", "--quiet", "-b", "DIPO-1/story");
@@ -180,8 +185,16 @@ describe("the collisions guard keeps leaving out what it left out", () => {
         }),
       );
       expect(files?.files).toEqual([...COLLISIONS_KEPT].toSorted());
-      const box = await git.run((session) => boxChangesOf(session, start, tip, backlogLayout));
-      expect(box.written).toEqual([...COLLISIONS_KEPT].toSorted());
+      const box = await git.run((session) =>
+        boxChangesOf(session, start, tip, backlogLayout, viewOf(start)),
+      );
+      // The box gets the story folders as the branch holds them (DIPO-551), the story's own task
+      // file apart, which it keeps as the start commit holds it.
+      const inFolders = COLLISIONS_LEFT_OUT.filter(
+        (path) => path !== "backlog/tasks/dipo-1 - One.md",
+      );
+      expect(box.written).toEqual([...COLLISIONS_KEPT, ...inFolders].toSorted());
+      expect(box.inFolders).toEqual(inFolders.toSorted());
     }));
 });
 
@@ -265,14 +278,20 @@ describe("the collisions guard leaves out the bypass forms", () => {
     expect(await collisionsGuard(paths, "planning")).toEqual(["planning-notes/a.md"]);
   });
 
-  it("on real git: a rename into the folder only removes, and its new path is no changed file", () =>
+  it("on real git: a rename into the folder removes the old path, and its new path is no changed file", () =>
     inRepo(async ({ repo, git }) => {
       const start = await commit(repo, { "src/a.ts": "a\n", "backlog/config.yml": "x: 1\n" });
       await repo.git("checkout", "--quiet", "-b", "DIPO-1/story");
       await repo.git("mv", "src/a.ts", "backlog/a.md");
       const tip = await repo.commitAll("rename into the folder");
-      const box = await git.run((session) => boxChangesOf(session, start, tip, backlogLayout));
-      expect(box).toEqual({ written: [], removed: ["src/a.ts"] });
+      const box = await git.run((session) =>
+        boxChangesOf(session, start, tip, backlogLayout, viewOf(start)),
+      );
+      expect(box).toEqual({
+        written: ["backlog/a.md"],
+        removed: ["src/a.ts"],
+        inFolders: ["backlog/a.md"],
+      });
       const files = await git.run((session) =>
         storyChangedFiles(session, {
           stories: backlogLayout,
@@ -301,7 +320,7 @@ describe("the collisions guard leaves out the bypass forms", () => {
         symlinkSync(target, join(repo.dir, link));
         const tip = await repo.commitAll(`link ${link}`);
         const refused = await git
-          .run((session) => boxChangesOf(session, start, tip, backlogLayout))
+          .run((session) => boxChangesOf(session, start, tip, backlogLayout, viewOf(start)))
           .then(
             () => null,
             (error: unknown) => error,
@@ -315,7 +334,9 @@ describe("the collisions guard leaves out the bypass forms", () => {
       symlinkSync("backlog-x/notes", join(repo.dir, "b-link"));
       symlinkSync("../../outside", join(repo.dir, "c-link"));
       const tip = await repo.commitAll("link elsewhere");
-      const box = await git.run((session) => boxChangesOf(session, start, tip, backlogLayout));
+      const box = await git.run((session) =>
+        boxChangesOf(session, start, tip, backlogLayout, viewOf(start)),
+      );
       expect(box.written).toEqual(["a-link", "b-link", "c-link"]);
     }));
 
@@ -335,7 +356,7 @@ describe("the collisions guard leaves out the bypass forms", () => {
         symlinkSync(target, join(repo.dir, link));
         const tip = await repo.commitAll(`link ${link}`);
         const refused = await git
-          .run((session) => boxChangesOf(session, start, tip, backlogLayout))
+          .run((session) => boxChangesOf(session, start, tip, backlogLayout, viewOf(start)))
           .then(
             () => null,
             (error: unknown) => error,
@@ -350,8 +371,11 @@ describe("the collisions guard leaves out the bypass forms", () => {
       const tip = await commit(repo, { "tracker/1.md": "x\n", "backlog/b.md": "y\n" });
       const store = new FakeStoryStore();
       store.folders = ["tracker"];
-      const box = await git.run((session) => boxChangesOf(session, start, tip, store));
-      expect(box.written).toEqual(["backlog/b.md"]);
+      const box = await git.run((session) =>
+        boxChangesOf(session, start, tip, store, viewOf(start)),
+      );
+      expect(box.written).toEqual(["backlog/b.md", "tracker/1.md"]);
+      expect(box.inFolders).toEqual(["tracker/1.md"]);
     }));
 });
 
@@ -391,7 +415,7 @@ describe("with the real Backlog.md store whose folder lookup fails", () => {
       await repo.git("checkout", "--quiet", "-b", "DIPO-1/story");
       const tip = await commit(repo, { "src/a.ts": "b\n", "backlog/tasks/x.md": "x\n" });
       await expect(
-        git.run((session) => boxChangesOf(session, start, tip, backlogLayout)),
+        git.run((session) => boxChangesOf(session, start, tip, backlogLayout, viewOf(start))),
       ).rejects.toBeInstanceOf(BacklogFolderError);
       await expect(
         git.run((session) =>
@@ -470,7 +494,7 @@ describe("with the real Backlog.md store whose folder lookup fails", () => {
       const start = await commit(repo, { "src/a.ts": "a\n" });
       const tip = await commit(repo, { "src/a.ts": "b\n" });
       const refused = await git
-        .run((session) => boxChangesOf(session, start, tip, backlogLayout))
+        .run((session) => boxChangesOf(session, start, tip, backlogLayout, viewOf(start)))
         .then(
           () => null,
           (error: unknown) => error,

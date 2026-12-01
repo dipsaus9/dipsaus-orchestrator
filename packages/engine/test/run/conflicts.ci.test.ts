@@ -366,6 +366,7 @@ if (process.env["DIPO_TEST_CI"] === "1") {
             conflicts: [],
             written: 1,
             removed: 0,
+            storyFiles: [],
           },
           item: null,
         };
