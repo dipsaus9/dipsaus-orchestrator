@@ -1,8 +1,9 @@
 // The park of a blocked report (DIPO-567; 0008): the one builder that decides it, for a turn the
 // run control reads and for a worker exit the outcomes decide. The order is fixed:
 //
-// 1. An open conflict hand-off fails on the report and parks `conflict` when that failure reaches
-//    the conflict cap (`blockedHandOff`, DIPO-149).
+// 1. An open conflict hand-off is judged on the branch tip (DIPO-566): resolved when the tip leaves
+//    nothing unresolved, else failed, and the park is `conflict` when that failure reaches the
+//    conflict cap (`blockedHandOff`, DIPO-149).
 // 2. A wrap-up sent since its cap was last re-armed, and a report without a question: the worker
 //    ran short of its budget, so the story parks `budget-exceeded` naming the cap, to be topped up.
 // 3. Otherwise `ambiguous-spec` with the question, or with the summary when there is none.
@@ -30,7 +31,7 @@ export interface BlockedPark {
 }
 
 /**
- * Decides the park of a blocked report of the run. It writes the failed hand-off when one is open,
+ * Decides the park of a blocked report of the run. `unresolved` is what the branch tip leaves unresolved, null when it was not judged. It writes the hand-off's end when one is open,
  * so it runs in the caller's write path (the run control's or the exit's).
  */
 export function blockedParkOf(
@@ -38,8 +39,9 @@ export function blockedParkOf(
   runId: RunId | string,
   report: WorkerReport,
   at: number,
+  unresolved: readonly string[] | null,
 ): BlockedPark {
-  const handOff = office.immediate(() => blockedHandOff(office, runId, at));
+  const handOff = office.immediate(() => blockedHandOff(office, runId, at, unresolved));
   if (handOff !== null) return handOff;
   const run = findRun(office, runId as RunId);
   const wrapUp = run === null ? null : sentWrapUpCap(office, run);
