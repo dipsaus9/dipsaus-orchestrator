@@ -1,33 +1,33 @@
-=== S1 Desk: what needs you (Since band, SETUP, PROPOSALS, PROPOSED STORY preview, +2 elsewhere) · ux-spec mock 1 · 112 cols × 30 rows ===
-[acc]**dipo**[/][dim] / [/]dipsaus-orchestrator[dim]   [/][acc]+2[/][dim] elsewhere · [/][acc]O[/]                            [ok]●[/] daemon live[dim]    $19.14 today    10:42[/]
-[hi]__1 Desk [acc]3[/]__[/]    [dim]2 Floor 2[/]    [dim]3 Queue 0·6[/]    [dim]4 Retro[/]
-────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-[dim]Since 09:41 · [fg]1 merged[/] · 2 new proposals · $4.10 spent                                        any key to dismiss[/]
-────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-[hi]**NEEDS YOU**[/]                                  [acc]3  [/][faint]│[/]  [dim]PROPOSED STORY · follow-up to DIPO-447[/]
+=== S1 Desk: what needs you (SETUP, PROPOSALS, PROPOSED STORY preview, +1 elsewhere) · ux-spec mock 1 · 112 cols × 30 rows ===
+[acc]**dipo**[/][dim] / [/]dipsaus-orchestrator   [acc]+1[/][dim] elsewhere · [/][acc]O[/]                            [acc]![/] 2 for you    [ok]●[/] daemon live[dim]    10:42[/]
+[hi]__1 Desk __[/][acc]__2__[/]    [dim]2 Floor [/][acc]3[/]    [dim]3 Queue [/][acc]2·1[/]    [dim]4 Retro[/]
+[faint]───────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+[hi]**NEEDS YOU**[/]                                  [acc]4  [/][faint]│[/]  [dim]PROPOSED STORY · follow-up to DIPO-447[/]
                                               [faint]│[/]  [hi]**CLI verbs for the planning session**[/]
 [dim]SETUP[/]                                         [faint]│[/]
-  [err]✗[/] dev profile unresolved                [dim]1h  [/][faint]│[/]  As maintainer I want [acc]dipo plan start[/], [acc]say[/] and [acc]end[/] so I can
-[dim]    blocks every story in this office[/]         [faint]│[/]  drive a planning session from my shell without opening the
-                                              [faint]│[/]  TUI.
-[dim]PROPOSALS · from your AI team[/]                 [faint]│[/]
-[sel][acc]▌[/] [acc]◆[/] [hi]CLI verbs for the planning session[/]    [dim]7m  [/][/][faint]│[/]  [dim]Why     [/]Reviewer asked for it in round 2 of DIPO-447
-[sel][dim]    follow-up · DIPO-447[/]                      [/][faint]│[/]  [dim]Blocks  [/]DIPO-448 · DIPO-449 · DIPO-450
-  [acc]◆[/] Show open session in snapshot         [dim]3m  [/][faint]│[/]  [dim]Size    [/]S
-[dim]    follow-up · DIPO-447[/]                      [faint]│[/]  [dim]Raised  [/]7 min ago by reviewer (opus-5.5)
-  [acc]◆[/] Claude Code minimum from flags       [dim]34m  [/][faint]│[/]
-[dim]    follow-up · DIPO-444[/]                      [faint]│[/]
-                                              [faint]│[/]  [acc]⟦[/] [acc]y[/] Accept [acc]⟧[/]  [faint]⟦[/] [acc]n[/] Dismiss [faint]⟧[/]
+[acc]  [/][err]✗ [/]dev profile unresolved                [dim]1h  [/][faint]│[/]  As maintainer I want CLI verbs for planning so that I can
+[dim]    blocks every story in this office[/]         [faint]│[/]  plan from a script.
                                               [faint]│[/]
-                                              [faint]│[/]  [dim]Accepting files it as a Backlog draft. You refine it in a[/]
-                                              [faint]│[/]  [dim]planning session.[/]
-                                              [faint]│[/]  [dim]$ dipo idea accept 3f9a01c2[/]
+[dim]PROPOSALS · from your AI team[/]                 [faint]│[/]  [dim]Why     [/]It grew.
+[sel][acc]▌ ◆ [/][/][sel][hi]CLI verbs for the planning session[/][/][sel]    [/][sel][dim]7m  [/][/][faint]│[/]  [dim]Raised  [/]7 min ago
+[sel][dim]    proposal · DIPO-447[/][/][sel]                       [/][faint]│[/]
+[acc]  ◆ [/]Show open session in snapshot         [dim]3m  [/][faint]│[/]  [acc]⟦[/] [acc]y[/] Accept [acc]⟧[/]  [faint]⟦[/] [acc]n[/] Dismiss [faint]⟧[/]
+[dim]    proposal · DIPO-447[/]                       [faint]│[/]
+[acc]  ◆ [/]Claude Code minimum from flags       [dim]34m  [/][faint]│[/]  [dim]Accepting files it as a Backlog draft. You refine it in a[/]
+[dim]    proposal · DIPO-444[/]                       [faint]│[/]  [dim]triage session.[/]
+                                              [faint]│[/]  [dim]$ dipo idea accept[/]
+                                              [faint]│[/]  [dim]ababababababababababababababababababababababababababababababab[/]
+                                              [faint]│[/]  [dim]ab[/]
                                               [faint]│[/]
                                               [faint]│[/]
                                               [faint]│[/]
                                               [faint]│[/]
-[dim]10:41 merged DIPO-444  ·  10:40 DIPO-447 → merge  ·  10:38 reviewer raised 2 proposals[/]
-────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-[acc]↑↓[/] move   [acc]y[/] accept   [acc]n[/] dismiss   [acc]⏎[/] open story                                                [dim][acc]:[/] commands   [acc]?[/] keys[/]
+                                              [faint]│[/]
+                                              [faint]│[/]
+                                              [faint]│[/]
+                                              [faint]│[/]
+ [acc]>[/] [dim]ask about Desk · DIPO-447[/]                                                                             [acc]`[/][dim] chat[/]
+[faint]───────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+[acc]↑↓[/] move   [acc]y[/] accept   [acc]n[/] dismiss   [acc]⏎[/] open story                         [acc]`[/][dim] ask[/]   [acc]\[/][dim] show chat[/]   [acc]:[/][dim] commands[/]   [acc]?[/][dim] keys[/]
 --- notes ---
-The dim consequence line under the buttons is one line in the HTML and runs past column 112 there; it is wrapped here at the pane width.
+Redrawn for DIPO-540 from the rendered Desk with the first proposal focused. The Since band is not in this scene: any key dismisses it, and the key that focuses the proposal dismisses it too. The tab counts, the NEEDS YOU count (4), the header's elsewhere count and the bang count, the activity line, the preview's labels and the footer are the code's. The accept line wraps the full id at the pane width.

@@ -298,17 +298,6 @@ export function screenDiff(expected: Screen, got: Screen): CellDiff[] {
  * still hide a difference, so the list only shrinks.
  */
 export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readonly string[] }>> = {
-  "09-palette.txt#S5 Command palette over the Floor (body behind in shade) · ux-spec mock 15": {
-    story: "DIPO-530",
-  },
-  "10-test-overlay.txt#S1d Test overlay over the Desk (t on a MERGE item) · ux-spec mock 7": {
-    story: "DIPO-530",
-  },
-  "13-keys-overlay.txt#S9 Keys overlay over the Desk (? on a MERGE item) · ux-spec mock 27": {
-    story: "DIPO-530",
-  },
-  "14-desk-proposals.txt#S1 Desk: what needs you (Since band, SETUP, PROPOSALS, PROPOSED STORY preview, +2 elsewhere) · ux-spec mock 1":
-    { story: "DIPO-530" },
   // The chat's slash commands, pickers and menus are not drawn yet; the story named builds each (DIPO-535).
   "03-input-menus.txt#K3 Slash commands: / opens the list under the input": { story: "DIPO-547" },
   "03-input-menus.txt#K3 Slash commands narrowed by typing": { story: "DIPO-547" },

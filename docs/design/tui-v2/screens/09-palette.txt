@@ -1,25 +1,25 @@
 === S5 Command palette over the Floor (body behind in shade) · ux-spec mock 15 · 112 cols × 22 rows ===
-[shade]dipo / dipsaus-orchestrator                                                       ● daemon live    10:42[/]
-[shade]1 Desk 3    2 Floor 2    3 Queue 0·6    4 Retro[/]
-[shade]──────────────────────[/][acc]┌──────────────────────────────────────────────────────────────────┐[/][shade]──────────────────────[/]
-[shade]RUNNING[/]               [acc]│[/]  [acc]: [/][hi]pa[/][acc]▍[/]                                                           [acc]│[/]
-[shade] ● DIPO-447  Run a pla[/][acc]│[/]  ──────────────────────────────────────────────────────────────  [acc]│[/][shade]                 36m[/]
-[shade]             setup ━━ [/][acc]│[/]  [dim]ON DIPO-447[/]                                                     [acc]│[/][shade]      loop 1 of 8[/]
-[shade] [/]                     [acc]│[/]  [sel][acc]▌[/] [hi]__Pa__rk run[/]                                                  [acc]p [/][/]  [acc]│[/]
-[shade]IN REVIEW[/]             [acc]│[/]    Ex__pa__nd stream to full screen                              [dim]z [/]  [acc]│[/]
-[shade] ○ DIPO-446  Planning [/][acc]│[/]    [faint]Start again[/]                                      [dim]not parked [/]  [acc]│[/][shade]                  4m[/]
-                      [acc]│[/]  [dim]SETTINGS[/]                                                        [acc]│[/]
-                      [acc]│[/]    __P__riv__a__cy: what dipo stores                                 [dim]  [/]  [acc]│[/]
-                      [acc]│[/]    __Pa__rallel slots: 3                                         [dim]  [/]  [acc]│[/]
-                      [acc]│[/]  [dim]GO TO[/]                                                           [acc]│[/]
-                      [acc]│[/]    O__p__en offices…                                             [acc]O [/]  [acc]│[/]
-                      [acc]│[/]  ──────────────────────────────────────────────────────────────  [acc]│[/]
-                      [acc]│[/]  [dim][acc]⏎[/] run   [acc]↑↓[/] choose   [acc]esc[/] close[/]                                   [acc]│[/]
-                      [acc]└──────────────────────────────────────────────────────────────────┘[/]
-
-
-
-
-
+[acc]**dipo**[/][dim] / [/]dipsaus-orchestrator   [acc]+1[/][dim] elsewhere · [/][acc]O[/]                            [acc]![/] 2 for you    [ok]●[/] daemon live[dim]    10:42[/]
+[dim]1 Desk [/][acc]2[/]    [hi]__2 Floor __[/][acc]__3__[/]    [dim]3 Queue [/][acc]2·1[/]    [dim]4 Retro[/]
+[faint]───────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+[shade]RUNNING               [/][acc]┌──────────────────────────────────────────────────────────────────┐[/][shade]                     [/]
+[shade] [/]                     [acc]│[/]  [acc]: [/][hi]pa[/][acc]▍[/]                                                           [acc]│[/]
+[shade]▌ ● DIPO-21   Stream w[/][acc]│[/]  [faint]──────────────────────────────────────────────────────────────[/]  [acc]│[/][shade]                 38m [/]
+[shade]              setup ━━[/][acc]│[/]  [dim]ON DIPO-21[/]                                                      [acc]│[/][shade]         loop 2 of 5 [/]
+[shade]              now buil[/][acc]│[/]  [sel][acc]▌[/][/][sel] [/][sel][hi]__Pa__[/][/][sel][hi]rk[/][/][sel]                                                      [/][sel][acc]p[/][/][sel] [/]  [acc]│[/][shade]t ━━━━━━━━━━━━━━ 52% [/]
+[shade]              criteria[/][acc]│[/]  [dim]SETTINGS[/]                                                        [acc]│[/][shade]                     [/]
+[shade] [/]                     [acc]│[/]  [acc] [/] [hi]__P__[/][hi]riv[/][hi]__a__[/][hi]cy: what dipo stores…[/]                                    [acc]│[/]
+[shade]  ● DIPO-24   Add veri[/][acc]│[/]  [faint]──────────────────────────────────────────────────────────────[/]  [acc]│[/][shade]                 22m [/]
+[shade]              setup ━━[/][acc]│[/]  [acc]⏎[/][dim] run   [/][acc]↑↓[/][dim] choose   [/][acc]esc[/][dim] close[/]                                   [acc]│[/][shade]         loop 2 of 3 [/]
+[shade]              now buil[/][acc]└──────────────────────────────────────────────────────────────────┘[/][shade]ing @ budget ━━━━━━━━[/]
+[shade]              criteria 2/3 · sonnet                                                                            [/]
+[shade] [/]
+[shade]  ● DIPO-19   Review the merge slot                                                                       1h05 [/]
+[shade]              setup ━━ build ━━ ● review ┄┄ test ┄┄ merge                                          loop 1 of 8 [/]
+[shade]              now reviewing · no output yet                                          budget ━━━━━━━━━━━━━━ 18% [/]
+[shade]              criteria 9/9 ✓ · opus                                                                            [/]
+ [acc]>[/] [dim]ask about Floor · DIPO-21[/]                                                                             [acc]`[/][dim] chat[/]
+[faint]───────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+[acc]⏎[/] run   [acc]↑↓[/] choose   [acc]esc[/] close
 --- notes ---
-__x__ marks the fuzzy-match underline (in the text's own colour, answer of 2026-11-28). With an empty query the palette lists recent commands.
+__x__ marks the fuzzy-match underline (in the text's own colour, answer of 2026-11-28). The query is pa, so the palette lists the run's Park and the Privacy setting: the Floor run item's row for Expand stream and the Parallel slots setting are not drawn, and the GO TO rows, which do not match pa, are not listed (maintainer, DIPO-540: the code is right; the mock is redrawn from the palette). The focused run is DIPO-21 of the golden office, not DIPO-447.
