@@ -1,10 +1,10 @@
 ---
 id: DIPO-548
 title: 'Chat: @ file mentions from the base copy'
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-12-01 08:53'
+updated_date: '2026-12-01 08:57'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -45,6 +45,10 @@ test_plan:
       check: "(integration) the @ caption of 03-input-menus.txt passes expectScreen"
     - kind: "automated"
       check: "(unit) a message with @path carries the path and the engine adds the file's text within the budget; a secret file is never read"
+park:
+  reason: "budget-exceeded"
+  from: "In Progress"
+  note: "turn cap (--max-turns) after 36 turns"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -78,4 +82,13 @@ Parked 2026-12-01 08:49 UTC: ambiguous-spec
 - Last good commit: cf936ea9eaddf9e6600c260ed2aee0791fc5329e
 
 Resumed 2026-12-01 08:53 UTC; grants: none; note: A list
+
+Parked 2026-12-01 08:57 UTC: budget-exceeded
+- Detail: turn cap (--max-turns) after 36 turns
+- Run: run_01M8RAZ955F7EP8853DFW4R50J
+- Criteria met: 1 of 2 (as the worker reported them)
+- Loops: 0 of 3; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 237,006 of 300,000 tokens; 91 of 90 turns; 8 of 45 minutes
+- Last good commit: 081d8442eabee2d6a7b870ad984378782a6122ce
 <!-- SECTION:NOTES:END -->
