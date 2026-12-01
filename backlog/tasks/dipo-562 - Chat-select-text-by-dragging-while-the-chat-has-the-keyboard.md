@@ -1,10 +1,10 @@
 ---
 id: DIPO-562
 title: 'Chat: select text by dragging while the chat has the keyboard'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 13:27'
-updated_date: '2026-12-01 20:13'
+updated_date: '2026-12-01 20:14'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -21,6 +21,12 @@ references:
   - packages/tui/src/colour.tsx
   - packages/tui/src/planning.tsx
   - packages/tui/src/options.ts
+modified_files:
+  - packages/tui/src/app.tsx
+  - packages/tui/src/chat-cli.test.tsx
+  - packages/tui/src/colour.tsx
+  - packages/tui/src/run.test.ts
+  - packages/tui/src/run.tsx
 priority: high
 type: feature
 ordinal: 519000
@@ -62,3 +68,18 @@ test_plan:
 - [x] #2 The start writes ?1007l once, and a typed draft is never changed by Up
 - [x] #3 --no-mouse and --inline keep reporting off everywhere
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 20:14 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 84,922 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
