@@ -6,6 +6,7 @@
 
 import { expect } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { ROLES, type Role, roleStyle } from "../../src/colour";
 import type { Display } from "../../src/options";
@@ -431,4 +432,60 @@ export function guardProblems(
     if (!captions.some((caption) => caption.key === key)) problems.push(`${key}: no such caption`);
   }
   return problems;
+}
+
+/** A task file of the checkout as the gap check reads it: its status and the text it may name a screen in. */
+export interface GapTask {
+  readonly status: string;
+  readonly named: string;
+}
+
+/** The text of a task file that may name a screen: its front matter and its Description section. */
+function namedIn(text: string): string {
+  return text
+    .split(/^## /m)
+    .filter((part, index) => index === 0 || part.startsWith("Description"))
+    .join("\n");
+}
+
+/** The task files under `tasks` (a `backlog/tasks` directory), by story id (DIPO-535). */
+export function gapTasks(tasks: string): Map<string, GapTask> {
+  return new Map(
+    readdirSync(tasks).flatMap((name) => {
+      const id = /^(dipo-\d+) - /i.exec(name);
+      if (id === null) return [];
+      const text = readFileSync(join(tasks, name), "utf8");
+      const status = /^status: (.*)$/m.exec(text);
+      return [
+        [
+          id[1]!.toUpperCase(),
+          { status: status?.[1]?.replace(/['"]/g, "") ?? "", named: namedIn(text) },
+        ] as const,
+      ];
+    }),
+  );
+}
+
+/**
+ * What the gap check (DIPO-535) refuses: a `KNOWN_GAPS` entry whose story has no task file under
+ * `backlog/tasks`, whose task is Done, or whose task names no screen file of the entry.
+ */
+export function gapProblems(
+  gaps: Readonly<Record<string, { story: string }>>,
+  tasks: ReadonlyMap<string, GapTask>,
+): string[] {
+  return Object.entries(gaps).flatMap(([key, gap]) => {
+    const file = key.split("#")[0]!;
+    const task = tasks.get(gap.story);
+    if (task === undefined) {
+      return [
+        `${key}: ${gap.story} has no task file under backlog/tasks (archived or not a story)`,
+      ];
+    }
+    if (task.status === "Done") return [`${key}: ${gap.story} is Done`];
+    if (!task.named.includes(file)) {
+      return [`${key}: ${gap.story} does not name ${file} in its description or references`];
+    }
+    return [];
+  });
 }
