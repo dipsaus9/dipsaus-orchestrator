@@ -1,10 +1,10 @@
 ---
 id: DIPO-557
 title: 'Chat: a question dialog takes keys only where it is drawn'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 13:07'
-updated_date: '2026-12-01 13:23'
+updated_date: '2026-12-01 13:29'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -49,7 +49,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 In the panel and the dock, every key goes where it goes without a question, even while a question block is open
-- [ ] #2 The panel and the dock show an open question block as one line, and ctrl-q opens Chat full screen with the dialog
-- [ ] #3 Every reader of the dialog state (keys, cards, idle, leave and the footer) sees it open only on a surface that draws it
+- [x] #1 In the panel and the dock, every key goes where it goes without a question, even while a question block is open
+- [x] #2 The panel and the dock show an open question block as one line, and ctrl-q opens Chat full screen with the dialog
+- [x] #3 Every reader of the dialog state (keys, cards, idle, leave and the footer) sees it open only on a surface that draws it
 <!-- AC:END -->
