@@ -1496,13 +1496,18 @@
       },
       "required": ["interrupted", "returned"]
     },
+<<<<<<< a07f6d39595712921daa34e50093703ebe7eb1cd
     "chat.settings.args": {
+=======
+    "chat.rewind.args": {
+>>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
       "type": "object",
       "properties": {
         "thread": {
           "type": "string",
           "pattern": "^run_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
         },
+<<<<<<< a07f6d39595712921daa34e50093703ebe7eb1cd
         "model": {
           "type": "string",
           "minLength": 1
@@ -1563,18 +1568,37 @@
       "required": ["thread"]
     },
     "chat.resume.result": {
+=======
+        "message": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["message"]
+    },
+    "chat.rewind.result": {
+>>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
       "type": "object",
       "properties": {
         "thread": {
           "type": "string",
           "pattern": "^run_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
         },
+<<<<<<< a07f6d39595712921daa34e50093703ebe7eb1cd
         "run": {
           "type": "string",
           "pattern": "^run_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
         }
       },
       "required": ["thread", "run"]
+=======
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": ["thread", "text"]
+>>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
     },
     "planning.start.args": {
       "type": "object",
@@ -1776,8 +1800,12 @@
                     "context-full",
                     "switched",
                     "interrupted",
+<<<<<<< a07f6d39595712921daa34e50093703ebe7eb1cd
                     "settings",
                     "compact"
+=======
+                    "rewound"
+>>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
                   ]
                 },
                 {
@@ -1825,8 +1853,12 @@
                           "context-full",
                           "switched",
                           "interrupted",
+<<<<<<< a07f6d39595712921daa34e50093703ebe7eb1cd
                           "settings",
                           "compact"
+=======
+                          "rewound"
+>>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
                         ]
                       },
                       {
@@ -3702,8 +3734,12 @@
                     "context-full",
                     "switched",
                     "interrupted",
+<<<<<<< a07f6d39595712921daa34e50093703ebe7eb1cd
                     "settings",
                     "compact"
+=======
+                    "rewound"
+>>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
                   ]
                 },
                 {
@@ -3751,8 +3787,12 @@
                           "context-full",
                           "switched",
                           "interrupted",
+<<<<<<< a07f6d39595712921daa34e50093703ebe7eb1cd
                           "settings",
                           "compact"
+=======
+                          "rewound"
+>>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
                         ]
                       },
                       {
@@ -5569,8 +5609,12 @@
                 "context-full",
                 "switched",
                 "interrupted",
+<<<<<<< a07f6d39595712921daa34e50093703ebe7eb1cd
                 "settings",
                 "compact"
+=======
+                "rewound"
+>>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
               ]
             },
             {

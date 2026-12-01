@@ -508,6 +508,7 @@ export const chatInterrupt = defineCommand({
   irreversible: false,
 });
 
+<<<<<<< a07f6d39595712921daa34e50093703ebe7eb1cd
 // `/model` and `/effort` (DIPO-547): the model and the effort of a thread, stored with it and used
 // from its next answer, which starts a fresh model session when they changed. `thread` defaults
 // to the thread messages go to. A key left out stays; the result holds what the thread uses now.
@@ -547,6 +548,21 @@ export const chatResume = defineCommand({
   level: "office",
   args: z.object({ thread: RunId }),
   result: z.object({ thread: RunId, run: RunId }),
+=======
+// Rewinds a thread to before one of the maintainer's messages (DIPO-549, chat-cli, 0024). `message`
+// is the record's number of that message (`chat.history`'s `seq`), `thread` the open thread, else
+// the newest. The model session of the thread ends (`rewound`) and the next message continues it in
+// a fresh one, whose history is the thread up to before that message by the handover; `text` is the
+// message, for the input to edit. The messages and answers from it on stay in the record, marked
+// rewound; commands the maintainer confirmed stay done, and their decisions and filed stories stay
+// in the record. Errors: `chat.threadUnknown`, `chat.messageUnknown` (no such message of the
+// thread, or the one that opened it) and `chat.answering` (an answer runs: interrupt it first).
+export const chatRewind = defineCommand({
+  name: "chat.rewind",
+  level: "office",
+  args: z.object({ thread: RunId.optional(), message: z.int().positive() }),
+  result: z.object({ thread: RunId, text: z.string() }),
+>>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
   confirm: false,
   irreversible: false,
 });
@@ -1380,6 +1396,12 @@ export const chatHistory = defineRead({
         at: Timestamp,
         thread: RunId,
         context: ChatContext.optional(),
+        // The entry's number in its thread's record, for `chat.rewind` (DIPO-549); `goal` is the
+        // message that opened the thread, which a rewind never takes; `rewound` is true for a
+        // message a rewind went back before.
+        seq: z.int().positive(),
+        kind: z.enum(["goal", "message"]),
+        rewound: z.boolean(),
       }),
     ),
   }),
@@ -2003,9 +2025,13 @@ export const officeCommands = [
   testRecord,
   chatMessage,
   chatInterrupt,
+<<<<<<< a07f6d39595712921daa34e50093703ebe7eb1cd
   chatSettings,
   chatCompact,
   chatResume,
+=======
+  chatRewind,
+>>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
   planningStart,
   planningMessage,
   planningContinue,

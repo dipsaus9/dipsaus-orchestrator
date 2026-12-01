@@ -344,6 +344,7 @@ const officeCommandFixtures: Record<string, { args: unknown; result: unknown }> 
     args: { thread: ids.run },
     result: { interrupted: true, thread: ids.run, returned: ["Then the docs."] },
   },
+<<<<<<< a07f6d39595712921daa34e50093703ebe7eb1cd
   "chat.settings": {
     args: { thread: ids.run, model: "sonnet", effort: "low" },
     result: { thread: ids.run, model: "sonnet", effort: "low" },
@@ -355,6 +356,11 @@ const officeCommandFixtures: Record<string, { args: unknown; result: unknown }> 
   "chat.resume": {
     args: { thread: ids.run },
     result: { thread: ids.run, run: ids.run },
+=======
+  "chat.rewind": {
+    args: { thread: ids.run, message: 4 },
+    result: { thread: ids.run, text: "Can we fix 116 already?" },
+>>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
   },
   "planning.start": {
     args: { kind: "refine", goal: "Sharpen the criteria of the M3 drafts" },
@@ -700,6 +706,9 @@ const officeReadFixtures: Record<string, { args: unknown; result: unknown }> = {
           at: "2026-11-06T10:00:00.000Z",
           thread: ids.run,
           context: { room: "desk", item: "DIPO-15" },
+          seq: 2,
+          kind: "message",
+          rewound: false,
         },
       ],
     },

@@ -21,7 +21,11 @@ import { gateRosterHash } from "./migrations/0016-gate-roster-hash";
 import { storyMilestone } from "./migrations/0017-story-milestone";
 import { storyPickup } from "./migrations/0018-story-pickup";
 import { dismissedRejectedIdeas } from "./migrations/0019-dismissed-rejected-ideas";
+<<<<<<< a07f6d39595712921daa34e50093703ebe7eb1cd
 import { chatSettings } from "./migrations/0020-chat-settings";
+=======
+import { planningRewound } from "./migrations/0020-planning-rewound";
+>>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
 
 /**
  * Software-wide tables (0007). Every other table is office-scoped and has `office_id` as the first
@@ -49,5 +53,9 @@ export const MIGRATIONS: readonly Migration[] = [
   storyMilestone,
   storyPickup,
   dismissedRejectedIdeas,
+<<<<<<< a07f6d39595712921daa34e50093703ebe7eb1cd
   chatSettings,
+=======
+  planningRewound,
+>>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
 ];

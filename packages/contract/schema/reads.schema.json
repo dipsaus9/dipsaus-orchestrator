@@ -1350,8 +1350,12 @@
                     "context-full",
                     "switched",
                     "interrupted",
+<<<<<<< a07f6d39595712921daa34e50093703ebe7eb1cd
                     "settings",
                     "compact"
+=======
+                    "rewound"
+>>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
                   ]
                 },
                 {
@@ -1399,8 +1403,12 @@
                           "context-full",
                           "switched",
                           "interrupted",
+<<<<<<< a07f6d39595712921daa34e50093703ebe7eb1cd
                           "settings",
                           "compact"
+=======
+                          "rewound"
+>>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
                         ]
                       },
                       {
@@ -6352,9 +6360,21 @@
                   }
                 },
                 "required": ["room"]
+              },
+              "seq": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["goal", "message"]
+              },
+              "rewound": {
+                "type": "boolean"
               }
             },
-            "required": ["text", "at", "thread"]
+            "required": ["text", "at", "thread", "seq", "kind", "rewound"]
           }
         }
       },

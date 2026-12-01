@@ -255,9 +255,13 @@ describe("office commands and reads", () => {
         "test.record",
         "chat.message",
         "chat.interrupt",
+<<<<<<< a07f6d39595712921daa34e50093703ebe7eb1cd
         "chat.settings",
         "chat.compact",
         "chat.resume",
+=======
+        "chat.rewind",
+>>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
         "planning.start",
         "planning.continue",
         "planning.message",

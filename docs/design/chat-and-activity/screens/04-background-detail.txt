@@ -25,10 +25,10 @@
                             [faint]│[/]
                             [faint]│[/]
                             [faint]│[/]
- [acc]>[/] [dim]ask about PR #698 · test (bun 1.4)[/]                                                                     [dim][acc]`[/] chat[/]
+                            [faint]│[/]
 [dim]10:30 PR #698 CI failed (test, bun 1.4)  ·  10:24 dipo restarted on f07dd11[/]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-[acc]↑↓[/] check   [acc]⏎[/] full log   [acc]o[/] PR   [acc]`[/] ask about it   [acc]p[/] park   [acc]c[/] copy id                             [dim][acc]esc[/] back   [acc]?[/] keys[/]
+[acc]↑↓[/] check   [acc]o[/] PR   [acc]c[/] copy id                                                                    [dim][acc]esc[/] back   [acc]?[/] keys[/]
 --- notes ---
 ⏎ on a BACKGROUND row opens this level; the header path and `● live` follow the Run's (03-run.txt). Left 28 columns: the checks (the focused one on sel), then NEXT from the engine. Right: the focused check's log tail, time dim, the failing line in err, paths dim.
 The dim line under the log is code, not a model: the same check failed on every attempt while a sibling job passed. Other kinds open their own body: the backlog PR lists its changes (as the BACKLOG row's ⏎ list today), a test shows its steps (10-test-overlay.txt), the audit lists its ideas.

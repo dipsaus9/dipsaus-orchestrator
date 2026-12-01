@@ -37,6 +37,11 @@
 //   the record and the facts of the first message; `planning.continued` says so. A session whose
 //   model session ended by idle, a daemon stop or its exit continues the same way on
 //   `planning.continue`, unless the maintainer ended it.
+// - `chat.rewind` (DIPO-549) goes back before one of the maintainer's messages: the model session
+//   ends `rewound`, the record gets a `rewound` entry that takes the messages and answers from
+//   that message on out of the thread's history (they stay in the record), and the next message
+//   continues the thread in a fresh model session by the same handover. Decisions, filed stories
+//   and every command the maintainer confirmed stay as they were.
 //
 // Proposals (DIPO-450, 0022): the first message gives the session the proposal schema, and at
 // each turn end the answer's proposal blocks are read (`planning-proposals.ts`). A valid one joins
@@ -105,9 +110,13 @@ import {
   chatContext,
   chatHistory,
   chatInterrupt,
+<<<<<<< a07f6d39595712921daa34e50093703ebe7eb1cd
   chatResume,
   chatSettings,
   chatThreads,
+=======
+  chatRewind,
+>>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
   chatMessage,
   type Clock,
   ideaOriginWords,
@@ -192,6 +201,7 @@ import {
   planningSessionOfRun,
   readMessageHistory,
   readPlanningRecord,
+  rewoundSeqs,
   recordLastAnswer,
 } from "../records/planning-record";
 import { PLANNER_ROLE } from "../records/caps";
@@ -267,6 +277,8 @@ type ChatArgs = z.output<typeof chatMessage.args>;
 type ChatResult = z.input<typeof chatMessage.result>;
 type InterruptArgs = z.output<typeof chatInterrupt.args>;
 type InterruptResult = z.input<typeof chatInterrupt.result>;
+type RewindArgs = z.output<typeof chatRewind.args>;
+type RewindResult = z.input<typeof chatRewind.result>;
 type ChatHistoryMessage = z.input<typeof chatHistory.result>["messages"][number];
 type SettingsArgs = z.output<typeof chatSettings.args>;
 type SettingsResult = z.input<typeof chatSettings.result>;
@@ -861,6 +873,10 @@ export class PlanningSessions {
           definition: chatInterrupt,
           handle: (ctx, args) => this.interrupt(ctx, args),
         });
+        registry.addAsyncOfficeCommand({
+          definition: chatRewind,
+          handle: (ctx, args) => this.rewind(ctx, args),
+        });
         registry.addRead({
           definition: chatHistory,
           handle: (ctx, args) => {
@@ -1041,6 +1057,7 @@ export class PlanningSessions {
   }
 
   /**
+<<<<<<< a07f6d39595712921daa34e50093703ebe7eb1cd
    * `chat.settings` (DIPO-547): the model and effort of a thread, kept in its record. The model
    * session that waits keeps them until the thread's next message, which ends it and continues the
    * thread in a fresh one (`#pumpTo`).
@@ -1052,10 +1069,23 @@ export class PlanningSessions {
     if (config === undefined) {
       throw new CommandError("planning.startFailed", `Office ${office} is not loaded.`);
     }
+=======
+   * `chat.rewind` (DIPO-549): the thread goes back to before one of the maintainer's messages. Its
+   * model session, if one waits, ends `rewound`; the record gets a `rewound` entry, so the
+   * messages and answers from that message on stay in it but out of the thread's history, and the
+   * next message continues the thread in a fresh model session built from what is left, by the
+   * handover. Nothing is undone: decisions, filed stories and the commands the maintainer confirmed
+   * stay as they are.
+   */
+  async rewind(ctx: AsyncCommandContext, args: RewindArgs): Promise<CommandOutcome<RewindResult>> {
+    const office = ctx.office.officeId as OfficeId;
+    const handle = ctx.office;
+>>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
     const thread =
       args.thread === undefined
         ? this.#current(office, handle, { fresh: false })
         : this.#openThread(office, handle, args.thread);
+<<<<<<< a07f6d39595712921daa34e50093703ebe7eb1cd
     if (thread === null || handle.deferred(() => readPlanningRecord(handle, thread)).length === 0) {
       throw notOpen("write a message first: a thread keeps its own model and effort");
     }
@@ -1227,6 +1257,46 @@ export class PlanningSessions {
     const facts = Math.ceil(chars("facts") / CHARS_PER_TOKEN);
     const messages = Math.ceil(chars("message") / CHARS_PER_TOKEN) + this.#outputSpent(mine);
     return { instructions: Math.max(0, tokens - facts - messages), facts, messages };
+=======
+    if (thread === null) throw notOpen("none was started");
+    const entries = handle.deferred(() => readPlanningRecord(handle, thread));
+    const rewound = rewoundSeqs(entries);
+    const picked = entries.find((entry) => entry.seq === args.message && entry.kind === "message");
+    if (picked === undefined || rewound.has(picked.seq)) {
+      throw new CommandError(
+        "chat.messageUnknown",
+        `The thread ${thread} has no message ${args.message} to go back before: the one that opened it, or one an earlier rewind went back before, cannot be picked.`,
+        { thread, message: args.message },
+      );
+    }
+    const open = this.#open.get(office);
+    if (open !== undefined && !open.settled && open.session === thread && open.ending === null) {
+      if (open.state !== "waiting") {
+        throw new CommandError(
+          "chat.answering",
+          "An answer is in progress: interrupt it first, then rewind.",
+          { thread },
+        );
+      }
+      await this.#stop(open, { reason: "rewound" });
+    }
+    const at = this.#deps.clock.now();
+    handle.immediate(() =>
+      addPlanningEntry(handle, thread, {
+        kind: "rewound",
+        subject: String(picked.seq),
+        text: picked.text,
+        at,
+      }),
+    );
+    this.#deps.info?.("a chat thread went back before one of its messages", {
+      office,
+      thread,
+      message: picked.seq,
+    });
+    this.#deps.onChanged?.(office);
+    return { result: { thread, text: picked.text }, changed: true };
+>>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
   }
 
   /** `chat.history`: the office's earlier maintainer messages, newest first (DIPO-545). */
@@ -1237,6 +1307,9 @@ export class PlanningSessions {
         text: entry.text,
         at: iso(entry.at),
         thread: RunId.parse(entry.session),
+        seq: entry.seq,
+        kind: entry.kind,
+        rewound: entry.rewound,
         ...(context === undefined ? {} : { context }),
       };
     });
@@ -3233,6 +3306,7 @@ export class PlanningSessions {
       ending.reason === "settings" ||
       ending.reason === "switched" ||
       ending.reason === "interrupted" ||
+      ending.reason === "rewound" ||
       ending.reason === "idle" ||
       (ending.reason === "exited" && clean);
     this.#endRecords(open, ending.reason, done ? "done" : "dropped");

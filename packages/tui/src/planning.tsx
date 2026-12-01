@@ -49,7 +49,7 @@ import type { TuiActions } from "./app";
 import { type ActivityState, applyActivity, NO_ACTIVITY } from "./chat-activity";
 import { type ChatCards, useChatCards } from "./chat-card-state";
 import { dropTarget, sendLine } from "./chat-cards";
-import { askSpans, answerSeconds, inputSpans, workingSpans } from "./chat-talk";
+import { askSpans, answerSeconds, inputSpans, rewindSpans, workingSpans } from "./chat-talk";
 import { type ChatArea, inChatArea } from "./chat-layout";
 import type { Role } from "./colour";
 import { composerKey } from "./composer";
@@ -88,7 +88,16 @@ const FORM_ROWS = 16;
 export type HistoryOutcome =
   | {
       readonly ok: true;
-      readonly result: { readonly messages: readonly { readonly text: string }[] };
+      readonly result: {
+        readonly messages: readonly {
+          readonly text: string;
+          readonly at: string;
+          readonly thread: string;
+          readonly seq: number;
+          readonly kind: "goal" | "message";
+          readonly rewound: boolean;
+        }[];
+      };
     }
   | { readonly ok: false; readonly error: EngineError };
 
@@ -113,6 +122,16 @@ export interface PlanningArgs {
   /** Enter on a link of the latest answer: opens it at its level (DIPO-529). */
   readonly openLink: (link: Link) => void;
 }
+
+/** The rewind picker (DIPO-549, chat-cli 04): the thread's messages, newest first, and the cursor. */
+export interface RewindPicker {
+  readonly rows: readonly { readonly seq: number; readonly text: string; readonly at: string }[];
+  /** The cursor: 0 is `(current)`, which changes nothing; n is the nth message. */
+  readonly at: number;
+}
+
+/** Two Esc within this many milliseconds are a double tap. */
+const DOUBLE_ESC_MS = 1_000;
 
 /** A story the session filed or edited that stayed Refined, with the gate's first message (DIPO-497). */
 export interface StayedRefined {
@@ -142,6 +161,8 @@ export interface Planning {
   readonly answering: boolean;
   /** The card or proposal that asks now, in the place of the input (DIPO-546). */
   readonly asking: Asking | null;
+  /** The rewind picker, in the place of the input, or null (DIPO-549). */
+  readonly rewinding: RewindPicker | null;
   /** The input holds an earlier message that Up recalled (DIPO-546). */
   readonly recalling: boolean;
   /** The chat's action cards and what became of the ones sent (DIPO-525). */
@@ -772,6 +793,76 @@ function useHistory(args: PlanningArgs, draft: string, setDraft: (draft: string)
   };
 }
 
+/**
+ * Esc twice rewinds (DIPO-549, chat-cli 04): the second Esc of a double tap, on an empty input with
+ * nothing running, reads the thread's messages and opens the picker; Up and Down move its cursor,
+ * Enter sends `chat.rewind` for the message and puts its text in the input to edit, Esc closes it.
+ */
+function useRewind(
+  args: PlanningArgs,
+  thread: string | null,
+  setDraft: (draft: string) => void,
+  forgetHistory: () => void,
+) {
+  const { actions, state } = args;
+  const [picker, setPicker] = useState<RewindPicker | null>(null);
+  const lastEsc = useRef<number | null>(null);
+  const open = async () => {
+    if (state.office === null || thread === null) return;
+    const outcome = await actions.readHistory(state.office);
+    const rows = !outcome.ok
+      ? []
+      : outcome.result.messages
+          .filter((m) => m.thread === thread && m.kind === "message" && !m.rewound)
+          .map((m) => ({ seq: m.seq, text: m.text, at: m.at }));
+    if (rows.length === 0) return args.setMessage("no message of this thread to rewind to yet");
+    setPicker({ rows, at: 1 });
+  };
+  const rewind = (message: number) => {
+    if (state.office === null || thread === null || args.refusedOffline()) return;
+    setPicker(null);
+    void actions
+      .sendCommand({
+        office: state.office,
+        command: "chat.rewind",
+        args: { thread, message },
+        requestId: actions.newRequestId(),
+        confirmed: false,
+      })
+      .then((outcome) => {
+        if (!outcome.ok) return args.setMessage(`${outcome.error.code}: ${outcome.error.message}`);
+        forgetHistory();
+        setDraft((outcome.result as { text?: string } | null)?.text ?? "");
+      });
+  };
+  return {
+    picker,
+    /** An Esc that did nothing else; true when it was the second of a double tap. */
+    tap(): boolean {
+      const now = args.clock.now();
+      const second = lastEsc.current !== null && now - lastEsc.current <= DOUBLE_ESC_MS;
+      lastEsc.current = second ? null : now;
+      if (second) void open();
+      return second;
+    },
+    /** The keys of the picker while it is open, true when taken; any key but Esc ends a double tap. */
+    key(key: Key): boolean {
+      if (!key.escape) lastEsc.current = null;
+      if (picker === null) return false;
+      if (key.escape) setPicker(null);
+      else if (key.upArrow) setPicker({ ...picker, at: Math.max(0, picker.at - 1) });
+      else if (key.downArrow) {
+        setPicker({ ...picker, at: Math.min(picker.rows.length, picker.at + 1) });
+      } else if (key.return) {
+        const row = picker.rows[picker.at - 1];
+        if (row === undefined) setPicker(null);
+        else rewind(row.seq);
+      }
+      return true;
+    },
+  };
+}
+
 /** Sends `chat.interrupt` for the answer in progress; the messages it held come back to the input. */
 function interruptAnswer(args: PlanningArgs, draft: string, setDraft: (draft: string) => void) {
   const { actions, state } = args;
@@ -793,6 +884,25 @@ function interruptAnswer(args: PlanningArgs, draft: string, setDraft: (draft: st
       if (returned.length > 0)
         setDraft([...returned, draft].filter((text) => text !== "").join("\n"));
     });
+}
+
+/**
+ * Esc stops the answer in progress; then it clears a recalled message; then, on an empty input,
+ * a second Esc in a row opens the rewind picker. Chat stays open.
+ */
+function escape(
+  args: PlanningArgs,
+  on: {
+    readonly answering: boolean;
+    readonly draft: string;
+    readonly setDraft: (draft: string) => void;
+    readonly history: ReturnType<typeof useHistory>;
+    readonly rewinding: ReturnType<typeof useRewind>;
+  },
+): void {
+  args.setMessage(null);
+  if (on.answering) interruptAnswer(args, on.draft, on.setDraft);
+  else if (!on.history.clear() && on.draft === "") on.rewinding.tap();
 }
 
 /** `/end` was sent: the draft goes and the end question asks. */
@@ -826,6 +936,7 @@ export function usePlanning(args: PlanningArgs): Planning {
   const linked = useLinks(transcript, session, office, args.openLink);
   const scrolled = useScroll(session, office);
   const history = useHistory(args, draft, setDraft);
+  const rewinding = useRewind(args, session, setDraft, history.forget);
   useResets(session, office, setEnding);
   const send: Send = (which, command, commandArgs, done) =>
     sendCommand(args, setSending, which, { command, args: commandArgs }, done);
@@ -858,6 +969,7 @@ export function usePlanning(args: PlanningArgs): Planning {
 
   const onKey = (input: string, key: Key) => {
     if (ending !== null) return endKey(input, key);
+    if (rewinding.key(key)) return;
     if (scrolled.page(key)) return;
     if (questions.onKey(input, key)) return;
     if (cards.onKey(input, key)) return;
@@ -871,10 +983,7 @@ export function usePlanning(args: PlanningArgs): Planning {
     const event = composerKey(draft, input, key);
     if (linked.key(event.kind)) return;
     if (event.kind === "cancel") {
-      // Esc stops the answer in progress; then it clears a recalled message. Chat stays open.
-      args.setMessage(null);
-      if (answering) interruptAnswer(args, draft, setDraft);
-      else history.clear();
+      escape(args, { answering, draft, setDraft, history, rewinding });
     } else if (event.kind === "send") submit();
     else if (event.kind === "edit") {
       linked.clear();
@@ -892,6 +1001,7 @@ export function usePlanning(args: PlanningArgs): Planning {
     activity,
     answering,
     asking: state.planning === null || questions.dialog !== null ? null : cards.asking,
+    rewinding: rewinding.picker,
     recalling: history.recalling,
     chatCards: chat,
     editing: cards.editing,
@@ -1358,7 +1468,16 @@ export function PlanningMode(props: PlanningModeProps) {
     panel: false,
     chip: props.chip,
   });
-  const foot = footRows({ step, dialog, asking, editing, input });
+  const rewind =
+    planning.rewinding === null
+      ? null
+      : rewindSpans({
+          picker: planning.rewinding,
+          width,
+          ascii,
+          time: (at) => clockTime(Date.parse(at)),
+        });
+  const foot = rewind ?? footRows({ step, dialog, asking, editing, input });
   const hints: Span[][] =
     props.hint === "" || (step === null && dialog === null && planning.editing === null)
       ? []

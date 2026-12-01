@@ -548,3 +548,105 @@ describe("the keys that leave Chat (DIPO-546)", () => {
     expect(ui.frame()).toContain("? for shortcuts");
   });
 });
+
+const at = (hour: number, minute: number) => new Date(2026, 10, 30, hour, minute).toISOString();
+
+/** The entries of the thread the picker lists, newest first, and one of another thread. */
+const REWIND_HISTORY = [
+  { text: "How about now?", at: at(10, 15), seq: 8, kind: "message", rewound: false, thread: RUN },
+  {
+    text: "Elsewhere",
+    at: at(10, 14),
+    seq: 3,
+    kind: "message",
+    rewound: false,
+    thread: "run_01J9ZK5Q8W3V4X6Y7Z8A9B0P02",
+  },
+  {
+    text: "Can we fix 116 already?",
+    at: at(10, 12),
+    seq: 6,
+    kind: "message",
+    rewound: false,
+    thread: RUN,
+  },
+  { text: "Gone", at: at(10, 11), seq: 5, kind: "message", rewound: true, thread: RUN },
+  {
+    text: "Why is DIPO-518 waiting?",
+    at: at(9, 58),
+    seq: 4,
+    kind: "message",
+    rewound: false,
+    thread: RUN,
+  },
+  { text: "Open the thread", at: at(9, 50), seq: 1, kind: "goal", rewound: false, thread: RUN },
+];
+
+async function openRewind() {
+  const opened = await openChat(planningView({ state: "waiting" }), INTERRUPT_OUTPUT);
+  opened.session.historyRows = REWIND_HISTORY;
+  await opened.ui.waitFor("? for shortcuts");
+  await opened.ui.press("escape");
+  await opened.ui.press("escape");
+  await opened.ui.waitFor("Rewind");
+  return opened;
+}
+
+/** The row of the frame where the picker's first rule is. */
+const pickerRow = (ui: { frame(): string }) =>
+  ui
+    .frame()
+    .split("\n")
+    .findIndex((line) => line.includes("Rewind"));
+
+describe("Esc twice rewinds (DIPO-549, chat.rewind)", () => {
+  it("opens the picker of this thread's messages, newest first, as 04-pickers.txt draws it, cell for cell", async () => {
+    const { ui } = await openRewind();
+    await Bun.sleep(100);
+    expectScreen(ui, "04-pickers.txt", "K4 Esc twice", pickerRow(ui));
+  });
+
+  it("does not open on one Esc, nor with text in the input, and Esc closes it", async () => {
+    const { ui, session } = await openChat(planningView({ state: "waiting" }), INTERRUPT_OUTPUT);
+    session.historyRows = REWIND_HISTORY;
+    await ui.waitFor("? for shortcuts");
+    await ui.press("escape");
+    await ui.press("x");
+    await ui.press("escape");
+    await Bun.sleep(100);
+    expect(ui.frame()).not.toContain("Rewind");
+    expect(ui.frame()).toContain("? for shortcuts");
+    await ui.press("backspace");
+    await ui.press("escape");
+    await ui.press("escape");
+    await ui.waitFor("Rewind");
+    await ui.press("escape");
+    await Bun.sleep(100);
+    expect(ui.frame()).not.toContain("Rewind");
+    expect(session.commands.filter((command) => command.name === "chat.rewind")).toHaveLength(0);
+  });
+
+  it("sends chat.rewind for the message under the cursor and puts its text in the input", async () => {
+    const { ui, session } = await openRewind();
+    session.commandReply = (name) =>
+      name === "chat.rewind"
+        ? { ok: true, result: { thread: RUN, text: "Can we fix 116 already?" }, changed: true }
+        : undefined;
+    await ui.press("down");
+    await ui.press("enter");
+    await ui.waitFor("Can we fix 116 already?_");
+    expect(ui.frame()).not.toContain("Rewind");
+    expect(session.commands.filter((command) => command.name === "chat.rewind")).toEqual([
+      expect.objectContaining({ args: { thread: RUN, message: 6 } }),
+    ]);
+  });
+
+  it("closes on (current) without sending anything", async () => {
+    const { ui, session } = await openRewind();
+    await ui.press("up");
+    await ui.press("enter");
+    await Bun.sleep(100);
+    expect(ui.frame()).not.toContain("Rewind");
+    expect(session.commands.filter((command) => command.name === "chat.rewind")).toHaveLength(0);
+  });
+});
