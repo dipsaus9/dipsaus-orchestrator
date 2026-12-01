@@ -233,3 +233,6 @@ export const MOUSE_ON = "\u001b[?1000h\u001b[?1006h";
 
 /** Turns it off again, in the reverse order. */
 export const MOUSE_OFF = "\u001b[?1006l\u001b[?1000l";
+
+/** Turns alternate scroll off, so a wheel step is never sent as Up or Down (`run.tsx`, DIPO-562). */
+export const ALTERNATE_SCROLL_OFF = "\u001b[?1007l";

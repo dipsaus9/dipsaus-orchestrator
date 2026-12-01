@@ -6,6 +6,7 @@ import { describe, expect, it } from "bun:test";
 import type { Event } from "@dipsaus-orchestrator/contract";
 
 import { osc52 } from "./colour";
+import { DEFAULT_VIEWER, memoryViewerStore } from "./viewer";
 import { NO_TTY_MESSAGE, runTui, type TuiDeps, type TuiSession } from "./run";
 import { FakeSession, goldenHello, OFFICES } from "../test/support/fake-session";
 import { fakeTerminal, type FakeTerminal, stripAnsi } from "../test/support/harness";
@@ -167,6 +168,8 @@ describe("runTui", () => {
   });
 });
 
+const countIn = (raw: string, text: string) => raw.split(text).length - 1;
+
 describe("runTui mouse reporting (DIPO-515)", () => {
   const ON = "\u001b[?1000h\u001b[?1006h";
   const OFF = "\u001b[?1006l\u001b[?1000l";
@@ -253,6 +256,63 @@ describe("runTui mouse reporting (DIPO-515)", () => {
       expect(terminal.raw()).not.toContain("\u001b[?1006h");
       expect(terminal.raw()).not.toContain(OFF);
     }
+  });
+
+  describe("while the chat has the keyboard (DIPO-562)", () => {
+    const SCROLL_OFF = "\u001b[?1007l";
+
+    it("writes ?1007l once, reporting off when the chat takes the keyboard and on when it gives it back", async () => {
+      const { terminal, deps, waitScreen } = setup();
+      const running = runTui([], deps);
+      await waitScreen(DESK);
+      expect(countIn(terminal.raw(), SCROLL_OFF)).toBe(1);
+      expect(countIn(terminal.raw(), OFF)).toBe(0);
+      await terminal.press("`");
+      await Bun.sleep(50);
+      expect(countIn(terminal.raw(), OFF)).toBe(1);
+      expect(terminal.raw().lastIndexOf(OFF)).toBeGreaterThan(terminal.raw().lastIndexOf(ON));
+      await terminal.press("`");
+      await Bun.sleep(50);
+      expect(countIn(terminal.raw(), ON)).toBe(2);
+      expect(countIn(terminal.raw(), SCROLL_OFF)).toBe(1);
+      await terminal.press("ctrl-c");
+      await running;
+    });
+
+    it("writes off right after on when the dock focus is restored, and SIGCONT keeps it off", async () => {
+      const { terminal, signals, deps, waitScreen } = setup();
+      const running = runTui([], {
+        ...deps,
+        viewer: memoryViewerStore({ ...DEFAULT_VIEWER, dock: true }),
+        suspend: () => undefined,
+      });
+      await waitScreen(DESK);
+      await Bun.sleep(50);
+      const raw = terminal.raw();
+      expect(raw.lastIndexOf(OFF)).toBeGreaterThan(raw.lastIndexOf(ON));
+      signals.get("SIGTSTP")?.();
+      signals.get("SIGCONT")?.();
+      expect(countIn(terminal.raw(), ON)).toBe(1);
+      await terminal.press("ctrl-c");
+      await running;
+    });
+
+    it("writes neither ?1007l nor the chat's off with --no-mouse or --inline", async () => {
+      for (const flag of ["--no-mouse", "--inline"]) {
+        const { terminal, deps, waitScreen } = setup();
+        const running = runTui([flag], deps);
+        await waitScreen(DESK);
+        await terminal.press("`");
+        await Bun.sleep(50);
+        await terminal.press("escape");
+        await Bun.sleep(50);
+        expect(terminal.raw()).not.toContain(SCROLL_OFF);
+        expect(terminal.raw()).not.toContain(OFF);
+        expect(terminal.raw()).not.toContain("\u001b[?1000h");
+        await terminal.press("ctrl-c");
+        await running;
+      }
+    });
   });
 });
 

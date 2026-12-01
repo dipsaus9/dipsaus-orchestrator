@@ -236,6 +236,8 @@ export interface TuiActions {
   newRequestId(): RequestId;
   /** Puts text on the clipboard (`c`, DIPO-458). */
   copy(text: string): Promise<CopyResult>;
+  /** Says whether the chat has the keyboard: mouse reporting is off then, for the terminal's drag (DIPO-562). */
+  mouse?(chatKeys: boolean): void;
   /** Starts the stopped daemon; resolves to why it did not start, or null (DIPO-458). */
   restartDaemon(): Promise<string | null>;
   /** Opens the daemon's log outside the TUI; resolves to why it did not open, or null. */
@@ -562,6 +564,14 @@ function waitingKey(
   return true;
 }
 
+/** Tells the mouse switch whether keys go to the chat: its full screen, or the panel, dock or strip while focused (DIPO-562). */
+function useChatMouse(actions: TuiActions, chatKeys: boolean): void {
+  const { mouse } = actions;
+  useEffect(() => {
+    mouse?.(chatKeys);
+  }, [mouse, chatKeys]);
+}
+
 export function App(props: AppProps) {
   const { store, clock, display, actions } = props;
   const state = useBatchedState(store, clock);
@@ -638,7 +648,7 @@ export function App(props: AppProps) {
     acts.setMessage(null);
     modeKey(input, key);
   };
-
+  useChatMouse(actions, planning.keysIn(mode.kind) || (chat.focused && room !== null));
   const typing =
     typesText(mode, chat.focused && room !== null) || acts.typing || home.steering.draft !== null;
   useKeys(!loading && typing, handleKey);

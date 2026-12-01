@@ -448,6 +448,20 @@ describe("Up recalls an earlier message (DIPO-545, chat.history)", () => {
     await ui.waitFor("Can we fix 116 already?!_");
     expect(ui.frame()).toContain("? for shortcuts");
   });
+
+  it("leaves a typed draft alone (DIPO-562: a wheel step may arrive as Up)", async () => {
+    const { ui, session } = await openChat(planningView({ state: "waiting" }), INTERRUPT_OUTPUT);
+    session.history = ["Can we fix 116 already?"];
+    await ui.waitFor("? for shortcuts");
+    await ui.press("h");
+    await ui.press("i");
+    await ui.waitFor("> hi_");
+    await ui.press("up");
+    await ui.press("up");
+    await Bun.sleep(100);
+    expect(ui.frame()).toContain("> hi_");
+    expect(session.reads.filter((read) => read.name === "chat.history")).toHaveLength(0);
+  });
 });
 
 const STEER_CARD: ChatCardView = {
