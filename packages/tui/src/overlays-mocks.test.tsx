@@ -7,6 +7,9 @@ import { afterEach, describe, it } from "bun:test";
 
 import { DeskItem } from "@dipsaus-orchestrator/contract";
 
+import { OFFICES } from "../test/support/fake-session";
+import { BATCH_MS } from "./batch";
+
 import { expectScreen } from "../test/support/mock-screens";
 import { mount } from "../test/support/setup";
 
@@ -46,5 +49,59 @@ describe("13-keys-overlay.txt: the keys overlay over the Desk", () => {
     await view.ui.press("?");
     await view.ui.waitFor("on a MERGE item");
     expectScreen(view.ui, "13-keys-overlay.txt", "S9 Keys overlay");
+  });
+});
+
+/** The open test of DIPO-446, as `test.started` carries it: the steps and the box's shell line. */
+const testStarted = {
+  cursor: { stream: `office:${OFFICES.dipsaus}`, epoch: "e2", seq: 20 },
+  at: "2026-10-14T10:05:00.000Z",
+  type: "test.started",
+  data: {
+    test: "tst_01J9ZK5Q8W3V4X6Y7Z8A9B0T46",
+    story: "DIPO-446",
+    key: "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0D00",
+    checkout: "test-446",
+    head: "5cdb387",
+    steps: [
+      {
+        check: "Start a planning session from the TUI",
+        expect: "the planning view opens with kind and goal",
+      },
+      {
+        check: "Send a two-line message",
+        expect: "both lines arrive, the answer streams with spend",
+      },
+      {
+        check: "Close the TUI, reopen it, ask a third question",
+        expect: "the session continues where it stopped",
+      },
+    ],
+    url: "http://localhost:4321",
+    shell: "dipo test shell DIPO-446",
+    startedAt: "2026-10-14T10:03:00.000Z",
+  },
+} as never;
+
+describe("10-test-overlay.txt: the test overlay over the Desk", () => {
+  it("t on a MERGE item with the test open, two steps ticked", async () => {
+    const view = await mount({ columns: 112, rows: 23, now: NOW });
+    mounted.push(view.ui);
+    await view.ui.waitFor("daemon live");
+    view.session.desk = [merge];
+    await view.ui.press("1");
+    await view.ui.waitFor("DIPO-446");
+    view.session.active(`office:${OFFICES.dipsaus}`)?.options.onEvent(testStarted);
+    await Bun.sleep(BATCH_MS + 50);
+    await view.ui.press("t");
+    await view.ui.waitFor("test DIPO-446");
+    await view.ui.press(" ");
+    await view.ui.waitFor("✓ 1 Start");
+    await view.ui.press("down");
+    await view.ui.press(" ");
+    await view.ui.waitFor("✓ 2 Send");
+    await view.ui.press("down");
+    await view.ui.waitFor("▌ ○ 3 Close");
+    expectScreen(view.ui, "10-test-overlay.txt", "S1d Test overlay");
   });
 });
