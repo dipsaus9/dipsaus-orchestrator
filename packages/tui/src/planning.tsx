@@ -1338,6 +1338,24 @@ export function chatBlocksOf(planning: Planning, columns: number, display: Displ
   }));
 }
 
+/** A card's rows as spans: the bar in acc, the rest in the row's role; a focused card is on sel. */
+export function rowSpans(row: Row, focused: boolean, bar: string): Span[] {
+  const sel = focused ? { sel: true } : {};
+  const role = row.role;
+  const style = {
+    ...(role === undefined ? {} : { role }),
+    ...(row.bold === true ? { bold: true } : {}),
+    ...sel,
+  };
+  if (row.text.startsWith(`${bar} `)) {
+    return [
+      { text: bar, role: "acc", ...sel },
+      { text: row.text.slice(bar.length), ...style },
+    ];
+  }
+  return [{ text: row.text, ...style }];
+}
+
 /** The planning mode's body: one conversation column and one input at the foot. */
 export function PlanningMode(props: PlanningModeProps) {
   const { planning, display, columns } = props;
@@ -1354,8 +1372,14 @@ export function PlanningMode(props: PlanningModeProps) {
   const inputLength = dialog?.length ?? composerRows(planning.draft, columns, inputRows).length;
   const foot = step?.length ?? inputLength + (planning.editing === null ? 0 : 1);
   const extra: Row[] = view === null || !planning.rail ? [] : railRows(view, columns, display);
+  const { bar } = glyphs(display.ascii);
   const blocks =
-    view === null ? [] : proposalBlocks(view, planning.focused, columns, display, props.lane);
+    view === null
+      ? []
+      : proposalBlocks(view, planning.focused, columns, display, props.lane).map((block) => ({
+          focused: block.focused === true,
+          rows: block.rows.map((row) => rowSpans(row, block.focused === true, bar)),
+        }));
   const chatBlocks = chatBlocksOf(planning, columns, display);
   const space = Math.max(1, props.height - head.length - foot - 2);
   const cards = fitBlocks(blocks, Math.max(1, space - extra.length - 1));
@@ -1389,7 +1413,13 @@ export function PlanningMode(props: PlanningModeProps) {
           display={display}
         />
       )}
-      {cards.map((row, i) => line(row, `card:${i}`))}
+      {cards.map((spans: Span[], i) => (
+        <SpanLine
+          key={`card:${i}`}
+          spans={[{ text: " ", ...(spans[0]?.sel === true ? { sel: true } : {}) }, ...spans]}
+          display={display}
+        />
+      ))}
       {chatRows.map((spans: Span[], i) => (
         <SpanLine key={`chat:${i}`} spans={spans} display={display} />
       ))}

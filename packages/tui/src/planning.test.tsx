@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 
 import type { Event, LaneProgress, PlanningView, RunId } from "@dipsaus-orchestrator/contract";
 
-import { goldenSnapshots, OFFICES } from "../test/support/fake-session";
+import { goldenHello, goldenSnapshots, OFFICES } from "../test/support/fake-session";
 import { expectScreen } from "../test/support/mock-screens";
 import { mount } from "../test/support/setup";
 import { conversationRows, type Planning } from "./planning";
@@ -891,7 +891,27 @@ describe("the Plan view of screens/07-plan.txt (DIPO-487)", () => {
         "The smallest useful cut is a story that copies skills named in the story's\nreferences into the box.\nNo discovery and no plugins. Two stories:\n",
       ],
     ]);
-    const { ui } = await open({ columns: 112, rows: 30, snapshots, output });
+    const { ui, session } = await open({
+      columns: 112,
+      rows: 30,
+      snapshots,
+      output,
+      now: "2026-10-14T13:30:00.000Z",
+    });
+    // The header of the mock: today's spend and nothing waiting in the other offices.
+    const summary = (office: string, seq: number, fields: object) =>
+      session.active("software")?.options.onEvent({
+        cursor: { stream: "software", seq },
+        at: "2026-10-14T13:00:00.000Z",
+        type: "office.summary",
+        data: { ...goldenHello.offices[0], office, ...fields },
+      } as Event);
+    summary(OFFICES.dipsaus, 90, {
+      dayUsage: { tokens: 1_000, alert: false, estimatedCost: 0.84 },
+    });
+    summary(OFFICES.couchcade, 91, { waitingOnMaintainer: 0 });
+    summary(OFFICES.slaydoku, 92, { waitingOnMaintainer: 0 });
+    await ui.waitFor("$0.84 today");
     await ui.press("5");
     await ui.waitFor("Refuse a story whose skill");
     await ui.press("up");

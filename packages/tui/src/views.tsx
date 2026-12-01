@@ -601,9 +601,9 @@ const READY_WIDTH = 8;
 
 /** The office column: 56 cells as the mock has it, narrower on a narrow terminal. */
 function officeWidth(cells: readonly OfficeCells[], columns: number): number {
-  const longest = Math.max(6, ...cells.map((cell) => cell.name.length + cell.note.length + 2));
+  const longest = Math.max(6, ...cells.map((cell) => cell.name.length + cell.note.length + 1));
   const room = columns - 4 - NEEDS_WIDTH - RUNNING_WIDTH - READY_WIDTH - BAR_CELLS - 11;
-  return Math.max(longest + 3, Math.min(56, room));
+  return Math.max(longest, Math.min(56, room));
 }
 
 /** The Offices lines as plain text: the titles and one line per office. */
@@ -621,11 +621,11 @@ export function officesLines(
   const width = officeWidth(cells, columns);
   const bar = (cell: OfficeCells) =>
     cell.filled === null ? "" : `${g.done.repeat(BAR_CELLS)} ${cell.share}`;
-  const title = `    ${"OFFICE".padEnd(width - 2)}${"NEEDS YOU".padEnd(NEEDS_WIDTH)}${"RUNNING".padEnd(RUNNING_WIDTH)}${"READY".padEnd(READY_WIDTH)}TODAY`;
+  const title = `    ${"OFFICE".padEnd(width)}${"NEEDS YOU".padEnd(NEEDS_WIDTH)}${"RUNNING".padEnd(RUNNING_WIDTH)}${"READY".padEnd(READY_WIDTH)}TODAY`;
   return [
     title,
     ...cells.map((cell, i) =>
-      `${i === index ? g.bar : " "} ${cell.glyph} ${(cell.name + cell.note).padEnd(width - 2)}${cell.needs.padEnd(NEEDS_WIDTH)}${cell.running.padEnd(RUNNING_WIDTH)}${cell.ready.padEnd(READY_WIDTH)}${bar(cell)}`.trimEnd(),
+      `${i === index ? g.bar : " "} ${cell.glyph} ${(cell.name + cell.note).padEnd(width)}${cell.needs.padEnd(NEEDS_WIDTH)}${cell.running.padEnd(RUNNING_WIDTH)}${cell.ready.padEnd(READY_WIDTH)}${bar(cell)}`.trimEnd(),
     ),
   ];
 }
@@ -635,9 +635,11 @@ function OfficeRow(props: {
   readonly cell: OfficeCells;
   readonly focused: boolean;
   readonly width: number;
+  /** The terminal's columns: the focus row's background runs to the last cell the frame draws. */
+  readonly columns: number;
   readonly display: Display;
 }) {
-  const { cell, focused, width, display } = props;
+  const { cell, focused, width, columns, display } = props;
   const g = glyphs(display.ascii);
   const idle = cell.state === "idle";
   const count = (value: string, w: number) => (
@@ -663,7 +665,7 @@ function OfficeRow(props: {
         {cell.name}
       </Colored>
       <Colored display={display} role="dim">
-        {cell.note.padEnd(Math.max(0, width - 2 - cell.name.length))}
+        {cell.note.padEnd(Math.max(0, width - cell.name.length))}
       </Colored>
       <Colored display={display} role={needs ? "acc" : "dim"} bold={needs}>
         {cell.needs}
@@ -684,6 +686,17 @@ function OfficeRow(props: {
           </Colored>
         </>
       )}
+      {focused
+        ? " ".repeat(
+            Math.max(
+              0,
+              columns -
+                1 -
+                (4 + width + NEEDS_WIDTH + RUNNING_WIDTH + READY_WIDTH) -
+                (cell.filled === null ? 0 : BAR_CELLS + 1 + cell.share.length),
+            ),
+          )
+        : null}
     </Colored>
   );
 }
@@ -720,6 +733,7 @@ export function OfficesBody(props: {
               cell={cell}
               focused={i === index}
               width={width}
+              columns={columns}
               display={display}
             />
           ))}

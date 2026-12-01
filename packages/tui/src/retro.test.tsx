@@ -5,8 +5,9 @@
 
 import { afterEach, describe, expect, it } from "bun:test";
 
-import { StoryId, StoryKey } from "@dipsaus-orchestrator/contract";
+import { StoryId, StoryKey, type Event, type OfficeId } from "@dipsaus-orchestrator/contract";
 
+import { goldenHello, OFFICES } from "../test/support/fake-session";
 import { expectScreen } from "../test/support/mock-screens";
 import { mount } from "../test/support/setup";
 import type { RetroResult } from "./retro";
@@ -119,10 +120,33 @@ const ALL: RetroResult = {
 const BY_PERIOD = (args: { period?: string }) =>
   args.period === "7d" ? WEEK : args.period === "all" ? ALL : MONTH;
 
-async function open() {
-  const view = await mount({ columns: 113, rows: 30 });
+/** The header of the mock: 13:22, `$22.80 today`, the rooms' counts, nothing waiting in the other offices. */
+async function open(mock = false) {
+  const view = await mount({
+    columns: 113,
+    rows: 30,
+    ...(mock ? { now: "2026-10-14T13:22:00.000Z" } : {}),
+  });
   mounted.push(view.ui);
   await view.ui.waitFor("daemon live");
+  if (mock) {
+    const summary = (office: OfficeId, seq: number, fields: object) =>
+      view.session.active("software")?.options.onEvent({
+        cursor: { stream: "software", seq },
+        at: "2026-10-14T13:00:00.000Z",
+        type: "office.summary",
+        data: { ...goldenHello.offices[0], office, ...fields },
+      } as Event);
+    summary(OFFICES.dipsaus, 90, {
+      waitingOnMaintainer: 6,
+      running: 2,
+      ready: 1,
+      dayUsage: { tokens: 1_200_000, alert: false, estimatedCost: 22.8 },
+    });
+    summary(OFFICES.couchcade, 91, { waitingOnMaintainer: 0 });
+    summary(OFFICES.slaydoku, 92, { waitingOnMaintainer: 0 });
+    await view.ui.waitFor("$22.80 today");
+  }
   view.session.retro = BY_PERIOD;
   await view.ui.press("4");
   await view.ui.waitFor("WHY STORIES PARKED");
@@ -131,7 +155,7 @@ async function open() {
 
 describe("the retro room", () => {
   it("matches the ux-spec's S2c for the 30d period, the L row in focus", async () => {
-    const { ui } = await open();
+    const { ui } = await open(true);
     await ui.press("down");
     await ui.press("down");
     expectScreen(ui, "06-retro.txt");
