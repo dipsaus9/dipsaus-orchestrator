@@ -1,6 +1,6 @@
 === C8 Queue · plan: every open story by milestone (chat hidden with \) · 112 cols × 30 rows ===
-[acc]**dipo**[/][dim] / [/]dipsaus-orchestrator                                                [ok]●[/] daemon live[dim]    $6.40 today    14:02[/]
-[dim]1 Desk [acc]2[/][/]    [dim]2 Floor [acc]1[/][/]    [hi]__3 Queue [acc]2·2[/]__[/]    [dim]4 Retro[/]                                                        [dim]now[/]  [hi]__plan__[/]
+[acc]**dipo**[/][dim] / [/]dipsaus-orchestrator                                 [acc]![/] 2 for you    [ok]●[/] daemon live[dim]    $6.40 today    14:02[/]
+[dim]1 Desk [acc]2[/][/]    [dim]2 Floor [acc]1[/][/]    [hi]__3 Queue [acc]2·7[/]__[/]    [dim]4 Retro[/]                                                        [dim]now[/]  [hi]__plan__[/]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   [hi]**M3 Rituals**[/]                            [ok]━━━━━━━━━━━━━━[/][faint][/][dim] 36/36  [/][faint]│[/]  [dim]MILESTONE · M5 Conversation[/]
 [ok]    ✓ all 36 done[/]                                             [faint]│[/]  [hi]**The chat: dipo's voice in every room, mapping**[/]
@@ -25,10 +25,10 @@
 [dim]  . show done stories (470)[/]                                   [faint]│[/]
                                                               [faint]│[/]
                                                               [faint]│[/]
-                                                              [faint]│[/]
-[dim]14:01 DIPO-521 Ready  ·  13:40 6 stories filed to M5 from Chat[/]
+ [acc]>[/] [dim]ask about Queue[/]                                                                                        [dim][acc]`[/] chat[/]
+[dim]14:01 DIPO-521 Ready  ·  13:19 DIPO-519 Ready[/]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-[acc]↑↓[/] move   [acc]⏎[/] fold   [acc]space[/] mark   [acc]Y[/] set Ready   [acc]←→[/] view                                          [dim][acc]/[/] filter   [acc]?[/] keys[/]
+[acc]↑↓[/] move   [acc]r[/] run now   [acc]⏎[/] fold   [acc]←→[/] view   [acc]space[/] mark   [acc].[/] show done   [acc]c[/] copy id                [dim][acc]:[/] commands   [acc]?[/] keys[/]
 --- notes ---
 `plan` groups every story that is not Done by milestone, in the backlog's milestone order: the milestone head (bold hi name, a bar of Done over all in ok and faint, `done/total` dim, two trailing spaces), then its open stories in chain order with 05-queue.txt's row (glyph, dim id, title padded to 30, dim tier, reason). A milestone with everything Done folds to one ok line. At most four stories show per milestone; `+ N more · ⏎ unfolds` folds the rest. Stories with no milestone come last under NO MILESTONE.
 ⏎ on a milestone head folds and unfolds it; ⏎ on a story opens it (04-story-reader.txt). The preview of a milestone: its description from the backlog (bold hi, wrapped), Progress, Ready, Not yet (why the rest is not Ready, in counts), Next (the first story to act on), the milestone's CHAIN, and a dim line pointing at what blocks it. The preview of a story is 05-queue.txt's.

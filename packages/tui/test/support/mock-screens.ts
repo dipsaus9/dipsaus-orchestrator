@@ -357,21 +357,11 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
       // The header (DIPO-530), the first answer's fold line, which the mock sets beside its dot, and the filed lines, which the mock sets inside the answer and a line for an edit (DIPO-521, DIPO-525); the thread's head, the second answer, and the card are held; the input's `>` stays plain while a card has the focus, as in 07-plan.txt.
       cells: ["1", ...rowsOf(12, 23), "28:2-2"],
     },
-  "03-floor-background.txt#C3 Floor: the BACKGROUND group, the header chip and the chat line (chat hidden with \\)":
-    { story: "DIPO-526", cells: ["2", "27", "30"] },
-  "04-background-detail.txt#C3 Floor › a background item: a story PR's checks (chat hidden with \\)":
-    { story: "DIPO-526", cells: ["27", "30"] },
   // Only the focused steer card's cells (rows 13 to 17, from the dock's `│`) are held (DIPO-525); the Run's own chrome of the mock (a breadcrumb header, no rooms band, the pipeline above a full-width rule) is DIPO-530's, and the panel cannot line up with it before that.
   "05-run-with-dock-wide.txt#C1 Run with the chat docked on the right (152 columns or wider) · a steer card in focus":
     {
       story: "DIPO-530",
       cells: [...rowsOf(1, 12), ...rowsOf(13, 17).map((row) => `${row}:1-96`), ...rowsOf(18, 30)],
-    },
-  "06-desk-jump-and-line.txt#C4 Desk: the attention count, a question and the chat line (chat hidden with \\)":
-    {
-      story: "DIPO-530",
-      // The QUESTION preview's kind line and title, its wrap and the Park button's ellipsis, the ticker's `asked a question` and `answered in Chat` events, and the footer's chat keys while the chat is hidden (the line says `\` chat`) are not the Desk's yet (DIPO-530).
-      cells: ["4:79-93", "5:59-98", "11:95-97", "28", "30:63-84"],
     },
   "07-states.txt#C5 Input while dipo answers: the message waits": { story: "DIPO-526" },
   "07-states.txt#C5 Context line in the dock": { story: "DIPO-526" },
@@ -415,14 +405,6 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
         "30:51-112",
       ],
     },
-  "10-queue-now.txt#C8 Queue · now: only what can start (chat hidden with \\)": {
-    story: "DIPO-526",
-    cells: ["1:61-73", "28", "30"],
-  },
-  "11-queue-plan.txt#C8 Queue · plan: every open story by milestone (chat hidden with \\)": {
-    story: "DIPO-526",
-    cells: ["1:61-73", "2:34-48", "28", "30"],
-  },
 };
 
 function covers(spec: string, diff: CellDiff): boolean {

@@ -169,6 +169,21 @@ function failedEvent(): Event {
   } as Event;
 }
 
+function askedEvent(): Event {
+  return {
+    cursor: { stream: STREAM, seq: 51 },
+    at: new Date(NOW - 60_000).toISOString(),
+    type: "question.asked",
+    data: {
+      question: Q_91,
+      work: { story: "DIPO-512", key: KEY_512, run: RUN },
+      kind: "question",
+      text: "Delete it, or check the process first?",
+      askedAt: new Date(NOW - 3 * 60_000).toISOString(),
+    },
+  } as Event;
+}
+
 interface OpenOptions {
   readonly columns?: number;
   readonly output?: string;
@@ -193,6 +208,7 @@ async function openDesk(options: OpenOptions = {}) {
   await view.ui.waitFor("daemon live");
   for (const event of summaryEvents()) view.session.active("software")?.options.onEvent(event);
   view.session.active(STREAM)?.options.onEvent(failedEvent());
+  view.session.active(STREAM)?.options.onEvent(askedEvent());
   await view.ui.waitFor("1 failed in background");
   await view.ui.press("1");
   await view.ui.waitFor("NEEDS YOU");

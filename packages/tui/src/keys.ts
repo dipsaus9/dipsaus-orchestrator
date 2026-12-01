@@ -854,7 +854,14 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
   },
   { id: "queueView", key: "←→", label: "view", views: ["queue"], priority: 50 },
   { id: "queueRun", key: "r", label: "run now", views: ["queue"], priority: 70, lead: true },
-  { id: "queueMark", key: "space", label: "mark", views: ["queue"], priority: 65 },
+  {
+    id: "queueMark",
+    key: "space",
+    label: "mark",
+    views: ["queue"],
+    when: (ctx) => ctx.queueView !== "now",
+    priority: 65,
+  },
   {
     id: "queueDone",
     key: ".",
