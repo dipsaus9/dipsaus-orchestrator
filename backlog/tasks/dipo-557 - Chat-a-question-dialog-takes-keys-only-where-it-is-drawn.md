@@ -1,10 +1,10 @@
 ---
 id: DIPO-557
 title: 'Chat: a question dialog takes keys only where it is drawn'
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-01 13:07'
-updated_date: '2026-12-01 13:12'
+updated_date: '2026-12-01 13:20'
 labels:
   - 'tier:S'
   - 'role:developer'
