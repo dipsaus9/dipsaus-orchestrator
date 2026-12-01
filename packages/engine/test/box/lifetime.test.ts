@@ -36,7 +36,7 @@ import {
   type RunBoxes,
   type RunBoxRequest,
 } from "../../src/box/lifetime";
-import { BOX_CONTENT_CAUSES, type BoxContentCause } from "../../src/box/content";
+import { type BoxContentCause } from "../../src/box/content";
 import type { BoxHeld } from "../../src/box/workers";
 import type { RunningModelProxy } from "../../src/box/model-proxy";
 import { BoxError, boxName } from "../../src/box/port";
@@ -745,10 +745,19 @@ describe("a lost box (BoxLifetime.ensure)", () => {
 
   it("tells the maintainer what the box was made from and that undelivered work is lost", () => {
     const why = { kind: "backend" } as const;
-    for (const cause of Object.keys(BOX_CONTENT_CAUSES) as BoxContentCause[]) {
-      expect(boxRebuiltText("TASK-1", { parts: 1, why: { kind: "content", cause } })).toContain(
-        BOX_CONTENT_CAUSES[cause],
-      );
+    const causes = {
+      work: "its /work is missing, empty of a repository or not a plain folder",
+      git: "its /work/.git is missing or not a plain folder",
+      head: "its repository's HEAD does not resolve to a commit",
+      start: "its repository no longer holds the commit the box started from",
+    } as const;
+    for (const [cause, words] of Object.entries(causes)) {
+      expect(
+        boxRebuiltText("TASK-1", {
+          parts: 1,
+          why: { kind: "content", cause: cause as BoxContentCause },
+        }),
+      ).toContain(`the backend listed it but ${words}`);
     }
     expect(boxRebuiltText("TASK-1", { parts: 2, why })).toBe(
       "TASK-1's box was lost (it was gone from the backend), so dipo made it again from the start commit and the 2 delivered parts on the story branch. Work the worker had not delivered as a part is lost.",

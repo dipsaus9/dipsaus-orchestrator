@@ -18,7 +18,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "bun:test";
 
 import {
-  BOX_CONTENT_CAUSES,
+  type BoxContentCause,
   boxContentCommand,
   boxGoneText,
   checkBoxContent,
@@ -196,8 +196,16 @@ describe("the content check script", () => {
 
   it("names every cause in words for the maintainer", () => {
     expect(boxGoneText({ kind: "backend" })).toBe("it was gone from the backend");
-    for (const cause of Object.keys(BOX_CONTENT_CAUSES) as (keyof typeof BOX_CONTENT_CAUSES)[]) {
-      expect(boxGoneText({ kind: "content", cause })).toContain(BOX_CONTENT_CAUSES[cause]);
+    const causes = {
+      work: "its /work is missing, empty of a repository or not a plain folder",
+      git: "its /work/.git is missing or not a plain folder",
+      head: "its repository's HEAD does not resolve to a commit",
+      start: "its repository no longer holds the commit the box started from",
+    } as const;
+    for (const [cause, words] of Object.entries(causes)) {
+      expect(boxGoneText({ kind: "content", cause: cause as BoxContentCause })).toBe(
+        `the backend listed it but ${words}`,
+      );
     }
   });
 });
