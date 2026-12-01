@@ -1,10 +1,10 @@
 ---
 id: DIPO-552
 title: Let a worker report a criterion that only CI on the story PR can show
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 09:50'
-updated_date: '2026-12-01 10:07'
+updated_date: '2026-12-01 10:16'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -74,10 +74,10 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Each criterion in the worker report is met, unmet or ci, a test-plan entry may be ci, and a report is done when every criterion is met or ci
-- [ ] #2 Park and close notes, the resume handoff and the TUI count ci criteria apart from met ones
-- [ ] #3 A ci criterion is ticked in the task file at close-out, not at In Review, from numbers stored on the run
-- [ ] #4 The review task message carries each criterion's reported status and evidence, and the reviewer marks a ci criterion met when the CI test or job it names checks it, and blocks one that names none
-- [ ] #5 Reports stored with the met boolean still read as met or unmet
-- [ ] #6 ADRs 0008, 0014 and 0002 describe the ci status, when it is ticked and what the reviewer gets of the worker's report
+- [x] #1 Each criterion in the worker report is met, unmet or ci, a test-plan entry may be ci, and a report is done when every criterion is met or ci
+- [x] #2 Park and close notes, the resume handoff and the TUI count ci criteria apart from met ones
+- [x] #3 A ci criterion is ticked in the task file at close-out, not at In Review, from numbers stored on the run
+- [x] #4 The review task message carries each criterion's reported status and evidence, and the reviewer marks a ci criterion met when the CI test or job it names checks it, and blocks one that names none
+- [x] #5 Reports stored with the met boolean still read as met or unmet
+- [x] #6 ADRs 0008, 0014 and 0002 describe the ci status, when it is ticked and what the reviewer gets of the worker's report
 <!-- AC:END -->
