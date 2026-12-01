@@ -1,10 +1,10 @@
 ---
 id: DIPO-563
 title: 'Tab gives the chat the keyboard and back, and the backtick is only text'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 15:06'
-updated_date: '2026-12-01 18:25'
+updated_date: '2026-12-01 20:08'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -190,14 +190,16 @@ Resumed 2026-12-01 18:18 UTC; grants: +1 CI attempt; note: CI is green now; the 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-12-01 16:57 UTC
+Closed 2026-12-01 20:08 UTC
 - Criteria met: 12 of 12 (as the worker reported them)
-- Loops: 0; CI attempts: 1 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 2, failed 0
-- Budget used: 198,917 of 800,000 tokens
-- Runs: 1; resumes: 0
-- Parks: none
-- Grants: none
+- Loops: 0; CI attempts: 2 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 3, failed 0
+- Budget used: 223,235 of 800,000 tokens
+- Runs: 1; resumes: 1
+- Parks: 1
+  - 2026-12-01 17:14 UTC verify-failing: required checks were red on 2 pushed heads (the CI cap is 2). Required check ci-ok failed on the pushed head.
+- Grants: 1
+  - 2026-12-01 18:18 UTC +1 CI attempt
 - Web calls: 0 searches, 0 fetches
 - Proposals filed: 0
 <!-- SECTION:FINAL_SUMMARY:END -->
