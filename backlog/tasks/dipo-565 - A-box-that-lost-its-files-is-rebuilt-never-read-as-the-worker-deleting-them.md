@@ -1,10 +1,10 @@
 ---
 id: DIPO-565
 title: 'A box that lost its files is rebuilt, never read as the worker deleting them'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 20:10'
+updated_date: '2026-12-01 20:20'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -59,8 +59,8 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Before any part is taken, a box must hold a real /work/.git whose HEAD resolves and which still holds its stored start commit, loose or packed, read without running git
-- [ ] #2 A box that fails is rebuilt from the delivered parts and the maintainer is told why; a check that cannot run rebuilds nothing
-- [ ] #3 Old barrier kept: a worker's change to a protected file still parks scope-violation, with tests for the bypass forms
+- [x] #1 Before any part is taken, a box must hold a real /work/.git whose HEAD resolves and which still holds its stored start commit, loose or packed, read without running git
+- [x] #2 A box that fails is rebuilt from the delivered parts and the maintainer is told why; a check that cannot run rebuilds nothing
+- [x] #3 Old barrier kept: a worker's change to a protected file still parks scope-violation, with tests for the bypass forms
 - [ ] #4 A fail-closed test against a real box
 <!-- AC:END -->
