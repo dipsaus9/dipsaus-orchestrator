@@ -20,7 +20,6 @@ import type {
   WorkView,
 } from "@dipsaus-orchestrator/contract";
 import { Box, Text } from "ink";
-import { useEffect, useState } from "react";
 
 import { type Chain, upNextSpans } from "./chain";
 import { elapsed, shortModel, truncate } from "./format";
@@ -29,6 +28,7 @@ import { opStateWords } from "./lane";
 import { boardNowParts } from "./now";
 import type { Display } from "./options";
 import { pipelineSpans } from "./pipeline";
+import { useTick } from "./tick";
 import { cutSpans, focused, type Span, SpanLine, spread } from "./spans";
 import { clockTime, glyphs } from "./views";
 
@@ -517,19 +517,6 @@ export function fitFloor(
   const last = lines.findLastIndex((line) => line.card !== null && line.card === selected);
   const start = last === -1 ? 0 : Math.max(0, last + 1 - height);
   return lines.slice(start, start + height);
-}
-
-/** Renders again every second while runs show, so the age on the `now` lines moves on. */
-function useTick(clock: Clock, active: boolean): void {
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    if (!active) return;
-    let handle = clock.setTimeout(function tick() {
-      setTick((n) => n + 1);
-      handle = clock.setTimeout(tick, 1_000);
-    }, 1_000);
-    return () => clock.clearTimeout(handle);
-  }, [clock, active]);
 }
 
 export function Overview(props: {

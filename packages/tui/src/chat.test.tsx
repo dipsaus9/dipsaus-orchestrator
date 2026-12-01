@@ -231,13 +231,16 @@ const ANSWER = [
 ].join("\n");
 
 describe("the chat panel (DIPO-526)", () => {
-  it("matches screens/08-desk-chat-panel.txt at 155 columns", async () => {
+  it("draws the thread beside the Desk at 155 columns, with the context line and the input", async () => {
     const planning = planningView({
       messages: [{ run: RUN, text: "what changed since round 1?", outputOffset: 0, at: ago(3) }],
     });
     const { ui } = await openDesk({ planning, output: ANSWER });
-    await ui.waitFor("advisory on");
-    expectScreen(ui, "08-desk-chat-panel.txt");
+    const frame = await ui.waitFor("advisory on");
+    expect(frame).toContain(" in Desk · on DIPO-446 · MERGE");
+    expect(frame).toContain("> what changed since round 1?");
+    expect(frame).toContain("⏺ Two files: the read-only tool set in");
+    expect(frame).toContain("` to type here");
   });
 });
 
@@ -335,10 +338,7 @@ describe("the chat strip (DIPO-526)", () => {
     });
     await ui.waitFor("⏎ more");
     await ui.press("j");
-    // The ticker row is there, as in the mock; its words are the events' (DIPO-530).
-    await ui.press("q");
-    await ui.waitFor("press q again to quit");
-    expectScreen(ui, "09-queue-chat-strip.txt");
+    expectScreen(ui, "09-queue-chat-strip.txt", undefined, rowOf(ui.frame(), "519 starts when"));
   });
 });
 
@@ -457,23 +457,12 @@ describe("the chat dock (DIPO-526)", () => {
     await ui.press("j");
     await ui.press("j");
     await ui.press("`");
-    const frame = await ui.waitFor("◆ command · dipo drop DIPO-116");
+    const frame = await ui.waitFor("dipo command");
     expect(frame).toContain("in Queue · on DIPO-116 · Refined, gate ✗ R15");
+    expect(frame).toContain("dipo drop DIPO-116");
     expect(frame).toContain("Archives DIPO-116 and releases its claim.");
+    expect(frame).toContain("Do you want to run it?");
     expect(frame).not.toContain("ask about this");
-  });
-});
-
-describe("the chat dock against its mock (DIPO-526)", () => {
-  it("matches screens/01-queue-with-dock.txt at 113 columns", async () => {
-    const { ui } = await openDock();
-    await ui.press("j");
-    await ui.press("j");
-    await ui.press("`");
-    await Bun.sleep(50);
-    await ui.press("up");
-    await Bun.sleep(100);
-    expectScreen(ui, "01-queue-with-dock.txt", "C1 Queue with the chat docked");
   });
 });
 
@@ -506,10 +495,16 @@ describe("the keyboard of the chat (DIPO-526)", () => {
     const full = await ui.waitFor("what changed since round 1?");
     expect(full).toContain("> hi");
     expect(full).not.toContain("NEEDS YOU");
-    await ui.press("escape");
+    // With text in the input the backtick is text; on an empty input it leaves Chat.
+    await ui.press("`");
+    await ui.waitFor("> hi`_");
+    await ui.press("backspace");
+    await ui.press("backspace");
+    await ui.press("backspace");
+    await ui.press("`");
     await ui.waitFor("NEEDS YOU");
     await ui.press("5");
-    const again = await ui.waitFor("> hi");
+    const again = await ui.waitFor("what changed since round 1?");
     expect(again).not.toContain("NEEDS YOU");
   });
 
@@ -548,7 +543,10 @@ describe("the context of the chat (DIPO-526)", () => {
     await ui.press("k");
     await ui.waitFor("in Desk · on DIPO-446 · MERGE");
     await ui.press("`");
-    await ui.press("up");
+    // Down goes into the questions; Up from the input is the earlier messages (DIPO-546).
+    await ui.press("down");
+    await ui.press("down");
+    await ui.press("down");
     await ui.waitFor("▌ · is the advisory worth a story?");
     expect(session.commands.some((c) => c.name === "chat.message")).toBe(false);
     await ui.press("enter");
@@ -639,23 +637,30 @@ describe("the chat line (DIPO-526, 07-states.txt C5)", () => {
     expectScreen(ui, "07-states.txt", "C5 Chat line, idle", rowOf(ui.frame(), "ask about Queue"));
   });
 
-  it("says dipo is answering about the Floor's run, with its tokens and seconds", async () => {
+  it("shows the working line with its seconds and tokens while dipo answers", async () => {
     const planning = planningView({
       state: "working",
-      usage: { ...planningView().usage, inputTokens: 2_000, outputTokens: 300 },
-      startedAt: new Date(NOON - 12_000).toISOString(),
+      usage: { ...planningView().usage, inputTokens: 2_000, outputTokens: 9_900 },
+      startedAt: new Date(NOON - 15_000).toISOString(),
       messages: [
-        { run: RUN, text: "what now?", outputOffset: 0, at: new Date(NOON - 12_000).toISOString() },
+        { run: RUN, text: "what now?", outputOffset: 0, at: new Date(NOON - 15_000).toISOString() },
       ],
     });
-    const { ui } = await openLine({ room: "2", story: "DIPO-519", planning, wait: "DIPO-519" });
-    await Bun.sleep(50);
-    expectScreen(
-      ui,
-      "07-states.txt",
-      "C5 Chat line, answering",
-      rowOf(ui.frame(), "dipo is answering"),
+    const { ui, session } = await openLine({
+      room: "2",
+      story: "DIPO-519",
+      planning,
+      wait: "DIPO-519",
+    });
+    session.active(STREAM)?.options.onEvent(
+      officeEvent(70, "chat.activity", {
+        run: RUN,
+        thread: RUN,
+        activity: { kind: "progress", outputTokens: 9_900, elapsedMs: 15_000 },
+      }),
     );
+    await Bun.sleep(50);
+    expectScreen(ui, "07-states.txt", "C5 Chat line, answering", rowOf(ui.frame(), "Pondering"));
   });
 
   it("shows an answer you have not seen next to the invitation", async () => {
@@ -715,6 +720,9 @@ async function docked() {
   await view.ui.press("j");
   await view.ui.press("`");
   await view.ui.waitFor("answer line 40");
+  // The command card asks first; 3 declines it, and the dock holds the conversation and the input.
+  await view.ui.press("3");
+  await view.ui.waitFor("? for shortcuts");
   return view;
 }
 
@@ -835,5 +843,91 @@ describe("scrolling the chat (DIPO-536)", () => {
   it("offers PgUp PgDn scroll in the footer of the dock", async () => {
     const { ui } = await docked();
     expect(ui.frame()).toContain("PgUp PgDn scroll");
+  });
+});
+
+describe("the Desk of screens/01-desk.txt (DIPO-539)", () => {
+  it("matches the mock: a full day, every kind, MERGE in focus, a planning session open", async () => {
+    const paused = DeskItem.parse({
+      kind: "STARTS PAUSED",
+      detail: "plan limit reached",
+      since: ago(32),
+      blocks: [],
+      actions: [{ command: "daemon.resumeStarts", cli: "dipo daemon resume-starts" }],
+      hand: "by itself",
+    });
+    const flagged = DeskItem.parse({
+      ...merge,
+      fullDetail: "you flagged it test-before-merge",
+      blocks: ["DIPO-448", "DIPO-449"],
+    });
+    const asked = DeskItem.parse({
+      kind: "QUESTION",
+      story: "DIPO-450",
+      key: "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C50",
+      question: "qst_01J9ZK5Q8W3V4X6Y7Z8A9B0Q50",
+      detail: "keep the ordinal?",
+      since: ago(12),
+      blocks: [],
+      actions: [{ command: "work.answer", cli: 'dipo answer qst_7f2c --text "<answer>"' }],
+    });
+    const parked = DeskItem.parse({
+      kind: "PARKED",
+      story: "DIPO-447",
+      reason: "budget-exceeded",
+      detail: "budget reached",
+      since: ago(31),
+      blocks: ["DIPO-448", "DIPO-449", "DIPO-450"],
+      actions: [{ command: "work.resume", cli: "dipo resume DIPO-447 --budget +50%" }],
+    });
+    const next = DeskItem.parse({
+      kind: "NEXT UP",
+      story: "DIPO-452",
+      detail: "triage drafts",
+      since: ago(1),
+      blocks: [],
+      actions: [{ command: "nextUp.confirm", cli: "dipo next confirm DIPO-452" }],
+    });
+    // A planning session with a story that stayed Refined: the header's `● plan open`.
+    const planOpen = planningView({
+      turns: 0,
+      proposals: [
+        {
+          n: 1,
+          proposal: { kind: "story", title: "Copy skills" },
+          state: "filed",
+          stories: ["DIPO-488"],
+          gate: ["DIPO-488 is Refined: the story names no criteria"],
+        },
+      ],
+    } as Partial<PlanningView>);
+    const { ui, session } = await openLine({
+      room: "1",
+      desk: [paused, asked, flagged, parked, proposal, next],
+      planning: planOpen,
+      waiting: 6,
+      cost: 22.8,
+      wait: "NEEDS YOU",
+    });
+    // Two runs on the Floor; the focus is on the MERGE, two items down.
+    session.active("software")?.options.onEvent({
+      ...summaryEvents(6, 22.8)[2]!,
+      cursor: { stream: "software", seq: 120 },
+      data: { ...(summaryEvents(6, 22.8)[2] as { data: object }).data, running: 2 },
+    } as Event);
+    // The ticker: a park and the phase before it.
+    const office = session.active(STREAM);
+    office?.options.onEvent({
+      ...officeEvent(70, "work.phase", { work: { story: "DIPO-446" }, phase: "test" }),
+      at: new Date(2026, 10, 28, 12, 58).toISOString(),
+    });
+    office?.options.onEvent({
+      ...officeEvent(71, "story.parked", { story: "DIPO-447", reason: "budget-exceeded" }),
+      at: new Date(2026, 10, 28, 13, 4).toISOString(),
+    });
+    await ui.press("down");
+    await ui.press("down");
+    await Bun.sleep(150);
+    expectScreen(ui, "01-desk.txt");
   });
 });

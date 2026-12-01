@@ -3,10 +3,10 @@ id: DIPO-546
 title: >-
   Chat: draw it as the CLI draws its chat: tool lines, working line, asking
   cards, esc, up history
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-11-30 17:54'
+updated_date: '2026-12-01 07:08'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -27,6 +27,59 @@ references:
   - packages/tui/src/planning.tsx
   - packages/tui/src/chat.tsx
   - packages/tui/test/support/mock-screens.ts
+modified_files:
+  - docs/design/chat-and-activity/keymap-additions.json
+  - docs/design/chat-and-activity/screens/01-queue-with-dock.txt
+  - docs/design/chat-and-activity/screens/02-chat-room.txt
+  - docs/design/chat-and-activity/screens/05-run-with-dock-wide.txt
+  - docs/design/chat-and-activity/screens/07-states.txt
+  - docs/design/chat-and-activity/screens/08-desk-chat-panel.txt
+  - docs/design/chat-and-activity/screens/09-queue-chat-strip.txt
+  - docs/design/chat-cli/screens/04-pickers.txt
+  - docs/design/chat-cli/screens/05-panel.txt
+  - docs/design/tui-v2/keymap.json
+  - docs/design/tui-v2/roles.json
+  - docs/design/tui-v2/screens/07-plan.txt
+  - packages/contract/schema/commands.schema.json
+  - packages/contract/schema/events.schema.json
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/schema/work.schema.json
+  - packages/contract/src/work.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/tui/src/app.tsx
+  - packages/tui/src/chat-activity.ts
+  - packages/tui/src/chat-card-state.ts
+  - packages/tui/src/chat-cards.test.tsx
+  - packages/tui/src/chat-cards.ts
+  - packages/tui/src/chat-cli.test.tsx
+  - packages/tui/src/chat-context.ts
+  - packages/tui/src/chat-rows.ts
+  - packages/tui/src/chat-talk.ts
+  - packages/tui/src/chat.test.tsx
+  - packages/tui/src/chat.tsx
+  - packages/tui/src/colour.test.ts
+  - packages/tui/src/colour.tsx
+  - packages/tui/src/footer.test.ts
+  - packages/tui/src/frame.tsx
+  - packages/tui/src/keys.ts
+  - packages/tui/src/mode.ts
+  - packages/tui/src/options.ts
+  - packages/tui/src/overview.tsx
+  - packages/tui/src/palette.test.tsx
+  - packages/tui/src/planning.test.tsx
+  - packages/tui/src/planning.tsx
+  - packages/tui/src/roles.test.tsx
+  - packages/tui/src/run.tsx
+  - packages/tui/src/screen.tsx
+  - packages/tui/src/theme.ts
+  - packages/tui/src/tick.ts
+  - packages/tui/src/transcript.test.ts
+  - packages/tui/src/transcript.ts
+  - packages/tui/src/views.tsx
+  - packages/tui/test/support/fake-session.ts
+  - packages/tui/test/support/mock-screens.test.ts
+  - packages/tui/test/support/mock-screens.ts
+  - packages/tui/test/support/setup.tsx
 priority: high
 type: feature
 ordinal: 504000
@@ -63,8 +116,40 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 01-chat-working.txt, 02-chat-card.txt, 05-panel.txt, the K4 Interrupted with esc caption and the K3 Up recalls caption pass expectScreen, with the six chat roles and their 16-colour and NO_COLOR mapping
-- [ ] #2 Tool lines and the working line follow chat.activity; esc interrupts; up recalls earlier messages
-- [ ] #3 Cards ask as numbered choices: 1 sends, 2 copies, 3 or esc declines
-- [ ] #4 Every caption of 02-chat-room.txt, 05-run-with-dock-wide.txt, 08-desk-chat-panel.txt, 01-queue-with-dock.txt, 09-queue-chat-strip.txt and 07-states.txt (C5 and C6) is marked replaced or held, and none has a KNOWN_GAPS entry left
+- [x] #1 01-chat-working.txt, 02-chat-card.txt, 05-panel.txt, the K4 Interrupted with esc caption and the K3 Up recalls caption pass expectScreen, with the six chat roles and their 16-colour and NO_COLOR mapping
+- [x] #2 Tool lines and the working line follow chat.activity; esc interrupts; up recalls earlier messages
+- [x] #3 Cards ask as numbered choices: 1 sends, 2 copies, 3 or esc declines
+- [x] #4 Every caption of 02-chat-room.txt, 05-run-with-dock-wide.txt, 08-desk-chat-panel.txt, 01-queue-with-dock.txt, 09-queue-chat-strip.txt and 07-states.txt (C5 and C6) is marked replaced or held, and none has a KNOWN_GAPS entry left
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-11-30 20:19 UTC: budget-exceeded
+- Detail: turn cap (--max-turns) after 201 turns
+- Run: run_01M8PZX611GCYK42X46DEJBD3V
+- Criteria met: 0 of 4 (as the worker reported them)
+- Loops: 0 of 5; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 761,541 of 800,000 tokens; 201 of 200 turns; 32 of 90 minutes
+- Last good commit: 508de1d22b4e2a58e02adebb16b885b532f9179e
+
+Resumed 2026-12-01 06:47 UTC; grants: budget +800,000 tokens, +200 turns, +90 minutes; note: Continue
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 07:08 UTC
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 919,368 of 1,600,000 tokens
+- Runs: 1; resumes: 1
+- Parks: 1
+  - 2026-11-30 20:19 UTC budget-exceeded: turn cap (--max-turns) after 201 turns
+- Grants: 1
+  - 2026-12-01 06:47 UTC budget +800,000 tokens, +200 turns, +90 minutes
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->

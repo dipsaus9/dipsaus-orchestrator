@@ -1,4 +1,4 @@
-=== C2 Chat, full screen (5): one conversation in threads, led by context · changes 07-plan.txt · 112 cols × 30 rows ===
+=== C2 Chat, full screen (5) (replaced by chat-cli/01-chat-working.txt and chat-cli/02-chat-card.txt): one conversation in threads, led by context · changes 07-plan.txt · 112 cols × 30 rows ===
 [acc]**dipo**[/][dim] / dipsaus-orchestrator / [/]Chat                                    [ok]●[/] dipo live[dim]    $0.84 this thread    10:14[/]
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
  Chat · thread 2 of 3 · waiting · claude-opus-5-5

@@ -1,5 +1,5 @@
 {
-  "note": "Entries to add to docs/design/tui-v2/keymap.json, in its schema (proposals P6 and P7). The room keeps the keyboard until ` moves it to the chat.",
+  "note": "Entries to add to docs/design/tui-v2/keymap.json, in its schema (proposals P6 and P7). The room keeps the keyboard until ` moves it to the chat. The card keys (cardSend, cardCopy, cardEdit, cardDrop, cardDropStory, cardToInput, cardMove) and chatCards are replaced by the numbered choices of chat-cli (keymap.json: chatPick, chatInterrupt, chatHistory).",
   "global": [
     {
       "id": "chat",
@@ -83,17 +83,6 @@
       "priority": 2
     },
     {
-      "id": "chatCards",
-      "key": "↑",
-      "label": "cards",
-      "views": [
-        "chat",
-        "dock"
-      ],
-      "when": "the input is empty and a card is open",
-      "priority": 3
-    },
-    {
       "id": "chatLinks",
       "key": "tab",
       "label": "links",
@@ -155,72 +144,6 @@
       "priority": 9
     },
     {
-      "id": "cardSend",
-      "key": "c",
-      "label": "send",
-      "views": [
-        "chat",
-        "dock"
-      ],
-      "when": "a steer, answer, resume or ready card",
-      "priority": 1
-    },
-    {
-      "id": "cardCopy",
-      "key": "c",
-      "label": "copy",
-      "views": [
-        "chat",
-        "dock"
-      ],
-      "when": "a command card",
-      "priority": 1
-    },
-    {
-      "id": "cardEdit",
-      "key": "e",
-      "label": "edit",
-      "views": [
-        "chat",
-        "dock"
-      ],
-      "when": "any card but command",
-      "priority": 1
-    },
-    {
-      "id": "cardDrop",
-      "key": "x",
-      "label": "drop",
-      "views": [
-        "chat",
-        "dock"
-      ],
-      "when": "any card",
-      "priority": 2
-    },
-    {
-      "id": "cardDropStory",
-      "key": "X",
-      "label": "drop",
-      "views": [
-        "chat",
-        "dock"
-      ],
-      "when": "a command card for dipo drop: opens the drop prompt",
-      "priority": 2
-    },
-    {
-      "id": "cardToInput",
-      "key": "esc",
-      "label": "to the input",
-      "views": [
-        "chat",
-        "dock"
-      ],
-      "when": "a card is focused",
-      "priority": 3
-    },
-    {
       "id": "askAbout",
       "key": "`",
       "label": "ask about it",
@@ -277,17 +200,6 @@
         "background"
       ],
       "when": "a PR row",
-      "priority": 3
-    },
-    {
-      "id": "cardMove",
-      "key": "↑↓",
-      "label": "card",
-      "views": [
-        "chat",
-        "dock"
-      ],
-      "when": "a card is focused (07-plan.txt uses the same)",
       "priority": 3
     },
     {

@@ -138,11 +138,12 @@ export function chatContext(chat: ChatPlace): ChatContext {
   return { room: chat.room, ...(chat.item === null ? {} : { item: chat.item }) };
 }
 
-/** The context line: `in Desk · on DIPO-446 · MERGE`. */
+/** The context line: `in Desk · on DIPO-446 · MERGE`; a worker's question reads `on DIPO-512's question`. */
 export function contextLine(chat: ChatPlace, dot: string): string {
+  const question = chat.item !== null && chat.state === "QUESTION";
   return [
     `in ${chat.label}`,
-    ...(chat.item === null ? [] : [`on ${chat.item}`]),
-    ...(chat.state === null ? [] : [chat.state]),
+    ...(chat.item === null ? [] : [`on ${chat.item}${question ? "'s question" : ""}`]),
+    ...(chat.state === null || question ? [] : [chat.state]),
   ].join(` ${dot} `);
 }

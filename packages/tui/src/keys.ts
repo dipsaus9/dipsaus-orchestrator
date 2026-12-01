@@ -418,23 +418,14 @@ export interface FooterContext {
     readonly sending: boolean;
     /** The end question is open (`ask`), or the stories that stayed Refined are listed (DIPO-497). */
     readonly ending: "ask" | "listed" | null;
-    /** A card has focus (DIPO-487). */
-    readonly card: boolean;
+    /** A card or a proposal asks in the place of the input (DIPO-546). */
+    readonly asking: boolean;
+    /** An answer is in progress: Esc stops it (DIPO-546). */
+    readonly answering: boolean;
     /** The number of the proposal whose form the input holds (DIPO-450). */
     readonly editing: number | null;
-    /** The number of the chat card whose text the input holds (DIPO-525). */
-    readonly editingCard?: number | null;
     /**
-     * The focused card is one of the chat's action cards (DIPO-525): its kind, and for a command
-     * card that names a story, the prompt `X` or `D` opens.
-     */
-    readonly chatCard?: {
-      readonly kind: string;
-      readonly prompt: "drop" | "discard" | null;
-    } | null;
-    /** The session has cards: proposals that still need a decision. */
-    readonly cards: boolean;
-    /**
+     * The question dialog is open (DIPO-455)    /**
      * The question dialog is open (DIPO-455): whether a free answer is being typed and whether
      * the Submit row is shown; null without a dialog.
      */
@@ -483,16 +474,14 @@ const ended = (ctx: FooterContext) => ctx.planning.ending !== null;
 const inDialog = (ctx: FooterContext) => !ended(ctx) && ctx.planning.dialog !== null;
 const typingAnswer = (ctx: FooterContext) => inDialog(ctx) && ctx.planning.dialog?.typing === true;
 const choosing = (ctx: FooterContext) => inDialog(ctx) && ctx.planning.dialog?.typing === false;
-/** The input has the keys: no end question, no dialog, no card in focus. */
+/** The input has the keys: no end question, no dialog, nothing asking. */
 const inInput = (ctx: FooterContext) =>
-  !ended(ctx) && ctx.planning.dialog === null && !ctx.planning.card;
+  !ended(ctx) && ctx.planning.dialog === null && !ctx.planning.asking;
 const free = (ctx: FooterContext) => inInput(ctx) && ctx.planning.editing === null;
-const saving = (ctx: FooterContext) =>
-  inInput(ctx) && (ctx.planning.editing !== null || (ctx.planning.editingCard ?? null) !== null);
-const chatCard = (ctx: FooterContext) => ctx.planning.chatCard ?? null;
-const carding = (ctx: FooterContext) =>
-  !ended(ctx) && ctx.planning.dialog === null && ctx.planning.card;
-const proposing = (ctx: FooterContext) => free(ctx) && ctx.planning.cards;
+const saving = (ctx: FooterContext) => inInput(ctx) && ctx.planning.editing !== null;
+/** A card or a proposal asks in the place of the input (DIPO-546). */
+const asked = (ctx: FooterContext) =>
+  !ended(ctx) && ctx.planning.dialog === null && ctx.planning.asking;
 
 /** A footer key for an action of the key table, so the action's key is defined once. */
 function fromTable(id: ActionId, footerId: string, views: readonly FooterView[]): FooterKey {
@@ -558,10 +547,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "planningSave",
     key: "⏎",
     label: "save proposal",
-    text: (ctx) =>
-      ctx.planning.editingCard == null
-        ? `save proposal ${ctx.planning.editing}`
-        : `save card ${ctx.planning.editingCard}`,
+    text: (ctx) => `save proposal ${ctx.planning.editing}`,
     views: ["planning", "dock"],
     when: saving,
     priority: NEVER,
@@ -579,7 +565,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     key: "PgUp PgDn",
     label: "scroll",
     views: ["planning", "dock"],
-    when: inInput,
+    when: (ctx) => !ended(ctx) && ctx.planning.dialog === null,
     priority: 80,
   },
   {
@@ -591,11 +577,11 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     priority: 70,
   },
   {
-    id: "planningCards",
+    id: "planningHistory",
     key: "↑",
-    label: "cards",
+    label: "earlier messages",
     views: ["planning", "dock"],
-    when: proposing,
+    when: free,
     priority: 78,
   },
   {
@@ -615,76 +601,35 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     priority: 85,
   },
   {
-    id: "cardConfirm",
-    key: "c",
-    label: "confirm",
-    text: (ctx) => {
-      const card = chatCard(ctx);
-      return card === null ? "confirm" : card.kind === "command" ? "copy" : "send";
-    },
+    id: "askPick",
+    key: "1-3",
+    label: "choose",
     views: ["planning", "dock"],
-    when: carding,
+    when: asked,
     priority: NEVER,
   },
   {
-    id: "cardCopyText",
-    key: "y",
-    label: "copy text",
-    views: ["planning", "dock"],
-    when: (ctx) => {
-      const card = chatCard(ctx);
-      return carding(ctx) && card !== null && card.kind !== "command";
-    },
-    priority: 91,
-  },
-  {
-    id: "cardEdit",
-    key: "e",
-    label: "edit",
-    views: ["planning", "dock"],
-    when: (ctx) => carding(ctx) && chatCard(ctx)?.kind !== "command",
-    priority: 90,
-  },
-  {
-    id: "cardDecline",
-    key: "x",
-    label: "decline",
-    text: (ctx) => (chatCard(ctx) === null ? "decline" : "drop"),
-    views: ["planning", "dock"],
-    when: (ctx) =>
-      carding(ctx) && !(chatCard(ctx)?.kind === "command" && chatCard(ctx)?.prompt !== null),
-    priority: 88,
-  },
-  {
-    id: "cardDropStory",
-    key: "X",
-    label: "drop",
-    views: ["planning", "dock"],
-    when: (ctx) => carding(ctx) && chatCard(ctx)?.prompt === "drop",
-    priority: 88,
-  },
-  {
-    id: "cardDiscardStory",
-    key: "D",
-    label: "discard",
-    views: ["planning", "dock"],
-    when: (ctx) => carding(ctx) && chatCard(ctx)?.prompt === "discard",
-    priority: 88,
-  },
-  {
-    id: "cardMove",
+    id: "askMove",
     key: "↑↓",
-    label: "card",
+    label: "move",
     views: ["planning", "dock"],
-    when: carding,
+    when: asked,
     priority: 80,
   },
   {
-    id: "cardInput",
-    key: "esc",
-    label: "to the input",
+    id: "askConfirm",
+    key: "⏎",
+    label: "confirm",
     views: ["planning", "dock"],
-    when: carding,
+    when: asked,
+    priority: 90,
+  },
+  {
+    id: "askDecline",
+    key: "esc",
+    label: "no",
+    views: ["planning", "dock"],
+    when: asked,
     priority: 85,
   },
   {
@@ -753,11 +698,19 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     priority: 60,
   },
   {
+    id: "planningStop",
+    key: "esc",
+    label: "stop",
+    views: ["planning", "dock"],
+    when: (ctx) => free(ctx) && ctx.planning.answering,
+    priority: 95,
+  },
+  {
     id: "planningBack",
     key: "esc",
     label: "back",
-    views: ["planning", "dock"],
-    when: free,
+    views: ["dock"],
+    when: (ctx) => free(ctx) && !ctx.planning.answering,
     priority: 85,
     side: "right",
   },

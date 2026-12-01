@@ -1568,6 +1568,9 @@
             "model": {
               "type": "string"
             },
+            "effort": {
+              "type": "string"
+            },
             "state": {
               "anyOf": [
                 {
@@ -3462,6 +3465,9 @@
               "required": ["n", "of"]
             },
             "model": {
+              "type": "string"
+            },
+            "effort": {
               "type": "string"
             },
             "state": {

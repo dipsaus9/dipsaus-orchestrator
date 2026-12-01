@@ -1,8 +1,8 @@
-=== S2d Plan: a conversation with the planner · ux-spec mock 11, changed by DIPO-487 · 112 cols × 30 rows ===
-[acc]**dipo**[/][dim] / dipsaus-orchestrator / [/]Plan                                 [ok]●[/] planner live[dim]    $0.84 this session    13:30[/]
+=== S2d Plan: a conversation with the planner · ux-spec mock 11, changed by DIPO-487 (replaced by chat-cli/01-chat-working.txt and chat-cli/02-chat-card.txt) · 112 cols × 30 rows ===
+[acc]**dipo**[/][dim] / [/]dipsaus-orchestrator                                [acc]![/] 2 for you    [ok]●[/] daemon live[dim]    $0.84 today    13:30[/]
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
- Planning · plan · waiting · 2 answers · claude-opus-5-5
- goal: Split DIPO-116 into stories that can be Ready this week
+ Chat · waiting · claude-opus-5-5
+ thread: Split DIPO-116 into stories that can be Ready this week
  spend: in 12k · out 3k · cache write 1k · cache read 40k
  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -13,7 +13,7 @@
    No discovery and no plugins. Two stories:
 [ok]   ✓ filed as DIPO-488 · Copy referenced skills into the box[/]
 [dim]     filing… waiting for backlog PR #656, CI running · Show the skill list in the story card[/]
- [sel][acc]▌[/] [hi]**◆ Refuse a story whose skill is missing · S · developer**[/][/]
+[sel] [acc]▌[/] [hi]**◆ Refuse a story whose skill is missing · S · developer**[/][/]
 [sel][dim]     As maintainer I want the Ready gate to fail when a skill the story names is not in the repository so th…[/][/]
 [sel][acc]     c confirm   e edit   x decline   esc to the input[/][/]
 
@@ -26,7 +26,7 @@
 
 
 
- [acc]>[/] _
+ > _
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 [acc]c[/] confirm   [acc]e[/] edit   [acc]x[/] decline   [acc]↑↓[/] card   [acc]esc[/] to the input
 --- notes ---
