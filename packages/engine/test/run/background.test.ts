@@ -64,12 +64,15 @@ async function snapshot(): Promise<OfficeSnapshot> {
   return reply.result as OfficeSnapshot;
 }
 
-function events(): { item: BackgroundItem; line: string }[] {
+function events(): { item?: BackgroundItem; line?: string; list: BackgroundItem[] }[] {
   return s.office
     .all<{ delta: string }>(
       "select delta from change_log where office_id = $office_id and type = 'background.changed' order by seq",
     )
-    .map((row) => JSON.parse(row.delta) as { item: BackgroundItem; line: string });
+    .map(
+      (row) =>
+        JSON.parse(row.delta) as { item?: BackgroundItem; line?: string; list: BackgroundItem[] },
+    );
 }
 
 const item = (
@@ -133,7 +136,7 @@ describe("office.snapshot: the background", () => {
       url: "https://github.com/o/r/pull/1",
     });
     expect(backlog?.subject).toContain("CI running");
-    const sent = events().filter((event) => event.item.kind === "backlog-pr");
+    const sent = events().filter((event) => event.item?.kind === "backlog-pr");
     expect(sent.at(-1)?.line).toContain("CI running");
     const again = s.office.immediate(() =>
       progressEntriesWithBackground(s.office, s.t.clock.now()),
@@ -163,7 +166,29 @@ describe("office.snapshot: the background", () => {
       state: "waiting",
       next: refusal.message,
     });
-    expect(events().at(-1)?.item.subject).toBe("dipo update refused: busy");
+    expect(events().at(-1)?.item?.subject).toBe("dipo update refused: busy");
+  });
+
+  it("sends the whole list with an item that changed, and a list alone when only an item left it (DIPO-554)", () => {
+    const at = s.t.clock.now();
+    const pr = { key: "TASK-1", number: 7, url: "https://github.com/o/r/pull/7" };
+    rememberStoryPr(s.office, { ...pr, ci: "running", since: at });
+    rememberStoryPr(s.office, { ...pr, key: "TASK-2", number: 8, ci: "running", since: at });
+    const first = s.office.immediate(() => backgroundEntries(s.office, at));
+    expect(first).toHaveLength(2);
+    for (const entry of first) {
+      const data = entry.delta as { item: BackgroundItem; line: string; list: BackgroundItem[] };
+      expect(data.line).toContain(data.item.ref);
+      expect(data.list.map((one) => one.ref)).toEqual(["PR #7", "PR #8"]);
+    }
+    finishStoryPr(s.office, { ...pr, number: 8 }, "closed", at + 1000);
+    const left = s.office.immediate(() => backgroundEntries(s.office, at + 1000));
+    expect(left).toHaveLength(1);
+    const data = left[0]?.delta as { item?: unknown; line?: unknown; list: BackgroundItem[] };
+    expect(data.item).toBeUndefined();
+    expect(data.line).toBeUndefined();
+    expect(data.list.map((one) => one.ref)).toEqual(["PR #7"]);
+    expect(s.office.immediate(() => backgroundEntries(s.office, at + 1000))).toEqual([]);
   });
 
   it("turns a merged story PR into a done item, sent once, and forgets a closed one", () => {
@@ -192,7 +217,7 @@ describe("office.snapshot: the background", () => {
         at,
       }),
     );
-    const sent = events().filter((one) => one.item.kind === "audit");
+    const sent = events().filter((one) => one.item?.kind === "audit");
     expect(sent.map((one) => one.line)).toEqual(["audit 1 idea held (waiting)"]);
   });
 

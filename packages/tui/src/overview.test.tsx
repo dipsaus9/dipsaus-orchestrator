@@ -3,7 +3,7 @@
 // `now` line following live output, `q q quit` at every width, cutting the board to the height,
 // no line wider than the terminal, and opening any card.
 
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 
 import type {
   Event,
@@ -366,6 +366,16 @@ function backgroundScenario() {
   };
 }
 
+/** The list a `background.changed` event carries: every item sent so far, the new one in place. */
+let listed: { kind: string; ref: string }[] = [];
+beforeEach(() => {
+  listed = [];
+});
+function listWith<T extends { kind: string; ref: string }>(item: T): T[] {
+  listed = [...listed.filter((entry) => entry.ref !== item.ref), item];
+  return listed as T[];
+}
+
 /** A `background.changed` event of the office stream at `hhmm` on the test clock's day. */
 function changed(
   view: Awaited<ReturnType<typeof mount>>,
@@ -382,6 +392,7 @@ function changed(
     data: {
       item,
       line,
+      list: listWith(item as { kind: string; ref: string }),
     },
   } as Event);
 }

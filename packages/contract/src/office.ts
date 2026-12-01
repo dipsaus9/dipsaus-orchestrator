@@ -1750,13 +1750,18 @@ export const laneProgress = defineEvent({
   data: z.object({ lane: LaneProgress }),
 });
 
-// A background item appeared or changed state (DIPO-527): `item` as it stands, `line` the ticker
-// line for it, built by code.
+// The background list changed (DIPO-527, DIPO-554): `list` is the whole listed list in the engine's
+// order. `item` as it stands and `line` its ticker line, built by code, are there for an item that
+// is new or changed; an event where only an item left the list has neither.
 export const backgroundChanged = defineEvent({
   type: "background.changed",
   stream: "office",
   derived: false,
-  data: z.object({ item: BackgroundItem, line: z.string() }),
+  data: z.object({
+    item: BackgroundItem.optional(),
+    line: z.string().optional(),
+    list: z.array(BackgroundItem),
+  }),
 });
 
 // The role files on the base changed (DIPO-473): one was added, changed or removed. A client that

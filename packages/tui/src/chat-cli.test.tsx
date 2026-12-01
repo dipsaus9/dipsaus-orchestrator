@@ -2,7 +2,7 @@
 // `chat.activity`, Esc that stops an answer, Up that recalls, cards that ask as numbered choices,
 // and the screens of `docs/design/chat-cli/screens/` cell for cell.
 
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 
 import {
   type ChatCardView,
@@ -28,6 +28,16 @@ afterEach(async () => {
 });
 
 const ago = (seconds: number) => new Date(NOON - seconds * 1000).toISOString();
+
+/** The list a `background.changed` event carries: every item sent so far, the new one in place. */
+let listed: { kind: string; ref: string }[] = [];
+beforeEach(() => {
+  listed = [];
+});
+function listWith<T extends { kind: string; ref: string }>(item: T): T[] {
+  listed = [...listed.filter((entry) => entry.ref !== item.ref), item];
+  return listed as T[];
+}
 
 function officeEvent(seq: number, type: string, data: unknown): Event {
   return { cursor: { stream: STREAM, seq }, at: ago(0), type, data } as Event;
@@ -111,10 +121,12 @@ async function openChat(planning: PlanningView, output: string, at = NOON, rows 
     [50, "#698", "running"],
     [51, "#702", "waiting"],
   ] as const) {
+    const item = { kind: "pr", ref, subject: `PR ${ref}`, state, since: ago(60) };
     office?.options.onEvent(
       officeEvent(seq, "background.changed", {
-        item: { kind: "pr", ref, subject: `PR ${ref}`, state, since: ago(60) },
+        item,
         line: `${ref} ${state}`,
+        list: listWith(item),
       }),
     );
   }
