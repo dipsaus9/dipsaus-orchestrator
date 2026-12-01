@@ -19,7 +19,6 @@ afterEach(async () => {
 const NOW = new Date(2026, 10, 28, 10, 42).getTime();
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
 
-
 /** The office's counts, today's spend and nothing waiting in the other offices. */
 function countOffice(view: Awaited<ReturnType<typeof mount>>, waiting: number): void {
   const summary = (office: OfficeId, seq: number, fields: object) =>
@@ -40,7 +39,13 @@ function countOffice(view: Awaited<ReturnType<typeof mount>>, waiting: number): 
   summary(OFFICES.slaydoku, 92, { waitingOnMaintainer: 0 });
 }
 
-function proposal(id: string, title: string, source: string, minutes: number, blocks: string[] = []) {
+function proposal(
+  id: string,
+  title: string,
+  source: string,
+  minutes: number,
+  blocks: string[] = [],
+) {
   return DeskItem.parse({
     kind: "PROPOSED STORY",
     story: source,
@@ -77,7 +82,11 @@ describe("the narrow screen (DIPO-542)", () => {
         blocks: [],
         actions: [],
       }),
-      proposal("aa", "CLI verbs for the planning session", "DIPO-447", 7, ["DIPO-448", "DIPO-449", "DIPO-450"]),
+      proposal("aa", "CLI verbs for the planning session", "DIPO-447", 7, [
+        "DIPO-448",
+        "DIPO-449",
+        "DIPO-450",
+      ]),
       proposal("bb", "Show open session in snapshot", "DIPO-447", 3),
       proposal("cc", "Claude Code minimum from flags", "DIPO-444", 34),
     ];

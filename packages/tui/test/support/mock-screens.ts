@@ -138,7 +138,11 @@ function fgCode(name: string): number {
 /** The wire form of an Ink colour: a name's SGR code, a hex colour's `t:r,g,b`, `ansi256(n)`'s `n`. */
 function wireColour(name: string): string {
   const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/.exec(name);
-  if (hex !== null) return `t:${hex.slice(1).map((part) => Number.parseInt(part, 16)).join(",")}`;
+  if (hex !== null)
+    return `t:${hex
+      .slice(1)
+      .map((part) => Number.parseInt(part, 16))
+      .join(",")}`;
   const slot = /^ansi256\((\d+)\)$/.exec(name);
   return slot === null ? String(fgCode(name)) : slot[1]!;
 }
@@ -357,12 +361,6 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
     story: "DIPO-530",
   },
   "15-budget-and-failed.txt#S6 Run failed · ux-spec mock 19": { story: "DIPO-530" },
-  "17-themes.txt#S10 Truecolor, light (Classical on paper) · ux-spec mock 28": {
-    story: "DIPO-530",
-  },
-  "17-themes.txt#S10 16 colours, light · ux-spec mock 29": { story: "DIPO-530" },
-  "17-themes.txt#S10 16 colours, dark · ux-spec mock 30": { story: "DIPO-530" },
-  "17-themes.txt#S10 NO_COLOR · ux-spec mock 31": { story: "DIPO-530" },
   // The Queue's own rows (DIPO-532), the answer's fold line, which 07-plan draws on two rows (DIPO-521), and the draft beside a focused card, which the keys do not allow.
   "01-queue-with-dock.txt#C1 Queue with the chat docked (too narrow for the panel, after `) · a command card in focus":
     {
