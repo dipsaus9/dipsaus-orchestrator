@@ -25,6 +25,7 @@ import { planningRewound } from "./migrations/0020-planning-rewound";
 import { runBoxView } from "./migrations/0021-run-box-view";
 import { criteriaCi } from "./migrations/0022-criteria-ci";
 import { planningSettings } from "./migrations/0023-planning-settings";
+import { planningFailed } from "./migrations/0024-planning-failed";
 
 /**
  * Software-wide tables (0007). Every other table is office-scoped and has `office_id` as the first
@@ -56,4 +57,5 @@ export const MIGRATIONS: readonly Migration[] = [
   runBoxView,
   criteriaCi,
   planningSettings,
+  planningFailed,
 ];

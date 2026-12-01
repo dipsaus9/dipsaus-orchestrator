@@ -31,9 +31,19 @@ const CLOSE = /^\s*```\s*$/;
  */
 export type TranscriptPart =
   | { readonly kind: "model"; readonly text: string }
-  | { readonly kind: "you"; readonly text: string }
+  | { readonly kind: "you"; readonly text: string; readonly pending?: PendingMessage }
   | { readonly kind: "note"; readonly text: string }
   | { readonly kind: "place"; readonly text: string };
+
+/**
+ * A message of the maintainer the engine's view does not list yet (DIPO-558): drawn as a you line
+ * with its state under it, `sending` until the engine holds it, `queued` while it waits for its
+ * session, or `failed` with the reason.
+ */
+export interface PendingMessage {
+  readonly state: "sending" | "queued" | "failed";
+  readonly reason?: string;
+}
 
 /** A transcript as parts; plain text is the model's. */
 export type Transcript = string | readonly TranscriptPart[];
@@ -45,11 +55,16 @@ export type Transcript = string | readonly TranscriptPart[];
  * the one before ended.
  */
 export function conversationParts(
-  view: PlanningView,
+  view: PlanningView | null,
   outputs: Readonly<Record<string, string>>,
+  pending: readonly { readonly text: string; readonly pending?: PendingMessage }[] = [],
 ): TranscriptPart[] {
-  const runs = view.sessions ?? [{ run: view.run, startedAt: view.startedAt }];
-  const parts: TranscriptPart[] = [];
+  // A pending message without a state is the first message of the thread the view shows.
+  const parts: TranscriptPart[] = pending
+    .filter((message) => message.pending === undefined)
+    .map((message) => ({ kind: "you", text: message.text }));
+  const runs =
+    view === null ? [] : (view.sessions ?? [{ run: view.run, startedAt: view.startedAt }]);
   let lastPlace = "";
   runs.forEach((model, i) => {
     const before = runs[i - 1];
@@ -63,7 +78,7 @@ export function conversationParts(
     const bytes = new TextEncoder().encode(outputs[model.run] ?? "");
     const decoder = new TextDecoder();
     let at = 0;
-    const messages = (view.messages ?? [])
+    const messages = (view?.messages ?? [])
       .filter((message) => message.run === model.run)
       .toSorted((a, b) => a.outputOffset - b.outputOffset);
     for (const message of messages) {
@@ -77,6 +92,11 @@ export function conversationParts(
     }
     if (bytes.length > at) parts.push({ kind: "model", text: decoder.decode(bytes.subarray(at)) });
   });
+  for (const message of pending) {
+    if (message.pending !== undefined) {
+      parts.push({ kind: "you", text: message.text, pending: message.pending });
+    }
+  }
   return parts;
 }
 
@@ -248,8 +268,13 @@ function toolRows(view: ToolView, width: number, options: TranscriptOptions): Tr
  * The rows of a message the maintainer sent (DIPO-491, DIPO-546): `>` in subtle and the text, each
  * line on the shade background; the lines after the first sit under the text.
  */
-function youRows(text: string, width: number): TranscriptRow[] {
-  return splitLines(text)
+function youRows(
+  text: string,
+  width: number,
+  pending: PendingMessage | undefined,
+  options: TranscriptOptions,
+): TranscriptRow[] {
+  const rows = splitLines(text)
     .flatMap((line, at) =>
       wrapSpans([{ text: line }], width, { prefix: [{ text: at === 0 ? "> " : "  " }] }),
     )
@@ -263,6 +288,20 @@ function youRows(text: string, width: number): TranscriptRow[] {
           : [{ ...span, shade: true }],
       ),
     }));
+  if (pending === undefined) return rows;
+  const words =
+    pending.state === "sending"
+      ? `sending${options.ellipsis}`
+      : pending.state === "queued"
+        ? `queued ${options.dot} sends when the answer ends`
+        : `failed: ${pending.reason ?? "it was not sent"}`;
+  return [
+    ...rows,
+    ...wrapSpans(
+      [{ text: `  ${words}`, role: pending.state === "failed" ? "danger" : "subtle" }],
+      width,
+    ).map((spans) => ({ spans })),
+  ];
 }
 
 /** The links of the latest answer, in reading order: what `tab` moves over (DIPO-529). */
@@ -329,8 +368,8 @@ export function transcriptRows(
   for (const [at, part] of parts.entries()) {
     if (part.kind === "you") {
       interrupt();
-      said += 1;
-      block(youRows(part.text, width));
+      if (part.pending === undefined) said += 1;
+      block(youRows(part.text, width, part.pending, options));
     } else if (part.kind === "place") {
       if (part.text === "" || options.places === false) continue;
       block([

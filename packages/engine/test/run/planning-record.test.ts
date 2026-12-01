@@ -332,9 +332,10 @@ describe("the record of a planning session (DIPO-448)", () => {
         text: "Where were we?",
         context: { room: "desk" },
       });
-      expect(next.result).toEqual({ thread: session, outcome: "sent" });
+      expect(next.result).toMatchObject({ thread: session, outcome: "queued" });
       const view = w.sessions.view(officeOf(w));
       expect(view).toMatchObject({ session, title: "Plan the retro stories", kind: "plan" });
+      await until(() => w.plans.length === 1);
       const text = firstMessage(w, 0);
       expect(text).toContain("- Which tier?: M");
       expect(text).toContain("This continues the planning session");

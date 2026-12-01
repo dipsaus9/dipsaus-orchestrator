@@ -3,10 +3,10 @@ id: DIPO-558
 title: >-
   Chat: my message shows at once, as sending and then queued, before a session
   starts
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-01 13:07'
-updated_date: '2026-12-01 13:20'
+updated_date: '2026-12-01 16:18'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -19,6 +19,31 @@ references:
   - packages/engine/test/run/chat.test.ts
   - packages/contract/src/work.ts
   - packages/contract/src/office.ts
+modified_files:
+  - packages/client/src/store/office-store.ts
+  - packages/contract/schema/commands.schema.json
+  - packages/contract/schema/events.schema.json
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/schema/work.schema.json
+  - packages/contract/src/office.ts
+  - packages/contract/src/runtime.ts
+  - packages/contract/src/work.ts
+  - packages/engine/src/db/migrations/0024-planning-failed.ts
+  - packages/engine/src/db/schema.ts
+  - packages/engine/src/records/planning-record.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/engine/test/db/migrations.test.ts
+  - packages/engine/test/run/chat-activity.test.ts
+  - packages/engine/test/run/chat-context.test.ts
+  - packages/engine/test/run/chat-rewind.test.ts
+  - packages/engine/test/run/chat-slash.test.ts
+  - packages/engine/test/run/chat.test.ts
+  - packages/engine/test/run/planning-record.test.ts
+  - packages/engine/test/run/planning-world.ts
+  - packages/tui/src/chat-rows.ts
+  - packages/tui/src/planning.test.tsx
+  - packages/tui/src/planning.tsx
+  - packages/tui/src/transcript.ts
 priority: high
 type: feature
 ordinal: 515000
@@ -61,10 +86,42 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 chat.message replies once the message is held, with its id; @ reads, any session start and delivery run after the reply, in the order held
-- [ ] #2 A continued thread's new session still gets the held messages in its first message; a held message whose session fails to start is marked failed and no later first message lists it
-- [ ] #3 The view of the thread whose session is starting exists while it starts and carries the failed mark
-- [ ] #4 The TUI draws a message at once as sending, then queued, then as a you line, matched by its id
-- [ ] #5 A failed message shows its reason and Up recalls its text; Enter while a message is sending sends the next one behind it
-- [ ] #6 The chatMessage contract comments, error list and schemas describe the new outcomes
+- [x] #1 chat.message replies once the message is held, with its id; @ reads, any session start and delivery run after the reply, in the order held
+- [x] #2 A continued thread's new session still gets the held messages in its first message; a held message whose session fails to start is marked failed and no later first message lists it
+- [x] #3 The view of the thread whose session is starting exists while it starts and carries the failed mark
+- [x] #4 The TUI draws a message at once as sending, then queued, then as a you line, matched by its id
+- [x] #5 A failed message shows its reason and Up recalls its text; Enter while a message is sending sends the next one behind it
+- [x] #6 The chatMessage contract comments, error list and schemas describe the new outcomes
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-01 14:22 UTC: verify-failing
+- Detail: required checks were red on 2 pushed heads (the CI cap is 2). Required check ci-ok failed on the pushed head.
+- Run: run_01M8RWB2KK2D1PQ2R7GQDM0FYB
+- Criteria met: 6 of 6 (as the worker reported them)
+- Loops: 0 of 5; CI attempts: 2 of 2
+- Review rounds: 2, failed 0 of 3
+- Budget used: 320,563 of 800,000 tokens; 119 of 200 turns; 41 of 90 minutes
+- Last good commit: 99ac641a424933974d33981c7f3cad22f62f3445
+
+Resumed 2026-12-01 15:53 UTC; grants: +1 CI attempt; note: smoke (darwin-arm64) never got a macOS runner on both heads; it was rerun and passed. Change no code; let CI finish.
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 16:18 UTC
+- Criteria met: 6 of 6 (as the worker reported them)
+- Loops: 0; CI attempts: 3 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 4, failed 0
+- Budget used: 381,576 of 800,000 tokens
+- Runs: 1; resumes: 1
+- Parks: 1
+  - 2026-12-01 14:22 UTC verify-failing: required checks were red on 2 pushed heads (the CI cap is 2). Required check ci-ok failed on the pushed head.
+- Grants: 1
+  - 2026-12-01 15:53 UTC +1 CI attempt
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 2
+<!-- SECTION:FINAL_SUMMARY:END -->

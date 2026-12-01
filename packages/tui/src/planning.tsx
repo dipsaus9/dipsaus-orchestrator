@@ -89,6 +89,7 @@ import {
   conversationParts,
   latestLinks,
   type Transcript,
+  type PendingMessage,
   type TranscriptPart,
   type TranscriptRow,
   transcriptRows,
@@ -319,7 +320,7 @@ function sendCommand(
  * keyed by the session, so a fresh model session adds to it; it starts over for another session or
  * office.
  */
-function useTranscript(args: PlanningArgs): TranscriptPart[] {
+function useTranscript(args: PlanningArgs, pending: readonly OutgoingPart[]): TranscriptPart[] {
   const { store, actions, state } = args;
   const view = state.planning;
   const session = view === null ? null : (view.session ?? view.run);
@@ -400,7 +401,7 @@ function useTranscript(args: PlanningArgs): TranscriptPart[] {
     for (const run of runKey === "" ? [] : runKey.split(",")) void syncer.current(run);
   }, [runKey, session, office, state.snapshots]);
 
-  return useMemo(() => (view === null ? [] : conversationParts(view, outputs)), [view, outputs]);
+  return useMemo(() => conversationParts(view, outputs, pending), [view, outputs, pending]);
 }
 
 /** Sends one command of the planning view; `done` gets its result. */
@@ -782,7 +783,7 @@ function useLinks(
  */
 function sendChat(
   args: PlanningArgs,
-  send: Send,
+  outbox: Outbox,
   forget: () => void,
   text: string,
   then: () => void,
@@ -790,10 +791,137 @@ function sendChat(
   if (args.refusedOffline()) return;
   const mentions = mentionedPaths(text);
   const paths = mentions.length === 0 ? {} : { mentions };
-  send("message", "chat.message", { text, context: args.context(), ...paths }, () => {
-    forget();
-    then();
+  // The input is clear and the message is drawn at once (DIPO-558); the engine's reply and its view
+  // say what became of it.
+  then();
+  outbox.post(text, { text, context: args.context(), ...paths }, forget);
+}
+
+/** A message the maintainer sent that the engine's view does not list yet (DIPO-558). */
+interface Outgoing {
+  readonly key: number;
+  readonly office: string;
+  readonly text: string;
+  /** The id `chat.message` replied with; none while the message is sending. */
+  readonly id?: string;
+  /** The thread the reply named, and whether the message opens it. */
+  readonly thread?: string;
+  readonly opens?: boolean;
+  /** The view is the thread the message opened: its first message, which the view keeps apart. */
+  readonly landed?: boolean;
+  /** Why the command was refused. */
+  readonly error?: string;
+}
+
+/** What the transcript draws of an outgoing message. */
+export type OutgoingPart = {
+  readonly text: string;
+  readonly pending?: PendingMessage;
+};
+
+/** The messages on their way, and how a new one is sent. */
+interface Outbox {
+  /** The messages not delivered yet, as parts the transcript draws. */
+  readonly parts: readonly OutgoingPart[];
+  /** The texts of the failed ones, newest first, which Up recalls. */
+  readonly failed: readonly string[];
+  /** Sends `request` as `chat.message`, behind the messages sent before it. */
+  post(text: string, request: Record<string, unknown>, sent: () => void): void;
+}
+
+/**
+ * The maintainer's messages on their way (DIPO-558): each is drawn as `sending` when Enter sends
+ * it, as `queued` once the engine replied with its id and until the view lists it (matched by id),
+ * and as `failed` with the reason when the command was refused or its session did not start. A
+ * failed one stays until its text is sent again. The message that opens a thread is not in the
+ * view's messages: it stays as the thread's first line while the view is that thread. Messages go
+ * one after the other, so a second Enter while one is sending is sent behind it.
+ */
+function useOutbox(args: PlanningArgs): Outbox {
+  const { actions, state } = args;
+  const view = state.planning;
+  const [items, setItems] = useState<readonly Outgoing[]>([]);
+  const seq = useRef(0);
+  const tail = useRef<Promise<void>>(Promise.resolve());
+  const patch = (key: number, change: Partial<Outgoing>) =>
+    setItems((list) => list.map((item) => (item.key === key ? { ...item, ...change } : item)));
+  const failure = (item: Outgoing): string | undefined =>
+    item.error ?? (item.id === undefined ? undefined : state.chatFailed[item.id]);
+  const listed = (item: Outgoing): boolean =>
+    item.id !== undefined && view?.messages?.some((message) => message.id === item.id) === true;
+  const opened = (item: Outgoing): boolean =>
+    item.opens === true && item.thread !== undefined && view?.session === item.thread;
+  // What the view lists leaves the outbox; a message that opened a thread stays while it is shown.
+  useEffect(() => {
+    const next = items
+      .filter((item) => failure(item) !== undefined || !listed(item))
+      .filter((item) => !(item.landed === true && !opened(item)))
+      .map((item) =>
+        opened(item) && failure(item) === undefined && item.landed !== true
+          ? { ...item, landed: true }
+          : item,
+      );
+    if (next.length !== items.length || next.some((item, i) => item !== items[i])) setItems(next);
   });
+  const here = items.filter((item) => item.office === state.office);
+  const parts = useMemo(
+    (): OutgoingPart[] => [
+      ...here
+        .filter((item) => item.landed === true && failure(item) === undefined)
+        .map((item) => ({ text: item.text })),
+      ...here
+        .filter((item) => item.landed !== true || failure(item) !== undefined)
+        .map((item): OutgoingPart => {
+          const reason = failure(item);
+          const pending: PendingMessage =
+            reason !== undefined
+              ? { state: "failed", reason }
+              : { state: item.id === undefined ? "sending" : "queued" };
+          return { text: item.text, pending };
+        }),
+    ],
+    [items, state.chatFailed, state.office],
+  );
+  const failed = here.filter((item) => failure(item) !== undefined).map((item) => item.text);
+  return {
+    parts,
+    failed: failed.toReversed(),
+    post(text, request, sent) {
+      const office = state.office;
+      if (office === null) return;
+      const key = (seq.current += 1);
+      // A failed message sent again is the same message: the old one goes.
+      setItems((list) => [
+        ...list.filter((item) => !(item.text === text && failure(item) !== undefined)),
+        { key, office, text },
+      ]);
+      tail.current = tail.current
+        .then(() =>
+          actions.sendCommand({
+            office,
+            command: "chat.message",
+            args: request,
+            requestId: actions.newRequestId(),
+            confirmed: false,
+          }),
+        )
+        .then((outcome) => {
+          if (!outcome.ok) return patch(key, { error: outcome.error.message });
+          const result = outcome.result as { message?: string; thread?: string; outcome?: string };
+          sent();
+          if (result.message === undefined) {
+            setItems((list) => list.filter((item) => item.key !== key));
+          } else {
+            patch(key, {
+              id: result.message,
+              ...(result.thread === undefined ? {} : { thread: result.thread }),
+              opens: result.outcome === "opened",
+            });
+          }
+        })
+        .catch((error: unknown) => patch(key, { error: String(error) }));
+    },
+  };
 }
 
 /**
@@ -837,7 +965,12 @@ function useMention(files: readonly string[], draft: string, setDraft: (draft: s
  * again after a message was sent; Up goes back one message, Down forward, and past the newest the
  * draft that was there comes back. Typing leaves the recall; Esc clears the input.
  */
-function useHistory(args: PlanningArgs, draft: string, setDraft: (draft: string) => void) {
+function useHistory(
+  args: PlanningArgs,
+  draft: string,
+  setDraft: (draft: string) => void,
+  failed: readonly string[],
+) {
   const { actions, state } = args;
   const office = state.office;
   const [recall, setRecall] = useState<{ readonly at: number; readonly kept: string } | null>(null);
@@ -845,14 +978,19 @@ function useHistory(args: PlanningArgs, draft: string, setDraft: (draft: string)
     readonly office: string | null;
     readonly texts: readonly string[];
   } | null>(null);
+  /** A message that failed is recalled first, as the newest (DIPO-558). */
+  const before = (texts: readonly string[]) => [
+    ...failed,
+    ...texts.filter((text) => !failed.includes(text)),
+  ];
   /** The messages, read once and kept until `forget`. */
   const read = async (): Promise<readonly string[]> => {
-    if (loaded.current?.office === office) return loaded.current.texts;
-    if (office === null) return [];
+    if (loaded.current?.office === office) return before(loaded.current.texts);
+    if (office === null) return before([]);
     const outcome = await actions.readHistory(office);
     const texts = outcome.ok ? outcome.result.messages.map((message) => message.text) : [];
     loaded.current = { office, texts };
-    return texts;
+    return before(texts);
   };
   const show = (at: number, kept: string, texts: readonly string[]) => {
     setRecall({ at, kept });
@@ -1105,11 +1243,12 @@ export function usePlanning(args: PlanningArgs): Planning {
   const [sending, setSending] = useState<Sending | null>(null);
   const [rail, setRail] = useState(false);
   const [ending, setEnding] = useState<EndStep | null>(null);
-  const transcript = useTranscript(args);
+  const outbox = useOutbox(args);
+  const transcript = useTranscript(args, outbox.parts);
   const activity = useActivity(args, session);
   const linked = useLinks(transcript, session, office, args.openLink);
   const scrolled = useScroll(session, office);
-  const history = useHistory(args, draft, setDraft);
+  const history = useHistory(args, draft, setDraft, outbox.failed);
   const mention = useMention(view?.files ?? [], draft, setDraft);
   const rewinding = useRewind(args, session, setDraft, history.forget);
   useResets(session, office, setEnding);
@@ -1125,7 +1264,7 @@ export function usePlanning(args: PlanningArgs): Planning {
   const answering = view?.state === "working";
 
   const message = (text: string, then: () => void) =>
-    sendChat(args, send, history.forget, text, then);
+    sendChat(args, outbox, history.forget, text, then);
   const slash = useSlash(args, view, draft, setDraft, {
     message: (text, then) => message(text, then),
     askEnd: () => askEnd(setDraft, setEnding),
@@ -1696,7 +1835,7 @@ export function PlanningMode(props: PlanningModeProps) {
   ];
   const room = Math.max(0, props.height - head.length - foot.length - hints.length - below.length);
   const rows =
-    view === null
+    view === null && planning.transcript.length === 0
       ? []
       : conversationRows(planning, width, display, room, { now: props.now, draw: true }).map(
           (row) => [...row.spans],

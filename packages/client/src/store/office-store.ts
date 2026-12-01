@@ -159,6 +159,12 @@ export interface OfficeStoreState {
    * has not started (DIPO-490): `planning` then keeps the session's last view, so the view goes on.
    */
   readonly planningContinuing: boolean;
+  /**
+   * The chat messages whose model session did not start, by message id, with the reason (DIPO-558).
+   * The engine's view of a thread that failed to start ends with it, so each failed mark any view
+   * carried is kept here for the chat to show.
+   */
+  readonly chatFailed: Readonly<Record<string, string>>;
   /** The planning lane's open changes and the backlog PR they wait on (DIPO-481); null when none. */
   readonly lane: LaneProgress | null;
   /** What the office is busy with outside story runs, in the engine's order (DIPO-527, DIPO-528). */
@@ -247,6 +253,7 @@ const EMPTY_OFFICE = {
   testEnd: null,
   planning: null,
   planningContinuing: false,
+  chatFailed: {},
   lane: null,
   background: [],
   backgroundLines: [],
@@ -953,13 +960,19 @@ export class OfficeStore {
               ? planningContinued
               : planningUpdated;
         const data = definition.data.safeParse(event.data);
-        if (data.success) this.#putPlanning(data.data.view);
+        if (data.success) {
+          this.#noteFailed(data.data.view);
+          this.#putPlanning(data.data.view);
+        }
         return true;
       }
       case planningOutput.type: {
         const data = planningOutput.data.safeParse(event.data);
         if (!data.success) return true;
-        if (data.data.view !== undefined) this.#putPlanning(data.data.view);
+        if (data.data.view !== undefined) {
+          this.#noteFailed(data.data.view);
+          this.#putPlanning(data.data.view);
+        }
         const { run, from, to, text } = data.data;
         if (!this.#closed) {
           for (const listener of this.#planningListeners) listener({ run, from, to, text });
@@ -968,6 +981,7 @@ export class OfficeStore {
       }
       case planningEnded.type: {
         const data = planningEnded.data.safeParse(event.data);
+        if (data.success) this.#noteFailed(data.data.view);
         if (data.success && this.#state.planning?.run === data.data.run) {
           // A full context continues in a fresh model session: the view stays until it starts (DIPO-490).
           if (data.data.reason === "context-full") {
@@ -1008,6 +1022,20 @@ export class OfficeStore {
       ...(markers === undefined ? {} : { markers }),
     };
     for (const listener of this.#outputListeners) listener(chunk);
+  }
+
+  /** Keeps the failed marks of the view's `queued` messages (DIPO-558). */
+  #noteFailed(view: PlanningView): void {
+    const failed = (view.queued ?? []).filter(
+      (item) => item.failed !== undefined && this.#state.chatFailed[item.id] !== item.failed,
+    );
+    if (failed.length === 0) return;
+    this.#update({
+      chatFailed: {
+        ...this.#state.chatFailed,
+        ...Object.fromEntries(failed.map((item) => [item.id, item.failed ?? ""])),
+      },
+    });
   }
 
   /** Replaces the planning view of its session; an ended session is no longer open. */
