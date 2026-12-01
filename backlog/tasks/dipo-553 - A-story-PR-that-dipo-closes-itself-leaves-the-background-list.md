@@ -1,10 +1,10 @@
 ---
 id: DIPO-553
 title: A story PR that dipo closes itself leaves the background list
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 12:21'
-updated_date: '2026-12-01 18:17'
+updated_date: '2026-12-01 18:22'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -63,8 +63,8 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 After the Done path records a story PR merged, the background list shows it as a done item named merged, not running
-- [ ] #2 After done elsewhere, a drop or a discard closes a story PR, the background list no longer holds that PR
-- [ ] #3 Each of the four paths appends the background.changed entries in the same write as the story.pr entry
-- [ ] #4 The PR poll's own close path behaves as before
+- [x] #1 After the Done path records a story PR merged, the background list shows it as a done item named merged, not running
+- [x] #2 After done elsewhere, a drop or a discard closes a story PR, the background list no longer holds that PR
+- [x] #3 Each of the four paths appends the background.changed entries in the same write as the story.pr entry
+- [x] #4 The PR poll's own close path behaves as before
 <!-- AC:END -->
