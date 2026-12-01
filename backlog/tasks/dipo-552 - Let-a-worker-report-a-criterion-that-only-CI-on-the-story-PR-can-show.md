@@ -1,10 +1,10 @@
 ---
 id: DIPO-552
 title: Let a worker report a criterion that only CI on the story PR can show
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-01 09:50'
-updated_date: '2026-12-01 09:55'
+updated_date: '2026-12-01 10:05'
 labels:
   - 'tier:M'
   - 'role:developer'
