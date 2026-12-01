@@ -3,10 +3,10 @@ id: DIPO-547
 title: >-
   Chat: slash commands, with the model and effort of each thread, what it knows,
   its cost and compact
-status: In Review
+status: Parked
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-12-01 08:57'
+updated_date: '2026-12-01 10:47'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -49,6 +49,10 @@ test_plan:
       check: "(unit) /compact starts a fresh session with the handover summary and keeps the thread"
     - kind: "automated"
       check: "(unit) /clear starts a new thread and keeps the old one in /resume; /resume switches thread; /new and /end keep their behaviour; /help lists every command and shortcut"
+park:
+  reason: "by-maintainer"
+  from: "In Review"
+  note: "The reviewer's host stopped at its launch deadline (no daemon claimed it) and no verdict was written."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -59,3 +63,16 @@ test_plan:
 - [x] #3 /context shows the facts dipo sent exactly as sent and what the thread can look up; /cost and /compact work as 04-pickers.txt shows
 - [x] #4 The captions named in the test plan pass expectScreen
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-01 10:47 UTC: by-maintainer
+- Detail: The reviewer's host stopped at its launch deadline (no daemon claimed it) and no verdict was written.
+- Run: run_01M8RB03BZ3NJPZ2GNGEN3NCFE
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 2 of 5; CI attempts: 0 of 2
+- Review rounds: 1, failed 0 of 3
+- Budget used: 547,401 of 800,000 tokens; 196 of 200 turns; 147 of 90 minutes
+- Last good commit: 3059627466c9c16d7019646da6b4733d44572a45
+<!-- SECTION:NOTES:END -->
