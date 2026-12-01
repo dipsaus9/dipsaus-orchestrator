@@ -204,7 +204,9 @@ describe("result rows without a recording (0008)", () => {
     });
     const res = result(feed([leaked]), OK);
     expect(res.outcome).toBe("blocked");
-    expect(res.park).toEqual({ reason: "ambiguous-spec", detail: "Which registry?" });
+    // The adapter builds no park for a blocked report; the question is on the report (DIPO-567).
+    expect(res.park).toBeUndefined();
+    expect(res.report?.question).toBe("Which registry?");
     expect(JSON.stringify(res)).not.toMatch(/<\/?(summary|parameter|invoke)/);
   });
 });

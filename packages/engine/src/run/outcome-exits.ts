@@ -23,6 +23,7 @@ import {
   type RunOutcomesDeps,
   type RunView,
 } from "./outcome-types";
+import { blockedParkOf } from "./blocked-park";
 import { findRun, type StoredRun } from "../records/run-records";
 import { proxyRefusalOf } from "../records/proxy-refusals";
 import { planLimitPause } from "./starts-paused";
@@ -257,13 +258,23 @@ export class ExitOutcomes {
           });
           return;
         }
+        // A blocked report's park is the engine's builder's (DIPO-567); the park asks its question
+        // (DIPO-159, DIPO-430).
+        if (result.report !== null) {
+          const built = blockedParkOf(office, run.runId, result.report, this.#deps.clock.now());
+          await park({
+            intent: "park",
+            reason: built.reason,
+            detail: built.detail,
+            report: result.report,
+            ...(built.question === undefined ? {} : { question: built.question }),
+          });
+          return;
+        }
         await park({
           intent: "park",
           reason: result.park?.reason ?? "ambiguous-spec",
           detail: result.park?.detail ?? "the worker is blocked",
-          report: result.report,
-          // The park asks the report's question (DIPO-159, DIPO-430).
-          ...(result.report?.question === undefined ? {} : { question: result.report.question }),
         });
         return;
       case "crashed":

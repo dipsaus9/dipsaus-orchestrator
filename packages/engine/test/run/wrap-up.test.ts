@@ -19,7 +19,8 @@ import {
   feedbackIntents,
   heldFeedback,
 } from "../../src/run/feedback";
-import { sendWrapUps, storeStartWrapUps } from "../../src/run/wrap-up";
+import { blockedParkOf } from "../../src/run/blocked-park";
+import { sendWrapUps, storeStartWrapUps, wrapUpsDue } from "../../src/run/wrap-up";
 import { encode } from "../../src/workers/claude-cli/encode";
 import type { HostOp, WorkerReport } from "../../src/workers/types";
 import { ingestFixture, type IngestFixture } from "../ingest/helpers";
@@ -321,5 +322,63 @@ describe("the worker contract (AC #4)", () => {
   it("points to the wrap-up message", () => {
     expect(CONTRACT_TEMPLATES["implement-box"]).toContain("dipo sends you a wrap-up message");
     expect(CONTRACT_TEMPLATES["implement-box"]).not.toContain("At about 80%");
+  });
+});
+
+const blocked = (question?: string): WorkerReport =>
+  ({
+    status: "blocked",
+    criteria: [],
+    summary: "Left: 09 and 14, not started.",
+    commitSubject: "nothing",
+    testPlan: [],
+    deviations: [],
+    ...(question === undefined ? {} : { question }),
+  }) as WorkerReport;
+
+describe("a blocked report after a wrap-up (DIPO-567)", () => {
+  it("tells the worker to report blocked with what is left, never done", () => {
+    const [due] = wrapUpsDue(CAPS, { budgetTokens: 0, turns: 8, elapsedMs: 0 });
+    expect(due?.text).toContain("report blocked with no question");
+    expect(due?.text).toContain("what is left");
+    expect(due?.text).not.toContain("report done");
+  });
+
+  it("parks budget-exceeded naming the wrap-up's cap when no question is asked", async () => {
+    const c = control();
+    use(0, 8);
+    c.onWorkerEvents(f.run, [NOTHING]);
+    await c.idle();
+    expect(blockedParkOf(f.office, f.run, blocked(), f.t.clock.now())).toEqual({
+      reason: "budget-exceeded",
+      detail: expect.stringContaining("turn cap"),
+    });
+  });
+
+  it("parks ambiguous-spec with the question when one is asked after a wrap-up", async () => {
+    const c = control();
+    use(0, 8);
+    c.onWorkerEvents(f.run, [NOTHING]);
+    await c.idle();
+    expect(blockedParkOf(f.office, f.run, blocked("Which one?"), f.t.clock.now())).toEqual({
+      reason: "ambiguous-spec",
+      detail: "Which one?",
+      question: "Which one?",
+      intentDetail: "worker-question Which one?",
+    });
+  });
+
+  it("parks ambiguous-spec on the summary once a top-up re-armed the cap", async () => {
+    const c = control();
+    use(0, 8);
+    c.onWorkerEvents(f.run, [NOTHING]);
+    await c.idle();
+    grantBudget(10);
+    c.onWorkerEvents(f.run, [NOTHING]);
+    await c.idle();
+    expect(blockedParkOf(f.office, f.run, blocked(), f.t.clock.now())).toEqual({
+      reason: "ambiguous-spec",
+      detail: "Left: 09 and 14, not started.",
+    });
   });
 });

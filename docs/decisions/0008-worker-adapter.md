@@ -158,7 +158,7 @@ The task message is the first stdin line, never on argv. The box's environment h
 | Observed | dipo does |
 |---|---|
 | Report `done` | The report gate and the review loop (0002). A done report on the turn that crosses a cap is honoured |
-| Report `blocked` with a question or a reason | Parks `ambiguous-spec` (0020) |
+| Report `blocked` | The engine's one builder decides the park, in order: an open conflict hand-off parks `conflict` when it reaches the cap; a wrap-up sent since its cap was last re-armed, with no question, parks `budget-exceeded` naming the cap; else `ambiguous-spec` with the question, or the summary when there is none (0020). The adapter builds no park |
 | A cap reached (tokens, turns, minutes, the CLI's turn backstop) | Parks `budget-exceeded`, naming the cap, and says first when the run handed no part |
 | A report that does not parse or does not match the schema, after one correction turn | Parks `worker-failed`; only a question or a blocked report parks `ambiguous-spec` |
 | A crash while the daemon watches the session | One fresh session with a handoff, then `worker-failed` |
@@ -197,6 +197,7 @@ An adapter implements section 1. An Agent SDK adapter would share `interpret`, b
 
 ## Replaced
 
+- A blocked report parked by the adapter as `ambiguous-spec` with its question or summary, and a wrap-up that asked for done or blocked (2026-10-24, DIPO-534). Replaced by one engine builder that also parks `budget-exceeded` for a wrap-up sent and no question, and a wrap-up that asks for blocked with what is left (2026-12-01, DIPO-567), because a run short of its budget parked as a question nobody asked.
 - A criterion reported as a boolean `met`, and a test-plan entry done, not done or manual (2026-10-24). Replaced by the status `met`, `unmet` or `ci` and the entry status `ci` (2026-12-01, DIPO-552), because a criterion only CI on the story PR can show had no true report: a worker reported blocked and the story parked with a question nobody could answer.
 - Claude Code's Bash sandbox with permission rules, deny lists, a `PermissionRequest` relay, allow-once answers, a Bash `PreToolUse` hook with `gh` and temp guards, Keychain denies, a launch self-test and the project-settings allowlist (2026-10-10 to 2026-10-20). Replaced by the box (2026-10-21), because only Bash was sandboxed and the rest ran on the Mac.
 - `srt` around engine install and verify steps, and later around Safe-Chain (2026-10-12). Replaced by the box (2026-10-22), and Safe-Chain in a box (2026-10-24).
