@@ -1,10 +1,10 @@
 ---
 id: DIPO-567
 title: 'A run that wraps up short of budget parks budget-exceeded, not as a question'
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 16:05'
+updated_date: '2026-12-01 18:17'
 labels:
   - 'tier:S'
   - 'role:developer'
