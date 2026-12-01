@@ -1,10 +1,10 @@
 ---
 id: DIPO-568
 title: A question that my answer already settles gets one reminder before it parks
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 21:46'
+updated_date: '2026-12-01 21:58'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -19,6 +19,21 @@ references:
   - packages/engine/src/workers/claude-cli/report-schema.ts
   - docs/decisions/0020-park-and-resume.md
   - docs/decisions/0008-worker-adapter.md
+modified_files:
+  - docs/decisions/0008-worker-adapter.md
+  - docs/decisions/0020-park-and-resume.md
+  - packages/engine/src/prompts/contract/implement-box.md
+  - packages/engine/src/prompts/feedback/answer-reminder.md
+  - packages/engine/src/records/park-state.ts
+  - packages/engine/src/run/blocked-park.ts
+  - packages/engine/src/run/control.ts
+  - packages/engine/src/run/feedback.ts
+  - packages/engine/test/prompts/golden/system-implement-box-code.md
+  - packages/engine/test/prompts/golden/system-implement-box-design.md
+  - packages/engine/test/prompts/golden/system-implement-box-developer.md
+  - packages/engine/test/prompts/golden/system-implement-box-docs.md
+  - packages/engine/test/prompts/system.test.ts
+  - packages/engine/test/run/control.test.ts
 priority: high
 type: feature
 ordinal: 525000
@@ -62,3 +77,18 @@ test_plan:
 - [x] #3 The contract forbids asking what the answers settle and a question field that holds no question
 - [x] #4 ADRs 0020 and 0008 describe the exception
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 21:58 UTC
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 85,728 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
