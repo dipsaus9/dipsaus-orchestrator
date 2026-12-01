@@ -1,10 +1,10 @@
 ---
 id: DIPO-568
 title: A question that my answer already settles gets one reminder before it parks
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 16:05'
+updated_date: '2026-12-01 21:41'
 labels:
   - 'tier:M'
   - 'role:developer'
