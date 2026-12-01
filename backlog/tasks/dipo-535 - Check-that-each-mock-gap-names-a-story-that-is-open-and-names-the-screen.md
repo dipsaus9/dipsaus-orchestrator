@@ -1,10 +1,10 @@
 ---
 id: DIPO-535
 title: Check that each mock gap names a story that is open and names the screen
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-11-30 10:28'
-updated_date: '2026-12-01 09:00'
+updated_date: '2026-12-01 09:16'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -48,6 +48,9 @@ unknowns:
   - q: "Do DIPO-540, DIPO-547 and DIPO-548 exist as task files on main? This box has none of them in backlog/tasks, backlog/archive or backlog/drafts, and it cannot fetch origin, so the real-data gap check fails here. If they are on main, please put main's backlog in the box; if they are not, name the open owner for the entries that point at them (09-palette, 10-test-overlay, 13-keys-overlay, 14-desk-proposals, 03-input-menus, 04-pickers)."
     status: "resolved"
     answer: "Your box's backlog/ is frozen at the run's start: dipo's catch-up merges never copy the story folders into the box (box/collisions.ts), so DIPO-539 to DIPO-549 exist on main and on your branch but not in your box. Do not change any owner. The real-data gap check passes on the branch tip with the real backlog (0 failing); CI runs it on the full tree. Run verify, note in the PR body that this one test fails only in the box and why, and hand the PR."
+  - q: "The real-data test (test plan #2) fails on the branch's committed backlog, because DIPO-540, DIPO-547 and DIPO-548 have no task file there. Which should I do: (a) you confirm these three stories exist on main and dipo gives this box their task files, so the test can run here; or (b) move the real-data test to a *.ci.test.ts file so it runs only in CI, which keeps local verify green but leaves test plan #2 as CI-only; or (c) you name the open owner for each failing entry?"
+    status: "resolved"
+    answer: "(b). The three stories exist on main and on your branch; only your box's backlog is stale, which dipo cannot fix today. Move the real-data gap test to a *.ci.test.ts file, say in the PR body that test plan #2 runs in CI only and why, run verify and hand the PR."
 test_plan:
   entries:
     - kind: "automated"
@@ -56,10 +59,6 @@ test_plan:
       check: "(unit) the guard over the real KNOWN_GAPS and backlog/tasks passes, with each entry the maintainer re-owned"
     - kind: "automated"
       check: "(unit) check-ready-gate fails a checkout whose KNOWN_GAPS entry names a Done or archived story, with the entry and the story"
-park:
-  reason: "ambiguous-spec"
-  from: "In Progress"
-  note: "The real-data test (test plan #2) fails on the branch's committed backlog, because DIPO-540, DIPO-547 and DIPO-548 have no task file there. Which should I do: (a) you confirm these three stories exist on main and dipo gives this box their task files, so the test can run here; or (b) move the real-data test to a *.ci.test.ts file so it runs only in CI, which keeps local verify green but leaves test plan #2 as CI-only; or (c) you name the open owner for each failing entry?"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -149,4 +148,6 @@ Parked 2026-12-01 09:00 UTC: ambiguous-spec
 - Review rounds: 0, failed 0 of 3
 - Budget used: 356,997 of 450,000 tokens; 121 of 135 turns; 13 of 68 minutes
 - Last good commit: c10f32812e48a6320e1ca8e6590d7103b624dbb0
+
+Resumed 2026-12-01 09:16 UTC; grants: budget +150,000 tokens, +45 turns, +23 minutes; note: (b). The three stories exist on main and on your branch; only your box's backlog is stale, which dipo cannot fix today. Move the real-data gap test to a *.ci.test.ts file, say in the PR body that tes…
 <!-- SECTION:NOTES:END -->
