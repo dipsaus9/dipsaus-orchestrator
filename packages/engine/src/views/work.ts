@@ -186,6 +186,7 @@ function progressOf(office: OfficeHandle, run: StoredRun): Progress {
   const own = runCriteriaMet(office, run.runId, current);
   const total = criteria?.total ?? own?.known ?? 0;
   const met = Math.max(criteria?.met ?? 0, own?.met ?? 0);
+  const ci = own?.ci ?? 0;
   // The review round cap with its grants and the failed rounds, once the run has a cap (0002).
   const reviewRoundCap = runCaps(office, run).reviewRoundCap;
   const review =
@@ -198,6 +199,7 @@ function progressOf(office: OfficeHandle, run: StoredRun): Progress {
   return {
     criteriaMet: total > 0 ? Math.min(met, total) : met,
     criteriaTotal: total,
+    ...(ci > 0 ? { criteriaCi: ci } : {}),
     loop: steps.filter((step) => step.kind === "loop").length,
     loopCap: run.loopCap,
     reviewRound: steps.filter((step) => step.kind === "review").length,

@@ -14,6 +14,7 @@ import type {
 
 import type { OfficeHandle } from "../db/office";
 import { retro } from "../records/retro";
+import { shownByCi } from "../records/criteria";
 import { storedFeedbackOf } from "../records/open-feedback";
 import { outputTail, storyFilesOf } from "../records/verify-records";
 import { activeStoryViews } from "../views/story";
@@ -124,7 +125,7 @@ function workLines(work: WorkView): string[] {
   const { progress, usage } = work;
   return [
     `run ${work.work.run} of ${work.work.story}: phase ${work.phase}, health ${work.health}, role ${work.work.role}`,
-    `criteria: ${progress.criteriaMet} of ${progress.criteriaTotal} met; loop ${progress.loop} of ${progress.loopCap}; review round ${progress.reviewRound}${progress.reviewRoundCap === undefined ? "" : ` of ${progress.reviewRoundCap}`}`,
+    `criteria: ${progress.criteriaMet} of ${progress.criteriaTotal} met${shownByCi(progress.criteriaCi)}; loop ${progress.loop} of ${progress.loopCap}; review round ${progress.reviewRound}${progress.reviewRoundCap === undefined ? "" : ` of ${progress.reviewRoundCap}`}`,
     `budget: ${usage.budget.used} of ${usage.budget.limit} ${usage.budget.unit}`,
   ];
 }
@@ -233,7 +234,7 @@ function storyFacts(office: OfficeHandle, context: ChatContext): string[] {
     ...(work === undefined
       ? ["criteria and rounds: no run is active"]
       : [
-          `criteria: ${work.progress.criteriaMet} of ${work.progress.criteriaTotal} met`,
+          `criteria: ${work.progress.criteriaMet} of ${work.progress.criteriaTotal} met${shownByCi(work.progress.criteriaCi)}`,
           `review rounds: ${work.progress.reviewRound}${work.progress.reviewRoundsFailed === undefined ? "" : `, ${work.progress.reviewRoundsFailed} failed`}`,
         ]),
     "runs:",

@@ -21,8 +21,8 @@ const HANDOFF: HandoffFacts = {
   commits: "",
   box: true,
   criteria: [
-    { n: 2, met: false, evidence: "not started" },
-    { n: 1, met: true, evidence: "greet.test.ts passes" },
+    { n: 2, status: "unmet", evidence: "not started" },
+    { n: 1, status: "met", evidence: "greet.test.ts passes" },
   ],
   verify: { passed: false, step: "test", exitCode: 1 },
   feedback: [],
@@ -155,6 +155,25 @@ describe("task message", () => {
     expect(text).toContain("Commits on this branch:\nnone");
     expect(text).toContain("Changes not delivered yet:\nin your box");
     expect(text).toContain("Notes from the previous session:\nThe CLI entry still lacks");
+  });
+
+  it("names a criterion only CI can show in the handoff, apart from met and not met (DIPO-552)", () => {
+    const { text } = assembleTaskMessage({
+      story: fixtureStory(),
+      pack: fixturePack(),
+      handoff: {
+        ...HANDOFF,
+        criteria: [
+          { n: 1, status: "met", evidence: "x" },
+          { n: 2, status: "ci", evidence: "y.ci.test.ts" },
+          { n: 3, status: "unmet", evidence: "" },
+        ],
+      },
+      budgets: BUDGETS_M,
+    });
+    expect(text).toContain(
+      "Criteria status from the last report:\n#1 met\n#2 shown by CI, not yet\n#3 not met",
+    );
   });
 
   it("marks stale context items and lists input links without fetching them", () => {

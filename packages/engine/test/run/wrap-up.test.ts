@@ -239,7 +239,7 @@ describe("a wrap-up that cannot be delivered now (AC #5)", () => {
     const c = control({ gate, entered: enter });
     const report: WorkerReport = {
       status: "done",
-      criteria: [{ n: 1, met: true, evidence: "x" }],
+      criteria: [{ n: 1, status: "met", evidence: "x" }],
       summary: "done",
       commitSubject: "Do it",
     };

@@ -521,7 +521,7 @@ describe("work.run picks and claims one Ready story", () => {
     expect(countRows(world.office, "config_snapshots")).toBe(1);
     expect(countRows(world.office, "agents")).toBe(1);
     // The story's criteria the worker reports are counted against (DIPO-85).
-    expect(runCriteriaMet(world.office, runId, null)).toEqual({ met: 1, known: 2 });
+    expect(runCriteriaMet(world.office, runId, null)).toEqual({ met: 1, ci: 0, known: 2 });
 
     // After the decision's work.phase and story.state (DIPO-456), the run row's entries.
     const log = entries().slice(2);

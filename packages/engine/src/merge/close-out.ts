@@ -30,15 +30,25 @@ export async function writeCloseOutSummary(
 
 /**
  * Inside the close-out edit: the `park` field is removed through the single field write path, then
- * the status is set to `Done`. Throws a `GitError` when the store left another status.
+ * the status is set to `Done`, and the criteria the run's report marked ci (`ci`, their numbers)
+ * are ticked: the close-out head merges only on green required checks (0002). Throws a `GitError`
+ * when the store left another status.
  */
-export async function closeOutFields(story: StoryEditor): Promise<void> {
+export async function closeOutFields(
+  story: StoryEditor,
+  ci: readonly number[] = [],
+): Promise<void> {
   await story.writeFields((fields) => {
     const { park: _park, ...rest } = fields;
     return rest;
   });
   const before = await story.view();
-  if (before.status !== DONE_STATUS) await story.setStatus(DONE_STATUS);
+  const unticked = before.acceptanceCriteria
+    .filter((criterion) => !criterion.checked && ci.includes(criterion.index))
+    .map((criterion) => criterion.index);
+  if (before.status !== DONE_STATUS || unticked.length > 0) {
+    await story.setStatus(DONE_STATUS, unticked);
+  }
   const back = await story.view();
   if (back.status !== DONE_STATUS) {
     throw new GitError(

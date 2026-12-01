@@ -25,7 +25,14 @@
 
 import { createHash } from "node:crypto";
 
-import type { Clock, Cursor, RunId, TimerHandle, WorkRef } from "@dipsaus-orchestrator/contract";
+import type {
+  Clock,
+  Cursor,
+  Progress,
+  RunId,
+  TimerHandle,
+  WorkRef,
+} from "@dipsaus-orchestrator/contract";
 
 import { appendEntries, type NewEntry } from "../changelog/log";
 import type { OfficeHandle } from "../db/office";
@@ -454,7 +461,7 @@ export class Ingestor {
       let model = this.#agentModel(target);
       let usageChanged = false;
       // The criteria count shown before the pass's first report; undefined when none came.
-      let criteriaBefore: number | null | undefined;
+      let criteriaBefore: string | null | undefined;
       // The run's unreadable lines before this pass, over all its agents (DIPO-315).
       const driftBefore = this.#runDriftLines(run);
       const versionNotices: NewEntry[] = [];
@@ -524,7 +531,7 @@ export class Ingestor {
               usageChanged = true;
               // The criteria the report marks met are the run's progress now (DIPO-85).
               if (event.report !== null && target.work !== undefined) {
-                criteriaBefore ??= runProgress(this.#office, run as RunId)?.criteriaMet ?? null;
+                criteriaBefore ??= countsOf(runProgress(this.#office, run as RunId));
                 recordReportedCriteria(this.#office, run, event.report);
               }
               this.#hooks.onEventApplied?.(run, agent, event);
@@ -618,11 +625,7 @@ export class Ingestor {
       // A `work.progress` only when the count the view shows changed (DIPO-85).
       const progress =
         criteriaBefore === undefined ? null : runProgress(this.#office, target.run as RunId);
-      if (
-        progress !== null &&
-        progress.criteriaMet !== criteriaBefore &&
-        target.work !== undefined
-      ) {
+      if (progress !== null && countsOf(progress) !== criteriaBefore && target.work !== undefined) {
         entries.push({
           type: "work.progress",
           key: target.work.key,
@@ -979,4 +982,9 @@ export class Ingestor {
       )?.output_emitted_to ?? 0
     );
   }
+}
+
+/** The criteria counts a `work.progress` event follows: met and shown by CI (DIPO-552). */
+function countsOf(progress: Progress | null): string | null {
+  return progress === null ? null : `${progress.criteriaMet}/${progress.criteriaCi ?? 0}`;
 }

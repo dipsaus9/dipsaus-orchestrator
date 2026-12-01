@@ -146,7 +146,11 @@ export type UsageTotalsByModel = Readonly<Record<string, ModelUsageTotals>>;
 export interface WorkerReportCriterion {
   /** The criterion number as in Backlog.md. */
   readonly n: number;
-  readonly met: boolean;
+  /**
+   * `met`: shown by the work in the box; `unmet`: not shown; `ci`: only CI on the story PR can show
+   * it, and the evidence names the CI-only test or the CI job (0008).
+   */
+  readonly status: "met" | "unmet" | "ci";
   readonly evidence: string;
 }
 
@@ -169,7 +173,7 @@ export interface WorkerProposal {
  */
 export interface WorkerTestPlanEntry {
   readonly n: number;
-  readonly status: "done" | "not-done" | "manual";
+  readonly status: "done" | "not-done" | "manual" | "ci";
   readonly evidence: string;
 }
 

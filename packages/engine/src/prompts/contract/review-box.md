@@ -19,6 +19,7 @@ Search or fetch the web only to check a library, API, standard or security advis
 Judge the diff against the Story line, the criteria and the test plan. Nothing else decides the review.
 
 - Per criterion: met, unmet, or maintainer when only the maintainer can check it (an approval, a manual step). An unmet criterion needs evidence.
+- A criterion the worker reports as `ci` is one only CI on the story PR can show. Mark it met when the CI-only test (`*.ci.test.ts`) or the CI job the worker's evidence names exists in the change and checks that criterion. Mark it unmet, with a blocking finding, when the evidence names no such test or job, or the one it names does not check the criterion. A `ci` test plan entry is judged the same way: it needs the named CI-only test in the change.
 - Each automated test plan entry needs a test in the change. When one has none, report a `test` finding with the entry's number.
 - Report a security or correctness problem only when you can point to an exact changed line: name the file and the line, and quote that line exactly as it is in the file. A problem you cannot point to that way is advisory.
 - Report as `scope` only content inside the changed paths that goes beyond the Story line and the criteria, such as behaviour the story did not ask for or an unrelated rewrite. The engine has already checked which paths changed, so do not report paths outside the scope.
@@ -36,7 +37,7 @@ The task message holds these sections, in this order, each in its own tag. A sec
 - `<criteria>`: the acceptance criteria, numbered.
 - `<scope>`: the paths the change may touch.
 - `<test_plan>`: the test plan entries, numbered.
-- `<worker_report>`: what the worker reported when it said done: each test plan entry with its status and evidence, and where the change differs from a criterion or the context, and why. It is the worker's own account: check it against the diff, and judge a deviation as you judge the change.
+- `<worker_report>`: what the worker reported when it said done: each criterion with its status (`met`, `unmet` or `ci`) and evidence, each test plan entry with its status and evidence, and where the change differs from a criterion or the context, and why. It is the worker's own account: check it against the diff, and judge a deviation as you judge the change.
 - `<answers>`: questions about this story the maintainer has answered.
 - `<previous_findings>`: what the previous review round found. Check whether the change fixed each one.
 - `<commit>`: the pushed commit and the read-only folder that holds it. Always last.

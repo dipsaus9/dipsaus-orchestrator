@@ -184,7 +184,7 @@ describe("handoff block", () => {
             branch: "main",
             base,
             office,
-            lastReport: { criteria: [{ n: 1, met: true, evidence: "test passes" }] },
+            lastReport: { criteria: [{ n: 1, status: "met", evidence: "test passes" }] },
             lastVerify: { passed: false, step: "test", exitCode: 1 },
             openFeedback: [feedback],
           });

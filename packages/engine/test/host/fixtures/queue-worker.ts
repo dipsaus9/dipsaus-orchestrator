@@ -102,7 +102,7 @@ function result(read: readonly string[], id: string): void {
     permission_denials: [],
     structured_output: {
       status: "done",
-      criteria: [{ n: 1, met: true, evidence: "the test" }],
+      criteria: [{ n: 1, status: "met", evidence: "the test" }],
       summary: `read: ${read.join(" | ")}`,
       commitSubject: "Do the story",
     },

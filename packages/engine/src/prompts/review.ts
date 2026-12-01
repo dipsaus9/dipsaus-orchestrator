@@ -8,7 +8,12 @@
 // transcript (0002): the input has no field for them. Pure and deterministic.
 
 import { formatCount } from "../context/truncate";
-import type { ReviewFinding, WorkerDeviation, WorkerTestPlanEntry } from "../workers/types";
+import type {
+  ReviewFinding,
+  WorkerDeviation,
+  WorkerReportCriterion,
+  WorkerTestPlanEntry,
+} from "../workers/types";
 import { assembleContract, CONTRACT_MAX_DEFAULT } from "./contract";
 import { safeChainLines } from "./feedback";
 import type { SafeChainFound } from "./safe-chain";
@@ -66,6 +71,8 @@ export interface ReviewTaskInput {
    * run stored one.
    */
   readonly workerReport?: {
+    /** Each criterion's reported status and evidence (DIPO-552); none for a report stored before. */
+    readonly criteria?: readonly WorkerReportCriterion[];
     readonly testPlan: readonly WorkerTestPlanEntry[];
     readonly deviations: readonly WorkerDeviation[];
   };
@@ -225,6 +232,9 @@ const flat = (text: string): string => text.replace(/\s+/g, " ").trim();
  * neutralised by the template.
  */
 function workerReportSection(report: NonNullable<ReviewTaskInput["workerReport"]>): string {
+  const criteria = (report.criteria ?? [])
+    .toSorted((a, b) => a.n - b.n)
+    .map((criterion) => `- #${criterion.n} ${criterion.status}: ${flat(criterion.evidence)}`);
   const entries = report.testPlan
     .toSorted((a, b) => a.n - b.n)
     .map((entry) => `- #${entry.n} ${entry.status}: ${flat(entry.evidence)}`);
@@ -232,7 +242,10 @@ function workerReportSection(report: NonNullable<ReviewTaskInput["workerReport"]
     (deviation) =>
       `- ${flat(deviation.where)}: ${flat(deviation.what)} Why: ${flat(deviation.why)}`,
   );
-  const total = [...entries, ...deviations].reduce((sum, line) => sum + line.length + 1, 0);
+  const total = [...criteria, ...entries, ...deviations].reduce(
+    (sum, line) => sum + line.length + 1,
+    0,
+  );
   const marker = `[dipo: the worker's report is ${formatCount(total)} characters, over its ${formatCount(WORKER_REPORT_SECTION_MAX)} character limit, so its later lines are left out.]`;
   // Over the limit, room is kept for the marker and two "left out" lines.
   const LEFT_OUT = "- left out";
@@ -249,9 +262,12 @@ function workerReportSection(report: NonNullable<ReviewTaskInput["workerReport"]
       room -= line.length + 1;
       return [line];
     });
+  const shownCriteria = fit(criteria);
   const shownEntries = fit(entries);
   const shownDeviations = fit(deviations);
-  const cut = shownEntries.length + shownDeviations.length < entries.length + deviations.length;
+  const cut =
+    shownCriteria.length + shownEntries.length + shownDeviations.length <
+    criteria.length + entries.length + deviations.length;
   const list = (all: readonly string[], shown: readonly string[], last: boolean): string => {
     if (all.length === 0) return "- none";
     const lines = shown.length === 0 ? [LEFT_OUT] : [...shown];
@@ -259,6 +275,7 @@ function workerReportSection(report: NonNullable<ReviewTaskInput["workerReport"]
     return lines.join("\n");
   };
   return renderTemplate(workerReportTemplate, {
+    criteria: list(criteria, shownCriteria, false),
     entries: list(entries, shownEntries, false),
     deviations: list(deviations, shownDeviations, true),
   });

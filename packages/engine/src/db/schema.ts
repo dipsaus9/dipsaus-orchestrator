@@ -23,6 +23,7 @@ import { storyPickup } from "./migrations/0018-story-pickup";
 import { dismissedRejectedIdeas } from "./migrations/0019-dismissed-rejected-ideas";
 import { planningRewound } from "./migrations/0020-planning-rewound";
 import { runBoxView } from "./migrations/0021-run-box-view";
+import { criteriaCi } from "./migrations/0022-criteria-ci";
 
 /**
  * Software-wide tables (0007). Every other table is office-scoped and has `office_id` as the first
@@ -52,4 +53,5 @@ export const MIGRATIONS: readonly Migration[] = [
   dismissedRejectedIdeas,
   planningRewound,
   runBoxView,
+  criteriaCi,
 ];

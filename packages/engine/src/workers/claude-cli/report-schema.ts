@@ -86,9 +86,9 @@ export const WorkerProposalSchema = z.strictObject({
 export const WorkerTestPlanEntrySchema = z.strictObject({
   n: z.int().positive().describe("the entry's number in the story's test plan"),
   status: z
-    .enum(["done", "not-done", "manual"])
+    .enum(["done", "not-done", "manual", "ci"])
     .describe(
-      "done: written and passing; not-done: not written or not passing; manual: a manual entry",
+      "done: written and passing; not-done: not written or not passing; manual: a manual entry; ci: only CI on the story PR can show it, and the evidence names the CI-only test or job",
     ),
   evidence: Text.max(caps.testEvidence).describe("the test file and name, or why it is not done"),
 });
@@ -109,19 +109,35 @@ export const WorkerDecisionNoteSchema = z.strictObject({
   text: Text.max(caps.noteText).describe("the note as it would read in the decision record"),
 });
 
+/** A criterion as the worker reports it: met, unmet, or ci (shown only by CI on the story PR). */
+const WorkerCriterionSchema = z.strictObject({
+  n: z.int().positive().describe("criterion number as in the story"),
+  status: z
+    .enum(["met", "unmet", "ci"])
+    .describe(
+      "met: shown in the box; unmet: not shown; ci: only CI on the story PR can show it, and the evidence names the CI-only test (*.ci.test.ts) or the CI job",
+    ),
+  evidence: z.string().max(caps.evidence).describe("file, test or command output that shows it"),
+});
+
+// A report stored before the status, with a boolean `met`, reads as met or unmet (DIPO-552).
+const LegacyWorkerCriterionSchema = z
+  .strictObject({
+    n: z.int().positive(),
+    met: z.boolean(),
+    evidence: z.string().max(caps.evidence),
+  })
+  .transform(({ met, ...rest }) => ({
+    ...rest,
+    status: met ? ("met" as const) : ("unmet" as const),
+  }));
+
 export const WorkerReportSchema = z.strictObject({
-  status: z.enum(["done", "blocked"]).describe("done when every criterion is met, else blocked"),
+  status: z
+    .enum(["done", "blocked"])
+    .describe("done when every criterion is met or ci, else blocked"),
   criteria: z
-    .array(
-      z.strictObject({
-        n: z.int().positive().describe("criterion number as in the story"),
-        met: z.boolean(),
-        evidence: z
-          .string()
-          .max(caps.evidence)
-          .describe("file, test or command output that shows it"),
-      }),
-    )
+    .array(z.union([WorkerCriterionSchema, LegacyWorkerCriterionSchema]))
     .max(caps.criteria)
     .describe("one entry per acceptance criterion"),
   summary: Text.max(caps.summary).describe(
@@ -162,6 +178,10 @@ export const WorkerReportSchema = z.strictObject({
 // required, an empty list when the story has no entries. The parser keeps it optional, so a report
 // without it still parses (0017 recordings and scripted turns).
 export const WorkerCliReportSchema = WorkerReportSchema.extend({
+  criteria: z
+    .array(WorkerCriterionSchema)
+    .max(caps.criteria)
+    .describe("one entry per acceptance criterion"),
   testPlan: z
     .array(WorkerTestPlanEntrySchema)
     .max(caps.testPlan)
