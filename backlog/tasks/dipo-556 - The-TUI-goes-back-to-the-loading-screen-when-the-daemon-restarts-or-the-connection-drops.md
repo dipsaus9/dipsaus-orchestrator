@@ -3,7 +3,7 @@ id: DIPO-556
 title: >-
   The TUI goes back to the loading screen when the daemon restarts or the
   connection drops
-status: In Review
+status: Parked
 assignee: []
 created_date: '2026-12-01 12:36'
 updated_date: '2026-12-01 13:46'
@@ -80,6 +80,10 @@ test_plan:
     - kind: "manual"
       check: "With the TUI open on an office, run dipo daemon restart from another terminal"
       expect: "The TUI shows the S6 stopped screen for a moment, then the loading screen naming its steps, then the same room of the same office, filled"
+park:
+  reason: "worker-failed"
+  from: "In Review"
+  note: "the worker failed its start checks: model claude-opus-5-5 is not the planned sonnet"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -95,3 +99,16 @@ test_plan:
 - [x] #8 spec.md line 228, the replaced S8 Offline mock and the new version caption in 12-states.txt match the screen and pass expectScreen
 - [x] #9 ADR 0009 section 5 describes the loading screen on a lost connection or restart
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-01 13:46 UTC: worker-failed
+- Detail: the worker failed its start checks: model claude-opus-5-5 is not the planned sonnet
+- Run: run_01M8RX0VQEYA5Z55T5T78GNPJJ
+- Criteria met: 9 of 9 (as the worker reported them)
+- Loops: 0 of 5; CI attempts: 0 of 2
+- Review rounds: 1, failed 0 of 3
+- Budget used: 112,703 of 800,000 tokens; 54 of 200 turns; 12 of 90 minutes
+- Last good commit: 13632c63f194434a5a239295c133bd39576b432d
+<!-- SECTION:NOTES:END -->
