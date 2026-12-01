@@ -1,10 +1,10 @@
 ---
 id: DIPO-552
 title: Let a worker report a criterion that only CI on the story PR can show
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 09:50'
-updated_date: '2026-12-01 10:48'
+updated_date: '2026-12-01 10:58'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -28,6 +28,64 @@ references:
   - docs/decisions/0002-review-and-testing.md
   - docs/decisions/0008-worker-adapter.md
   - docs/decisions/0014-worker-prompt-assembly.md
+modified_files:
+  - docs/decisions/0002-review-and-testing.md
+  - docs/decisions/0008-worker-adapter.md
+  - docs/decisions/0014-worker-prompt-assembly.md
+  - packages/contract/schema/events.schema.json
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/schema/work.schema.json
+  - packages/contract/src/work.ts
+  - packages/engine/src/db/migrations/0022-criteria-ci.ts
+  - packages/engine/src/db/schema.ts
+  - packages/engine/src/ingest/ingestor.ts
+  - packages/engine/src/merge/close-out.ts
+  - packages/engine/src/merge/stories.ts
+  - packages/engine/src/merge/story-git.ts
+  - packages/engine/src/prompts/contract/implement-box.md
+  - packages/engine/src/prompts/contract/kind/code.md
+  - packages/engine/src/prompts/contract/review-box.md
+  - packages/engine/src/prompts/handoff.ts
+  - packages/engine/src/prompts/review.ts
+  - packages/engine/src/prompts/task/review-worker-report.md
+  - packages/engine/src/records/criteria.ts
+  - packages/engine/src/records/run-records.ts
+  - packages/engine/src/records/summary.ts
+  - packages/engine/src/run/chat-facts.ts
+  - packages/engine/src/run/report-data.ts
+  - packages/engine/src/run/reviews.ts
+  - packages/engine/src/run/verify-commit.ts
+  - packages/engine/src/views/work.ts
+  - packages/engine/src/workers/claude-cli/report-schema.ts
+  - packages/engine/src/workers/types.ts
+  - packages/engine/test/box/door.test.ts
+  - packages/engine/test/db/migrations.test.ts
+  - packages/engine/test/engine/loop-office.ts
+  - packages/engine/test/host/fixtures/queue-worker.ts
+  - packages/engine/test/prompts/golden/system-implement-box-code.md
+  - packages/engine/test/prompts/golden/system-implement-box-design.md
+  - packages/engine/test/prompts/golden/system-implement-box-developer.md
+  - packages/engine/test/prompts/golden/system-implement-box-docs.md
+  - packages/engine/test/prompts/golden/system-review-box-reviewer.md
+  - packages/engine/test/prompts/review.test.ts
+  - packages/engine/test/prompts/store.test.ts
+  - packages/engine/test/prompts/system.test.ts
+  - packages/engine/test/prompts/task.test.ts
+  - packages/engine/test/records/summary.test.ts
+  - packages/engine/test/run/control.test.ts
+  - packages/engine/test/run/criteria-progress.test.ts
+  - packages/engine/test/run/report-data.test.ts
+  - packages/engine/test/run/steer-delivery.test.ts
+  - packages/engine/test/run/verify-in-box.test.ts
+  - packages/engine/test/run/work-run.test.ts
+  - packages/engine/test/run/wrap-up.test.ts
+  - packages/engine/test/story-store/fake-store.test.ts
+  - packages/engine/test/workers/interpret.test.ts
+  - packages/engine/test/workers/report-schema.test.ts
+  - packages/engine/test/workers/result.test.ts
+  - packages/engine/test/workers/scripts.ts
+  - packages/tui/src/overview.test.tsx
+  - packages/tui/src/overview.tsx
 priority: high
 type: feature
 ordinal: 510000
@@ -81,3 +139,18 @@ test_plan:
 - [x] #5 Reports stored with the met boolean still read as met or unmet
 - [x] #6 ADRs 0008, 0014 and 0002 describe the ci status, when it is ticked and what the reviewer gets of the worker's report
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 10:58 UTC
+- Criteria met: 6 of 6 (as the worker reported them)
+- Loops: 0; CI attempts: 1 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 3, failed 1
+- Budget used: 234,388 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
