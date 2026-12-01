@@ -1,10 +1,10 @@
 ---
 id: DIPO-535
 title: Check that each mock gap names a story that is open and names the screen
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-30 10:28'
-updated_date: '2026-12-01 09:50'
+updated_date: '2026-12-01 10:00'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -14,6 +14,12 @@ dependencies:
 references:
   - packages/tui/test/support/mock-screens.ts
   - packages/tui/test/support/mock-screens.test.ts
+modified_files:
+  - packages/tui/test/support/mock-screens.ci.test.ts
+  - packages/tui/test/support/mock-screens.test.ts
+  - packages/tui/test/support/mock-screens.ts
+  - scripts/check-ready-gate.test.ts
+  - scripts/check-ready-gate.ts
 priority: medium
 type: feature
 ordinal: 496000
@@ -207,3 +213,33 @@ Parked 2026-12-01 09:47 UTC: ambiguous-spec
 
 Resumed 2026-12-01 09:48 UTC; grants: budget +90,000 tokens, +27 turns, +14 minutes; note: Everything is done at 08326aa82; change no code. Your box's backlog/ is frozen at the run's start (dipo never copies backlog changes into a box), so it misses DIPO-539 to DIPO-549; all exist on main,…
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 10:00 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 1; CI attempts: 1 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 0
+- Budget used: 512,452 of 690,000 tokens
+- Runs: 1; resumes: 11
+- Parks: 11
+  - 2026-11-30 14:35 UTC ambiguous-spec: Who owns each of the 46 KNOWN_GAPS entries that fail on the base: an open story, or a new one you file? They fail because their story is Done: DIPO-530 (29 entries), DIPO-526 (14), DIPO-532 (2), DIPO…
+  - 2026-11-30 15:32 UTC ambiguous-spec: Which story owns each of the 46 failing KNOWN_GAPS entries? No open story exists that names their screens. Please file one open story (for example one per screen group, with its task naming the scree…
+  - 2026-11-30 17:36 UTC ambiguous-spec: The maintainer's answer names owners DIPO-539, 540, 541, 542, 543 and 546, filed on main in PR #808, but this checkout has no task files for them and the merge dipo copied in changed none of them. Ar…
+  - 2026-12-01 08:25 UTC ambiguous-spec: The check fails on 21 KNOWN_GAPS entries in this box, and I need an owner for each. Do DIPO-540 and DIPO-543 exist on main? Their task files are not in this box, although your answer names them. Whic…
+  - 2026-12-01 08:48 UTC conflict: 2 conflict hand-offs failed (the conflict cap is 2); conflict markers or unresolved paths remain in packages/tui/test/support/mock-screens.ts. dipo's merge of the base stays on the branch and in the…
+  - 2026-12-01 08:54 UTC ambiguous-spec: Do DIPO-540, DIPO-547 and DIPO-548 exist as task files on main? This box has none of them in backlog/tasks, backlog/archive or backlog/drafts, and it cannot fetch origin, so the real-data gap check f…
+  - 2026-12-01 09:00 UTC ambiguous-spec: The real-data test (test plan #2) fails on the branch's committed backlog, because DIPO-540, DIPO-547 and DIPO-548 have no task file there. Which should I do: (a) you confirm these three stories exis…
+  - 2026-12-01 09:18 UTC ambiguous-spec: The PR is handed and verify is green. Criterion 4 rests on CI running the CI-only real-data test against main's backlog. Confirm that the CI result on the story PR is the evidence you want for criter…
+  - 2026-12-01 09:20 UTC ambiguous-spec: Not applicable: the maintainer already answered that the CI result on the story PR is the evidence for criterion 4.
+  - 2026-12-01 09:42 UTC ambiguous-spec: The darwin-arm64 smoke job failed with no logged output on the pushed head. Can you open the job log (run 46616161079, job 142533775887) or re-run it on the current head, and say whether it fails aga…
+  - 2026-12-01 09:47 UTC ambiguous-spec: Eight KNOWN_GAPS entries (03-input-menus.txt K3 slash commands and ? for shortcuts; 04-pickers.txt K4 /model, /effort, /context, /cost, /compact) name DIPO-547, which has no task file in this checkou…
+- Grants: 4
+  - 2026-12-01 08:47 UTC budget +150,000 tokens, +45 turns, +23 minutes
+  - 2026-12-01 08:53 UTC +1 conflict hand-off
+  - 2026-12-01 09:16 UTC budget +150,000 tokens, +45 turns, +23 minutes
+  - 2026-12-01 09:48 UTC budget +90,000 tokens, +27 turns, +14 minutes
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 2
+<!-- SECTION:FINAL_SUMMARY:END -->
