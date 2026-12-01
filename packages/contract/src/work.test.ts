@@ -255,6 +255,7 @@ describe("office commands and reads", () => {
         "test.record",
         "chat.message",
         "chat.interrupt",
+        "chat.rewind",
         "planning.start",
         "planning.continue",
         "planning.message",

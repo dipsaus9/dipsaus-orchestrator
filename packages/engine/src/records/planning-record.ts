@@ -22,7 +22,8 @@ export type PlanningEntryKind =
   | "started"
   | "ended"
   | "message"
-  | "answer";
+  | "answer"
+  | "rewound";
 
 /** One entry as stored. */
 export interface PlanningEntry {
@@ -32,14 +33,15 @@ export interface PlanningEntry {
   readonly run: string | null;
   /**
    * `goal`: the planning kind; `choice`: the question; `story`: the story id; `started`: why it
-   * started (`start` or the reason the one before ended).
+   * started (`start` or the reason the one before ended); `rewound`: the number of the message
+   * the thread went back before (DIPO-549).
    */
   readonly subject: string | null;
   /** The number of the proposal a `story` entry came from. */
   readonly proposal: number | null;
   /** `message` and `answer`: the end of the model session's stored output when it was made. */
   readonly outputOffset: number | null;
-  /** `message`: the maintainer's text; `answer`: the model's last answer of its session; `goal`: the goal; `choice`: the answer; `story`: `filed` or `edited`; `question`: the question; `ended`: the reason. */
+  /** `message`: the maintainer's text; `answer`: the model's last answer of its session; `goal`: the goal; `choice`: the answer; `story`: `filed` or `edited`; `question`: the question; `ended`: the reason; `rewound`: the message's text. */
   readonly text: string;
   readonly at: number;
 }
@@ -116,9 +118,39 @@ export function readPlanningRecord(office: OfficeHandle, session: string): Plann
     }));
 }
 
+/**
+ * The numbers of the messages and answers a rewind of the thread went back before (DIPO-549): each
+ * `rewound` entry covers the entries from the message it names up to itself. They stay in the
+ * record, and out of the thread's history.
+ */
+export function rewoundSeqs(entries: readonly PlanningEntry[]): ReadonlySet<number> {
+  const seqs = new Set<number>();
+  for (const rewind of entries.filter((entry) => entry.kind === "rewound")) {
+    const from = Number(rewind.subject);
+    for (const entry of entries) {
+      if (
+        (entry.kind === "message" || entry.kind === "answer") &&
+        entry.seq >= from &&
+        entry.seq < rewind.seq
+      )
+        seqs.add(entry.seq);
+    }
+  }
+  return seqs;
+}
+
+/** The entries of a thread's record without the messages and answers a rewind went back before. */
+export function liveEntries(entries: readonly PlanningEntry[]): PlanningEntry[] {
+  const rewound = rewoundSeqs(entries);
+  return entries.filter((entry) => !rewound.has(entry.seq));
+}
+
 /** One maintainer message of the office's chat, from any thread (DIPO-545). */
 export interface HistoryEntry {
   readonly session: string;
+  readonly seq: number;
+  /** A rewind went back before it (DIPO-549). */
+  readonly rewound: boolean;
   readonly kind: "goal" | "message";
   readonly subject: string | null;
   readonly text: string;
@@ -133,18 +165,27 @@ export function readMessageHistory(office: OfficeHandle, limit: number): History
   return office
     .all<{
       session_id: string;
+      seq: number;
+      rewound: number;
       kind: "goal" | "message";
       subject: string | null;
       text: string;
       at: number;
     }>(
-      `select session_id, kind, subject, text, at from planning_records
-        where office_id = $office_id and kind in ('goal', 'message')
-        order by at desc, seq desc, session_id desc limit $limit`,
+      `select p.session_id, p.seq, p.kind, p.subject, p.text, p.at,
+              exists (select 1 from planning_records r
+                       where r.office_id = p.office_id and r.session_id = p.session_id
+                         and r.kind = 'rewound' and r.seq > p.seq
+                         and cast(r.subject as integer) <= p.seq) as rewound
+         from planning_records p
+        where p.office_id = $office_id and p.kind in ('goal', 'message')
+        order by p.at desc, p.seq desc, p.session_id desc limit $limit`,
       { limit },
     )
     .map((row) => ({
       session: row.session_id,
+      seq: row.seq,
+      rewound: row.rewound === 1,
       kind: row.kind,
       subject: row.subject,
       text: row.text,
@@ -371,9 +412,11 @@ export function filedStoriesText(stories: readonly FiledStory[]): string {
  * line that it continues it, with the maintainer's last message and the last answer (DIPO-489).
  */
 export function planningRecordText(
-  entries: readonly PlanningEntry[],
+  all: readonly PlanningEntry[],
   filed?: readonly FiledStory[],
 ): string {
+  // What a rewind went back before is no part of the thread's history (DIPO-549).
+  const entries = liveEntries(all);
   const decisions = entries
     .filter((entry) => entry.kind === "choice")
     .map((entry) => `- ${entry.subject ?? ""}: ${entry.text}`);
