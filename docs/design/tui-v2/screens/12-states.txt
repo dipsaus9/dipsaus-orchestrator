@@ -18,12 +18,32 @@
 [dim]      Last seen 10:12[/]
 
       [acc]r[/] restart daemon    [acc]l[/] open its log
+<<<<<<< 4ae7a35d1f891725638dfb8c87f3601bd2e132d4
 === S8 Loading: lost the daemon · 80 cols × 2 rows ===
  dipo · starting…
 [dim] lost the daemon, reconnecting…[/]
 === S8 Loading: the daemon runs another version · 100 cols × 2 rows ===
  dipo · starting…
 [dim] the daemon now runs v0.2.0, this TUI is v0.1.0: quit and run dipo tui again[/]
+=======
+=== S8 Offline, view frozen (body in shade) · ux-spec mock 25 · 112 cols × 16 rows ===
+[acc]**dipo**[/][dim] / [/]dipsaus-orchestrator   [acc]+1[/][dim] elsewhere · [/][acc]O[/]                              [err]✗ offline since 13:40 · view frozen[/]
+[hi]__1 Desk __[/][acc]__2__[/]    [dim]2 Floor [/][acc]3[/]    [dim]3 Queue [/][acc]2·1[/]    [dim]4 Retro[/]
+[faint]───────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+[shade]NEEDS YOU                                  1  │  QUESTION · worker waiting 12m[/]
+[shade]                                              │  DIPO-450[/]
+[shade]QUESTION                                      │  setup ━━ build ━━ ● review ┄┄ test ┄┄ merge[/]
+[shade]▌ ? DIPO-450 "Should filed stories keep… 12m  │[/]
+[shade]                                              │  "Should filed stories keep their ordinal?"[/]
+[shade]                                              │[/]
+
+  [err]✗[/] [hi]Lost the daemon. Reconnecting…[/]
+[dim]    What you see is from 13:40. Actions are off.[/]
+[dim]    The daemon keeps working if it's still up.[/]
+ [acc]>[/] [dim]ask about Desk · DIPO-450's question[/]                                                                [acc]tab[/][dim] chat[/]
+[faint]───────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+[acc]↑↓[/] move   [acc]⏎[/] read   [acc]q q[/] quit   [err]actions off while offline[/]
+>>>>>>> 3c4ed71d5c939647006efc20e78758eb37bb3162
 === S8 Loading: connecting to the daemon · 80 cols × 2 rows ===
  dipo · starting…
 [dim] connecting to the daemon…[/]

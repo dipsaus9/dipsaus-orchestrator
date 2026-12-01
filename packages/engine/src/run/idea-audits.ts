@@ -55,7 +55,7 @@ import {
   passIdea,
   rejectIdea,
 } from "../records/ideas";
-import { tellBackground } from "./background";
+import { tellBackground } from "../views/background";
 
 /** The characters of an idea's id its `<idea>` tag gives the session. */
 export const AUDIT_ID_CHARS = 12;

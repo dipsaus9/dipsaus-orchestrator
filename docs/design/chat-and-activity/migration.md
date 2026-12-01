@@ -11,7 +11,7 @@
 | B2 | 523 | One standing chat per office, in threads | L | 522 | 02-chat-room head lines; 07-states C5 |
 | B3 | 524 | Context facts with every message | M | 523 | none (engine) |
 | B4 | 525 | Action cards | M | 523 | 05-run-with-dock-wide; 07-states C5 cards |
-| B5 | 526 | The chat always in view: panel, strip or line; `\` toggles, `` ` `` focuses | M | 520, 521, 523 | 08-desk-chat-panel, 09-queue-chat-strip, 01-queue-with-dock, 02-chat-room, 05-run-with-dock-wide; 07-states C5, C6 |
+| B5 | 526 | The chat always in view: panel, strip or line; `\` toggles, Tab focuses | M | 520, 521, 523 | 08-desk-chat-panel, 09-queue-chat-strip, 01-queue-with-dock, 02-chat-room, 05-run-with-dock-wide; 07-states C5, C6 |
 | C1 | 527 | The engine's background list | M | none | none (engine) |
 | C2 | 528 | BACKGROUND on the Floor, its level, the header chip | M | 520, 527 | 03-floor-background, 04-background-detail; 07-states C6 |
 | C3 | 529 | Focus: `!`, `'`, room memory, links | M | 526, 528 | 06-desk-jump-and-line |

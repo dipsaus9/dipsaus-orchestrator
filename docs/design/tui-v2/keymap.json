@@ -251,13 +251,13 @@
     },
     {
       "id": "chat",
-      "key": "`",
+      "key": "tab",
       "label": "ask",
       "layer": "L3",
       "views": [
         "*"
       ],
-      "when": "gives the chat the keyboard (shows it first if hidden); esc gives it back; twice: Chat full screen",
+      "when": "gives the chat the keyboard (shows it first if hidden); esc or tab gives it back; below the strip width: Chat full screen",
       "priority": 4,
       "side": "right"
     },
@@ -657,7 +657,7 @@
     },
     {
       "id": "tierType",
-      "key": "tab",
+      "key": "t",
       "label": "tier · type",
       "views": [
         "retro"
@@ -1287,7 +1287,7 @@
     },
     {
       "id": "chatLeave",
-      "key": "` 1-4 6",
+      "key": "1-4 6",
       "label": "to a room",
       "views": [
         "chat"
@@ -1358,7 +1358,7 @@
     },
     {
       "id": "askAbout",
-      "key": "`",
+      "key": "tab",
       "label": "ask about it",
       "views": [
         "floor",
@@ -1368,7 +1368,7 @@
     },
     {
       "id": "askFirst",
-      "key": "`",
+      "key": "tab",
       "label": "ask dipo",
       "views": [
         "desk"
@@ -1414,17 +1414,6 @@
       ],
       "when": "a PR row",
       "priority": 3
-    },
-    {
-      "id": "chatFullScreen",
-      "key": "`",
-      "label": "full screen",
-      "views": [
-        "dock"
-      ],
-      "when": "the chat has the keyboard; opens Chat full screen (5)",
-      "priority": 4,
-      "side": "right"
     },
     {
       "id": "queueView",

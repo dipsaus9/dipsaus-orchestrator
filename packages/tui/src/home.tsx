@@ -4,6 +4,7 @@
 // their state and keys; `HomeMode` draws the one that shows. `app.tsx` wires it to the modes and
 // the footer. A run's result shows once in the ticker and clears on the next key.
 
+import { type CopyResult, copyVerb } from "./clipboard";
 import {
   cursorReached,
   type OfficeStore,
@@ -293,7 +294,7 @@ export interface HomeArgs {
   /** Esc from a story the retro room opened: back to the retro room. */
   readonly openRetro: () => void;
   /** `c`: copies a story or run id to the clipboard. */
-  readonly copy: (text: string) => void;
+  readonly copy: (text: string) => Promise<CopyResult>;
   /** Asks to confirm a privacy change (the mode `confirm-privacy`). */
   readonly confirmPrivacy: (key: string, value: boolean) => void;
   /** `o`: opens a PR in the browser; resolves to why it did not open, or null. */
@@ -302,8 +303,6 @@ export interface HomeArgs {
   readonly initialView?: ViewerRoom | null;
   /** Esc on a story that a jump or a link opened: back to where the maintainer was (DIPO-529). */
   readonly goBack: () => void;
-  /** `\`` on a QUESTION, or its `Ask dipo first` button: the chat takes the keyboard with it. */
-  readonly askChat: () => void;
 }
 
 /** The state, the keys and the footer facts of the home mode. */
@@ -1160,9 +1159,6 @@ export function useHome(args: HomeArgs) {
     ) {
       // A failed run starts again with a hint: the resume's note, empty (screens/15).
       act("resume", { ...deskTarget(deskItem, resume.cli, "resume"), prefill: "" });
-    } else if (input === "`" && deskItem?.kind === "QUESTION") {
-      // The button `Ask dipo first`: the chat takes the keyboard with this question.
-      args.askChat();
     } else if (input === "i") {
       // The maintainer's quick idea goes to the audit (0022, DIPO-454), whatever row is selected.
       act("idea", {});
@@ -1261,8 +1257,7 @@ export function useHome(args: HomeArgs) {
 
   /** `c`: the id goes to the clipboard, and the ticker says so. */
   const copyId = (id: string) => {
-    args.copy(id);
-    setMessage(`copied ${id}`);
+    void args.copy(id).then((result) => setMessage(`${copyVerb(result)} ${id}`));
   };
 
   /** The open test of a desk row's story, or null. */

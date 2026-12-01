@@ -15,7 +15,7 @@
   [acc]○[/] [dim]DIPO-523[/]  One standing chat in threads  [dim]L[/]  [dim]needs 522[/]      [faint]│[/]  [err]522✗[/] → 523 → 524 · 525 · 526 → 529
   [acc]○[/] [dim]DIPO-524[/]  Context with every message    [dim]M[/]  [dim]needs 523[/]      [faint]│[/]
   [acc]○[/] [dim]DIPO-525[/]  Action cards                  [dim]M[/]  [dim]needs 523[/]      [faint]│[/]  [dim]Everything in M5 waits on DIPO-522's open[/]
-[dim]    + 2 more · ⏎ unfolds[/]                                      [faint]│[/]  [dim]unknown. [/][acc]⏎[/][dim] on it, or [/][acc]`[/][dim] to ask about it.[/]
+[dim]    + 2 more · ⏎ unfolds[/]                                      [faint]│[/]  [dim]unknown. [/][acc]⏎[/][dim] on it, or [/][acc]tab[/][dim] to ask about it.[/]
                                                               [faint]│[/]
   [hi]**M6 TUI v2**[/]                             [ok]━━━━━━━━━━━[/][faint]━━━[/][dim] 16/21  [/][faint]│[/]
   [err]✗[/] [dim]DIPO-520[/]  Screens cell for cell         [dim]M[/]  [dim]1 unknown[/]      [faint]│[/]
@@ -25,7 +25,7 @@
 [dim]  . show done stories (470)[/]                                   [faint]│[/]
                                                               [faint]│[/]
                                                               [faint]│[/]
- [acc]>[/] [dim]ask about Queue[/]                                                                                        [dim][acc]`[/] chat[/]
+ [acc]>[/] [dim]ask about Queue[/]                                                                                      [dim][acc]tab[/] chat[/]
 [dim]14:01 DIPO-521 Ready  ·  13:19 DIPO-519 Ready[/]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 [acc]↑↓[/] move   [acc]r[/] run now   [acc]⏎[/] fold   [acc]←→[/] view   [acc]space[/] mark   [acc].[/] show done   [acc]c[/] copy id                [dim][acc]:[/] commands   [acc]?[/] keys[/]

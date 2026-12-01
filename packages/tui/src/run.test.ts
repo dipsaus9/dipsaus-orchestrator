@@ -398,6 +398,27 @@ describe("runTui loading screen (DIPO-555)", () => {
     await running;
   });
 
+  it("copies with pbcopy when the dependency takes it, and writes no OSC 52", async () => {
+    const { terminal, session, deps, waitScreen } = setup();
+    holdDatabase(session);
+    const piped: string[] = [];
+    const running = runTui([], {
+      ...deps,
+      pbcopy: async (text) => {
+        piped.push(text);
+        return true;
+      },
+    });
+    await waitScreen("Database unavailable");
+    await terminal.press("c");
+    await waitScreen("copied /s/dipo.db.bak");
+    expect(piped).toEqual(["/s/dipo.db.bak"]);
+    expect(terminal.raw()).not.toContain(osc52("/s/dipo.db.bak"));
+    await terminal.press("q");
+    await terminal.press("q");
+    expect(await running).toBe(0);
+  });
+
   it("shows the database lines for a held daemon, where only l, c and quit work", async () => {
     const { terminal, session, deps, waitScreen } = setup();
     holdDatabase(session);
@@ -428,7 +449,7 @@ describe("runTui loading screen (DIPO-555)", () => {
     await terminal.press("l");
     expect(requests).toEqual(["log"]);
     await terminal.press("c");
-    await waitScreen("copied /s/dipo.db.bak");
+    await waitScreen("sent to the terminal (OSC 52) /s/dipo.db.bak");
     expect(terminal.raw()).toContain(osc52("/s/dipo.db.bak"));
     for (const key of ["r", "1", "3", "O", "enter"]) await terminal.press(key);
     expect(requests).toEqual(["log"]);

@@ -16,7 +16,7 @@ import { IdeaAnswers } from "../run/idea-answers";
 import { createUlid } from "../platform/ids";
 import { signalProcess } from "../platform/process";
 import { planLimitPause } from "../run/starts-paused";
-import { openTestIdsOfRegistered } from "../run/test-records";
+import { openTestIdsOfRegistered } from "../views/test-records";
 import { StoryTests, TEST_BOX_DIR } from "../run/tests";
 import { gitBranchTips, gitChangedFiles, NextUp } from "../run/next-up";
 import { WorkRun } from "../run/work-run";

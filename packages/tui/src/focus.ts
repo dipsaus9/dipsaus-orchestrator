@@ -3,6 +3,7 @@
 // answer. Where the maintainer was is a room, what it had open and what it had selected;
 // the draft is the chat's own and stays where it is.
 
+import { type CopyResult, copyVerb } from "./clipboard";
 import type { OfficeStoreState } from "@dipsaus-orchestrator/client";
 import { useEffect, useRef, useState } from "react";
 
@@ -40,7 +41,7 @@ interface FocusArgs {
   readonly chat: Chat;
   readonly planning: Planning;
   readonly focusChat: () => void;
-  readonly copy: (text: string) => void;
+  readonly copy: (text: string) => Promise<CopyResult>;
   readonly setMessage: (message: string | null) => void;
 }
 
@@ -123,8 +124,9 @@ export function useFocus(args: FocusArgs) {
     /** Enter on a link: its story, its PR, or its path copied; the place before it is kept. */
     open(link: Link) {
       if (link.kind === "path") {
-        args.copy(link.text);
-        args.setMessage(`copied ${link.text}`);
+        void args
+          .copy(link.text)
+          .then((result) => args.setMessage(`${copyVerb(result)} ${link.text}`));
         return;
       }
       const place = here();

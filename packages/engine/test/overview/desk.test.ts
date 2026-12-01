@@ -31,7 +31,7 @@ import { insertWorkerQuestion } from "../../src/run-state/questions";
 import { executeRead } from "../../src/reads/execute";
 import { holdIdea, passIdea } from "../../src/records/ideas";
 import { storeDecisionNotes } from "../../src/run/report-data";
-import { insertTest } from "../../src/run/test-records";
+import { insertTest } from "../../src/views/test-records";
 import { StoryDiscard } from "../../src/run/discard";
 import {
   desk,

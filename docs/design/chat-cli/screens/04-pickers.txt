@@ -62,6 +62,9 @@
 [subtle]     [/]Usage by model:
 [subtle]     [/]         opus:  56k input, 15k output, 1.7M cache read, 92k cache write ($0.91)
 [subtle]     [/]This office today: 1.1M tokens · $9.14 · this month $314.65
+=== K4 /copy: an answer to the clipboard · 112 cols × 2 rows ===
+[subtle]>[/] /copy
+[subtle]  ⎿ [/] copied the last answer · 23 characters
 === K4 Esc twice: rewind to an earlier message · 112 cols × 12 rows ===
 [subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
  **Rewind**
@@ -94,5 +97,6 @@ Pickers take the input's place, as in the CLI: a bold title, one subtle line on 
 /model and /effort set the thread's own model and effort, stored with the thread (a new contract field) and used from its next answer, which starts a fresh model session when they changed; the office default is a new key chat.model and chat.effort, which replaces planning.model and planning.effort (same values, one release as an alias).
 /context: the total comes from the stream's usage; the split into instructions and tools, facts and messages is code's own estimate of each part's size; the lower half is code's: the last `<context>` block exactly as sent (a long line wraps, a block of more than 40 rows is cut with a count), and what the thread can look up. The grid is 10 by 5 cells of 2% each, filled in reading order from the total; a last cell that is at least half full shows ⛀. `/context general` and `/context here` replace `/general` and `/here`.
 /cost: the thread's spend from the engine's usage, then the office's day and month as the header shows them.
+/copy: `/copy` copies the last answer, `/copy N` the Nth from the end, as Claude wrote it: the text of one model part without tool and thinking lines or the hidden proposal, question and card blocks (markdown kept, nothing wrapped). The note says `copied` when pbcopy took it (a local session) and `sent to the terminal (OSC 52)` otherwise (over ssh, or when pbcopy fails); a thread with no answer, `/copy 0`, a word and an N past the count copy nothing and say why. The card's 2 and the `c` of an id copy the same way.
 Rewind: one row per maintainer message of the thread, newest first. A rewind starts a fresh model session whose history is the thread up to before that message (as the 0024 handover does), and puts the message in the input to edit. Commands confirmed after that point stay done; the picker says so.
 Interrupt: esc while an answer runs stops its session at once (the turn is kept as far as it came), marks it `Interrupted` in danger and puts the cursor in the input, between the input's two rules as in 01-chat-working.txt. A queued message (07-states.txt C5) is kept in the input, not sent.

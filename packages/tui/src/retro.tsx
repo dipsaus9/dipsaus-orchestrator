@@ -184,13 +184,13 @@ export function useRetro(options: {
     setFocus(0);
   };
 
-  /** The table: ←→ the period, tab the table, `⏎` lists the focused row's stories. */
+  /** The table: ←→ the period, t the table, `⏎` lists the focused row's stories. */
   const onTableKey = (input: string, key: Key) => {
     if (key.escape) leave();
     else if (input === "d") talk();
     else if (key.leftArrow) switchPeriod(-1);
     else if (key.rightArrow) switchPeriod(1);
-    else if (key.tab) {
+    else if (input === "t") {
       setTable(table === "tier" ? "type" : "tier");
       setFocus(0);
     } else if (key.return) {

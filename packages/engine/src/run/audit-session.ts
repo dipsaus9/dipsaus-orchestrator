@@ -29,7 +29,7 @@ import {
 } from "@dipsaus-orchestrator/contract";
 
 import { baseCommit } from "../box/image";
-import { tellBackground } from "./background";
+import { tellBackground } from "../views/background";
 import type { BoxSession, BoxWorkers } from "../box/workers";
 import type { OfficeConfig } from "../config";
 import { configHash } from "../config/merge";

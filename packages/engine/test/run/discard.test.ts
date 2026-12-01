@@ -39,6 +39,7 @@ import {
 } from "../../src/platform/process";
 import { insertStoryPr } from "../../src/records/story-prs";
 import { recordWorkerHost } from "../../src/records/worker-hosts";
+import { backgroundItems, rememberStoryPr, tellBackground } from "../../src/views/background";
 import { StoryDiscard } from "../../src/run/discard";
 import { StoryPlanning } from "../../src/run/planning";
 import { liveClaimOf } from "../../src/worktree/records";
@@ -247,6 +248,10 @@ describe("work.discard removes nothing its loss list did not show (DIPO-161 revi
       const pushed = await setBranch(o, record, { id: "TASK-1", status: "Parked" });
       await o.repo.git("push", "--quiet", "origin", record.branch);
       openPr(o.office, key, record.runId, pushed);
+      const url = "https://github.com/o/r/pull/7";
+      rememberStoryPr(o.office, { key, number: 7, url, ci: "running", since: 1 });
+      o.office.immediate(() => tellBackground(o.office, 1));
+      expect(backgroundItems(o.office, 2, null)).toHaveLength(1);
       // The local branch is moved back by hand: the PR's head is no longer on it.
       await o.repo.git("update-ref", `refs/heads/${record.branch}`, record.claimSha ?? "");
       expect((await losses(o, "TASK-1")).commits.map((c) => c.subject)).toEqual([
@@ -256,6 +261,15 @@ describe("work.discard removes nothing its loss list did not show (DIPO-161 revi
 
       expect(await discard(o, "TASK-1")).toMatchObject({ ok: true });
 
+      // DIPO-553: the PR it closed is off the background list, told with its story.pr entry.
+      expect(backgroundItems(o.office, 2, null)).toEqual([]);
+      const written = o.office
+        .all<{ seq: number; type: string }>(
+          "select seq, type from change_log where office_id = $office_id and seq > $sent and type in ('story.pr', 'background.changed') order by seq",
+          { sent: seq },
+        )
+        .map((row) => row.type);
+      expect(written).toEqual(["story.pr", "background.changed"]);
       expect(await remoteTip(o, record.branch)).toBe(pushed);
       expect(await tipOf(o, `refs/heads/${record.branch}`)).toBeNull();
       expect(

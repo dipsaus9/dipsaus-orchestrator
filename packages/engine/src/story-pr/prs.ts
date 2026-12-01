@@ -89,7 +89,7 @@ import {
   finishStoryPr,
   rememberStoryPr,
   type StoryPrFact,
-} from "../run/background";
+} from "../views/background";
 import { appendEntries, type NewEntry } from "../changelog/log";
 import type { FeatureModule } from "../commands/registry";
 import { OFFICE_DEFAULTS, type OfficeConfig } from "../config";
@@ -157,7 +157,7 @@ import { withWorkViews } from "../views/work";
 
 import { type PrBodyReview, type PrBodyTest, storyPrBodyHash, storyPrBody } from "./body";
 import { aggregateClass, type CiFailureClass, classifyJobLog } from "./ci-class";
-import { latestRecordedTest } from "../run/test-records";
+import { latestRecordedTest } from "../views/test-records";
 import {
   checksFinal,
   evaluateChecks,

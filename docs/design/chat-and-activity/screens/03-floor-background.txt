@@ -25,12 +25,12 @@
               [dim]audit running since 10:19[/]
   [ok]✓[/] [dim]UPDATE    [/][fg]dipo built f07dd11 and restarted[/]                                                            [dim]10:24 [/]
 
- [acc]>[/] [dim]ask about Floor · PR #698[/]                                                                              [dim][acc]`[/] chat[/]
+ [acc]>[/] [dim]ask about Floor · PR #698[/]                                                                            [dim][acc]tab[/] chat[/]
 [dim]10:30 PR #698 CI failed (test, bun 1.4)  ·  10:28 backlog PR #702 opened  ·  10:24 dipo restarted on f07dd11[/]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-[acc]↑↓[/] move   [acc]⏎[/] checks   [acc]o[/] PR   [acc]c[/] copy id                         [dim][acc]`[/] ask   [acc]\[/] show chat   [acc]![/] next   [acc]:[/] commands   [acc]?[/] keys[/]
+[acc]↑↓[/] move   [acc]⏎[/] checks   [acc]o[/] PR   [acc]c[/] copy id                       [dim][acc]tab[/] ask   [acc]\[/] show chat   [acc]![/] next   [acc]:[/] commands   [acc]?[/] keys[/]
 --- notes ---
 BACKGROUND replaces the BACKLOG row (DIPO-481) and lists OfficeSnapshot.background in the engine's order: failed, needs-you, running, waiting, done. Row: two-cell focus column, glyph and a space, the kind dim padded to 10, the subject (hi; err when failed; fg when done), the action hint dim at the right with one trailing space; second row dim, indented 14, the engine's next line. A done row stays 10 minutes.
 Header chip (left of the daemon dot, four spaces after it): `◌ N in background` (acc glyph, fg words) while all runs; `✗ N failed in background` (err glyph) when one failed; absent when the list is empty.
-Chat line, shown here because the chat is hidden with \ (below 100 columns it is always the line; with the chat on, this row is the strip of 09-queue-chat-strip.txt or the panel of 08-desk-chat-panel.txt): the row above the ticker. ` > ` acc, the context in dim, `` ` chat`` at the right (key acc, label dim).
+Chat line, shown here because the chat is hidden with \ (below 100 columns it is always the line; with the chat on, this row is the strip of 09-queue-chat-strip.txt or the panel of 08-desk-chat-panel.txt): the row above the ticker. ` > ` acc, the context in dim, `tab chat` at the right (key acc, label dim).
 No expected times (decision 24): `retries at 10:35` is the engine's scheduled retry, not an estimate.

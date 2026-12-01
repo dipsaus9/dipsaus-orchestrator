@@ -1,5 +1,5 @@
 // The chat in every room (DIPO-526, 0024): its state (shown or hidden with `\`, the keyboard in the
-// room or in the chat with `` ` ``), and the four ways it shows: the panel at the right of the room,
+// room or in the chat with Tab), and the four ways it shows: the panel at the right of the room,
 // the strip of two rows above the ticker, the dock the strip grows to while the chat has the
 // keyboard, and the one-row line. The rows are `chat-rows.ts`; the viewer keeps the choice
 // between runs (`viewer.ts`).
@@ -29,7 +29,7 @@ export interface Chat {
   readonly seen: number;
   /** `\`: shows or hides the chat. */
   toggle(): void;
-  /** `` ` ``: gives the chat the keyboard, showing it first when it is hidden. */
+  /** Tab: gives the chat the keyboard, showing it first when it is hidden. */
   focus(): void;
   /** Esc: gives the keyboard back to the room. */
   blur(): void;
@@ -137,7 +137,7 @@ export function stripRows(
 ): Span[][] {
   const { dot, ellipsis } = glyphs(display.ascii);
   const answer = latestAnswerLine(planning);
-  const hint = `\` to ask about ${place.label}${place.item === null ? "" : ` ${dot} ${place.item}`}`;
+  const hint = `tab to ask about ${place.label}${place.item === null ? "" : ` ${dot} ${place.item}`}`;
   const room = width - 1;
   const first: Span[] =
     answer === null
@@ -198,7 +198,7 @@ export function lineRow(options: {
     place.item !== null && place.state === "QUESTION" ? `${place.item}'s question` : place.item;
   const where = `${place.label}${item === null ? "" : ` ${dot} ${item}`}`;
   const answering = planning.view?.state === "working";
-  const key: Span = { text: "`", role: "acc" };
+  const key: Span = { text: "tab", role: "acc" };
   if (answering) {
     return spread(
       [
@@ -278,7 +278,7 @@ function pickKey(chat: Chat, planning: Planning, asks: readonly string[], key: K
 }
 
 /**
- * A key while the chat has the keyboard (DIPO-526): `` ` `` again opens Chat full screen, Esc and
+ * A key while the chat has the keyboard (DIPO-526): Esc and
  * Tab give the keyboard back to the room, and with an empty input and no card the arrows pick one
  * of the questions under `ask about this`; Enter on a picked one sends it. Everything else is the
  * chat's input, cards and dialogs, as in the full-screen view.
@@ -289,15 +289,9 @@ export function chatKey(options: {
   readonly place: ChatPlace;
   readonly input: string;
   readonly key: Key;
-  readonly fullScreen: () => void;
 }): void {
   const { chat, planning, place, input, key } = options;
   const free = idle(planning);
-  if (free && input === "`") {
-    chat.blur();
-    options.fullScreen();
-    return;
-  }
   if (free && key.escape) {
     // Esc stops an answer in progress and clears a recalled message; with neither it gives the
     // keys back to the room.

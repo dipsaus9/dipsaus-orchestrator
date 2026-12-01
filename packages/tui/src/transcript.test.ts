@@ -21,6 +21,7 @@ import {
   visibleLines,
   wrapped,
   type TranscriptOptions,
+  answerTexts,
   type TranscriptPart,
 } from "./transcript";
 
@@ -473,5 +474,18 @@ describe("conversationParts decodes only new output (DIPO-560)", () => {
     ]);
     conversationParts(view, { r1: `${head}next\n` }, [], cache);
     expect(cache.decoded).toBe(bytes + 5);
+  });
+});
+
+describe("answerTexts (DIPO-561)", () => {
+  it("keeps each model part's visible text and drops parts with none", () => {
+    const parts: TranscriptPart[] = [
+      { kind: "model", text: "[tool] Read a\n[thinking] 2s\n" },
+      { kind: "you", text: "Why?" },
+      { kind: "model", text: "\n[tool] Grep x\n**Because**\n```dipo-proposal\nx\n```\nit is.\n" },
+      { kind: "note", text: "continued" },
+      { kind: "model", text: "Half" },
+    ];
+    expect(answerTexts(parts)).toEqual(["**Because**\nit is.", "Half"]);
   });
 });

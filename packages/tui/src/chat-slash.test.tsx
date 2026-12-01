@@ -121,13 +121,13 @@ function snapshot(planning: PlanningView): OfficeSnapshot {
 }
 
 /** Chat full screen at 113 columns, the width of the mocks. */
-async function openChat(planning: PlanningView, rows = 30) {
+async function openChat(planning: PlanningView, rows = 30, output = OUTPUT) {
   const view = await mount({
     columns: 113,
     rows,
     now: NOON,
     snapshots: new Map([[OFFICES.dipsaus, snapshot(planning)]]),
-    output: new Map([[`${RUN}:worker`, OUTPUT]]),
+    output: new Map([[`${RUN}:worker`, output]]),
   });
   mounted.push(view.ui);
   await view.ui.waitFor("daemon live");
@@ -174,6 +174,7 @@ describe("the list of slash commands, pure (DIPO-547)", () => {
       "resume",
       "compact",
       "cost",
+      "copy",
       "new",
       "end",
       "help",
@@ -189,10 +190,11 @@ describe("the list of slash commands, pure (DIPO-547)", () => {
       "context",
       "compact",
       "cost",
+      "copy",
     ]);
     expect(slashMatches("zzz")).toEqual([]);
     expect(slashMenu("zzz", 0)).toBeNull();
-    expect(slashMenu("co", 7)?.focus).toBe(2);
+    expect(slashMenu("co", 7)?.focus).toBe(3);
     expect(slashMenu("", 0)?.hint).toContain("tab complete");
     expect(slashMenu("co", 0)?.hint).toBeNull();
   });
@@ -223,7 +225,7 @@ describe("the / list and ? (chat-cli 03)", () => {
     await ui.press("/");
     await ui.waitFor("↑↓ more");
     await Bun.sleep(100);
-    expectScreen(ui, "03-input-menus.txt", "K3 Slash commands: / opens", 17);
+    expectScreen(ui, "03-input-menus.txt", "K3 Slash commands: / opens", 16);
   });
 
   it("narrows as the maintainer types, cell for cell", async () => {
@@ -231,7 +233,7 @@ describe("the / list and ? (chat-cli 03)", () => {
     await ui.press("/co");
     await ui.waitFor("/cost");
     await Bun.sleep(100);
-    expectScreen(ui, "03-input-menus.txt", "K3 Slash commands narrowed", 25);
+    expectScreen(ui, "03-input-menus.txt", "K3 Slash commands narrowed", 24);
     expect(ui.frame()).not.toContain("/model");
   });
 
@@ -554,7 +556,6 @@ describe("/clear, /resume, /new, /end and /help (DIPO-547)", () => {
       "↑ for earlier messages",
       "double tap esc to rewind",
       "esc to interrupt",
-      "` back (empty input)",
       "⏎ to send",
       "shift + ⏎ for a new line",
       "1-4 to a room",
@@ -582,5 +583,70 @@ describe("/clear, /resume, /new, /end and /help (DIPO-547)", () => {
     await ui.press("escape");
     await Bun.sleep(100);
     expect(ui.frame()).not.toContain("Shortcuts");
+  });
+});
+
+/** Types `text` and sends it. */
+const ask = async (ui: { press(key: string): Promise<void> }, text: string) => {
+  await ui.press(text);
+  await ui.press("enter");
+};
+
+describe("/copy (DIPO-561)", () => {
+  const FIRST = "[tool] Read a.md\n[thinking] 2s ~300 tokens\n**First** answer\n\n- one\n- two\n";
+  const SECOND = "[tool] Grep x\nSecond answer\n```dipo-proposal\nhidden\n```\nlast line";
+  const withTwoAnswers = () =>
+    planningView({
+      messages: [
+        {
+          run: RUN,
+          text: "And then?",
+          outputOffset: Buffer.byteLength(FIRST),
+          at: ago(30),
+        },
+      ],
+    });
+
+  it("copies the last answer's visible text, then the Nth from the end", async () => {
+    const { ui, copied } = await openChat(withTwoAnswers(), 30, FIRST + SECOND);
+    await ask(ui, "/copy");
+    await ui.waitFor("copied the last answer");
+    expect(copied).toEqual(["Second answer\nlast line"]);
+    expect(ui.frame()).toContain("23 characters");
+    await Bun.sleep(100);
+    expectScreen(ui, "04-pickers.txt", "K4 /copy", rowOf(ui, "> /copy"));
+    await ask(ui, "/copy 2");
+    await ui.waitFor("copied answer 2 from the end");
+    expect(copied.at(-1)).toBe("**First** answer\n\n- one\n- two");
+  });
+
+  it("says why nothing was copied", async () => {
+    const { ui, copied } = await openChat(withTwoAnswers(), 30, FIRST + SECOND);
+    await ask(ui, "/copy 0");
+    await ui.waitFor("Give the number of an answer");
+    await ask(ui, "/copy abc");
+    await ui.waitFor("Give the number of an answer");
+    await ask(ui, "/copy 3");
+    await ui.waitFor("This thread has 2 answers: /copy 3 is past them.");
+    expect(copied).toEqual([]);
+  });
+
+  it("says a thread with only tool lines has no answer", async () => {
+    const { ui, copied } = await openChat(planningView());
+    await ask(ui, "/copy");
+    await ui.waitFor("no answer to copy yet");
+    expect(copied).toEqual([]);
+  });
+
+  it("copies an answer still streaming as far as it has come", async () => {
+    const { ui, copied } = await openChat(planningView({ state: "working" }), 30, "Half an answ");
+    await ask(ui, "/copy");
+    await ui.waitFor("copied the last answer");
+    expect(copied).toEqual(["Half an answ"]);
+  });
+
+  it("is in the narrowed list and /help", () => {
+    expect(slashMatches("co").map((command) => command.name)).toContain("copy");
+    expect(parseSlash("/copy 2")).toEqual({ name: "copy", rest: "2" });
   });
 });

@@ -8,6 +8,8 @@
 import { describe, expect, it } from "bun:test";
 
 import type { OfficeGit } from "../../src/git/office";
+import { insertStoryPr } from "../../src/records/story-prs";
+import { backgroundItems, rememberStoryPr, tellBackground } from "../../src/views/background";
 import { reconcileOffice, type ReconcileReport } from "../../src/reconcile";
 import { DONE_ELSEWHERE_DESK, doneElsewhereDeskItems } from "../../src/worktree/done-elsewhere";
 import { openReleasedBranches } from "../../src/worktree/records";
@@ -91,5 +93,45 @@ describe("a story Done on the base through another branch (DIPO-161)", () => {
       expect(doneElsewhereDeskItems(o.office).map((i) => i.kind)).toEqual([
         DONE_ELSEWHERE_DESK.leftovers,
       ]);
+    }));
+
+  it("takes the story PR it closes off the background list, in the write of its story.pr entry (DIPO-553)", () =>
+    withReconcileOffice({ base: DONE }, async (o) => {
+      const key = keyOf(o.office, "TASK-1");
+      const record = await claim(o, o.office, "TASK-1", key, { active: false });
+      const url = "https://github.com/o/r/pull/7";
+      o.office.immediate(() => {
+        insertStoryPr(o.office, {
+          runId: record.runId,
+          key,
+          number: 7,
+          url,
+          branch: record.branch,
+          base: "main",
+          headSha: record.claimSha ?? "",
+          state: "open",
+          title: "feat(TASK-1): x",
+          bodyHash: "h",
+          openedAt: 1,
+          closedAt: null,
+        });
+        rememberStoryPr(o.office, { key, number: 7, url, ci: "running", since: 1 });
+        tellBackground(o.office, 1);
+      });
+      expect(backgroundItems(o.office, 2, null)).toHaveLength(1);
+      const sent = o.office.get<{ seq: number }>(
+        "select max(seq) as seq from change_log where office_id = $office_id",
+      );
+
+      const { host } = await reconcile(o);
+
+      expect(host.closed.map((c) => c.number)).toEqual([7]);
+      expect(backgroundItems(o.office, 2, null)).toEqual([]);
+      const written = o.office.all<{ seq: number; type: string }>(
+        "select seq, type from change_log where office_id = $office_id and seq > $sent and type in ('story.pr', 'background.changed') order by seq",
+        { sent: sent?.seq ?? 0 },
+      );
+      expect(written.map((row) => row.type)).toEqual(["story.pr", "background.changed"]);
+      expect(written[1]?.seq).toBe((written[0]?.seq ?? 0) + 1);
     }));
 });

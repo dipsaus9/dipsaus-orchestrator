@@ -121,10 +121,10 @@ describe("live agent detail", () => {
       "━━━━━━━━━━━━━━━━━━━━━━━━━   │                tsc -b: ok",
       "                            │                FAIL test/retry.test.ts > caps at 3 retries",
       "MODEL     sonnet            │                  expected 3, received 4",
-      keys(/^ > ask about Run · DIPO-24 +` chat$/),
+      keys(/^ > ask about Run · DIPO-24 +tab chat$/),
       RULE,
       keys(
-        /^s steer {3}p park {3}v stream {3}↑↓ scroll {3}G follow {3}c copy id +esc back {3}` ask {3}\\ show chat {3}\? keys$/,
+        /^s steer {3}p park {3}v stream {3}↑↓ scroll {3}G follow {3}c copy id +esc back {3}tab ask {3}\\ show chat {3}\? keys$/,
       ),
     ]);
     // The tail came from work.outputRange reads to the end; the live text came from the stream.

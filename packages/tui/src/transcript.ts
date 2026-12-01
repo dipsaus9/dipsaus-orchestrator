@@ -582,3 +582,21 @@ function textRows(
     return { spans: spans.length === 0 ? [] : [{ text: "  " }, ...linked] };
   });
 }
+
+/**
+ * The answers of a conversation, oldest first (DIPO-561): each model part's visible text as the model
+ * wrote it, without tool and thinking lines or the hidden blocks. A part with no text left is no
+ * answer; one still streaming counts as far as it has come.
+ */
+export function answerTexts(parts: readonly TranscriptPart[]): string[] {
+  const answers: string[] = [];
+  for (const part of parts) {
+    if (part.kind !== "model") continue;
+    const text = visibleLines(part.text)
+      .filter((line) => !isFoldLine(line))
+      .join("\n")
+      .trim();
+    if (text !== "") answers.push(text);
+  }
+  return answers;
+}

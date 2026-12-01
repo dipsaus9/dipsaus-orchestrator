@@ -20,7 +20,7 @@
 
 
 
- [acc]>[/] [dim]ask about Desk · DIPO-446[/]                                              [dim][acc]`[/] chat[/]
+ [acc]>[/] [dim]ask about Desk · DIPO-446[/]                                            [dim][acc]tab[/] chat[/]
 ────────────────────────────────────────────────────────────────────────────────
 [acc]↑↓[/] move   [acc]y[/] approve   [acc]n[/] reject   [acc]⏎[/] read        [dim][acc]\[/] show chat   [acc]:[/] commands   [acc]?[/] keys[/]
 === S10 16 colours, light · ux-spec mock 29 · 80 cols × 24 rows ===
@@ -45,7 +45,7 @@
 
 
 
- [acc]>[/] [dim]ask about Desk · DIPO-446[/]                                              [dim][acc]`[/] chat[/]
+ [acc]>[/] [dim]ask about Desk · DIPO-446[/]                                            [dim][acc]tab[/] chat[/]
 ────────────────────────────────────────────────────────────────────────────────
 [acc]↑↓[/] move   [acc]y[/] approve   [acc]n[/] reject   [acc]⏎[/] read        [dim][acc]\[/] show chat   [acc]:[/] commands   [acc]?[/] keys[/]
 === S10 16 colours, dark · ux-spec mock 30 · 80 cols × 24 rows ===
@@ -70,7 +70,7 @@
 
 
 
- [acc]>[/] [dim]ask about Desk · DIPO-446[/]                                              [dim][acc]`[/] chat[/]
+ [acc]>[/] [dim]ask about Desk · DIPO-446[/]                                            [dim][acc]tab[/] chat[/]
 ────────────────────────────────────────────────────────────────────────────────
 [acc]↑↓[/] move   [acc]y[/] approve   [acc]n[/] reject   [acc]⏎[/] read        [dim][acc]\[/] show chat   [acc]:[/] commands   [acc]?[/] keys[/]
 === S10 NO_COLOR · ux-spec mock 31 · 80 cols × 24 rows ===
@@ -95,7 +95,7 @@
 
 
 
- [acc]>[/] [dim]ask about Desk · DIPO-446[/]                                              [dim][acc]`[/] chat[/]
+ [acc]>[/] [dim]ask about Desk · DIPO-446[/]                                            [dim][acc]tab[/] chat[/]
 ────────────────────────────────────────────────────────────────────────────────
 [acc]↑↓[/] move   [acc]y[/] approve   [acc]n[/] reject   [acc]⏎[/] read        [dim][acc]\[/] show chat   [acc]:[/] commands   [acc]?[/] keys[/]
 --- notes ---

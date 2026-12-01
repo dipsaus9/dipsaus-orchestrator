@@ -27,6 +27,7 @@ export const SLASH_COMMANDS: readonly SlashEntry[] = [
   { name: "resume", text: "Open another thread of this office" },
   { name: "compact", text: "Summarise this thread into a fresh session" },
   { name: "cost", text: "Show this thread's spend and duration" },
+  { name: "copy", text: "Copy the last answer, or /copy N for the Nth from the end" },
   { name: "new", text: "Start a planning thread with a kind and a goal" },
   { name: "end", text: "Close this thread (lists the stories that stayed Refined)" },
   { name: "help", text: "Show the commands and shortcuts" },
@@ -83,7 +84,7 @@ export const isPassedOn = (draft: string): boolean =>
 const SHORTCUTS: readonly (readonly [string, string, string])[] = [
   ["/ for commands", "double tap esc to rewind", "⏎ to send"],
   ["@ for file paths", "esc to interrupt", "shift + ⏎ for a new line"],
-  ["↑ for earlier messages", "` back (empty input)", "1-4 to a room"],
+  ["↑ for earlier messages", "", "1-4 to a room"],
 ];
 
 /** The shortcut rows `?` shows in the place of the hint row: subtle, three columns. */
