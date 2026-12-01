@@ -3,10 +3,10 @@ id: DIPO-564
 title: >-
   A worker or reviewer host the daemon never claims is decided at its launch
   deadline
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 17:00'
+updated_date: '2026-12-01 17:23'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -66,8 +66,8 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A spawn whose start probe fails keeps its pending row and agent and is settled at its launch deadline by the restart's own mechanism
-- [ ] #2 The settlement follows ADR 0008's crash rule for developers and reviewers, and ends planning and audit sessions as exited
-- [ ] #3 No caller of hosts.start decides a start that failed after its row was written; a start that failed before it is still its caller's; every such warning names the story
-- [ ] #4 ADR 0008's launch-deadline paragraph is rewritten
+- [x] #1 A spawn whose start probe fails keeps its pending row and agent and is settled at its launch deadline by the restart's own mechanism
+- [x] #2 The settlement follows ADR 0008's crash rule for developers and reviewers, and ends planning and audit sessions as exited
+- [x] #3 No caller of hosts.start decides a start that failed after its row was written; a start that failed before it is still its caller's; every such warning names the story
+- [x] #4 ADR 0008's launch-deadline paragraph is rewritten
 <!-- AC:END -->
