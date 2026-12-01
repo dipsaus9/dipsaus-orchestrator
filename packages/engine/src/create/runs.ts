@@ -460,6 +460,7 @@ function boxPartsOf(
       return base.ok ? base.description.files.map((file) => file.path) : [];
     },
     readDoor: (runId) => workers.get().readDoor(runId),
+    check: (run) => workers.get().content(run.box),
     pushed: claimPushRecorder(options),
     committed: partStepRecorder(options),
     warn: (message, fields) => options.logger.warn(message, fields),

@@ -2181,9 +2181,9 @@ describe("the prompts of a box worker's next session (DIPO-272)", () => {
     firstSession();
     const asked: string[] = [];
     const boxes = {
-      has: async (runId: string) => {
-        asked.push(`has ${runId}`);
-        return "ready" as const;
+      holds: async (runId: string) => {
+        asked.push(`holds ${runId}`);
+        return { kind: "ready" as const };
       },
     } as unknown as RunBoxes;
     const outcome = await realResumer(hosts, {
@@ -2194,7 +2194,7 @@ describe("the prompts of a box worker's next session (DIPO-272)", () => {
       boxes,
     }).next(nextRequest());
     expect(outcome).toMatchObject({ kind: "started" });
-    expect(asked).toEqual([`has ${w.f.run}`]);
+    expect(asked).toEqual([`holds ${w.f.run}`]);
     // No box record in the run directory, yet the box contract: every developer is a box worker.
     const system = readFileSync(preparedSpecs.at(-1)?.systemFile ?? "", "utf8");
     expect(system).toBe(renderSystemFile("implement-box", DEVELOPER_SEED));
@@ -2202,7 +2202,9 @@ describe("the prompts of a box worker's next session (DIPO-272)", () => {
 
   it("starts nothing when a lost box cannot be rebuilt, and says why (DIPO-278)", async () => {
     firstSession();
-    const boxes = { has: async () => "gone" as const } as unknown as RunBoxes;
+    const boxes = {
+      holds: async () => ({ kind: "gone" as const, why: { kind: "backend" as const } }),
+    } as unknown as RunBoxes;
     const outcome = await realResumer(hosts, {
       probe: async () => null,
       story: async () => storyOf(),
@@ -2223,9 +2225,9 @@ describe("the merges dipo made outside the box reach it before the worker (DIPO-
     const order: string[] = [];
     const before = preparedSpecs.length;
     const boxes = {
-      has: async () => {
+      holds: async () => {
         order.push("box ready");
-        return "ready" as const;
+        return { kind: "ready" as const };
       },
     } as unknown as RunBoxes;
     const outcome = await realResumer(hosts, {
@@ -2246,7 +2248,7 @@ describe("the merges dipo made outside the box reach it before the worker (DIPO-
   it("starts no worker when the copy fails, and says why, so the caller parks the story", async () => {
     firstSession();
     const before = preparedSpecs.length;
-    const boxes = { has: async () => "ready" as const } as unknown as RunBoxes;
+    const boxes = { holds: async () => ({ kind: "ready" as const }) } as unknown as RunBoxes;
     const outcome = await realResumer(hosts, {
       probe: async () => null,
       story: async () => storyOf(),
@@ -2271,7 +2273,7 @@ describe("the merge of a moved base before a resumed or fix round session (DIPO-
   it("merges before the box copy and the worker, and the worker's first message carries what it held", async () => {
     firstSession();
     const order: string[] = [];
-    const boxes = { has: async () => "ready" as const } as unknown as RunBoxes;
+    const boxes = { holds: async () => ({ kind: "ready" as const }) } as unknown as RunBoxes;
     const before = preparedSpecs.length;
     const outcome = await realResumer(hosts, {
       ...facts,
@@ -2314,7 +2316,7 @@ describe("the merge of a moved base before a resumed or fix round session (DIPO-
   it("parks conflict, starting no worker, when the copy would overwrite box files no part delivered", async () => {
     firstSession();
     const before = preparedSpecs.length;
-    const boxes = { has: async () => "ready" as const } as unknown as RunBoxes;
+    const boxes = { holds: async () => ({ kind: "ready" as const }) } as unknown as RunBoxes;
     const outcome = await realResumer(hosts, {
       ...facts,
       boxes,

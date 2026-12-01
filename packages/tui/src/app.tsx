@@ -264,6 +264,8 @@ export interface AppProps {
    * open, or the App starts in the switcher.
    */
   readonly open?: Open;
+  /** The TUI's own version; a daemon that runs another one shows the loading screen (DIPO-556). */
+  readonly version?: string;
   /** Bytes an output pane keeps while it follows the tail; `OUTPUT_TAIL_BYTES` by default. */
   readonly outputTailBytes?: number;
 }
@@ -582,7 +584,7 @@ export function App(props: AppProps) {
   const [message, setMessage] = useState<string | null>(null);
   const onQuitKey = useQuitKey(clock, props.onQuit, setMessage);
   const { ellipsis } = glyphs(display.ascii);
-  const { loading, body } = useLoading(store, state, props.open, dispatch);
+  const { loading, body } = useLoading(store, state, props.open, dispatch, props.version);
   const { acts, act, refusedOffline } = useAppActions(store, actions, state, ellipsis, setMessage);
   const shared = { store, actions, state, setMessage, refusedOffline };
   const {

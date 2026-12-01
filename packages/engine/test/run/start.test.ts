@@ -373,7 +373,7 @@ beforeEach(async () => {
       w.boxCalls.push(`check ${input.runId} at ${input.startSha}`);
       return w.boxTree;
     },
-    has: async () => "ready" as const,
+    holds: async () => ({ kind: "ready" as const }),
   };
 
   const read = (ids: readonly string[] | null): BaseRead => ({

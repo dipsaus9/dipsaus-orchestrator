@@ -14,7 +14,8 @@
 //   stopped with its files (`BoxWorkers.rest`). The next session starts it again
 //   (`BoxWorkers.session`).
 // - Rebuilt when lost (`BoxLifetime.ensure`, before every later developer session): a run whose box
-//   the backend no longer has, or whose box was deleted, gets a new box made from the start commit
+//   the backend no longer has, whose box was deleted, or which the backend lists but whose files
+//   are gone (`BoxWorkers.holds`, the content check of `box/content.ts`, DIPO-565), gets a new box made from the start commit
 //   plus the delivered parts:
 //   the story branch's tip with the story folders as the last merge copied into the box holds them
 //   (the start commit's until then, `boxStoryEntries`, DIPO-551), the tree the next
@@ -41,6 +42,7 @@ import type { StoryStore } from "../story-store/store";
 
 import { cleanDoorText } from "./door";
 import { type BoxStoryView, boxStoryEntries, partNumber } from "./parts";
+import { type BoxGoneWhy, boxGoneText } from "./content";
 import { BoxError } from "./port";
 import { BOX_WAITING, type BoxEnded, type BoxMade, type BoxWorkers } from "./workers";
 
@@ -98,9 +100,10 @@ export function boxPrepareFailedText(error: unknown): string {
 }
 
 /** The notice of a rebuilt box: what it was made from and what was lost. */
-export function boxRebuiltText(story: string, rebuilt: { parts: number }): string {
+export function boxRebuiltText(story: string, rebuilt: { parts: number; why: BoxGoneWhy }): string {
   const parts = rebuilt.parts === 1 ? "1 delivered part" : `${rebuilt.parts} delivered parts`;
-  return `${story}'s box was gone, so dipo made it again from the start commit and the ${parts} on the story branch. Work the worker had not delivered as a part is lost.`;
+  const why = boxGoneText(rebuilt.why);
+  return `${story}'s box was lost (${why}), so dipo made it again from the start commit and the ${parts} on the story branch. Work the worker had not delivered as a part is lost.`;
 }
 
 function messageOf(error: unknown): string {
@@ -216,7 +219,7 @@ export async function deliveredCode(
 /** What the life of a box needs of the box workers. */
 export type RunBoxes = Pick<
   BoxWorkers,
-  "create" | "discard" | "install" | "changedSinceStart" | "has"
+  "create" | "discard" | "install" | "changedSinceStart" | "holds"
 >;
 
 /** One run's box, as `make` and `ensure` get it. */
@@ -255,7 +258,7 @@ export type BoxMadeOutcome =
 
 export type BoxEnsured =
   | { readonly kind: "ready" }
-  | { readonly kind: "rebuilt"; readonly parts: number }
+  | { readonly kind: "rebuilt"; readonly parts: number; readonly why: BoxGoneWhy }
   | { readonly kind: "failed"; readonly reason: string };
 
 /**
@@ -336,11 +339,11 @@ export class BoxLifetime {
     const { boxes } = this.#deps;
     let had;
     try {
-      had = await boxes.has(request.runId, request.runDir);
+      had = await boxes.holds(request.runId, request.runDir);
     } catch (error) {
       return { kind: "failed", reason: `dipo could not see the run's box: ${messageOf(error)}` };
     }
-    if (had === "ready") return { kind: "ready" };
+    if (had.kind === "ready") return { kind: "ready" };
     let code: DeliveredCode;
     try {
       code = await deliveredCode(request.git, {
@@ -361,7 +364,7 @@ export class BoxLifetime {
     await boxes.discard(request.runId, "its run's box is made again");
     const made = await this.#make(request, code, cacheSkipped);
     return made.ok
-      ? { kind: "rebuilt", parts: code.parts }
+      ? { kind: "rebuilt", parts: code.parts, why: had.why }
       : { kind: "failed", reason: made.reason };
   }
 

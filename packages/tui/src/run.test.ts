@@ -41,7 +41,7 @@ function setup(options: { connect?: TuiDeps["connect"]; terminal?: FakeTerminal 
       signals.set(signal, handler);
       return () => signals.delete(signal);
     },
-    clientInfo: { name: "test", version: "0" },
+    clientInfo: { name: "test", version: "0.1.0" },
   };
   const screen = () => stripAnsi(terminal.raw());
   const waitScreen = async (text: string) => {

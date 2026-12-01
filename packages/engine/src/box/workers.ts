@@ -112,6 +112,7 @@ import {
   readBaseLockfile,
 } from "./cache";
 import { initBoxRepository } from "./box-git";
+import { type BoxGoneWhy, START_COMMIT, checkBoxContent } from "./content";
 import { BOX_DIPO_DIR, BOX_WORKDIR, type BoxCodeDeps, packFolder, stageBoxCode } from "./code";
 import { BoxDoor, type BoxDoorDeps, type DoorRead, installDipoPart } from "./door";
 import {
@@ -222,6 +223,11 @@ export interface BoxRunRecord {
    * was made (DIPO-282): the only ones the box reaches, through the web route. Absent: none.
    */
   readonly localPorts?: readonly number[];
+  /**
+   * The start commit of the box's own repository (DIPO-565): the commit the content check looks for
+   * (`checkBoxContent`). Absent in a record made before it was kept.
+   */
+  readonly startCommit?: string;
   /** Set once the run ended and its box was deleted. */
   readonly finished?: boolean;
   /**
@@ -238,6 +244,11 @@ export type BoxPresence =
   | "ready"
   /** The run's box was deleted, the backend lost it, or no record of it was written. */
   | "gone";
+
+/** What `holds` found of a run's box (DIPO-565). */
+export type BoxHeld =
+  | { readonly kind: "ready" }
+  | { readonly kind: "gone"; readonly why: BoxGoneWhy };
 
 /** What `rest` did with the box of a run that waits (DIPO-278). */
 export type BoxRest =
@@ -467,12 +478,17 @@ export function readBoxRun(runDir: string): BoxRunRecord | null {
       value.localPorts.every((port) => Number.isInteger(port) && port >= 1 && port <= 65_535)
         ? (value.localPorts as number[])
         : undefined;
+    const startCommit =
+      typeof value.startCommit === "string" && START_COMMIT.test(value.startCommit)
+        ? value.startCommit
+        : undefined;
     return {
       runId: value.runId,
       office: typeof value.office === "string" ? value.office : "",
       box: value.box,
       ...(files === undefined ? {} : { files }),
       ...(localPorts === undefined ? {} : { localPorts }),
+      ...(startCommit === undefined ? {} : { startCommit }),
       ...(value.finished === true ? { finished: true } : {}),
       ...(value.waiting === true ? { waiting: true } : {}),
     };
@@ -510,6 +526,7 @@ function markWaiting(runDir: string, waiting: boolean): void {
     box: record.box,
     ...(record.files === undefined ? {} : { files: record.files }),
     ...(record.localPorts === undefined ? {} : { localPorts: record.localPorts }),
+    ...(record.startCommit === undefined ? {} : { startCommit: record.startCommit }),
     ...(record.finished === true ? { finished: true } : {}),
     ...(waiting ? { waiting: true } : {}),
   } satisfies BoxRunRecord);
@@ -675,6 +692,40 @@ export class BoxWorkers {
     if (record === null || record.runId !== runId || record.finished === true) return "gone";
     const listed = await this.#deps.boxes.list();
     return listed.some((box) => box.name === record.box) ? "ready" : "gone";
+  }
+
+  /**
+   * `has` and, for a box the backend lists, the check of its files (DIPO-565, `checkBoxContent`):
+   * the box is started when it is stopped, and read, never changed. `gone` says why. Throws when
+   * the check cannot run, so the caller rebuilds nothing.
+   */
+  async holds(runId: string, runDir: string): Promise<BoxHeld> {
+    if ((await this.has(runId, runDir)) === "gone")
+      return { kind: "gone", why: { kind: "backend" } };
+    const record = readBoxRun(runDir);
+    if (record === null) return { kind: "gone", why: { kind: "backend" } };
+    const listed = (await this.#deps.boxes.list()).find((box) => box.name === record.box);
+    if (listed === undefined) return { kind: "gone", why: { kind: "backend" } };
+    if (listed.state !== "running") await this.#deps.boxes.start(record.box);
+    return this.content(record.box, record.startCommit);
+  }
+
+  /**
+   * The check of the files of running box `box` (DIPO-565), before a part is taken from it: the
+   * start commit is the run record's. Throws when the check cannot run.
+   */
+  async content(box: string, startCommit?: string): Promise<BoxHeld> {
+    const found = await checkBoxContent(this.#deps.boxes, box, startCommit ?? this.#startOf(box));
+    return found.kind === "ready"
+      ? found
+      : { kind: "gone", why: { kind: "content", cause: found.cause } };
+  }
+
+  /** The start commit of box `box`'s run record, from the index; undefined when none is kept. */
+  #startOf(box: string): string | undefined {
+    const runId = runIdOfBox(box);
+    const runDir = runId === null ? undefined : this.#runDirOf(runId);
+    return runDir === undefined ? undefined : readBoxRun(runDir)?.startCommit;
   }
 
   /** The boxes using the web route and the model proxy now. */
@@ -923,7 +974,17 @@ export class BoxWorkers {
         await staged.remove();
       }
       // The box's own local repository of what was copied in (0008, DIPO-346), as the box user.
-      await initBoxRepository(boxes, name);
+      const startCommit = await initBoxRepository(boxes, name);
+      // A second write of the record, now the box's start commit is known (DIPO-565).
+      if (startCommit !== undefined) {
+        const record = readBoxRun(input.runDir);
+        if (record !== null) {
+          writeJson(join(input.runDir, BOX_RUN_FILE), {
+            ...record,
+            startCommit,
+          } satisfies BoxRunRecord);
+        }
+      }
       // The worker's one way to hand dipo a part (0008 W1, DIPO-272): dipo's own command.
       await installDipoPart({ boxes, tmpRoot: this.#deps.tmpRoot }, name);
       for (const skipped of staged.skipped) {
@@ -1790,6 +1851,7 @@ export class BoxWorkers {
         box: name,
         ...(record?.files === undefined ? {} : { files: record.files }),
         ...(record?.localPorts === undefined ? {} : { localPorts: record.localPorts }),
+        ...(record?.startCommit === undefined ? {} : { startCommit: record.startCommit }),
         finished: true,
       } satisfies BoxRunRecord);
     } catch (error) {
