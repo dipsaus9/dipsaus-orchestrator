@@ -4,7 +4,7 @@ title: A story already done on main can close through its own PR
 status: Refined
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 15:43'
+updated_date: '2026-12-01 16:02'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -16,7 +16,6 @@ references:
   - packages/engine/src/run/verify-commit.ts
   - packages/engine/src/prompts/review.ts
   - packages/engine/src/run/review-launch.ts
-  - .github/workflows/ci.yml
   - docs/decisions/0012-story-standard.md
   - docs/decisions/0010-backlog-and-git-integration.md
   - docs/decisions/0016-ci-release-and-versioning.md
@@ -34,8 +33,8 @@ Why (2026-12-01, maintainer): DIPO-550's worker found every criterion already me
 
 Change:
 
-- The structural check accepts a story PR's own transitions: the PR's head ref (GITHUB_HEAD_REF, passed by .github/workflows/ci.yml) equals the frozen branch in the story's field block on the base, the head repository (github.event.pull_request.head.repo.full_name) is the base repository, the PR changes only that one task file under backlog/tasks, and the transitions are the story-lane rows of 0012 (Ready, In Progress, In Review, Parked, Done). In that file only the status, the park entry of the dipo field block, the Implementation Notes and Final Summary sections and the criteria's check marks may change; every other entry of the field block (branch byte for byte, unknowns, test plan), the Story line and the criteria text may not. When either fact is missing or empty, or the base task has no field block that parses, the script refuses. The pure check (packages/engine/src/backlog/pr/check.ts) gets these as new PrFacts fields, and dipo's own check of planning-lane PRs passes not a story PR. Every other light-path PR keeps the planning-lane rules; this replaces the assumption that every light-path PR is a planning-lane PR.
-- ADR 0010 (the structural check reviews backlog-only planning-lane PRs) and ADR 0016 (the light path is for backlog PRs) are rewritten to admit a story PR's own task-only changes, with one Replaced line each. The ci.yml change needs the maintainer's Code Owner review.
+- The structural check accepts a story PR's own transitions: the PR's head ref (GITHUB_HEAD_REF, which GitHub Actions sets in every step of a pull_request run) equals the frozen branch in the story's field block on the base, the head repository (pull_request.head.repo.full_name in the event file at GITHUB_EVENT_PATH, also set in every step) is the base repository, the PR changes only that one task file under backlog/tasks, and the transitions are the story-lane rows of 0012 (Ready, In Progress, In Review, Parked, Done). In that file only the status, the park entry of the dipo field block, the Implementation Notes and Final Summary sections and the criteria's check marks may change; every other entry of the field block (branch byte for byte, unknowns, test plan), the Story line and the criteria text may not. When either fact is missing or empty, or the base task has no field block that parses, the script refuses. The pure check (packages/engine/src/backlog/pr/check.ts) gets these as new PrFacts fields, and dipo's own check of planning-lane PRs passes not a story PR. Every other light-path PR keeps the planning-lane rules; this replaces the assumption that every light-path PR is a planning-lane PR.
+- ADR 0010 (the structural check reviews backlog-only planning-lane PRs) and ADR 0016 (the light path is for backlog PRs) are rewritten to admit a story PR's own task-only changes, with one Replaced line each. The script reads these from the environment and the event file itself, so the CI workflow does not change and the story stays within what a worker may write (R31).
 - At done, dipo compares the story's code tree with the base's; when they are equal it tells the reviewer, in the review task (packages/engine/src/prompts/review.ts, packages/engine/src/run/review-launch.ts), that the story has no code change, so the reviewer checks each criterion on the base. Done still comes only with the merge (0012), after review (0002).
 
 ```dipo
@@ -48,7 +47,7 @@ test_plan:
     - kind: "automated"
       check: "(unit) old barrier: the same diff from another head ref fails transition, and a planning-lane PR moving a story to In Review still fails"
     - kind: "automated"
-      check: "(unit) bypass forms: another task file changed, a fork head, a head ref given as refs/heads/..., with a trailing slash, other case or look-alike Unicode, the task moved to completed or archive, or a changed Story line, criterion text or test plan: each is refused"
+      check: "(unit) bypass forms: another task file changed, a fork head, a head ref given with the refs-heads prefix, with a trailing slash, other case or look-alike Unicode, the task moved to completed or archive, or a changed Story line, criterion text or test plan: each is refused"
     - kind: "automated"
       check: "(unit) a missing or empty head ref or head repository, or a base task without a parsable field block, is refused"
     - kind: "automated"
