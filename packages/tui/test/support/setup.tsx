@@ -60,6 +60,8 @@ export interface MountOptions extends RenderSize {
   readonly office?: OfficeId | null;
   /** Bytes an output pane keeps while following; small values make scroll-back read sooner. */
   readonly outputTailBytes?: number;
+  /** The TUI's own version, for the check against the daemon's. */
+  readonly version?: string;
   /** Snapshots answered instead of the golden ones, by office (DIPO-81 board scenarios). */
   readonly snapshots?: ReadonlyMap<OfficeId, OfficeSnapshot>;
   /** What `office.chain` answers (DIPO-460); nothing waits by default. */
@@ -242,6 +244,7 @@ export async function mount(options: MountOptions = {}) {
         quits += 1;
       }}
       startInSwitcher={office === null}
+      {...(options.version === undefined ? {} : { version: options.version })}
       {...(options.outputTailBytes === undefined
         ? {}
         : { outputTailBytes: options.outputTailBytes })}

@@ -490,6 +490,7 @@ async function runTuiScreen(args: readonly string[], deps: TuiDeps, mouse: Mouse
         actions={actions}
         onQuit={() => end(0)}
         open={{ office: here }}
+        version={deps.clientInfo.version}
       />,
     );
   })();

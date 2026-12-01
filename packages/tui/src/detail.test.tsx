@@ -749,7 +749,7 @@ describe("the detail across a daemon restart (DIPO-327)", () => {
       /^dipo \/ dipsaus-orchestrator .*✗ stream ended: internal: the stream broke {4}\d\d:\d\d$/,
     );
     session.setState("reconnecting");
-    await ui.waitFor("offline since");
+    await ui.waitFor("lost the daemon, reconnecting…");
     session.setState("open");
     await ui.waitFor("● live");
     expect(ui.frame()).not.toContain("stream ended");
@@ -759,7 +759,7 @@ describe("the detail across a daemon restart (DIPO-327)", () => {
     const { ui, session, store } = await openDetail();
     const last = store.state.cursor;
     session.setState("reconnecting");
-    await ui.waitFor("offline since");
+    await ui.waitFor("lost the daemon, reconnecting…");
     // The new daemon answers engine.hello while it recovers and refuses the re-sent subscription,
     // and every retry on the backoff, until it runs.
     session.hello = { ...goldenHello, daemon: "recovering" };
@@ -767,7 +767,7 @@ describe("the detail across a daemon restart (DIPO-327)", () => {
     session.setState("open");
     await Promise.resolve();
     endOffice(session, RECOVERING);
-    await ui.waitFor("◌ daemon recovering");
+    await ui.waitFor("the daemon is recovering its offices…");
     expect(ui.frame()).not.toContain("stream ended");
 
     // daemon.state on the software stream subscribes again at once, after the last cursor.

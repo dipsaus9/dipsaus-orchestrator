@@ -77,36 +77,3 @@ export function DaemonStoppedBody(props: {
     </Box>
   );
 }
-
-/** S8 offline: under the frozen body, what happened and that the daemon may still work. */
-export function OfflineLines(props: {
-  readonly state: OfficeStoreState;
-  readonly display: Display;
-}) {
-  const { state, display } = props;
-  const g = glyphs(display.ascii);
-  const since = state.offlineSince === null ? "" : ` from ${clockTime(state.offlineSince)}`;
-  return (
-    <Box flexDirection="column">
-      <Text> </Text>
-      <Text>
-        {"  "}
-        <Colored display={display} role="err">
-          {g.failed}
-        </Colored>{" "}
-        <Colored display={display} role="hi">
-          {`Lost the daemon. Reconnecting${g.ellipsis}`}
-        </Colored>
-      </Text>
-      <Colored display={display} role="dim">
-        {`    What you see is${since}. Actions are off.`}
-      </Colored>
-      <Colored display={display} role="dim">
-        {"    The daemon keeps working if it's still up."}
-      </Colored>
-    </Box>
-  );
-}
-
-/** The rows `OfflineLines` takes under the frozen body. */
-export const OFFLINE_LINES = 4;

@@ -13,7 +13,6 @@ import { type FocusView, unseenAnswer } from "./focus";
 import { ChatBlock, type ChatView, ChatPanel, lineRow, stripRows, useSeen } from "./chat";
 import { chatRows } from "./chat-rows";
 import { chatArea, PANEL_WIDTH, STRIP_ROWS } from "./chat-layout";
-import { Shaded } from "./colour";
 import { footerKeys, footerLine, type Hint } from "./footer";
 import { bodyTop, Frame, frameRows } from "./frame";
 import { tickerLines } from "./format";
@@ -29,13 +28,7 @@ import { QUEUE_VIEWS, type QueueView } from "./queue";
 import { type Retro, RetroMode } from "./retro";
 import { type Roles, RolesMode } from "./roles";
 import type { Display } from "./options";
-import {
-  DaemonStoppedBody,
-  daemonScreen,
-  daemonScreenKeys,
-  OFFLINE_LINES,
-  OfflineLines,
-} from "./states";
+import { DaemonStoppedBody, daemonScreen, daemonScreenKeys } from "./states";
 import { SpanLine } from "./spans";
 import { useTick } from "./tick";
 import { type TickerEvent, tickerLine } from "./ticker";
@@ -193,7 +186,7 @@ function screenKeys(props: ScreenProps, columns: number): Hint[] {
   });
 }
 
-/** The body for the daemon's state: its screen, the mode's body frozen in shade, or the body. */
+/** The body for the daemon's state: its screen, or the body. */
 function StateBody(props: {
   readonly state: OfficeStoreState;
   readonly display: Display;
@@ -202,13 +195,7 @@ function StateBody(props: {
   const { state, display } = props;
   const screen = daemonScreen(state);
   if (screen === "stopped") return <DaemonStoppedBody state={state} display={display} />;
-  if (!isOffline(state)) return props.children;
-  return (
-    <>
-      <Shaded display={display}>{props.children}</Shaded>
-      <OfflineLines state={state} display={display} />
-    </>
-  );
+  return props.children;
 }
 
 /**
@@ -554,10 +541,6 @@ function headerPlace(level: HeaderLevel | null, chat: Planning | null) {
   return level === null ? {} : { level };
 }
 
-function offlineRows(state: OfficeStoreState, plain: boolean): number {
-  return plain && isOffline(state) ? OFFLINE_LINES : 0;
-}
-
 function RoomScreen(props: ScreenProps) {
   const { mode, state, clock, display, home, planning, chat, retro } = props;
   const { columns, rows } = useWindowSize();
@@ -577,8 +560,7 @@ function RoomScreen(props: ScreenProps) {
     rows -
     frameRows(room !== null, tickerRows, level === null, !own) -
     panelRows(props, roomColumns).length -
-    promptHeight(mode, roomColumns) -
-    offlineRows(state, screen === null);
+    promptHeight(mode, roomColumns);
   const dockRows = dockRowsOf(props, width, room0);
   const height = bare ? rows - 1 : room0 - belowRows(chat, bare, dockRows);
   const sizes = { width, dockRows, height, tickerRows, bare };
