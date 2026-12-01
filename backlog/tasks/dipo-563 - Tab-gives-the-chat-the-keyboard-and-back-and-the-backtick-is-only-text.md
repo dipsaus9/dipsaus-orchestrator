@@ -1,10 +1,10 @@
 ---
 id: DIPO-563
 title: 'Tab gives the chat the keyboard and back, and the backtick is only text'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 15:06'
-updated_date: '2026-12-01 15:53'
+updated_date: '2026-12-01 15:56'
 labels:
   - 'tier:M'
   - 'role:developer'
