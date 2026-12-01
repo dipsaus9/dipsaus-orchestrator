@@ -1,10 +1,10 @@
 ---
 id: DIPO-560
 title: 'Chat: typing and streaming stay smooth in a long thread'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 13:07'
-updated_date: '2026-12-01 16:58'
+updated_date: '2026-12-01 17:06'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -54,8 +54,8 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Wrapped transcript rows are cached per part, keyed by text, width and the transcriptRows options, and a keystroke re-wraps nothing
-- [ ] #2 conversationParts decodes only new output, the dock wraps once per render, and streamed output goes through the batcher
-- [ ] #3 The draft is saved 250 ms after the last key and on exit
-- [ ] #4 The chat draws exactly as before
+- [x] #1 Wrapped transcript rows are cached per part, keyed by text, width and the transcriptRows options, and a keystroke re-wraps nothing
+- [x] #2 conversationParts decodes only new output, the dock wraps once per render, and streamed output goes through the batcher
+- [x] #3 The draft is saved 250 ms after the last key and on exit
+- [x] #4 The chat draws exactly as before
 <!-- AC:END -->
