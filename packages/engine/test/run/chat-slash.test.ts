@@ -232,7 +232,9 @@ describe("chat.resume and chat.threads (DIPO-547)", () => {
             .resume(commandContext(w), { thread })
             .catch((error: { error: { code: string } }) => error.error)) as { code: string }
         ).code;
-      expect(await resumeCode("run_01J9ZK5Q8W3V4X6Y7Z8A9B0P99" as RunId)).toBe("chat.threadUnknown");
+      expect(await resumeCode("run_01J9ZK5Q8W3V4X6Y7Z8A9B0P99" as RunId)).toBe(
+        "chat.threadUnknown",
+      );
       w.holdAnswers = true;
       await chat(w, "Busy");
       expect(await resumeCode(first)).toBe("chat.answering");

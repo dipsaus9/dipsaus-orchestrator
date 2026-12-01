@@ -1957,7 +1957,8 @@
                     "switched",
                     "interrupted",
                     "rewound",
-                    "compacted"
+                    "compacted",
+                    "settings"
                   ]
                 },
                 {
@@ -2006,7 +2007,8 @@
                           "switched",
                           "interrupted",
                           "rewound",
-                          "compacted"
+                          "compacted",
+                          "settings"
                         ]
                       },
                       {
