@@ -107,11 +107,17 @@ function verifyLine(verify: LastVerify | null, box: boolean): string {
   return `failed at the ${verify.step} step with exit code ${verify.exitCode}`;
 }
 
+const CRITERION_WORDS: Readonly<Record<WorkerReportCriterion["status"], string>> = {
+  met: "met",
+  unmet: "not met",
+  ci: "shown by CI, not yet",
+};
+
 function criteriaLines(criteria: readonly WorkerReportCriterion[] | null): string {
   if (criteria === null || criteria.length === 0) return NONE;
   return criteria
     .toSorted((a, b) => a.n - b.n)
-    .map((criterion) => `#${criterion.n} ${criterion.met ? "met" : "not met"}`)
+    .map((criterion) => `#${criterion.n} ${CRITERION_WORDS[criterion.status]}`)
     .join("\n");
 }
 

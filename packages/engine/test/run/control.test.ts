@@ -1512,7 +1512,7 @@ const notesTurn = (notes: string | undefined, input = 10): WorkerEvent => ({
   t: "turn",
   report: {
     status: "done",
-    criteria: [{ n: 1, met: true, evidence: "greet.ts" }],
+    criteria: [{ n: 1, status: "met", evidence: "greet.ts" }],
     summary: "Partly done.",
     commitSubject: "add a greeting",
     ...(notes === undefined ? {} : { notes }),
@@ -1720,7 +1720,7 @@ describe("stream drift (DIPO-315)", () => {
     track();
     const report: WorkerReport = {
       status: "done",
-      criteria: [{ n: 1, met: true, evidence: "e" }],
+      criteria: [{ n: 1, status: "met", evidence: "e" }],
       summary: "s",
       commitSubject: "c",
     };

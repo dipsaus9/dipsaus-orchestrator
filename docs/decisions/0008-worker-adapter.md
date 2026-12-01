@@ -26,14 +26,16 @@ WorkerSpec = { run, agent, kind: "implement" | "review" | "session" | "planning"
 Caps = { budgetTokens: number, maxTurns: number, maxMinutes: number }   // loops and rounds stay in the engine
 SteerOp = { kind: "message", text } | { kind: "stop" | "kill" }
 WorkerEvent = started | activity | output | usage | turn | limit | compacted | modelSwitched | drift
-WorkerReport = { status: "done" | "blocked", criteria: { n, met, evidence }[], summary, commitSubject,
-                 testPlan: { entry, status, evidence }[], deviations: string[],
+WorkerReport = { status: "done" | "blocked", criteria: { n, status: "met" | "unmet" | "ci", evidence }[], summary, commitSubject,
+                 testPlan: { entry, status: "done" | "not-done" | "manual" | "ci", evidence }[], deviations: string[],
                  question?: string, proposals?: Proposal[], decisionNotes?: DecisionNote[], notes?: string }
 WorkerResult = { exit: "normal" | "capped" | "plan-limit" | "crashed" | "start-failed" | "stopped",
                  report: WorkerReport | null, usage, sessionId }
 ```
 
 The adapter reports facts. The engine decides phase, feedback, commits and parks, and maps a result to how the run ends (0020).
+
+**The `ci` status.** A criterion or a test-plan entry that only CI on the story PR can show, such as a test that runs only in CI, is reported `ci`, and its evidence names the CI-only test or the CI job. A report is `done` when every criterion is `met` or `ci`, and the report gate counts a `ci` test-plan entry as covered. dipo counts `ci` apart from `met` wherever it counts criteria. At In Review it ticks the `met` criteria only; the `ci` numbers are stored on the run, and the close-out ticks them, because the close-out head merges only on green required checks (0002). A report stored with the boolean `met` reads as `met` or `unmet`.
 
 The engine names no tools. The adapter names each kind's tools: the developer's, plus web search and fetch when `web` is on; the reviewer's read and web tools; the same read and web tools for a planning session; none for a session. `web` is the developer's switch: the adapter refuses it on a review, planning or session spec, and refuses a kind it names no tools for. A planning spec that carries a tool, MCP or permission field is refused; the other kinds ignore one. The plan of a read-only kind is checked once built: one `--tools` with only the kind's own names, compared exactly, so another case, a rule, an alias or an MCP tool fails; no flag that adds tools, permissions, settings, plugins or MCP servers; and `--strict-mcp-config`. A planning session whose `system/init` lists any other tool is stopped there.
 
@@ -195,6 +197,7 @@ An adapter implements section 1. An Agent SDK adapter would share `interpret`, b
 
 ## Replaced
 
+- A criterion reported as a boolean `met`, and a test-plan entry done, not done or manual (2026-10-24). Replaced by the status `met`, `unmet` or `ci` and the entry status `ci` (2026-12-01, DIPO-552), because a criterion only CI on the story PR can show had no true report: a worker reported blocked and the story parked with a question nobody could answer.
 - Claude Code's Bash sandbox with permission rules, deny lists, a `PermissionRequest` relay, allow-once answers, a Bash `PreToolUse` hook with `gh` and temp guards, Keychain denies, a launch self-test and the project-settings allowlist (2026-10-10 to 2026-10-20). Replaced by the box (2026-10-21), because only Bash was sandboxed and the rest ran on the Mac.
 - `srt` around engine install and verify steps, and later around Safe-Chain (2026-10-12). Replaced by the box (2026-10-22), and Safe-Chain in a box (2026-10-24).
 - A pass for a host of an earlier binary with no launch deadline, which took no claim, and the stop of an earlier binary's developer session on the Mac at re-attach (2026-10-23, 2026-10-30). Gone with the database squash (0007, 2026-11-03).

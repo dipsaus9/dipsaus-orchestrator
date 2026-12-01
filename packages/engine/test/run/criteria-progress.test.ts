@@ -10,6 +10,7 @@ import { withTempDir } from "@dipsaus-orchestrator/testkit";
 
 import type { OfficeHandle } from "../../src/db/office";
 import { type IngestAdapter, Ingestor } from "../../src/ingest/ingestor";
+import { reportedCiCriteria } from "../../src/records/criteria";
 import { workView } from "../../src/views/work";
 import type { ParseState, WorkerEvent, WorkerReport } from "../../src/workers/types";
 import { addOffice, openTestState, type TestState } from "../commands/helpers";
@@ -32,12 +33,17 @@ const reports: IngestAdapter = {
   },
 };
 
-function report(met: readonly number[], unmet: readonly number[] = []): WorkerReport {
+function report(
+  met: readonly number[],
+  unmet: readonly number[] = [],
+  ci: readonly number[] = [],
+): WorkerReport {
   return {
     status: "done",
     criteria: [
-      ...met.map((n) => ({ n, met: true, evidence: `#${n} done` })),
-      ...unmet.map((n) => ({ n, met: false, evidence: "" })),
+      ...met.map((n) => ({ n, status: "met" as const, evidence: `#${n} done` })),
+      ...unmet.map((n) => ({ n, status: "unmet" as const, evidence: "" })),
+      ...ci.map((n) => ({ n, status: "ci" as const, evidence: `#${n} x.ci.test.ts` })),
     ],
     summary: "work",
     commitSubject: "do the work",
@@ -208,6 +214,42 @@ describe("criteria progress from the worker report", () => {
         });
       } finally {
         t.state.close();
+      }
+    }));
+
+  it("counts a ci criterion apart from the met ones and keeps its number after a restart (DIPO-552)", () =>
+    withTempDir(async (dir) => {
+      const { t, office, started, ingestor } = await setup(dir);
+      const officeId = office.officeId;
+      try {
+        writeReport(started, t, report([1], [], [2, 3]));
+        track(ingestor, started);
+        expect(workView(office, started.run)?.progress).toMatchObject({
+          criteriaMet: 1,
+          criteriaCi: 2,
+          criteriaTotal: 3,
+        });
+        expect(reportedCiCriteria(office, started.run)).toEqual([2, 3]);
+        // A later report that says one met leaves the other ci, and a count that changed only in
+        // ci still sends its event.
+        writeReport(started, t, report([1, 2], [], [3]));
+        ingestor.pass(started.run, started.agent);
+        expect(reportedCiCriteria(office, started.run)).toEqual([3]);
+        expect(
+          progressEvents(office).map((e) => [e.delta.criteriaMet, e.delta.criteriaCi]),
+        ).toEqual([
+          [1, 2],
+          [2, 1],
+        ]);
+        ingestor.close();
+      } finally {
+        t.state.close();
+      }
+      const again = await openTestState(dir);
+      try {
+        expect(reportedCiCriteria(again.state.office(officeId), started.run)).toEqual([3]);
+      } finally {
+        again.state.close();
       }
     }));
 

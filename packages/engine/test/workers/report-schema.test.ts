@@ -11,7 +11,7 @@ import type { WorkerReport } from "../../src/workers/types";
 
 const done: WorkerReport = {
   status: "done",
-  criteria: [{ n: 1, met: true, evidence: "bun test packages/cli passes" }],
+  criteria: [{ n: 1, status: "met", evidence: "bun test packages/cli passes" }],
   summary: "The CLI prints hello.",
   commitSubject: "print a greeting",
 };
@@ -246,7 +246,47 @@ describe("the report's data fields", () => {
     const entry = properties["testPlan"]?.["items"] as {
       properties: Record<string, Record<string, unknown>>;
     };
-    expect(entry.properties["status"]?.["enum"]).toEqual(["done", "not-done", "manual"]);
+    expect(entry.properties["status"]?.["enum"]).toEqual(["done", "not-done", "manual", "ci"]);
     expect(entry.properties["evidence"]?.["maxLength"]).toBe(500);
+  });
+});
+
+const withCriteria = (criteria: unknown) => ({ ...done, criteria });
+
+describe("a criterion only CI on the story PR can show (DIPO-552)", () => {
+  it("takes met, unmet and ci per criterion, and ci per test-plan entry", () => {
+    const report: WorkerReport = {
+      ...done,
+      criteria: [
+        { n: 1, status: "met", evidence: "a" },
+        { n: 2, status: "unmet", evidence: "b" },
+        { n: 3, status: "ci", evidence: "test/x.ci.test.ts" },
+      ],
+      testPlan: [{ n: 1, status: "ci", evidence: "test/x.ci.test.ts" }],
+    };
+    expect(parseWorkerReport(report)).toEqual({ ok: true, report });
+    expect(cliOk(report)).toBe(true);
+    expect(cliOk(withCriteria([{ n: 1, status: "maybe", evidence: "a" }]))).toBe(false);
+    const properties = (
+      WORKER_REPORT_JSON_SCHEMA["properties"] as {
+        criteria: { items: { properties: Record<string, { enum?: string[] }> } };
+      }
+    ).criteria.items.properties;
+    expect(properties["status"]?.enum).toEqual(["met", "unmet", "ci"]);
+    expect(properties["met"]).toBeUndefined();
+  });
+
+  it("reads a stored report with the met boolean as met or unmet, and the CLI refuses it", () => {
+    const stored = withCriteria([
+      { n: 1, met: true, evidence: "a" },
+      { n: 2, met: false, evidence: "b" },
+    ]);
+    const read = parseWorkerReport(stored);
+    expect(read.ok && read.report.criteria).toEqual([
+      { n: 1, status: "met", evidence: "a" },
+      { n: 2, status: "unmet", evidence: "b" },
+    ]);
+    expect(WorkerReportSchema.safeParse(stored).success).toBe(true);
+    expect(cliOk(stored)).toBe(false);
   });
 });

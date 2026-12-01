@@ -143,6 +143,8 @@ export type WorkRef = z.infer<typeof WorkRef>;
 export const Progress = z.object({
   criteriaMet: Count,
   criteriaTotal: Count,
+  // (DIPO-552): criteria the worker reports as shown only by CI on the story PR; not in criteriaMet.
+  criteriaCi: Count.optional(),
   loop: Count,
   loopCap: Count,
   reviewRound: Count,

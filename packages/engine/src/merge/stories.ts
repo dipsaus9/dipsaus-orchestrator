@@ -91,6 +91,7 @@ import {
   reviewVerdictForTree,
   type StoredReviewVerdict,
 } from "../review/store";
+import { reportedCiCriteria } from "../records/criteria";
 import { runConfigOf } from "../records/config-snapshot";
 import { catchUpsOf } from "../run/conflicts";
 import { openPark, type ParkWriter, parkStory } from "../run/park";
@@ -967,6 +968,7 @@ export class StoryMerges {
       story: run.story as string,
       branch: run.branch as string,
       startSha: run.startSha as string,
+      criteriaCi: reportedCiCriteria(ctx.office, run.runId),
       ...(this.#deps.itemMax === undefined
         ? {}
         : { itemMax: this.#deps.itemMax(ctx.officeId, run) }),

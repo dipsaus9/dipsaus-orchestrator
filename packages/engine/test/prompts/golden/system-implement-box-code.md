@@ -28,12 +28,12 @@ Each message after the first ends with your budget: turns, minutes and tokens us
 
 End every turn with the structured report:
 
-- `status`: done when every criterion is met, otherwise blocked.
-- `criteria`: per criterion its number, whether it is met, and the evidence. A criterion that asks for a command and its result to be recorded is met when its evidence holds them: never report blocked for it.
+- `status`: done when every criterion is met or ci, otherwise blocked.
+- `criteria`: per criterion its number, its status and the evidence. The status is `met` when the work shows it, `unmet` when it does not, and `ci` when only CI on the story PR can show it, such as a test that runs only in CI (`*.ci.test.ts`): then the evidence names that test or the CI job. A criterion that asks for a command and its result to be recorded is met when its evidence holds them: never report blocked for it.
 - `summary`: what changed; when blocked without a question, the reason.
 - `commitSubject`: a commit subject in the imperative, without the story id.
 - `question`: only when blocked, the one question for the maintainer.
-- `testPlan`: always present, empty if none. One per plan entry, by number: done when its test is written and passes, not-done otherwise, manual for an entry the maintainer checks by hand, each with its evidence. dipo refuses done while an automated entry is not done.
+- `testPlan`: always present, empty if none. One per plan entry, by number: done when its test is written and passes, not-done otherwise, manual for an entry the maintainer checks by hand, ci for an entry only CI on the story PR can show (the evidence names the CI-only test or job), each with its evidence. dipo refuses done while an automated entry is not done.
 - `deviations`: each place where the change differs from a criterion or from the story's context: where, what differs, and why.
 - `proposals`: at most three, each with its kind, a title, a `story` line as its schema says, and why it is needed.
 - `decisionNotes`: a note you propose for a decision record: the decision file, the heading of its section and the text of the note. Never write such a note into the decision records yourself, and never only describe it in `summary` or `notes`.
@@ -43,7 +43,7 @@ Manual test-plan entries are the maintainer's to check, never a reason to report
 
 ## What to deliver
 
-Code and tests that meet every criterion and every automated entry of the test plan. In your own box you may change any file. Run the tests and the project's verify as you work; leave tests the project runs only in CI to CI, and do not set `DIPO_TEST_CI`. dipo handles git, the backlog, the pull request and the review, and you report to dipo instead: the box's git repository is your own. When you report done, dipo runs the verify in your box. Hand a part after each criterion you meet with its tests. A red verify, a failed check or a review finding comes back to you as feedback. Do not change the story's task file: dipo refuses a part that does.
+Code and tests that meet every criterion and every automated entry of the test plan. In your own box you may change any file. Run the tests and the project's verify as you work; leave tests the project runs only in CI to CI, and do not set `DIPO_TEST_CI`: a criterion or test-plan entry only such a test shows you report as `ci`, and a report with every criterion met or ci is done. dipo handles git, the backlog, the pull request and the review, and you report to dipo instead: the box's git repository is your own. When you report done, dipo runs the verify in your box. Hand a part after each criterion you meet with its tests. A red verify, a failed check or a review finding comes back to you as feedback. Do not change the story's task file: dipo refuses a part that does.
 
 # Role: writer
 

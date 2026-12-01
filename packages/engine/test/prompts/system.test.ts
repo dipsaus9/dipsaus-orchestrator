@@ -73,8 +73,16 @@ describe("box worker system file", () => {
     expect(text).toContain("Run the tests and the project's verify as you work;");
     // CI-only tests stay CI's, and a recorded-command criterion is met by its evidence.
     expect(text).toContain(
-      "leave tests the project runs only in CI to CI, and do not set `DIPO_TEST_CI`.",
+      "leave tests the project runs only in CI to CI, and do not set `DIPO_TEST_CI`: a criterion or test-plan entry only such a test shows you report as `ci`, and a report with every criterion met or ci is done.",
     );
+    // The status of a criterion, and the one a CI-only test or job shows (DIPO-552).
+    expect(text).toContain(
+      "- `status`: done when every criterion is met or ci, otherwise blocked.",
+    );
+    expect(text).toContain(
+      "`ci` when only CI on the story PR can show it, such as a test that runs only in CI (`*.ci.test.ts`): then the evidence names that test or the CI job.",
+    );
+    expect(text).toContain("ci for an entry only CI on the story PR can show");
     expect(text).toContain(
       "A criterion that asks for a command and its result to be recorded is met when its evidence holds them: never report blocked for it.",
     );

@@ -38,6 +38,7 @@ import type {
   WorkerDeviation,
   WorkerProposal,
   WorkerReport,
+  WorkerReportCriterion,
   WorkerTestPlanEntry,
 } from "../workers/types";
 
@@ -55,7 +56,8 @@ export interface TestPlanGap {
 /**
  * Pure: the automated entries of `plan` that `reported` does not mark done, in plan order. Empty
  * for a story without a test plan, a plan that does not apply, or a spike. Manual entries never
- * count, whatever the report says of them.
+ * count, whatever the report says of them, and a ci entry (only CI on the story PR can show it,
+ * DIPO-552) is no gap: the merge waits for the required checks (0002).
  */
 export function testPlanGaps(
   plan: TestPlan | undefined,
@@ -71,7 +73,7 @@ export function testPlanGaps(
     if (entry.kind !== "automated") continue;
     const n = index + 1;
     const status = byNumber.get(n)?.status;
-    if (status === "done") continue;
+    if (status === "done" || status === "ci") continue;
     gaps.push({ n, check: entry.check.trim(), reported: status ?? "missing" });
   }
   return gaps;
@@ -170,6 +172,8 @@ export interface StoredDoneReport {
   readonly report: number;
   readonly testPlan: readonly WorkerTestPlanEntry[];
   readonly deviations: readonly WorkerDeviation[];
+  /** The report's criteria with their status and evidence; empty for a report stored before them. */
+  readonly criteria: readonly WorkerReportCriterion[];
   readonly at: number;
 }
 
@@ -180,6 +184,7 @@ export function storeDoneReport(
   input: {
     readonly testPlan?: readonly WorkerTestPlanEntry[];
     readonly deviations?: readonly WorkerDeviation[];
+    readonly criteria?: readonly WorkerReportCriterion[];
     readonly at: number;
   },
 ): number {
@@ -189,24 +194,35 @@ export function storeDoneReport(
       { run: runId },
     )?.n ?? 0) + 1;
   office.run(
-    `insert into done_reports (office_id, run_id, report, test_plan, deviations, at)
-     values ($office_id, $run, $report, $plan, $deviations, $at)`,
+    `insert into done_reports (office_id, run_id, report, test_plan, deviations, criteria, at)
+     values ($office_id, $run, $report, $plan, $deviations, $criteria, $at)`,
     {
       run: runId,
       report: next,
       plan: JSON.stringify(input.testPlan ?? []),
       deviations: JSON.stringify(input.deviations ?? []),
+      criteria: JSON.stringify(input.criteria ?? []),
       at: input.at,
     },
   );
   return next;
 }
 
+function criteriaOf(stored: string | null): WorkerReportCriterion[] {
+  return stored === null ? [] : (JSON.parse(stored) as WorkerReportCriterion[]);
+}
+
 /** Every done report of the run, oldest first. */
 export function doneReports(office: OfficeHandle, runId: RunId): StoredDoneReport[] {
   return office
-    .all<{ report: number; test_plan: string; deviations: string; at: number }>(
-      `select report, test_plan, deviations, at from done_reports
+    .all<{
+      report: number;
+      test_plan: string;
+      deviations: string;
+      criteria: string | null;
+      at: number;
+    }>(
+      `select report, test_plan, deviations, criteria, at from done_reports
         where office_id = $office_id and run_id = $run order by report`,
       { run: runId },
     )
@@ -214,14 +230,21 @@ export function doneReports(office: OfficeHandle, runId: RunId): StoredDoneRepor
       report: row.report,
       testPlan: JSON.parse(row.test_plan) as WorkerTestPlanEntry[],
       deviations: JSON.parse(row.deviations) as WorkerDeviation[],
+      criteria: criteriaOf(row.criteria),
       at: row.at,
     }));
 }
 
 /** The run's newest done report, or null when it has none. */
 export function latestDoneReport(office: OfficeHandle, runId: RunId): StoredDoneReport | null {
-  const row = office.get<{ report: number; test_plan: string; deviations: string; at: number }>(
-    `select report, test_plan, deviations, at from done_reports
+  const row = office.get<{
+    report: number;
+    test_plan: string;
+    deviations: string;
+    criteria: string | null;
+    at: number;
+  }>(
+    `select report, test_plan, deviations, criteria, at from done_reports
       where office_id = $office_id and run_id = $run order by report desc limit 1`,
     { run: runId },
   );
@@ -230,6 +253,7 @@ export function latestDoneReport(office: OfficeHandle, runId: RunId): StoredDone
     report: row.report,
     testPlan: JSON.parse(row.test_plan) as WorkerTestPlanEntry[],
     deviations: JSON.parse(row.deviations) as WorkerDeviation[],
+    criteria: criteriaOf(row.criteria),
     at: row.at,
   };
 }

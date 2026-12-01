@@ -305,11 +305,19 @@ export function storeRunCriteria(
   );
 }
 
-/** The criteria the latest accepted report marks met, as a sorted JSON list (`criteria.ts`). */
-export function storeReportedCriteria(office: OfficeHandle, runId: string, met: string): void {
+/**
+ * The criteria the latest accepted report marks met and ci, as sorted JSON lists
+ * (`criteria.ts`).
+ */
+export function storeReportedCriteria(
+  office: OfficeHandle,
+  runId: string,
+  criteria: { readonly met: string; readonly ci: string },
+): void {
   office.run(
-    `update runs set criteria_reported = $met where office_id = $office_id and run_id = $run`,
-    { run: runId, met },
+    `update runs set criteria_reported = $met, criteria_ci = $ci
+      where office_id = $office_id and run_id = $run`,
+    { run: runId, met: criteria.met, ci: criteria.ci },
   );
 }
 
