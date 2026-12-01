@@ -11,6 +11,8 @@ import { Colored, ROLES, type Role } from "../../src/colour";
 import {
   expectScreen,
   frameCells,
+  gapProblems,
+  gapTasks,
   guardProblems,
   KNOWN_GAPS,
   mockCaptions,
@@ -251,5 +253,34 @@ describe("the guard", () => {
     expect(
       Object.keys(KNOWN_GAPS).filter((key) => files.some((file) => key.startsWith(file))),
     ).toEqual([]);
+  });
+});
+
+const gap = (story: string) => ({ "07-states.txt#C5 State": { story } });
+
+describe("the gap check (DIPO-535)", () => {
+  const tasks = new Map([
+    ["DIPO-1", { status: "Refined", named: "References: 07-states.txt" }],
+    ["DIPO-2", { status: "Done", named: "07-states.txt" }],
+    ["DIPO-3", { status: "Refined", named: "nothing here" }],
+  ]);
+  it("passes an entry whose story is open and whose task names the screen file", () => {
+    expect(gapProblems(gap("DIPO-1"), tasks)).toEqual([]);
+  });
+
+  it("reports a story with no task file, a Done story and a task that does not name the file", () => {
+    expect(gapProblems(gap("DIPO-9"), tasks)).toEqual([
+      "07-states.txt#C5 State: DIPO-9 has no task file under backlog/tasks (archived or not a story)",
+    ]);
+    expect(gapProblems(gap("DIPO-2"), tasks)).toEqual(["07-states.txt#C5 State: DIPO-2 is Done"]);
+    expect(gapProblems(gap("DIPO-3"), tasks)).toEqual([
+      "07-states.txt#C5 State: DIPO-3 does not name 07-states.txt in its description or references",
+    ]);
+  });
+
+  it("reads the status and the named text of the task files under backlog/tasks", () => {
+    const read = gapTasks(new URL("../../../../backlog/tasks", import.meta.url).pathname);
+    expect(read.get("DIPO-526")?.status).toBe("Done");
+    expect(read.get("DIPO-535")?.named).toContain("07-states.txt");
   });
 });
