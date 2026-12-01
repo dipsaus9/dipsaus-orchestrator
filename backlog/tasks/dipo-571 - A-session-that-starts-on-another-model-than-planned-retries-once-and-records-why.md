@@ -3,10 +3,10 @@ id: DIPO-571
 title: >-
   A session that starts on another model than planned retries once and records
   why
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 21:41'
+updated_date: '2026-12-01 21:50'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -60,7 +60,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A model mismatch at init retries the session once; a second one parks worker-failed with the cause; other init rejections do not retry
-- [ ] #2 Every rejected init records an init-rejected step with the evidence
-- [ ] #3 An accepted model switch survives a daemon restart, and ADR 0008 has the retry row
+- [x] #1 A model mismatch at init retries the session once; a second one parks worker-failed with the cause; other init rejections do not retry
+- [x] #2 Every rejected init records an init-rejected step with the evidence
+- [x] #3 An accepted model switch survives a daemon restart, and ADR 0008 has the retry row
 <!-- AC:END -->
