@@ -3,10 +3,10 @@ id: DIPO-556
 title: >-
   The TUI goes back to the loading screen when the daemon restarts or the
   connection drops
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 12:36'
-updated_date: '2026-12-01 13:34'
+updated_date: '2026-12-01 13:46'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -85,13 +85,13 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 After the TUI was ready, a lost connection draws the loading screen with the step 'lost the daemon, reconnecting…' in place of the whole frame
-- [ ] #2 After a reconnect, the loading screen shows until the daemon runs and the same office's stream is live, then the same room shows again
-- [ ] #3 A restart into a recovering daemon shows the recovering step, and into a held database shows the database lines
-- [ ] #4 A daemon that said it stops still shows the S6 stopped screen with r and l, and the loading screen once it is back
-- [ ] #5 Text typed in a composer or the chat before the connection dropped is still there once the TUI is ready again
-- [ ] #6 When the reconnected daemon runs another version than the TUI, the loading screen names both versions and says to quit and run dipo tui again, and only quit works
-- [ ] #7 The shaded frozen body and the offline lines are no longer drawn
-- [ ] #8 spec.md line 228, the replaced S8 Offline mock and the new version caption in 12-states.txt match the screen and pass expectScreen
-- [ ] #9 ADR 0009 section 5 describes the loading screen on a lost connection or restart
+- [x] #1 After the TUI was ready, a lost connection draws the loading screen with the step 'lost the daemon, reconnecting…' in place of the whole frame
+- [x] #2 After a reconnect, the loading screen shows until the daemon runs and the same office's stream is live, then the same room shows again
+- [x] #3 A restart into a recovering daemon shows the recovering step, and into a held database shows the database lines
+- [x] #4 A daemon that said it stops still shows the S6 stopped screen with r and l, and the loading screen once it is back
+- [x] #5 Text typed in a composer or the chat before the connection dropped is still there once the TUI is ready again
+- [x] #6 When the reconnected daemon runs another version than the TUI, the loading screen names both versions and says to quit and run dipo tui again, and only quit works
+- [x] #7 The shaded frozen body and the offline lines are no longer drawn
+- [x] #8 spec.md line 228, the replaced S8 Offline mock and the new version caption in 12-states.txt match the screen and pass expectScreen
+- [x] #9 ADR 0009 section 5 describes the loading screen on a lost connection or restart
 <!-- AC:END -->
