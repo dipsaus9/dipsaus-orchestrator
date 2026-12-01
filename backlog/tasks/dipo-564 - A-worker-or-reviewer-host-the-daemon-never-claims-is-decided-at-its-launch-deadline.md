@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 15:38'
+updated_date: '2026-12-01 15:43'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -40,8 +40,8 @@ Why (2026-12-01, maintainer): DIPO-547 stood In Review for two hours with no liv
 
 Change:
 
-- A spawn whose start probe fails keeps its pending worker_hosts row, with the session's agent recorded beside it (today the agent is recorded only by recordWorkerHost), and the probe's error is logged with the run and the story. At the row's hostLaunchDeadline the running daemon settles it with reattach's #settleOne, the mechanism a restarted daemon already uses: its exit is ingested and decided as a crash by ADR 0008's crash row, one fresh session with a handoff, then worker-failed, for a developer and a reviewer alike (the reviewer through the crash counting in packages/engine/src/run/reviews.ts). A planning or audit session's unclaimed host ends that session as exited. No new column: a recorded host's own exit already covers the claimed case.
-- The six callers of hosts.start (packages/engine/src/run/launch.ts, resume.ts, session-run.ts, review-launch.ts, audit-session.ts, planning-session.ts) stop deciding a failed start themselves: launch.ts no longer releases the claim, and the settlement decides. reviews.ts's `a reviewer session did not start` branch is narrowed to this case; its parked-meanwhile, copy-mismatch and plan-refused branches stay. Every warning about a session that did not start names the story.
+- A spawn whose start probe fails keeps its pending worker_hosts row, with the session's agent recorded beside it (today the agent is recorded only by recordWorkerHost), and the probe's error is logged with the run and the story. At the row's hostLaunchDeadline the running daemon settles it with reattach's #settleOne, the mechanism a restarted daemon already uses; the branch of #reattachRun that today parks `never started` is the one that now applies the crash rule, so there is no second path: its exit is ingested and decided as a crash by ADR 0008's crash row, one fresh session with a handoff, then worker-failed, for a developer and a reviewer alike (the reviewer through the crash counting in packages/engine/src/run/reviews.ts). A planning or audit session's unclaimed host ends that session as exited. No new column: a recorded host's own exit already covers the claimed case.
+- The six callers of hosts.start (packages/engine/src/run/launch.ts, resume.ts, session-run.ts, review-launch.ts, audit-session.ts, planning-session.ts) stop deciding a start that failed after its pending row was written: the settlement decides, and launch.ts no longer releases the claim then. A start that fails before the row exists (the run id check or ensurePrivateDir in launchWorkerHost) is still decided by its caller as today, launch.ts releasing the claim. reviews.ts's `a reviewer session did not start` branch is narrowed to this case; its parked-meanwhile, copy-mismatch and plan-refused branches stay. Every warning about a session that did not start names the story.
 - ADR 0008's launch-deadline paragraph (a pending row goes and its story parks worker-failed) is rewritten to the crash rule, with one Replaced line.
 
 ```dipo
@@ -58,6 +58,8 @@ test_plan:
     - kind: "automated"
       check: "(unit) a planning and an audit session whose host is never claimed end as exited"
     - kind: "automated"
+      check: "(unit) a start that fails before its pending row is written is decided by its caller, and launch.ts releases the claim"
+    - kind: "automated"
       check: "(integration) a claimed real host is never settled by the deadline (*.ci.test.ts)"
 ```
 <!-- SECTION:DESCRIPTION:END -->
@@ -66,6 +68,6 @@ test_plan:
 <!-- AC:BEGIN -->
 - [ ] #1 A spawn whose start probe fails keeps its pending row and agent and is settled at its launch deadline by the restart's own mechanism
 - [ ] #2 The settlement follows ADR 0008's crash rule for developers and reviewers, and ends planning and audit sessions as exited
-- [ ] #3 No caller of hosts.start decides a failed start itself, and every such warning names the story
+- [ ] #3 No caller of hosts.start decides a start that failed after its row was written; a start that failed before it is still its caller's; every such warning names the story
 - [ ] #4 ADR 0008's launch-deadline paragraph is rewritten
 <!-- AC:END -->

@@ -4,7 +4,7 @@ title: A story already done on main can close through its own PR
 status: Refined
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 15:38'
+updated_date: '2026-12-01 15:43'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -34,7 +34,7 @@ Why (2026-12-01, maintainer): DIPO-550's worker found every criterion already me
 
 Change:
 
-- The structural check accepts a story PR's own transitions: the PR's head ref (GITHUB_HEAD_REF, passed by .github/workflows/ci.yml) equals the frozen branch in the story's field block on the base, the head repository (github.event.pull_request.head.repo.full_name) is the base repository, the PR changes only that one task file under backlog/tasks, and the transitions are the story-lane rows of 0012 (Ready, In Progress, In Review, Parked, Done). In that file only the status, the park field, the Implementation Notes and Final Summary sections and the criteria's check marks may change; the Story line, criteria text, test plan and other gated fields may not. When either fact is missing or empty, or the base task has no field block that parses, the script refuses. The pure check (packages/engine/src/backlog/pr/check.ts) gets these as new PrFacts fields, and dipo's own check of planning-lane PRs passes not a story PR. Every other light-path PR keeps the planning-lane rules; this replaces the assumption that every light-path PR is a planning-lane PR.
+- The structural check accepts a story PR's own transitions: the PR's head ref (GITHUB_HEAD_REF, passed by .github/workflows/ci.yml) equals the frozen branch in the story's field block on the base, the head repository (github.event.pull_request.head.repo.full_name) is the base repository, the PR changes only that one task file under backlog/tasks, and the transitions are the story-lane rows of 0012 (Ready, In Progress, In Review, Parked, Done). In that file only the status, the park entry of the dipo field block, the Implementation Notes and Final Summary sections and the criteria's check marks may change; every other entry of the field block (branch byte for byte, unknowns, test plan), the Story line and the criteria text may not. When either fact is missing or empty, or the base task has no field block that parses, the script refuses. The pure check (packages/engine/src/backlog/pr/check.ts) gets these as new PrFacts fields, and dipo's own check of planning-lane PRs passes not a story PR. Every other light-path PR keeps the planning-lane rules; this replaces the assumption that every light-path PR is a planning-lane PR.
 - ADR 0010 (the structural check reviews backlog-only planning-lane PRs) and ADR 0016 (the light path is for backlog PRs) are rewritten to admit a story PR's own task-only changes, with one Replaced line each. The ci.yml change needs the maintainer's Code Owner review.
 - At done, dipo compares the story's code tree with the base's; when they are equal it tells the reviewer, in the review task (packages/engine/src/prompts/review.ts, packages/engine/src/run/review-launch.ts), that the story has no code change, so the reviewer checks each criterion on the base. Done still comes only with the merge (0012), after review (0002).
 

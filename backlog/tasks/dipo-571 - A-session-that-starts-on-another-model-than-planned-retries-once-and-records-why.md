@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 15:38'
+updated_date: '2026-12-01 15:43'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -20,6 +20,7 @@ references:
   - packages/engine/src/workers/claude-cli/result.ts
   - packages/engine/src/run/control.ts
   - packages/engine/src/run/outcome-exits.ts
+  - packages/engine/src/run/outcome-types.ts
   - docs/decisions/0008-worker-adapter.md
 priority: high
 type: feature
@@ -35,7 +36,7 @@ Why (2026-12-01, maintainer): Two tier M runs, DIPO-544 and DIPO-547, had a sess
 
 Change:
 
-- The adapter's init rejection carries a kind next to its reason (model, api-key, tools; packages/engine/src/workers/claude-cli/interpret.ts), and the engine (packages/engine/src/run/control.ts #initRejected, packages/engine/src/run/outcome-exits.ts) restarts the session once only for a model mismatch at init, before any model turn. An api-key rejection keeps pausing starts in every office (0008) and a foreign-tools rejection parks at once, as today. A second model mismatch in the run parks worker-failed with a plain cause line: the Claude Code version, the planned and the started model, and that it was retried once. ADR 0008's session-end table gets a row for the retry.
+- The adapter's init rejection carries a kind next to its reason (model, api-key, tools; packages/engine/src/workers/claude-cli/interpret.ts), and the engine (packages/engine/src/run/control.ts #initRejected, packages/engine/src/run/outcome-exits.ts) restarts the session once only for a model mismatch at init, before any model turn. An api-key rejection keeps pausing starts in every office (0008), and a foreign-tools rejection keeps stopping its planning or audit session (packages/engine/src/run/session-run.ts, audit-session.ts), as today. The ending is built by initRejectedEnding (packages/engine/src/run/outcome-types.ts). A second model mismatch in the run parks worker-failed with a plain cause line: the Claude Code version, the planned and the started model, and that it was retried once. ADR 0008's session-end table gets a row for the retry.
 - Each rejected init records its evidence as a run step of kind init-rejected, stored as opaque text the adapter gathers (the Claude specifics stay in the adapter): the init line as received (model, version, any limit fields), the argv model, the model key of the box user's settings file and the model environment variables, the last rate-limit and retry lines, and the accepted models carried in. resume.ts and reattach.ts already pass the previous parse state; a test checks that an accepted switch still holds after a daemon restart, as a check, not a suspected cause.
 - If the evidence of the next occurrence does not show the cause, a spike follows.
 
