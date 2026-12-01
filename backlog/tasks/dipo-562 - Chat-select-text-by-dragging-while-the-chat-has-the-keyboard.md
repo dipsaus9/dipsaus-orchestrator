@@ -1,10 +1,10 @@
 ---
 id: DIPO-562
 title: 'Chat: select text by dragging while the chat has the keyboard'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 13:27'
-updated_date: '2026-12-01 20:08'
+updated_date: '2026-12-01 20:13'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -58,7 +58,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Mouse reporting is off exactly while keys go to the chat (panel, dock or Chat full screen) and on otherwise, also after a start with the dock focused and after SIGCONT
-- [ ] #2 The start writes ?1007l once, and a typed draft is never changed by Up
-- [ ] #3 --no-mouse and --inline keep reporting off everywhere
+- [x] #1 Mouse reporting is off exactly while keys go to the chat (panel, dock or Chat full screen) and on otherwise, also after a start with the dock focused and after SIGCONT
+- [x] #2 The start writes ?1007l once, and a typed draft is never changed by Up
+- [x] #3 --no-mouse and --inline keep reporting off everywhere
 <!-- AC:END -->
