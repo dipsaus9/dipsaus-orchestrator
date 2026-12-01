@@ -100,8 +100,12 @@ import {
   type ChatActivity,
   type ChatContext,
   chatHistory,
+  chatCompact,
   chatInterrupt,
+  chatResume,
   chatRewind,
+  chatSettings,
+  chatThreads,
   chatMessage,
   type Clock,
   ideaOriginWords,
@@ -127,6 +131,7 @@ import {
   planningStart,
   type PlanningState,
   type PlanningMessageView,
+  type ChatModelUsage,
   type PlanningModelSession,
   type PlanningView,
   RunId,
@@ -183,10 +188,13 @@ import {
   filedStoriesText,
   outputEndOf,
   planningRecordText,
+  liveEntries,
+  liveMessageCount,
   planningSessionOfRun,
   readMessageHistory,
   readPlanningRecord,
   rewoundSeqs,
+  threadSettings,
   recordLastAnswer,
 } from "../records/planning-record";
 import { PLANNER_ROLE } from "../records/caps";
@@ -264,6 +272,13 @@ type InterruptArgs = z.output<typeof chatInterrupt.args>;
 type InterruptResult = z.input<typeof chatInterrupt.result>;
 type RewindArgs = z.output<typeof chatRewind.args>;
 type RewindResult = z.input<typeof chatRewind.result>;
+type SettingsArgs = z.output<typeof chatSettings.args>;
+type SettingsResult = z.input<typeof chatSettings.result>;
+type CompactArgs = z.output<typeof chatCompact.args>;
+type CompactResult = z.input<typeof chatCompact.result>;
+type ResumeArgs = z.output<typeof chatResume.args>;
+type ResumeResult = z.input<typeof chatResume.result>;
+type ChatThreadRow = z.input<typeof chatThreads.result>["threads"][number];
 type ChatHistoryMessage = z.input<typeof chatHistory.result>["messages"][number];
 
 /** The session's system file in its run directory. */
@@ -283,6 +298,10 @@ export const HISTORY_DEFAULT = 100;
 export const PROGRESS_EVERY_MS = 1_000;
 /** The size of a model session's last main-agent message from which its context counts as nearly full. */
 export const PLANNING_CONTEXT_TOKENS = 150_000;
+/** Code's estimate of the tokens in `text`: a quarter of its characters (DIPO-547). */
+const tokensOf = (text: string): number => Math.ceil(text.length / 4);
+/** The window a model session's context counts against, as `/context` says it (DIPO-547). */
+export const PLANNING_CONTEXT_WINDOW = 200_000;
 
 const HOUR_MS = 60 * 60_000;
 
@@ -590,6 +609,11 @@ interface Open {
   readonly model: string;
   readonly effort: string;
   readonly startedAt: number;
+  /** The `<context>` block of the last message that carried one, as sent, and when (DIPO-547). */
+  lastBlock: string | null;
+  lastBlockAt: number | null;
+  /** The base copy the model session reads, as the short commit and the base branch (DIPO-547). */
+  base: string | null;
   /** The base copy's tracked paths, read at the start for the chat's `@` menu (DIPO-548). */
   readonly files: readonly string[];
   state: PlanningState;
@@ -798,6 +822,8 @@ export class PlanningSessions {
   readonly #held = new Map<OfficeId, Held[]>();
   /** The offices whose next message opens a thread: a bare `/new` was sent. */
   readonly #fresh = new Set<OfficeId>();
+  /** The thread `/resume` made the one the next message goes to, per office (DIPO-547). */
+  readonly #resumed = new Map<OfficeId, RunId>();
   /** The offices whose chat asks `/general`: the focused item is dropped until `/here` (DIPO-524). */
   readonly #general = new Set<OfficeId>();
   /** The `#pump` running for each office, and the offices it goes round again for. */
@@ -837,6 +863,25 @@ export class PlanningSessions {
         registry.addAsyncOfficeCommand({
           definition: chatRewind,
           handle: (ctx, args) => this.rewind(ctx, args),
+        });
+        registry.addAsyncOfficeCommand({
+          definition: chatSettings,
+          handle: (ctx, args) => Promise.resolve(this.settings(ctx, args)),
+        });
+        registry.addAsyncOfficeCommand({
+          definition: chatCompact,
+          handle: (ctx, args) => this.compact(ctx, args),
+        });
+        registry.addAsyncOfficeCommand({
+          definition: chatResume,
+          handle: (ctx, args) => this.resume(ctx, args),
+        });
+        registry.addRead({
+          definition: chatThreads,
+          handle: (ctx) => {
+            if (ctx.office === undefined) throw new Error("chat.threads runs with its office");
+            return { threads: this.threads(ctx.office.officeId as OfficeId, ctx.office) };
+          },
         });
         registry.addRead({
           definition: chatHistory,
@@ -1070,6 +1115,146 @@ export class PlanningSessions {
     });
     this.#deps.onChanged?.(office);
     return { result: { thread, text: picked.text }, changed: true };
+  }
+
+  /** The open thread a command of the chat names, else the current one; `planning.notOpen` for none. */
+  #threadOf(office: OfficeId, handle: OfficeHandle, thread: RunId | undefined): RunId {
+    const found =
+      thread === undefined
+        ? this.#current(office, handle, { fresh: false })
+        : this.#openThread(office, handle, thread);
+    if (found === null) throw notOpen("none was started");
+    return found;
+  }
+
+  /** The model session of `thread` when it runs and waits; throws `chat.answering` while it works. */
+  #waitingSession(office: OfficeId, thread: RunId, then: string): Open | null {
+    const open = this.#open.get(office);
+    if (open === undefined || open.settled || open.session !== thread || open.ending !== null) {
+      return null;
+    }
+    if (open.state !== "waiting") {
+      throw new CommandError(
+        "chat.answering",
+        `An answer is in progress: interrupt it first, then ${then}.`,
+        {
+          thread,
+        },
+      );
+    }
+    return open;
+  }
+
+  /**
+   * `chat.settings` (DIPO-547): the thread's own model and effort, kept as a `settings` entry of its
+   * record. Nothing restarts now: the thread's next answer starts a fresh model session when they
+   * differ from the running one's (`#pumpTo`), and a continued thread starts with them.
+   */
+  settings(ctx: AsyncCommandContext, args: SettingsArgs): CommandOutcome<SettingsResult> {
+    const office = ctx.office.officeId as OfficeId;
+    const handle = ctx.office;
+    const thread = this.#threadOf(office, handle, args.thread);
+    const own: Record<string, string> = {
+      ...threadSettings(handle.deferred(() => readPlanningRecord(handle, thread))),
+    };
+    for (const key of ["model", "effort"] as const) {
+      const value = args[key];
+      if (value === null) delete own[key];
+      else if (value !== undefined) own[key] = value;
+    }
+    const at = this.#deps.clock.now();
+    handle.immediate(() =>
+      addPlanningEntry(handle, thread, {
+        kind: "settings",
+        subject: JSON.stringify(own),
+        text: "settings",
+        at,
+      }),
+    );
+    const open = this.#open.get(office);
+    if (open !== undefined && !open.settled && open.session === thread) {
+      this.#append(open, () => [this.#updated(open)]);
+    }
+    this.#deps.onChanged?.(office);
+    return { result: { thread, ...own }, changed: true };
+  }
+
+  /**
+   * `chat.compact` (DIPO-547): the thread's model session, if one waits, ends `compacted`, and the
+   * next message continues the thread in a fresh one whose first message is the handover, the
+   * thread's record (`planningRecordText`). The thread and its record stay as they are.
+   */
+  async compact(
+    ctx: AsyncCommandContext,
+    args: CompactArgs,
+  ): Promise<CommandOutcome<CompactResult>> {
+    const office = ctx.office.officeId as OfficeId;
+    const handle = ctx.office;
+    const thread = this.#threadOf(office, handle, args.thread);
+    const open = this.#waitingSession(office, thread, "compact");
+    if (open !== null) await this.#stop(open, { reason: "compacted" });
+    const messages = liveMessageCount(handle.deferred(() => readPlanningRecord(handle, thread)));
+    this.#deps.info?.("a chat thread was compacted", { office, thread, messages });
+    this.#deps.onChanged?.(office);
+    return { result: { thread, messages }, changed: true };
+  }
+
+  /**
+   * `chat.resume` (DIPO-547): `thread` is the one the next message goes to. The model session of
+   * the thread that runs now ends `switched` when it waits, and a bare `/new` before it is undone.
+   */
+  async resume(ctx: AsyncCommandContext, args: ResumeArgs): Promise<CommandOutcome<ResumeResult>> {
+    const office = ctx.office.officeId as OfficeId;
+    const handle = ctx.office;
+    const thread = this.#openThread(office, handle, args.thread);
+    const open = this.#open.get(office);
+    if (open !== undefined && !open.settled && open.session !== thread && open.ending === null) {
+      if (open.state !== "waiting") {
+        throw new CommandError(
+          "chat.answering",
+          "An answer is in progress: interrupt it first, then resume.",
+          {
+            thread: open.session,
+          },
+        );
+      }
+      await this.#stop(open, { reason: "switched" });
+    }
+    this.#fresh.delete(office);
+    this.#resumed.set(office, thread);
+    const goal = handle
+      .deferred(() => readPlanningRecord(handle, thread))
+      .find((entry) => entry.kind === "goal");
+    this.#deps.onChanged?.(office);
+    return { result: { thread, title: threadTitle(goal?.text ?? "") }, changed: true };
+  }
+
+  /** `chat.threads`: the office's open threads for `/resume`, the newest first (DIPO-547). */
+  threads(office: OfficeId, handle: OfficeHandle): ChatThreadRow[] {
+    const idleMs = (this.#deps.offices.config(office)?.planning.idleHours ?? 24) * HOUR_MS;
+    const now = this.#deps.clock.now();
+    const live = this.#open.get(office)?.session;
+    const open = openThreads(handle).filter(
+      (thread) => thread.session === live || now - thread.lastAt < idleMs,
+    );
+    const numbered = open.toSorted((a, b) => a.startedAt - b.startedAt);
+    const running = this.#open.get(office);
+    const current =
+      this.#held.get(office)?.at(-1)?.thread ??
+      this.#resumed.get(office) ??
+      (running !== undefined && !running.settled && !closing(running)
+        ? running.session
+        : undefined) ??
+      this.#starting.get(office) ??
+      open[0]?.session;
+    return open.map((thread) => ({
+      thread: RunId.parse(thread.session),
+      title: threadTitle(thread.goal),
+      n: numbered.findIndex((candidate) => candidate.session === thread.session) + 1,
+      messages: liveMessageCount(readPlanningRecord(handle, thread.session)),
+      at: iso(thread.lastAt),
+      current: thread.session === current,
+    }));
   }
 
   /** `chat.history`: the office's earlier maintainer messages, newest first (DIPO-545). */
@@ -1359,11 +1544,29 @@ export class PlanningSessions {
     await this.#continueFor(office, handle, first.thread);
   }
 
+  /** True when the thread's own model or effort is not the one the model session `open` runs with. */
+  #restyled(open: Open): boolean {
+    const config = this.#deps.offices.config(open.office);
+    if (config === undefined) return false;
+    const own = threadSettings(
+      open.handle.deferred(() => readPlanningRecord(open.handle, open.session)),
+    );
+    return (
+      (own.model ?? config.chat.model) !== open.model ||
+      (own.effort ?? config.chat.effort) !== open.effort
+    );
+  }
+
   /** The model session of `open` takes the held messages of its thread, or ends for another's. */
   async #pumpTo(open: Open, first: Held): Promise<void> {
     if (open.settled || open.ending !== null || open.state !== "waiting") return;
     if (first.thread !== open.session) {
       await this.#stop(open, { reason: "switched" });
+      return;
+    }
+    if (this.#restyled(open)) {
+      // The thread's model or effort changed: this answer starts a fresh model session (DIPO-547).
+      await this.#stop(open, { reason: "settings" });
       return;
     }
     const batch = this.#take(open.office, open.session);
@@ -1444,6 +1647,8 @@ export class PlanningSessions {
     if (options.fresh && this.#fresh.has(office)) return null;
     const held = this.#held.get(office)?.at(-1);
     if (held !== undefined) return held.thread;
+    const resumed = this.#resumed.get(office);
+    if (resumed !== undefined) return resumed;
     const open = this.#open.get(office);
     if (open !== undefined && !open.settled && !closing(open)) return open.session;
     const starting = this.#starting.get(office);
@@ -1627,6 +1832,7 @@ export class PlanningSessions {
     }
     if (placed !== undefined) {
       open.context = placed;
+      if (facts?.block != null) this.#keepBlock(open, facts.block);
       open.factsKey = contextKey(placed);
       open.rolesSchema = takesRoleProposals(placed);
     }
@@ -1646,7 +1852,10 @@ export class PlanningSessions {
    * role proposals, or the others) is not the one the model session got last. Null when the place
    * is the one the model session got the facts of, or has no facts.
    */
-  #placeFacts(open: Open, context: ChatContext): { readonly text: string } | null {
+  #placeFacts(
+    open: Open,
+    context: ChatContext,
+  ): { readonly text: string; readonly block: string | null } | null {
     const roles = takesRoleProposals(context);
     const facts =
       open.factsKey === contextKey(context)
@@ -1657,7 +1866,13 @@ export class PlanningSessions {
         ? null
         : `<proposal_schema>\nFrom here ${roles ? "only role, role-edit and role-remove proposals are taken" : "story proposals are taken, and no role proposal"}. Each proposal is one \`\`\`${PLANNING_PROPOSAL_FENCE} block holding one JSON object that passes this JSON Schema:\n${JSON.stringify(proposalSchemaFor(context, this.#deps.worker.reportSchema.planning))}\n</proposal_schema>`;
     const parts = [facts, schema].filter((part): part is string => part !== null);
-    return parts.length === 0 ? null : { text: parts.join("\n\n") };
+    return parts.length === 0 ? null : { text: parts.join("\n\n"), block: facts };
+  }
+
+  /** Keeps the `<context>` block just sent, for `/context` to show exactly (DIPO-547). */
+  #keepBlock(open: Open, block: string): void {
+    open.lastBlock = block;
+    open.lastBlockAt = this.#deps.clock.now();
   }
 
   /** What the facts of a place read besides the office's rows. */
@@ -2513,8 +2728,11 @@ export class PlanningSessions {
       );
     }
     const run = args.run ?? RunId.parse(deps.ids.next("run"));
+    this.#resumed.delete(office);
     const agent = AgentId.parse(deps.ids.next("agt"));
-    const settings = config.planning;
+    const own = threadSettings(
+      handle.deferred(() => readPlanningRecord(handle, args.session ?? run)),
+    );
     const startedAt = deps.clock.now();
     const files = await this.#baseFiles(git);
     const open: Open = {
@@ -2529,10 +2747,13 @@ export class PlanningSessions {
       factsKey: null,
       rolesSchema: args.kind === "roles",
       goal: args.goal,
-      model: settings.model,
-      effort: settings.effort,
+      model: own.model ?? config.chat.model,
+      effort: own.effort ?? config.chat.effort,
       startedAt,
       files,
+      lastBlock: null,
+      lastBlockAt: null,
+      base: null,
       state: "starting",
       turns: 0,
       lastOutputAt: null,
@@ -2589,7 +2810,7 @@ export class PlanningSessions {
         story: null,
         tier: null,
         role: PLANNER_ROLE,
-        model: settings.model,
+        model: open.model,
         startSha: null,
         branch: null,
         budgetUnit: "tokens",
@@ -2693,6 +2914,7 @@ export class PlanningSessions {
     // The facts of the place the first message was written from follow it (DIPO-524).
     const placed = open.context === null ? null : this.#placeFacts(open, open.context);
     if (open.context !== null) {
+      if (placed?.block != null) this.#keepBlock(open, placed.block);
       open.factsKey = contextKey(open.context);
       open.rolesSchema = takesRoleProposals(open.context);
     }
@@ -2703,8 +2925,8 @@ export class PlanningSessions {
       agent,
       kind: "planning",
       workdir: paths.runDir,
-      model: settings.model,
-      effort: settings.effort,
+      model: open.model,
+      effort: open.effort,
       // Only the turns of one answer: no token or minute cap holds a planning session (DIPO-447).
       caps: { budgetTokens: 0, maxTurns: settings.maxTurns, maxMinutes: 0 },
       systemFile: join(paths.runDir, PLANNING_SYSTEM_FILE),
@@ -2727,6 +2949,7 @@ export class PlanningSessions {
     const { handle, run, agent } = open;
     const paths = runLaunchPaths(git, deps, run);
     const commit = await (deps.baseCommit ?? defaultBaseCommit)(git);
+    open.base = `${commit.slice(0, 8)}${config.base === undefined ? "" : ` (${config.base})`}`;
     const preferences = await (deps.planningFile ?? defaultPlanningFile)(git, commit).catch(
       () => null,
     );
@@ -2796,14 +3019,13 @@ export class PlanningSessions {
   #record(open: Open, spec: WorkerSpec, systemFile: string, config: OfficeConfig): void {
     const deps = this.#deps;
     const { handle, run, agent } = open;
-    const settings = config.planning;
     const { taskMessage } = spec;
     recordAgent(handle, {
       agentId: agent,
       runId: run,
       role: PLANNER_ROLE,
-      model: settings.model,
-      effort: settings.effort,
+      model: open.model,
+      effort: open.effort,
       sessionId: spec.session.id,
       startedAt: deps.clock.now(),
     });
@@ -3022,6 +3244,8 @@ export class PlanningSessions {
       ending.reason === "switched" ||
       ending.reason === "interrupted" ||
       ending.reason === "rewound" ||
+      ending.reason === "compacted" ||
+      ending.reason === "settings" ||
       ending.reason === "idle" ||
       (ending.reason === "exited" && clean);
     this.#endRecords(open, ending.reason, done ? "done" : "dropped");
@@ -3276,8 +3500,104 @@ export class PlanningSessions {
           }),
       ...queuedField(queued),
       files: [...open.files],
+      ...this.#chatFields(open, sessions),
     };
   }
+
+  /** What `/model`, `/effort`, `/context` and `/cost` read of the thread (DIPO-547). */
+  #chatFields(
+    open: Open,
+    sessions: readonly PlanningModelSession[],
+  ): Pick<PlanningView, "settings" | "defaults" | "choices" | "context" | "threadUsage"> {
+    const choices = this.#deps.worker.chatChoices;
+    return {
+      ...this.#settingsField(open),
+      ...this.#defaultsField(open),
+      ...(choices === undefined ? {} : { choices }),
+      context: this.#contextView(open),
+      threadUsage: this.#threadUsage(open, sessions),
+    };
+  }
+
+  /** The view's `defaults`: the office's chat model and effort now. */
+  #defaultsField(open: Open): { defaults?: { model: string; effort: string } } {
+    const chat = this.#deps.offices.config(open.office)?.chat;
+    return chat === undefined ? {} : { defaults: { model: chat.model, effort: chat.effort } };
+  }
+
+  /** What each model session of the thread spent, added up by the model it ran with (`/cost`). */
+  #threadUsage(open: Open, sessions: readonly PlanningModelSession[]): ChatModelUsage[] {
+    const byModel = new Map<string, UsageTotals>();
+    for (const session of sessions) {
+      const model =
+        open.handle.get<{ model: string }>(
+          `select model from runs where office_id = $office_id and run_id = $run`,
+          { run: session.run },
+        )?.model ?? open.model;
+      const usage =
+        session.run === open.run && open.state === "starting"
+          ? ZERO_TOTALS
+          : readUsage(open.handle, {
+              run: session.run,
+              agent: open.agent,
+              role: PLANNER_ROLE,
+              tier: "",
+              budgetLimit: 0,
+            }).run;
+      const before = byModel.get(model);
+      byModel.set(model, before === undefined ? usage : addTotals(before, usage));
+    }
+    return [...byModel].map(([model, usage]) => ({ model, usage }));
+  }
+
+  /** The view's `settings`: what `/model` and `/effort` set for the thread, none when nothing did. */
+  #settingsField(open: Open): { settings?: { model?: string; effort?: string } } {
+    const own = open.handle.deferred(() =>
+      threadSettings(readPlanningRecord(open.handle, open.session)),
+    );
+    return own.model === undefined && own.effort === undefined ? {} : { settings: { ...own } };
+  }
+
+  /**
+   * What `/context` shows (DIPO-547): the last `<context>` block as sent, the model session's own
+   * token count, and code's estimate of each part's size, a quarter of its characters: the system
+   * file and tools' instructions, the facts, and the messages and answers.
+   */
+  #contextView(open: Open): PlanningView["context"] {
+    const entries = open.handle.deferred(() => readPlanningRecord(open.handle, open.session));
+    const talk = liveEntries(entries)
+      .filter((entry) => entry.kind === "message" || entry.kind === "answer")
+      .reduce((sum, entry) => sum + tokensOf(entry.text), 0);
+    return {
+      ...(open.base === null ? {} : { base: open.base }),
+      ...(open.lastBlock === null ? {} : { block: open.lastBlock }),
+      ...(open.lastBlockAt === null ? {} : { sentAt: iso(open.lastBlockAt) }),
+      ...(open.contextTokens === null ? {} : { tokens: open.contextTokens }),
+      window: PLANNING_CONTEXT_WINDOW,
+      parts: {
+        instructions: tokensOf(ROLE_TEMPLATES.planner),
+        facts: tokensOf(open.lastBlock ?? ""),
+        messages: talk,
+      },
+    };
+  }
+}
+
+/** Two usage totals added up; the cost is known when either knows it. */
+function addTotals(a: UsageTotals, b: UsageTotals): UsageTotals {
+  const cost =
+    a.estimatedCost === undefined && b.estimatedCost === undefined
+      ? {}
+      : { estimatedCost: (a.estimatedCost ?? 0) + (b.estimatedCost ?? 0) };
+  return {
+    inputTokens: a.inputTokens + b.inputTokens,
+    outputTokens: a.outputTokens + b.outputTokens,
+    cacheCreateTokens: a.cacheCreateTokens + b.cacheCreateTokens,
+    cacheReadTokens: a.cacheReadTokens + b.cacheReadTokens,
+    turns: a.turns + b.turns,
+    elapsedMs: a.elapsedMs + b.elapsedMs,
+    ...cost,
+  };
 }
 
 /** The place a message's record subject holds (a `ChatContext` as JSON), or none. */

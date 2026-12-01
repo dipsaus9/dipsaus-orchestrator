@@ -66,7 +66,13 @@ import { type ReadDigest } from "./digest";
 import type { ActionId } from "./keys";
 import { initialMode, type Mode, type ModeAction, modeReducer, typesText } from "./mode";
 import { useOverlays } from "./overlays";
-import { type Planning, type PlanningArgs, type ReadHistory, usePlanning } from "./planning";
+import {
+  type Planning,
+  type PlanningArgs,
+  type ReadHistory,
+  type ReadThreads,
+  usePlanning,
+} from "./planning";
 import { type ReadRetro, useRetro } from "./retro";
 import { type ReadRoles, useRoles } from "./roles";
 import { memoryViewerStore, type ViewerRoom, type ViewerStore } from "./viewer";
@@ -222,6 +228,8 @@ export interface TuiActions {
   readRoles: ReadRoles;
   /** `chat.history`: the maintainer's earlier messages, for Up in the chat (DIPO-546). */
   readHistory: ReadHistory;
+  /** `chat.threads`: the office's open threads, for `/resume` (DIPO-547). */
+  readThreads: ReadThreads;
   /** A fresh request id for a new action; a retry reuses the old one. */
   newRequestId(): RequestId;
   /** Puts text on the clipboard (`c`, DIPO-458). */

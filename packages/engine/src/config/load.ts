@@ -165,6 +165,45 @@ export function migrationWarning(file: string, step: MigrationStep): ConfigWarni
   };
 }
 
+/** The keys that moved to `chat.*` and are read from their old place for one release (DIPO-547). */
+const PLANNING_ALIASES = ["model", "effort"] as const;
+
+/**
+ * Reads `planning.model` and `planning.effort` as `chat.model` and `chat.effort` (DIPO-547): the
+ * old key fills the new one the document does not set, and is dropped. One warning per key found.
+ */
+export function aliasPlanningKeys(
+  file: string,
+  value: Record<string, unknown>,
+): { readonly value: Record<string, unknown>; readonly warnings: ConfigWarning[] } {
+  const planning = value["planning"];
+  if (typeof planning !== "object" || planning === null) return { value, warnings: [] };
+  const { ...rest } = planning as Record<string, unknown>;
+  const chat = { ...(value["chat"] as Record<string, unknown> | undefined) };
+  const warnings: ConfigWarning[] = [];
+  for (const key of PLANNING_ALIASES) {
+    if (!(key in rest)) continue;
+    const old = rest[key];
+    delete rest[key];
+    warnings.push({
+      file,
+      path: `planning.${key}`,
+      message: `${file}: planning.${key}: read as chat.${key} for one release; rename it`,
+    });
+    if (!(key in chat)) chat[key] = old;
+  }
+  if (warnings.length === 0) return { value, warnings };
+  const { planning: _planning, chat: _chat, ...others } = value;
+  return {
+    value: {
+      ...others,
+      chat,
+      ...(Object.keys(rest).length === 0 ? {} : { planning: rest }),
+    },
+    warnings,
+  };
+}
+
 /**
  * A file's document validated as the current version: migrated first when it is older, with a warning for
  * each key the migration moved or dropped. The value has no `version`.
@@ -177,10 +216,11 @@ export function checkedFile(
   const migration = migrateOfficeDocument(read.version, read.value);
   const checked = validate(file, schema, migration.document);
   if (!checked.ok) return checked;
+  const aliased = aliasPlanningKeys(file, withoutVersion(checked.value));
   return {
     ok: true,
-    value: withoutVersion(checked.value),
-    warnings: migration.steps.map((step) => migrationWarning(file, step)),
+    value: aliased.value,
+    warnings: [...migration.steps.map((step) => migrationWarning(file, step)), ...aliased.warnings],
   };
 }
 
@@ -257,7 +297,8 @@ export function resolveOfficeConfig(sources: OfficeConfigSources): OfficeConfigR
 
   if (sources.flags !== undefined) {
     const checked = validate(FLAGS_SOURCE, OfficeOverridesSchema, sources.flags);
-    if (checked.ok) layers.push(checked.value);
+    if (checked.ok)
+      layers.push(aliasPlanningKeys(FLAGS_SOURCE, checked.value as Record<string, unknown>).value);
     else errors.push(...checked.errors);
   }
 

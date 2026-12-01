@@ -256,6 +256,9 @@ describe("office commands and reads", () => {
         "chat.message",
         "chat.interrupt",
         "chat.rewind",
+        "chat.settings",
+        "chat.compact",
+        "chat.resume",
         "planning.start",
         "planning.continue",
         "planning.message",
@@ -286,6 +289,7 @@ describe("office commands and reads", () => {
         "office.retro",
         "office.roles",
         "chat.history",
+        "chat.threads",
       ].toSorted(),
     );
     const names = [...contractCommands, ...contractReads].map((d) => d.name);

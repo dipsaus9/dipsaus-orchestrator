@@ -70,6 +70,7 @@ Left out on purpose: `!` shell mode, permission modes and `#` memory (the chat r
 3. `chat.rewind { message }`: a fresh session from the thread up to before that message.
 4. `chat.compact`: the 0024 handover, on command.
 5. `chat.settings { model?, effort? }` per thread, with the thread view carrying them; `chat.model` and `chat.effort` in the office config.
+   `chat.resume { thread }` and the read `chat.threads` give `/resume` its list (DIPO-547). The models and efforts the pickers offer come from the worker adapter with the thread view (`choices`), so no client names a model.
 6. `chat.history`: the office's earlier messages for ↑.
 7. `@` paths: `chat.message` carries the mentioned paths; the engine reads them from the base copy.
 8. The read-only dipo tools: ADR 0025 decides (the spike).
