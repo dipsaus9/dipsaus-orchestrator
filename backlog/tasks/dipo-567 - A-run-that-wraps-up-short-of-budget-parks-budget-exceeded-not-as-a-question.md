@@ -1,10 +1,10 @@
 ---
 id: DIPO-567
 title: 'A run that wraps up short of budget parks budget-exceeded, not as a question'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 18:17'
+updated_date: '2026-12-01 18:24'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -57,7 +57,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 After a wrap-up sent since the cap was last re-armed, a blocked report without a question parks budget-exceeded naming the cap
-- [ ] #2 One engine builder decides every blocked report's park in a stated order; the adapter builds none
-- [ ] #3 The wrap-up asks for blocked with what is left, and ADRs 0014 and 0008 say so
+- [x] #1 After a wrap-up sent since the cap was last re-armed, a blocked report without a question parks budget-exceeded naming the cap
+- [x] #2 One engine builder decides every blocked report's park in a stated order; the adapter builds none
+- [x] #3 The wrap-up asks for blocked with what is left, and ADRs 0014 and 0008 say so
 <!-- AC:END -->
