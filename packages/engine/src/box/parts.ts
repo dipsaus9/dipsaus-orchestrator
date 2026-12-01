@@ -22,8 +22,10 @@
 //    folder outside any repository and refuses hostile entries; every symlink or hard link is
 //    recorded as data, never written or followed. dipo reads the files there, as data only, and
 //    compares them with the last delivered tree: the story branch's tip, with the story folders (the
-//    StoryStore's `storyFolders`, read from the tip) as the box got them at the start commit
-//    (dipo's own task-file commits never reach the box). Left out are
+//    StoryStore's `storyFolders`, read from the tip) as the box holds them (`boxStoryEntries`:
+//    those of the last merge dipo copied into the box, the start commit's until then, DIPO-551;
+//    the story's own task file as the start commit holds it, since dipo's own task-file commits
+//    never reach the box). Left out are
 //    paths git ignores by the part's own `.gitignore` rules (`box/ignore.ts`), as git would in the
 //    part's commit, the files outside git the office config copied in when the box was made (the
 //    run's record of `box.files`, `BoxRunRecord.files`, never the base config at part time), and

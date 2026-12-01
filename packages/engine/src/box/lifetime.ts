@@ -16,7 +16,8 @@
 // - Rebuilt when lost (`BoxLifetime.ensure`, before every later developer session): a run whose box
 //   the backend no longer has, or whose box was deleted, gets a new box made from the start commit
 //   plus the delivered parts:
-//   the story branch's tip with the story folders as the start commit holds them, the tree the next
+//   the story branch's tip with the story folders as the last merge copied into the box holds them
+//   (the start commit's until then, `boxStoryEntries`, DIPO-551), the tree the next
 //   part is compared with (`box/parts.ts`). The packages are installed again and `/work` is checked
 //   against that tree. Only work the worker had not delivered as a part is lost, and the caller
 //   tells the maintainer (`boxRebuiltText`).

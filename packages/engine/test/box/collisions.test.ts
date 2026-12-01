@@ -9,9 +9,12 @@ import {
   mkdtempSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -56,8 +59,10 @@ import {
   unwritableNotice,
 } from "../../src/box/collisions";
 import { taskFileStatus } from "../../src/backlog/task-file";
+import { deliveredCode } from "../../src/box/lifetime";
 import { BoxParts, type PartPark, type PartRun } from "../../src/box/parts";
 import type { BoxPort } from "../../src/box/port";
+import { BOX_GIT_ENV } from "../../src/box/box-git";
 import { BOX_STAGE_ROOT } from "../../src/box/user";
 import { OfficeGit, spawnGitExec } from "../../src/git";
 import { systemSpawn } from "../../src/platform/process";
@@ -93,6 +98,8 @@ interface World {
   readonly a: Story;
   readonly b: Story;
   readonly startSha: string;
+  /** The runs as dipo knows them now: `viewed` keeps the last copied merge on them (DIPO-551). */
+  readonly runs: Map<string, PartRun>;
   readonly told: { runId: string; text: string }[];
   readonly notices: CollisionNotice[];
   readonly parks: { runId: string; park: PartPark }[];
@@ -183,6 +190,24 @@ function folderBoxes(
           cpSync(staged.get(stage)!, folder(box), { recursive: true, force: true });
         }
         return { code: 0, stdout: "", stderr: "" };
+      }
+      // dipo's fixed script of the box's own git (DIPO-464), run by the real /bin/sh and git with
+      // the box's `/work` swapped for the box's folder.
+      if (command[0] === "/bin/sh" && command[3]?.startsWith("dipo-box-git") === true) {
+        const [shell, flag, script, ...rest] = command;
+        const ran = spawnSync(
+          shell,
+          [flag ?? "", (script ?? "").replaceAll("'/work'", `'${folder(box)}'`), ...rest],
+          {
+            env: {
+              PATH: process.env["PATH"] ?? "/usr/bin:/bin",
+              HOME: folder(box),
+              ...BOX_GIT_ENV,
+            },
+            encoding: "utf8",
+          },
+        );
+        return { code: ran.status, stdout: ran.stdout, stderr: ran.stderr };
       }
       const [program, flag, dashes, ...paths] = command;
       if (program !== "rm" || flag !== "-f" || dashes !== "--") {
@@ -301,6 +326,9 @@ async function world(repo: TempRepoWithRemote): Promise<World> {
     taskStatus: async (run, status) => {
       self!.statuses.push({ runId: run.runId, status });
     },
+    viewed: (run, commit) => {
+      runs.set(run.runId, { ...run, viewSha: commit });
+    },
   });
   self = {
     repo,
@@ -310,6 +338,7 @@ async function world(repo: TempRepoWithRemote): Promise<World> {
     a,
     b,
     startSha,
+    runs,
     told,
     notices,
     parks,
@@ -652,5 +681,243 @@ describe("the conflict item and its markers, as data", () => {
       "bun.lock",
       "web/package-lock.json",
     ]);
+  });
+});
+
+// ---- the box's story folders follow its branch (DIPO-551) -----------------------------------------
+
+const NINE = "backlog/tasks/dipo-9 - Nine.md";
+const EIGHT = "backlog/tasks/dipo-8 - Eight.md";
+const OWN_B = "backlog/tasks/dipo-2 - Two.md";
+
+/** Commits `files` on the base and pushes it; returns the base commit. */
+async function onBase(w: World, files: Readonly<Record<string, string>>): Promise<string> {
+  write(w.repo.dir, files);
+  const sha = await w.repo.commitAll("Change the base");
+  await w.repo.git("push", "--quiet", "origin", "main");
+  await w.repo.git("fetch", "--quiet", "origin");
+  return sha;
+}
+
+/** Every file below `dir` in `folder`, by path, with its text. */
+function filesBelow(dir: string, folder: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const name of readdirSync(join(dir, folder), { recursive: true, encoding: "utf8" })) {
+    const path = `${folder}/${name}`;
+    if (statSync(join(dir, path)).isFile()) out[path] = readFileSync(join(dir, path), "utf8");
+  }
+  return out;
+}
+
+/** Every file of `commit` in `folder`, by path, with its text. */
+async function committedBelow(
+  w: World,
+  commit: string,
+  folder: string,
+): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  const listed = await w.repo.git("ls-tree", "-r", "--name-only", "-z", commit, "--", folder);
+  for (const path of listed.split("\0").filter((name) => name !== "")) {
+    out[path] = await w.repo.git("show", `${commit}:${path}`);
+  }
+  return out;
+}
+
+/** The story folders of the box of `s` equal `commit`'s, but for the story's own task file. */
+async function expectInStep(w: World, s: Story, commit: string, own: string): Promise<void> {
+  const held = filesBelow(s.work, "backlog");
+  const wanted = await committedBelow(w, commit, "backlog");
+  expect(held[own]).toBe(START[own]!);
+  delete held[own];
+  delete wanted[own];
+  expect(held).toEqual(wanted);
+}
+
+/** The story's own task file as the box holds it; no later copy ever changes it. */
+const STARTED: Readonly<Record<string, string>> = {
+  [OWN_B]: START[OWN_B]!,
+};
+
+describe("the box's story folders after a merge is copied into it (DIPO-551)", () => {
+  it("writes the task file another story's merge brought, and keeps the story's own as the box has it", () =>
+    inWorld(async (w) => {
+      await overlapAndMerge(w);
+      await onBase(w, {
+        [NINE]: "---\nid: DIPO-9\nstatus: Ready\n---\n",
+        // Main changes the story's own task file and a task of another story.
+        [OWN_B]: "---\nid: DIPO-2\nstatus: Done\n---\n",
+      });
+      await w.collisions.check();
+      expect(w.parks).toEqual([]);
+      const tip = await tipOf(w, w.b);
+      expect(readFileSync(join(w.b.work, NINE), "utf8")).toContain("id: DIPO-9");
+      // The first story's merge changed DIPO-1's task file on the base: the box has that too.
+      expect(readFileSync(join(w.b.work, "backlog/tasks/dipo-1 - One.md"), "utf8")).toContain(
+        "status: In Progress",
+      );
+      await expectInStep(w, w.b, tip, OWN_B);
+      expect(STARTED[OWN_B]).toContain("status: Ready");
+      // What the box holds is what the run records, so a restart reads the same view.
+      expect(w.runs.get(w.b.run.runId)?.viewSha).toBe(tip);
+      expect(w.runs.get(w.a.run.runId)?.viewSha).toBeUndefined();
+      // The texts name the story-folder files the box got.
+      expect(w.notices.at(-1)!.text).toContain(`story folders in step with the branch's`);
+      expect(w.told.at(-1)!.text).toContain(NINE);
+    }));
+
+  it("brings the task files of an earlier merge with the next copied merge, and the next part is not refused", () =>
+    inWorld(async (w) => {
+      write(w.b.work, { "src/b.ts": "b\n" });
+      await handPart(w, w.b, "B adds b");
+      // An earlier merge of the base into the branch reached the box without the story folders.
+      await onBase(w, { [EIGHT]: "---\nid: DIPO-8\nstatus: Ready\n---\n" });
+      await w.repo.git("checkout", "--quiet", w.b.run.branch);
+      await w.repo.git("merge", "--quiet", "--no-edit", "origin/main");
+      await w.repo.git("checkout", "--quiet", "main");
+      const earlier = await tipOf(w, w.b);
+      expect(existsSync(join(w.b.work, EIGHT))).toBe(false);
+      // The next merge, copied now.
+      await onBase(w, { [NINE]: "---\nid: DIPO-9\nstatus: Ready\n---\n", "docs/n.md": "n\n" });
+      await w.repo.git("checkout", "--quiet", w.b.run.branch);
+      await w.repo.git("merge", "--quiet", "--no-edit", "origin/main");
+      await w.repo.git("checkout", "--quiet", "main");
+      const merged = await tipOf(w, w.b);
+      const copied = await w.collisions.copyPending(w.runs.get(w.b.run.runId)!, earlier, "main");
+      expect(copied.inFolders).toEqual([EIGHT, NINE]);
+      expect(copied.written).toEqual([EIGHT, NINE, "docs/n.md"]);
+      await expectInStep(w, w.b, merged, OWN_B);
+      expect(w.runs.get(w.b.run.runId)?.viewSha).toBe(merged);
+      // Nothing the merges brought counts as the worker's: the part holds only its own file.
+      write(w.b.work, { "src/b.ts": "b2\n" });
+      await handPart(w, w.b, "B changes b");
+      expect(w.parks).toEqual([]);
+      const part = await tipOf(w, w.b);
+      expect((await w.repo.git("diff", "--name-only", merged, part)).trim()).toBe("src/b.ts");
+      // Copied again, the box is in step already: nothing is written.
+      const again = await w.collisions.copyPending(w.runs.get(w.b.run.runId)!, part, "main");
+      expect(again).toEqual({ written: [], removed: [], inFolders: [] });
+    }));
+
+  it("removes a story-folder file the merge no longer holds", () =>
+    inWorld(async (w) => {
+      await onBase(w, { [NINE]: "---\nid: DIPO-9\nstatus: Ready\n---\n" });
+      await w.repo.git("checkout", "--quiet", w.b.run.branch);
+      await w.repo.git("merge", "--quiet", "--no-edit", "origin/main");
+      await w.repo.git("checkout", "--quiet", "main");
+      const first = await tipOf(w, w.b);
+      await w.collisions.copyPending(w.runs.get(w.b.run.runId)!, w.startSha, "main");
+      expect(existsSync(join(w.b.work, NINE))).toBe(true);
+      await w.repo.git("rm", "--quiet", NINE);
+      await onBase(w, {});
+      await w.repo.git("checkout", "--quiet", w.b.run.branch);
+      await w.repo.git("merge", "--quiet", "--no-edit", "origin/main");
+      await w.repo.git("checkout", "--quiet", "main");
+      const copied = await w.collisions.copyPending(w.runs.get(w.b.run.runId)!, first, "main");
+      expect(copied.removed).toEqual([NINE]);
+      expect(existsSync(join(w.b.work, NINE))).toBe(false);
+    }));
+
+  it("takes the story folders of a rebuilt box and its start check from the last copied merge", () =>
+    inWorld(async (w) => {
+      await onBase(w, { [NINE]: "---\nid: DIPO-9\nstatus: Ready\n---\n" });
+      await w.repo.git("checkout", "--quiet", w.b.run.branch);
+      await w.repo.git("merge", "--quiet", "--no-edit", "origin/main");
+      await w.repo.git("checkout", "--quiet", "main");
+      const merged = await tipOf(w, w.b);
+      await w.collisions.copyPending(w.runs.get(w.b.run.runId)!, w.startSha, "main");
+      const run = w.runs.get(w.b.run.runId)!;
+      // A rebuilt box holds the same story folders as the box that got the copy.
+      const code = await deliveredCode(w.git, {
+        stories: backlogLayout,
+        story: run.story,
+        branch: run.branch,
+        startSha: run.startSha,
+        viewSha: run.viewSha!,
+        tmpRoot: realpathSync(w.repo.root),
+      });
+      expect(code.tip).toBe(merged);
+      const tree = async (path: string) =>
+        (await w.repo.git("ls-tree", "-r", code.tree, "--", path)).trim().split("\n");
+      const own = (await w.repo.git("ls-tree", "-r", w.startSha, "--", OWN_B)).trim();
+      expect(await tree(OWN_B)).toEqual([own]);
+      expect((await tree(NINE))[0]).toContain(NINE);
+      // The start check of that box sees nothing the worker changed.
+      expect(await w.parts.changedSinceStart({ ...run, codeTip: code.tip })).toEqual({
+        kind: "same",
+      });
+      // Without the last copied merge it would see the task file as a change.
+      const stale = await w.parts.changedSinceStart({
+        ...run,
+        codeTip: code.tip,
+        viewSha: w.startSha,
+      });
+      expect(stale).toEqual({ kind: "changed", paths: [NINE] });
+    }));
+
+  it("still refuses a part that changes a story-folder path, and a merge that writes a symlink into one", () =>
+    inWorld(async (w) => {
+      await onBase(w, { [NINE]: "---\nid: DIPO-9\nstatus: Ready\n---\n" });
+      await w.repo.git("checkout", "--quiet", w.b.run.branch);
+      await w.repo.git("merge", "--quiet", "--no-edit", "origin/main");
+      await w.repo.git("checkout", "--quiet", "main");
+      await w.collisions.copyPending(w.runs.get(w.b.run.runId)!, w.startSha, "main");
+      const before = await tipOf(w, w.b);
+      // The worker edits a file the box got, and adds one of its own, in the story folders.
+      write(w.b.work, { [NINE]: "changed\n", "backlog/tasks/dipo-10 - Ten.md": "ten\n" });
+      await handPart(w, w.b, "B edits the backlog");
+      expect(w.parks).toHaveLength(1);
+      expect(w.parks[0]!.park.detail).toContain("protected");
+      expect(await tipOf(w, w.b)).toBe(before);
+    }));
+
+  it("refuses the catch-up of a merge that writes a symlink into a story folder, copying nothing", () =>
+    inWorld(async (w) => {
+      await overlapAndMerge(w);
+      mkdirSync(join(w.repo.dir, "docs"), { recursive: true });
+      symlinkSync("../backlog/tasks", join(w.repo.dir, "docs/tasks"));
+      // The story's own task file conflicts too, which is what makes dipo merge the base.
+      await onBase(w, {
+        [NINE]: "---\nid: DIPO-9\nstatus: Ready\n---\n",
+        [OWN_B]: "---\nid: DIPO-2\nstatus: Done\n---\n",
+      });
+      const before = await tipOf(w, w.b);
+      await w.collisions.check();
+      expect(w.parks).toHaveLength(1);
+      expect(w.parks[0]!.park.reason).toBe("conflict");
+      expect(w.parks[0]!.park.detail).toContain("the symlink docs/tasks");
+      expect(existsSync(join(w.b.work, "docs/tasks"))).toBe(false);
+      expect(existsSync(join(w.b.work, NINE))).toBe(false);
+      expect(await tipOf(w, w.b)).toBe(before);
+    }));
+});
+
+describe("the texts of a catch-up that brought story-folder files (DIPO-551)", () => {
+  const facts = {
+    story: "DIPO-2",
+    base: "main",
+    onto: "b".repeat(40),
+    conflicts: [] as ConflictFile[],
+    written: 1,
+    removed: 0,
+    storyFiles: [NINE, EIGHT],
+  };
+
+  it("names them in the maintainer's notice and in the worker's message", () => {
+    expect(catchUpNotice(facts)).toContain(
+      `It also brought the box's story folders in step with the branch's (2 files: ${NINE}, ${EIGHT}); the story's own task file stays as the box has it.`,
+    );
+    expect(catchUpMessage(facts)).toContain(
+      "1 file written, 0 files removed outside the story folders.",
+    );
+    expect(catchUpMessage(facts)).toContain(`(2 files: ${NINE}, ${EIGHT})`);
+    const conflict = { ...facts, conflicts: [{ path: "src/shared.ts", kind: "content" as const }] };
+    expect(catchUpNotice(conflict)).toContain("story folders in step with the branch's");
+    expect(catchUpMessage(conflict)).toContain(NINE);
+  });
+
+  it("says nothing of the story folders when the box got none", () => {
+    const none = { ...facts, storyFiles: [] };
+    expect(catchUpNotice(none)).not.toContain("story folders");
+    expect(catchUpMessage(none)).not.toContain("story folders in step");
   });
 });

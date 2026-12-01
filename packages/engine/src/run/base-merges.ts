@@ -4,7 +4,8 @@
 // objects in dipo's own git, recorded as a merge the box still lacks, the branch moved, pushed
 // without force), and the box gets it through the copy before the next developer session
 // (`RunResumerDeps.boxSync`, `BoxCollisions.copyPending`), committed in the box's own git as a
-// commit of its own (`commitInBoxRepository`).
+// commit of its own (`commitInBoxRepository`). The copy also brings the box's story folders in
+// step with the merge's, so the worker sees the backlog as it is on its branch (DIPO-551).
 //
 // - Before a session (`beforeSession`). The resume of a park of any reason that starts a developer
 //   session, and each fix round's session, ask for it (`NextSessionRequest.catchUp`). dipo fetches,

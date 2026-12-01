@@ -18,6 +18,7 @@ export {
   findRun,
   hasActiveRun,
   insertRun,
+  recordBoxView,
   recordConfigSnapshot,
   runSteps,
 } from "./run-records";

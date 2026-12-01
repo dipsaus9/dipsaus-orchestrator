@@ -24,9 +24,11 @@
 //   `BoxParts` (no other part is taken in between):
 //   1. dipo plans again and commits the merge from git objects (`commit-tree` with the tip and the
 //      base as parents); a conflict the part resolved merges nothing;
-//   2. it stages the paths the merge changed against the tip, outside the story folders (dipo's
-//      task-file commits never reach the box, `readView`; a symlink the merge writes that points
-//      into one refuses the catch-up), from a `git archive` of the merge, and checks that
+//   2. it stages the paths the merge changed against the tip, and the story-folder files the box
+//      lacks or holds differently (DIPO-551: the box's story folders end up equal to the merge's,
+//      the story's own task file apart, which stays as the box has it, since dipo's task-file
+//      commits never reach it; `boxChangesOf`; a symlink the merge writes that points into a
+//      story folder refuses the catch-up), from a `git archive` of the merge, and checks that
 //      every staged path is there with the mode and blob of the merge: `export-ignore` or
 //      `export-subst` attributes would otherwise drop or rewrite a file, which fails the catch-up;
 //   3. it takes one more part from the box: a worker that changed files since the first part would
@@ -951,10 +953,13 @@ async function storyFolderChanges(
   session: GitSession,
   stories: Pick<StoryStore, "fileAt">,
   run: BoxStoryView,
-  entries: ReadonlyMap<string, TreeEntry>,
-  commit: string,
-  folders: readonly string[],
+  merge: {
+    readonly commit: string;
+    readonly entries: ReadonlyMap<string, TreeEntry>;
+    readonly folders: readonly string[];
+  },
 ): Promise<Pick<BoxChanges, "written" | "removed">> {
+  const { commit, entries, folders } = merge;
   const own = new Set(
     [
       await stories.fileAt(session, commit, run.story),
@@ -1006,7 +1011,7 @@ export async function boxChangesOf(
     await session.ok(session.repository, ["diff-tree", "-r", "-z", "--no-renames", tip, commit]),
     folders,
   );
-  const inside = await storyFolderChanges(session, stories, run, entries, commit, folders);
+  const inside = await storyFolderChanges(session, stories, run, { commit, entries, folders });
   const changes: BoxChanges = {
     written: [...outside.written, ...inside.written].toSorted(),
     removed: [...outside.removed, ...inside.removed].toSorted(),
@@ -1439,11 +1444,12 @@ export class BoxCollisions {
 
   /**
    * Copies into the run's box what the story branch's tip holds outside the story folders and the tip
-   * `from` did not (DIPO-324): the merges dipo committed on the branch outside the box since
+   * `from` did not, and the story folders as the tip holds them (DIPO-324, DIPO-551): the merges dipo committed on the branch outside the box since
    * `from` (the auto-merge's conflict hand-off), staged and checked as a catch-up's are, then removed and
    * written in the box. The box must run, and no part is taken meanwhile: the run's session has
-   * not started. A box whose copy of a path to write or remove differs from `from` holds work no
-   * part delivered: nothing is copied (`COPY_WOULD_OVERWRITE`, DIPO-464). Throws when a stage or
+   * not started. A box whose copy of a path outside the story folders to write or remove differs from
+   * `from` holds work no part delivered (a story folder in the box is never one: no part can
+   * deliver it): nothing is copied (`COPY_WOULD_OVERWRITE`, DIPO-464). Throws when a stage or
    * the copy fails; the branch is never moved here.
    */
   async copyPending(run: PartRun, from: string, base = "the base"): Promise<BoxChanges> {
