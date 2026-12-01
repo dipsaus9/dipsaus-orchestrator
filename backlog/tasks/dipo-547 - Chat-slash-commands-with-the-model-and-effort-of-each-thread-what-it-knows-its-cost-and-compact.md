@@ -3,10 +3,10 @@ id: DIPO-547
 title: >-
   Chat: slash commands, with the model and effort of each thread, what it knows,
   its cost and compact
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-12-01 11:33'
+updated_date: '2026-12-01 11:35'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -20,6 +20,45 @@ references:
   - packages/engine/src/config/schema.ts
   - packages/engine/src/run/chat-facts.ts
   - packages/engine/src/run/planning-session.ts
+modified_files:
+  - docs/design/chat-cli/screens/03-input-menus.txt
+  - docs/design/chat-cli/screens/04-pickers.txt
+  - docs/design/chat-cli/spec.md
+  - packages/contract/schema/commands.schema.json
+  - packages/contract/schema/events.schema.json
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/schema/work.schema.json
+  - packages/contract/src/office.ts
+  - packages/contract/src/work.test.ts
+  - packages/contract/src/work.ts
+  - packages/contract/test/fixtures.ts
+  - packages/engine/schema/office.schema.json
+  - packages/engine/src/config/load.ts
+  - packages/engine/src/config/schema.ts
+  - packages/engine/src/db/migrations/0023-planning-settings.ts
+  - packages/engine/src/db/schema.ts
+  - packages/engine/src/records/planning-record.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/engine/src/workers/claude-cli/adapter.ts
+  - packages/engine/src/workers/claude-cli/chat-choices.ts
+  - packages/engine/src/workers/port.ts
+  - packages/engine/test/config/load.test.ts
+  - packages/engine/test/config/schema.test.ts
+  - packages/engine/test/db/migrations.test.ts
+  - packages/engine/test/run/chat-slash.test.ts
+  - packages/engine/test/run/planning-session.test.ts
+  - packages/tui/src/app.tsx
+  - packages/tui/src/chat-rows.ts
+  - packages/tui/src/chat-slash-state.ts
+  - packages/tui/src/chat-slash.test.tsx
+  - packages/tui/src/chat-slash.ts
+  - packages/tui/src/chat-talk.ts
+  - packages/tui/src/mentions.ts
+  - packages/tui/src/planning.tsx
+  - packages/tui/src/run.tsx
+  - packages/tui/test/support/fake-session.ts
+  - packages/tui/test/support/mock-screens.ts
+  - packages/tui/test/support/setup.tsx
 priority: high
 type: feature
 ordinal: 505000
@@ -59,3 +98,20 @@ test_plan:
 - [x] #3 /context shows the facts dipo sent exactly as sent and what the thread can look up; /cost and /compact work as 04-pickers.txt shows
 - [x] #4 The captions named in the test plan pass expectScreen
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 11:35 UTC
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 2; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 0
+- Budget used: 1,126,509 of 1,600,000 tokens
+- Runs: 2; resumes: 1
+- Parks: 2
+  - 2026-12-01 10:47 UTC by-maintainer: The reviewer's host stopped at its launch deadline (no daemon claimed it) and no verdict was written.
+  - 2026-12-01 10:47 UTC scope-violation: The part the worker delivered changes protected files: the story store's folder, with the story's task file; dipo's configuration (.dipo/); CI configuration (.github/); Bun's configuration (bunfig.to…
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 1
+<!-- SECTION:FINAL_SUMMARY:END -->
