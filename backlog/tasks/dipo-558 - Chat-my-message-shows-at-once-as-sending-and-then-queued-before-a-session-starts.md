@@ -3,10 +3,10 @@ id: DIPO-558
 title: >-
   Chat: my message shows at once, as sending and then queued, before a session
   starts
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 13:07'
-updated_date: '2026-12-01 16:16'
+updated_date: '2026-12-01 16:18'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -112,11 +112,11 @@ Resumed 2026-12-01 15:53 UTC; grants: +1 CI attempt; note: smoke (darwin-arm64) 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-12-01 15:56 UTC
+Closed 2026-12-01 16:18 UTC
 - Criteria met: 6 of 6 (as the worker reported them)
-- Loops: 0; CI attempts: 2 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 3, failed 0
-- Budget used: 351,509 of 800,000 tokens
+- Loops: 0; CI attempts: 3 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 4, failed 0
+- Budget used: 381,576 of 800,000 tokens
 - Runs: 1; resumes: 1
 - Parks: 1
   - 2026-12-01 14:22 UTC verify-failing: required checks were red on 2 pushed heads (the CI cap is 2). Required check ci-ok failed on the pushed head.
