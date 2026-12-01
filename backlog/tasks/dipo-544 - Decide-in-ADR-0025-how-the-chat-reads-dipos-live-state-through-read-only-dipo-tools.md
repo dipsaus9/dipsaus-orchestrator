@@ -3,10 +3,10 @@ id: DIPO-544
 title: >-
   Decide in ADR 0025 how the chat reads dipo's live state through read-only dipo
   tools
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-12-01 08:20'
+updated_date: '2026-12-01 09:23'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -22,6 +22,8 @@ references:
   - packages/engine/src/run/chat-facts.ts
   - packages/engine/src/context/secrets.ts
   - tools/box-probe/model-proxy.ts
+  - docs/decisions/0025-chat-dipo-tools.md
+modified_files:
   - docs/decisions/0025-chat-dipo-tools.md
 priority: high
 type: spike
@@ -56,8 +58,40 @@ unknowns: []
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 docs/decisions/0025-chat-dipo-tools.md exists with status proposed and answers each question, each with the options weighed and one recommended
-- [ ] #2 0025 names what makes a write through the tools impossible and the probe that shows it
-- [ ] #3 0025 has a Probes section with the steps and expected result of each probe
-- [ ] #4 0025 lists the lines of 0024, 0008 and 0023 the decision would change, and none of those files changes in this story
+- [x] #1 docs/decisions/0025-chat-dipo-tools.md exists with status proposed and answers each question, each with the options weighed and one recommended
+- [x] #2 0025 names what makes a write through the tools impossible and the probe that shows it
+- [x] #3 0025 has a Probes section with the steps and expected result of each probe
+- [x] #4 0025 lists the lines of 0024, 0008 and 0023 the decision would change, and none of those files changes in this story
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-01 08:49 UTC: worker-failed
+- Detail: the worker failed its start checks: model claude-opus-5-5 is not the planned sonnet
+- Run: run_01M8RCESXTPY2H21WKASDC1WVD
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 0 of 5; CI attempts: 0 of 2
+- Review rounds: 1, failed 0 of 3
+- Budget used: 73,472 of 800,000 tokens; 15 of 200 turns; 4 of 90 minutes
+- Last good commit: 67eb922d7720ca2af2b14598b4addaf7743667b5
+
+Resumed 2026-12-01 09:15 UTC; grants: none; note: the worker failed its start checks: model claude-opus-5-5 is not the planned sonnet
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 09:23 UTC
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 137,571 of 1,600,000 tokens
+- Runs: 2; resumes: 1
+- Parks: 2
+  - 2026-11-30 18:08 UTC scope-violation: The part the worker delivered holds what looks like a secret: a private key; an AWS access key, in 1 file. dipo committed and pushed nothing, and the files stay in the box.
+  - 2026-12-01 08:49 UTC worker-failed: the worker failed its start checks: model claude-opus-5-5 is not the planned sonnet
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
