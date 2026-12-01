@@ -1,10 +1,10 @@
 ---
 id: DIPO-563
 title: 'Tab gives the chat the keyboard and back, and the backtick is only text'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 15:06'
-updated_date: '2026-12-01 15:56'
+updated_date: '2026-12-01 16:57'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -32,6 +32,57 @@ references:
   - docs/design/chat-cli/screens
   - docs/design/tui-v2/screens
   - docs/decisions/0009-tui.md
+modified_files:
+  - docs/decisions/0009-tui.md
+  - docs/design/chat-and-activity/README.md
+  - docs/design/chat-and-activity/keymap-additions.json
+  - docs/design/chat-and-activity/migration.md
+  - docs/design/chat-and-activity/screens/01-queue-with-dock.txt
+  - docs/design/chat-and-activity/screens/03-floor-background.txt
+  - docs/design/chat-and-activity/screens/05-run-with-dock-wide.txt
+  - docs/design/chat-and-activity/screens/06-desk-jump-and-line.txt
+  - docs/design/chat-and-activity/screens/07-states.txt
+  - docs/design/chat-and-activity/screens/08-desk-chat-panel.txt
+  - docs/design/chat-and-activity/screens/09-queue-chat-strip.txt
+  - docs/design/chat-and-activity/screens/10-queue-now.txt
+  - docs/design/chat-and-activity/screens/11-queue-plan.txt
+  - docs/design/chat-and-activity/spec.md
+  - docs/design/chat-cli/screens/03-input-menus.txt
+  - docs/design/chat-cli/screens/05-panel.txt
+  - docs/design/chat-cli/spec.md
+  - docs/design/tui-v2/keymap.json
+  - docs/design/tui-v2/screens/01-desk.txt
+  - docs/design/tui-v2/screens/02-floor.txt
+  - docs/design/tui-v2/screens/03-run.txt
+  - docs/design/tui-v2/screens/04-story-reader.txt
+  - docs/design/tui-v2/screens/06-retro.txt
+  - docs/design/tui-v2/screens/09-palette.txt
+  - docs/design/tui-v2/screens/10-test-overlay.txt
+  - docs/design/tui-v2/screens/12-states.txt
+  - docs/design/tui-v2/screens/13-keys-overlay.txt
+  - docs/design/tui-v2/screens/14-desk-proposals.txt
+  - docs/design/tui-v2/screens/16-narrow.txt
+  - docs/design/tui-v2/screens/17-themes.txt
+  - packages/tui/src/app.tsx
+  - packages/tui/src/chat-cli.test.tsx
+  - packages/tui/src/chat-rows.ts
+  - packages/tui/src/chat-slash.test.tsx
+  - packages/tui/src/chat-slash.ts
+  - packages/tui/src/chat.test.tsx
+  - packages/tui/src/chat.tsx
+  - packages/tui/src/desk.test.tsx
+  - packages/tui/src/detail.test.tsx
+  - packages/tui/src/focus.test.tsx
+  - packages/tui/src/footer.test.ts
+  - packages/tui/src/home.tsx
+  - packages/tui/src/keys.ts
+  - packages/tui/src/overview.test.tsx
+  - packages/tui/src/palette.test.tsx
+  - packages/tui/src/planning.test.tsx
+  - packages/tui/src/planning.tsx
+  - packages/tui/src/queue.tsx
+  - packages/tui/src/retro.test.tsx
+  - packages/tui/src/retro.tsx
 type: enhancement
 ordinal: 520000
 ---
@@ -120,3 +171,18 @@ test_plan:
 - [x] #11 Every changed mock passes expectScreen
 - [x] #12 ADR 0009 Replaced records the backtick chat keys and what replaced them
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 16:57 UTC
+- Criteria met: 12 of 12 (as the worker reported them)
+- Loops: 0; CI attempts: 1 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 0
+- Budget used: 198,917 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
