@@ -3,10 +3,10 @@ id: DIPO-539
 title: >-
   TUI v2: hold the rooms to their mocks: Desk, Floor, Run, reader, Retro, Plan
   and Offices
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-11-30 15:41'
-updated_date: '2026-11-30 17:27'
+updated_date: '2026-11-30 19:47'
 labels:
   - 'tier:M'
   - 'role:developer'
