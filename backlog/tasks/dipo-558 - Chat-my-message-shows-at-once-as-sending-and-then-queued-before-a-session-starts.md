@@ -3,10 +3,10 @@ id: DIPO-558
 title: >-
   Chat: my message shows at once, as sending and then queued, before a session
   starts
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 13:07'
-updated_date: '2026-12-01 13:23'
+updated_date: '2026-12-01 13:45'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -61,10 +61,10 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 chat.message replies once the message is held, with its id; @ reads, any session start and delivery run after the reply, in the order held
-- [ ] #2 A continued thread's new session still gets the held messages in its first message; a held message whose session fails to start is marked failed and no later first message lists it
-- [ ] #3 The view of the thread whose session is starting exists while it starts and carries the failed mark
-- [ ] #4 The TUI draws a message at once as sending, then queued, then as a you line, matched by its id
-- [ ] #5 A failed message shows its reason and Up recalls its text; Enter while a message is sending sends the next one behind it
-- [ ] #6 The chatMessage contract comments, error list and schemas describe the new outcomes
+- [x] #1 chat.message replies once the message is held, with its id; @ reads, any session start and delivery run after the reply, in the order held
+- [x] #2 A continued thread's new session still gets the held messages in its first message; a held message whose session fails to start is marked failed and no later first message lists it
+- [x] #3 The view of the thread whose session is starting exists while it starts and carries the failed mark
+- [x] #4 The TUI draws a message at once as sending, then queued, then as a you line, matched by its id
+- [x] #5 A failed message shows its reason and Up recalls its text; Enter while a message is sending sends the next one behind it
+- [x] #6 The chatMessage contract comments, error list and schemas describe the new outcomes
 <!-- AC:END -->
