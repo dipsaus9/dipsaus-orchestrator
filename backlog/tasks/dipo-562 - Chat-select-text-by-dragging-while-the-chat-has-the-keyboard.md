@@ -1,10 +1,10 @@
 ---
 id: DIPO-562
 title: 'Chat: select text by dragging while the chat has the keyboard'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 13:27'
-updated_date: '2026-12-01 20:34'
+updated_date: '2026-12-01 20:36'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -72,11 +72,11 @@ test_plan:
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-12-01 20:14 UTC
+Closed 2026-12-01 20:36 UTC
 - Criteria met: 3 of 3 (as the worker reported them)
-- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 1, failed 0
-- Budget used: 84,922 of 800,000 tokens
+- Loops: 0; CI attempts: 1 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 0
+- Budget used: 119,837 of 800,000 tokens
 - Runs: 1; resumes: 0
 - Parks: none
 - Grants: none
