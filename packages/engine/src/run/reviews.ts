@@ -266,6 +266,7 @@ export class Reviews {
     } catch (error) {
       this.#deps.warn?.("reading a story before its review failed; the review waits", {
         run: run.runId,
+        story: run.story,
         reason: messageOf(error),
       });
       return false;
@@ -383,6 +384,7 @@ export class Reviews {
     } catch (error) {
       this.#deps.warn?.("building a review task message failed; the review waits", {
         run: run.runId,
+        story: run.story,
         reason: messageOf(error),
       });
       return false;
@@ -863,6 +865,7 @@ export class Reviews {
     } catch (error) {
       this.#deps.warn?.("starting a fresh review session failed; the review waits", {
         run: run.runId,
+        story: run.story,
         reason: messageOf(error),
       });
     }
