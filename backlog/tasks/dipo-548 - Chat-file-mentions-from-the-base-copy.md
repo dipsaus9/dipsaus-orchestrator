@@ -1,10 +1,10 @@
 ---
 id: DIPO-548
 title: 'Chat: @ file mentions from the base copy'
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-11-30 17:54'
+updated_date: '2026-12-01 08:19'
 labels:
   - 'tier:S'
   - 'role:developer'
