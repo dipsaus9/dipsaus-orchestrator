@@ -82,6 +82,11 @@
 //   A message to another thread waits for the answer too; then the model session ends `switched`
 //   and a fresh one continues the other thread from its record, whose first message carries the
 //   held messages. `#pump` is the one place that decides what is sent and what starts.
+// - The reply comes as soon as the message is held (DIPO-558), with its id: reading its `@` paths,
+//   starting or continuing a session and sending run after, in the order the messages were held. A
+//   session that starts has its view at once, in state `starting`, when no `@` file is to be read
+//   first. When the start fails, each held message it carried is marked failed in the record, and
+//   in the view's `queued` with its reason; no later first message lists it.
 // - `/end` closes the thread with its Ready step (`refined`: each story it filed or edited that
 //   stayed Refined, with the gate's first message) and stops its model session; a thread that
 //   waits `planning.idleHours` closes by itself, whether its model session waits (the idle end) or
@@ -131,6 +136,7 @@ import {
   planningStart,
   type PlanningState,
   type PlanningMessageView,
+  type PlanningQueuedMessage,
   type ChatModelUsage,
   type PlanningModelSession,
   type PlanningView,
@@ -185,7 +191,11 @@ import {
   openThreads,
   type NewPlanningEntry,
   type FiledStory,
+  failedMessages,
+  failedSubject,
   filedStoriesText,
+  messageIdOf,
+  messageSubject,
   outputEndOf,
   planningRecordText,
   liveEntries,
@@ -615,7 +625,7 @@ interface Open {
   /** The base copy the model session reads, as the short commit and the base branch (DIPO-547). */
   base: string | null;
   /** The base copy's tracked paths, read at the start for the chat's `@` menu (DIPO-548). */
-  readonly files: readonly string[];
+  files: readonly string[];
   state: PlanningState;
   turns: number;
   lastOutputAt: number | null;
@@ -662,9 +672,14 @@ interface Open {
  * `thread`, or opening it (`opens`, its first run named ahead). `state` says what became of it.
  */
 interface Held {
+  /** The id `chat.message` replied with (DIPO-558); the delivered message keeps it. */
+  readonly id: string;
   readonly thread: RunId;
   readonly opens?: { readonly kind: PlanningKind };
-  readonly text: string;
+  /** The text; once `read` settled it holds the message's `@` files too. */
+  text: string;
+  /** Settles when the `@` paths were read into `text`; none without paths (DIPO-558). */
+  read?: Promise<void>;
   /** The place it was written from (DIPO-524); none for an alias, which keeps the place. */
   readonly context?: ChatContext;
   readonly at: number;
@@ -996,23 +1011,29 @@ export class PlanningSessions {
         : args.thread !== undefined
           ? this.#openThread(office, handle, args.thread)
           : this.#current(office, handle, { fresh: true });
-    // The `@` files go with the message, read from the base copy before it is held (DIPO-548).
-    const mentioned = await this.#mentioned(office, args.mentions ?? []);
-    const text = mentioned === "" ? command.rest : `${command.rest}\n\n${mentioned}`;
+    // The reply comes once the message is held (DIPO-558): reading its `@` paths, starting or
+    // continuing a session and sending it run after, in the order the messages were held.
     const held =
       thread === null
-        ? this.#hold(office, {
-            thread: RunId.parse(this.#deps.ids.next("run")),
-            opens: { kind: threadKindOf(context) },
-            text,
-            context,
-          })
-        : this.#hold(office, { thread, text, context });
+        ? this.#hold(
+            office,
+            {
+              thread: RunId.parse(this.#deps.ids.next("run")),
+              opens: { kind: threadKindOf(context) },
+              text: command.rest,
+              context,
+            },
+            args.mentions,
+          )
+        : this.#hold(office, { thread, text: command.rest, context }, args.mentions);
     if (thread === null) this.#fresh.delete(office);
-    await this.#post(office, held);
-    if (held.state === "failed") throw held.error;
+    void this.#post(office, held);
     return {
-      result: { thread: held.thread, outcome: held.state === "held" ? "queued" : held.state },
+      result: {
+        thread: held.thread,
+        message: held.id,
+        outcome: held.opens === undefined ? "queued" : "opened",
+      },
       changed: true,
     };
   }
@@ -1433,24 +1454,46 @@ export class PlanningSessions {
   // ---- the chat's threads (DIPO-523) -----------------------------------------------------------
 
   /** Holds `item` for the office's chat; `#post` or a turn end sends it. */
-  #hold(office: OfficeId, item: Pick<Held, "thread" | "opens" | "text" | "context">): Held {
+  #hold(
+    office: OfficeId,
+    item: Pick<Held, "thread" | "opens" | "text" | "context">,
+    mentions: readonly string[] = [],
+  ): Held {
     const done = Promise.withResolvers<void>();
     // A failure is read from `state` and `error`; a caller that waits reads it from `done`.
     done.promise.catch(() => undefined);
-    const held: Held = { ...item, at: this.#deps.clock.now(), state: "held", done };
+    const held: Held = {
+      ...item,
+      id: this.#deps.ids.next("msg"),
+      at: this.#deps.clock.now(),
+      state: "held",
+      done,
+    };
+    // The `@` files go with the message, read from the base copy after the reply (DIPO-548, DIPO-558).
+    if (mentions.length > 0) {
+      held.read = this.#mentioned(office, mentions)
+        .catch(() => mentionedFiles(null, mentions, 0))
+        .then((files) => {
+          if (files !== "") held.text = `${held.text}\n\n${files}`;
+        });
+    }
     const list = this.#held.get(office) ?? [];
     list.push(held);
     this.#held.set(office, list);
     return held;
   }
 
-  /** Sends what the chat holds as far as it can now; a held message shows in its thread's view. */
-  async #post(office: OfficeId, held: Held): Promise<void> {
-    await this.#pump(office);
+  /**
+   * Sends what the chat holds as far as it can now, and resolves when that is done; a held message
+   * shows in its thread's view at once.
+   */
+  #post(office: OfficeId, held: Held): Promise<void> {
+    const pumped = this.#pump(office);
     const open = this.#open.get(office);
-    if (held.state === "held" && open?.session === held.thread) {
+    if ((this.#held.get(office) ?? []).includes(held) && open?.session === held.thread) {
       this.#append(open, () => [this.#updated(open)]);
     }
+    return pumped;
   }
 
   /** Settles the held messages `items` as `state`, or as failed with `error`. */
@@ -1513,6 +1556,9 @@ export class PlanningSessions {
    * comes back here.
    */
   async #pumpOnce(office: OfficeId): Promise<void> {
+    // The first message is sent in its turn, once its `@` files are read (DIPO-558).
+    const reading = this.#held.get(office)?.[0]?.read;
+    if (reading !== undefined) await reading;
     const first = this.#held.get(office)?.[0];
     if (first === undefined || this.#starting.has(office) || this.#stopped) return;
     const open = this.#open.get(office);
@@ -1536,6 +1582,7 @@ export class PlanningSessions {
           goal: first.text,
           session: null,
           continued: null,
+          messages: opening,
           ...(first.context === undefined ? {} : { context: first.context }),
         }),
       );
@@ -1570,19 +1617,23 @@ export class PlanningSessions {
       return;
     }
     const batch = this.#take(open.office, open.session);
-    await this.#settleWhen(batch, "sent", () =>
-      this.#deliver(
+    await this.#settleWhen(batch, "sent", async () => {
+      if (batch.some((item) => item.read !== undefined)) await this.#read(batch);
+      await this.#deliver(
         open,
         batch.map((item) => item.text),
         batch.map((item) => item.at),
         batch.map((item) => item.context),
-      ),
-    );
+        batch.map((item) => item.id),
+      );
+    });
   }
 
   /**
    * A fresh model session continues the open thread `session` from its record, with its held
-   * messages kept in the record first, so its first message carries them.
+   * messages kept in the record first, so its first message carries them as unread. When it does
+   * not start, each of them is marked failed in the record (`#begin`) and no later first message
+   * lists it (DIPO-558).
    */
   async #continueFor(office: OfficeId, handle: OfficeHandle, session: RunId): Promise<void> {
     const thread = this.#openThreadsNow(office, handle).find(
@@ -1596,28 +1647,40 @@ export class PlanningSessions {
     const { previous, reason } = thread;
     const placed = batch.findLast((item) => item.context !== undefined)?.context;
     const run = RunId.parse(this.#deps.ids.next("run"));
-    handle.immediate(() => {
-      for (const item of batch) {
-        addPlanningEntry(handle, session, {
-          kind: "message",
-          run,
-          text: item.text,
-          ...(item.context === undefined ? {} : { subject: JSON.stringify(item.context) }),
-          outputOffset: 0,
-          at: item.at,
-        });
-      }
-    });
-    await this.#settleWhen(batch, "sent", () =>
-      this.#begin(handle, office, {
+    // Their `@` files are read first; the session begins in the same turn, so the view of the
+    // thread exists as soon as the files are in (DIPO-558).
+    await this.#settleWhen(batch, "sent", async () => {
+      if (batch.some((item) => item.read !== undefined)) await this.#read(batch);
+      handle.immediate(() => {
+        for (const item of batch) {
+          addPlanningEntry(handle, session, {
+            kind: "message",
+            run,
+            text: item.text,
+            subject: messageSubject(item.context, item.id),
+            outputOffset: 0,
+            at: item.at,
+          });
+        }
+      });
+      await this.#begin(handle, office, {
         run,
         kind: thread.kind,
         goal: thread.goal,
         session,
         continued: { previous: RunId.parse(previous), reason },
+        messages: batch,
         ...(placed === undefined ? {} : { context: placed }),
-      }),
-    );
+      });
+    });
+  }
+
+  /**
+   * Waits until the `@` files of `items` are read into their texts (DIPO-558). A caller awaits it
+   * only when an item has paths, so a message without any starts its session in the same turn.
+   */
+  async #read(items: readonly Held[]): Promise<void> {
+    await Promise.all(items.map((item) => item.read));
   }
 
   /** Settles `items` as `state` once `work` is done, or as failed with its error. */
@@ -1810,6 +1873,7 @@ export class PlanningSessions {
     texts: readonly string[],
     ats: readonly number[],
     contexts: readonly (ChatContext | undefined)[] = [],
+    ids: readonly (string | undefined)[] = [],
   ): Promise<void> {
     if (open.ending !== null || open.settled) throw notOpen(`${open.run} is ending`);
     const notes = open.notes;
@@ -1837,7 +1901,7 @@ export class PlanningSessions {
       open.rolesSchema = takesRoleProposals(placed);
     }
     for (const [index, text] of texts.entries()) {
-      this.#recordMessage(open, text, ats[index], contexts[index]);
+      this.#recordMessage(open, text, ats[index], contexts[index], ids[index]);
     }
     // The view lists the message the moment it was kept (DIPO-490).
     this.#append(open, () => [this.#updated(open)]);
@@ -1908,7 +1972,13 @@ export class PlanningSessions {
   }
 
   /** Keeps the maintainer's message in the record, with the model session's output offset (DIPO-489). */
-  #recordMessage(open: Open, text: string, written?: number, context?: ChatContext): void {
+  #recordMessage(
+    open: Open,
+    text: string,
+    written?: number,
+    context?: ChatContext,
+    id?: string,
+  ): void {
     const { handle } = open;
     const at = written ?? this.#deps.clock.now();
     try {
@@ -1917,7 +1987,9 @@ export class PlanningSessions {
           kind: "message",
           run: open.run,
           text,
-          ...(context === undefined ? {} : { subject: JSON.stringify(context) }),
+          ...(context === undefined && id === undefined
+            ? {}
+            : { subject: messageSubject(context, id ?? "") }),
           outputOffset: outputEndOf(handle, open.run),
           at,
         }),
@@ -1970,9 +2042,12 @@ export class PlanningSessions {
 
   /** Sends `text` to the session as its next user message; false when it did not reach it. */
   async #sendText(open: Open, text: string): Promise<boolean> {
+    const turns = open.turns;
     const sent = await this.#send(open, this.#deps.worker.encode({ kind: "answer", text }));
     if (!sent) return false;
     this.#clearIdle(open);
+    // An answer that ended while the text was on its way leaves the model session waiting.
+    if (open.turns !== turns) return true;
     this.#watchdog.working(open.run);
     open.state = "working";
     open.answerAt = this.#deps.clock.now();
@@ -2712,6 +2787,8 @@ export class PlanningSessions {
       readonly continued: Continued | null;
       /** The place the first message was written from, whose facts it carries (DIPO-524). */
       readonly context?: ChatContext;
+      /** The held messages this model session starts for: marked failed when it does not start. */
+      readonly messages?: readonly Held[];
     },
   ): Promise<PlanningView> {
     const deps = this.#deps;
@@ -2734,7 +2811,6 @@ export class PlanningSessions {
       handle.deferred(() => readPlanningRecord(handle, args.session ?? run)),
     );
     const startedAt = deps.clock.now();
-    const files = await this.#baseFiles(git);
     const open: Open = {
       office,
       handle,
@@ -2750,7 +2826,7 @@ export class PlanningSessions {
       model: own.model ?? config.chat.model,
       effort: own.effort ?? config.chat.effort,
       startedAt,
-      files,
+      files: [],
       lastBlock: null,
       lastBlockAt: null,
       base: null,
@@ -2781,9 +2857,12 @@ export class PlanningSessions {
     this.#open.set(office, open);
     this.#announceStart(open);
     try {
+      // The view exists, in state `starting`, before anything slow runs (DIPO-558).
+      open.files = await this.#baseFiles(git);
       await this.#launch(open, config, git, boxes);
     } catch (error) {
       const detail = error instanceof CommandError ? error.message : messageOf(error);
+      this.#markFailed(open, args.messages ?? [], detail);
       open.ending = { reason: "start-failed", detail };
       await this.#finish(open, null);
       if (error instanceof CommandError) throw error;
@@ -2794,6 +2873,33 @@ export class PlanningSessions {
       );
     }
     return handle.deferred(() => this.#viewOf(open));
+  }
+
+  /**
+   * Marks the held messages `messages` failed with `reason`: one record entry each, and a
+   * `planning.updated` whose view lists them in `queued` with the reason (DIPO-558).
+   */
+  #markFailed(open: Open, messages: readonly Held[], reason: string): void {
+    if (messages.length === 0) return;
+    const at = this.#deps.clock.now();
+    try {
+      this.#append(open, () => {
+        for (const item of messages) {
+          addPlanningEntry(open.handle, open.session, {
+            kind: "failed",
+            subject: failedSubject(item),
+            text: reason,
+            at,
+          });
+        }
+        return [this.#updated(open)];
+      });
+    } catch (error) {
+      this.#deps.warn?.("marking a chat message failed did not work", {
+        run: open.run,
+        reason: messageOf(error),
+      });
+    }
   }
 
   /** The run's row and the record's entries, in one transaction. */
@@ -3407,11 +3513,15 @@ export class PlanningSessions {
     };
     if (current === -1) sessions.push(now);
     else sessions[current] = now;
+    const failed = new Set(failedMessages(entries).map((item) => item.id));
     const messages = entries
+      .filter((entry) => !failed.has(messageIdOf(entry.subject) ?? ""))
       .filter((entry) => entry.kind === "message" && entry.run !== null)
       .map((entry) => {
         const context = contextOfSubject(entry.subject);
+        const id = messageIdOf(entry.subject);
         return {
+          ...(id === null ? {} : { id }),
           run: RunId.parse(entry.run),
           text: entry.text,
           outputOffset: entry.outputOffset ?? 0,
@@ -3446,9 +3556,17 @@ export class PlanningSessions {
           }).run;
     const noOutput = activeSignals(handle, open.run).find((fact) => fact.signal === "no-output");
     const { sessions, messages } = this.#conversationOf(open, endedAt);
-    const queued = (this.#held.get(open.office) ?? []).filter(
-      (item) => item.thread === open.session,
-    );
+    const queued = [
+      ...(this.#held.get(open.office) ?? [])
+        .filter((item) => item.thread === open.session)
+        .map((item) => ({ id: item.id, text: item.text, at: item.at })),
+      ...failedMessages(readPlanningRecord(open.handle, open.session)).map((item) => ({
+        id: item.id,
+        text: item.text,
+        at: item.at,
+        failed: item.reason,
+      })),
+    ];
     const thread = this.#threadPlace(open);
     return {
       run: open.run,
@@ -3615,12 +3733,24 @@ function contextOfSubject(subject: string | null): PlanningMessageView["context"
 }
 
 /** The view's `queued`: the messages held for the thread, none while it holds none. */
-function queuedField(queued: readonly { readonly text: string; readonly at: number }[]): {
-  queued?: { text: string; at: string }[];
-} {
+function queuedField(
+  queued: readonly {
+    readonly id: string;
+    readonly text: string;
+    readonly at: number;
+    readonly failed?: string;
+  }[],
+): { queued?: PlanningQueuedMessage[] } {
   return queued.length === 0
     ? {}
-    : { queued: queued.map((item) => ({ text: item.text, at: iso(item.at) })) };
+    : {
+        queued: queued.map((item) => ({
+          id: item.id,
+          text: item.text,
+          at: iso(item.at),
+          ...(item.failed === undefined ? {} : { failed: item.failed }),
+        })),
+      };
 }
 
 /** The view's `cards`: the thread's action cards (DIPO-525), none while it has none. */

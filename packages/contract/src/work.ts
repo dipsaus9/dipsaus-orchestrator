@@ -947,6 +947,8 @@ export type PlanningModelSession = z.infer<typeof PlanningModelSession>;
 // A message the maintainer sent in a planning session, from its record (DIPO-490): the model
 // session it went to and the end of that run's stored output when it was sent.
 export const PlanningMessageView = z.object({
+  // The id `chat.message` replied with (DIPO-558); none for a message from before it.
+  id: z.string().min(1).optional(),
   run: RunId,
   text: z.string(),
   outputOffset: Count,
@@ -957,8 +959,16 @@ export const PlanningMessageView = z.object({
 export type PlanningMessageView = z.infer<typeof PlanningMessageView>;
 
 // A message the chat holds while the office's one model session answers or starts (DIPO-523,
-// 0024), shown as `queued · sends when the answer ends`; it goes with the next turn.
-export const PlanningQueuedMessage = z.object({ text: z.string(), at: Timestamp });
+// 0024), shown as `queued · sends when the answer ends`; it goes with the next turn. `id` is the
+// one `chat.message` replied with, which the delivered message in `messages` keeps (DIPO-558).
+// `failed` is the reason its model session did not start: the message stays here, marked, and no
+// later first message lists it.
+export const PlanningQueuedMessage = z.object({
+  id: z.string().min(1),
+  text: z.string(),
+  at: Timestamp,
+  failed: z.string().min(1).optional(),
+});
 export type PlanningQueuedMessage = z.infer<typeof PlanningQueuedMessage>;
 
 // What a thread was set to with `/model` and `/effort` (DIPO-547): its own choices; a key left

@@ -170,6 +170,10 @@ export interface PlanningWorld {
   startLines: string;
   /** True while the scripted worker holds back its answers to messages. */
   holdAnswers: boolean;
+  /** While set, making a session's box waits for it (DIPO-558): the start stays slow. */
+  boxWait: Promise<void> | null;
+  /** While set, making a session's box fails with it (DIPO-558). */
+  boxFailure: string | null;
   /** Gives the answer to the last message it held back. */
   release(): void;
   /** Resolves once no proposal of the open session is still being filed. */
@@ -243,6 +247,8 @@ export function planningWorld(
     eventFile: "",
     startLines: "",
     holdAnswers: false,
+    boxWait: null,
+    boxFailure: null,
     answerText: (n: number) => `Answer ${n}.`,
     answerUsage: () => undefined,
     before: () => "",
@@ -303,6 +309,8 @@ export function planningWorld(
     git: () => git,
     boxes: {
       planning: async (input) => {
+        if (w.boxWait !== null) await w.boxWait;
+        if (w.boxFailure !== null) throw new Error(w.boxFailure);
         w.boxes.made.push({ commit: input.commit, runId: input.runId });
         return planningBox();
       },
