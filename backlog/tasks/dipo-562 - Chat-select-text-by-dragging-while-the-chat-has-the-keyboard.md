@@ -1,10 +1,10 @@
 ---
 id: DIPO-562
 title: 'Chat: select text by dragging while the chat has the keyboard'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 13:27'
-updated_date: '2026-12-01 21:54'
+updated_date: '2026-12-01 21:56'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -87,14 +87,16 @@ Resumed 2026-12-01 21:51 UTC; grants: +1 CI attempt; note: The last red head was
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-12-01 20:36 UTC
+Closed 2026-12-01 21:56 UTC
 - Criteria met: 3 of 3 (as the worker reported them)
-- Loops: 0; CI attempts: 1 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 2, failed 0
-- Budget used: 119,837 of 800,000 tokens
-- Runs: 1; resumes: 0
-- Parks: none
-- Grants: none
+- Loops: 0; CI attempts: 2 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 3, failed 0
+- Budget used: 154,774 of 800,000 tokens
+- Runs: 1; resumes: 1
+- Parks: 1
+  - 2026-12-01 20:53 UTC verify-failing: required checks were red on 2 pushed heads (the CI cap is 2). Required check ci-ok failed on the pushed head.
+- Grants: 1
+  - 2026-12-01 21:52 UTC +1 CI attempt
 - Web calls: 0 searches, 0 fetches
 - Proposals filed: 0
 <!-- SECTION:FINAL_SUMMARY:END -->
