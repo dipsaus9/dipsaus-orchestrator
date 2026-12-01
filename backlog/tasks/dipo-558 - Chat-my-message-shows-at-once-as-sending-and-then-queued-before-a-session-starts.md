@@ -3,10 +3,10 @@ id: DIPO-558
 title: >-
   Chat: my message shows at once, as sending and then queued, before a session
   starts
-status: Done
+status: Parked
 assignee: []
 created_date: '2026-12-01 13:07'
-updated_date: '2026-12-01 14:06'
+updated_date: '2026-12-01 14:22'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -81,6 +81,10 @@ test_plan:
       check: "(integration) Enter clears the input and draws the message as sending at once; it shows as queued while an answer runs and as a you line once delivered, matched by id"
     - kind: "automated"
       check: "(integration) a failed message shows failed with its reason and Up recalls its text; a second Enter while sending sends a second message behind the first"
+park:
+  reason: "verify-failing"
+  from: "In Progress"
+  note: "required checks were red on 2 pushed heads (the CI cap is 2). Required check ci-ok failed on the pushed head.\nJob: ci-ok\nFailing steps: none found\nLink: https://github.com/dipsaus9/dipsaus-orchestrator/actions/runs/46663646954/job/142710092774\nLocations:\n- none found\nLast log lines:\nno log: it failed because other jobs of its workflow run failed (smoke (darwin-arm64)).\nBudget: 119 turns used, 81 left; 40 minutes used, 50 left; 320,563 tokens used, 479,437 left.\n\nRequired check smoke (darwin-arm64) failed on the pushed head.\nJob: smoke (darwin-arm64)\nFailing steps: none found\nLink: https://github.com/dipsaus9/dipsaus-orchestrator/actions/runs/46663646954/job/142699963867\nLocations:\n- none found\nLast log lines:\n(no output)\nBudget: 119 turns used, 81 left; 40 minutes used, 50 left; 320,563 tokens used, 479,437 left."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -93,6 +97,19 @@ test_plan:
 - [x] #5 A failed message shows its reason and Up recalls its text; Enter while a message is sending sends the next one behind it
 - [x] #6 The chatMessage contract comments, error list and schemas describe the new outcomes
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-01 14:22 UTC: verify-failing
+- Detail: required checks were red on 2 pushed heads (the CI cap is 2). Required check ci-ok failed on the pushed head.
+- Run: run_01M8RWB2KK2D1PQ2R7GQDM0FYB
+- Criteria met: 6 of 6 (as the worker reported them)
+- Loops: 0 of 5; CI attempts: 2 of 2
+- Review rounds: 2, failed 0 of 3
+- Budget used: 320,563 of 800,000 tokens; 119 of 200 turns; 41 of 90 minutes
+- Last good commit: 99ac641a424933974d33981c7f3cad22f62f3445
+<!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
