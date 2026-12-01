@@ -1,10 +1,10 @@
 ---
 id: DIPO-549
 title: 'Chat: esc twice rewinds a thread to before one of my messages'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-12-01 08:19'
+updated_date: '2026-12-01 08:27'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -46,7 +46,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Esc twice opens the rewind picker as 04-pickers.txt shows
-- [ ] #2 chat.rewind continues the thread in a fresh session from before the chosen message, with that message in the input
-- [ ] #3 Confirmed commands stay done and the record keeps the rewound answers
+- [x] #1 Esc twice opens the rewind picker as 04-pickers.txt shows
+- [x] #2 chat.rewind continues the thread in a fresh session from before the chosen message, with that message in the input
+- [x] #3 Confirmed commands stay done and the record keeps the rewound answers
 <!-- AC:END -->
