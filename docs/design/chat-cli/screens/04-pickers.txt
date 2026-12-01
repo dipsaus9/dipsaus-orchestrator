@@ -58,7 +58,7 @@
 [subtle] Continue this thread from before one of your messages. The answers after it stay in the thread's record.[/]
 
    1. (current)
-[suggest] ❯ 2. How about now?                                                                    [/][subtle]10:15[/]
+[suggest] ❯ 2. How about now?                                                                     [/][subtle]10:15[/]
    3. Can we fix 116 already?                                                            [subtle]10:12[/]
    4. Why is DIPO-518 waiting?                                                           [subtle]09:58[/]
 

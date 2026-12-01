@@ -320,7 +320,6 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
   "04-pickers.txt#K4 /effort: the effort of this thread": { story: "DIPO-547" },
   "04-pickers.txt#K4 /context: what this thread knows": { story: "DIPO-547" },
   "04-pickers.txt#K4 /cost: this thread's spend": { story: "DIPO-547" },
-  "04-pickers.txt#K4 Esc twice: rewind to an earlier message": { story: "DIPO-549" },
   "04-pickers.txt#K4 /compact": { story: "DIPO-547" },
 };
 

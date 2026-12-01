@@ -344,6 +344,10 @@ const officeCommandFixtures: Record<string, { args: unknown; result: unknown }> 
     args: { thread: ids.run },
     result: { interrupted: true, thread: ids.run, returned: ["Then the docs."] },
   },
+  "chat.rewind": {
+    args: { thread: ids.run, message: 4 },
+    result: { thread: ids.run, text: "Can we fix 116 already?" },
+  },
   "planning.start": {
     args: { kind: "refine", goal: "Sharpen the criteria of the M3 drafts" },
     result: { run: ids.run, view: { ...planningView, state: "working", turns: 0 } },
@@ -688,6 +692,9 @@ const officeReadFixtures: Record<string, { args: unknown; result: unknown }> = {
           at: "2026-11-06T10:00:00.000Z",
           thread: ids.run,
           context: { room: "desk", item: "DIPO-15" },
+          seq: 2,
+          kind: "message",
+          rewound: false,
         },
       ],
     },

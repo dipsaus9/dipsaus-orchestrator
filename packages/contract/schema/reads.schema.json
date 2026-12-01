@@ -1326,7 +1326,8 @@
                     "daemon-stopped",
                     "context-full",
                     "switched",
-                    "interrupted"
+                    "interrupted",
+                    "rewound"
                   ]
                 },
                 {
@@ -1373,7 +1374,8 @@
                           "daemon-stopped",
                           "context-full",
                           "switched",
-                          "interrupted"
+                          "interrupted",
+                          "rewound"
                         ]
                       },
                       {
@@ -6325,9 +6327,21 @@
                   }
                 },
                 "required": ["room"]
+              },
+              "seq": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["goal", "message"]
+              },
+              "rewound": {
+                "type": "boolean"
               }
             },
-            "required": ["text", "at", "thread"]
+            "required": ["text", "at", "thread", "seq", "kind", "rewound"]
           }
         }
       },
