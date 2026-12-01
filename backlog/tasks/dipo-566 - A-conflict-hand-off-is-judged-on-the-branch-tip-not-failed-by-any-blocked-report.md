@@ -3,10 +3,10 @@ id: DIPO-566
 title: >-
   A conflict hand-off is judged on the branch tip, not failed by any blocked
   report
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 15:38'
+updated_date: '2026-12-01 16:05'
 labels:
   - 'tier:M'
   - 'role:developer'

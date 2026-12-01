@@ -134,7 +134,7 @@ export function chatRows(input: ChatRowsInput): Span[][] {
   const fixed = head.length + below.length + foot.length;
   const room = height === null ? Infinity : Math.max(0, height - fixed);
   const talk =
-    view === null
+    view === null && planning.transcript.length === 0
       ? []
       : conversationRows(planning, width, display, Number.isFinite(room) ? room : 10_000, {
           now: input.now,

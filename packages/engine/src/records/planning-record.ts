@@ -24,7 +24,8 @@ export type PlanningEntryKind =
   | "message"
   | "answer"
   | "rewound"
-  | "settings";
+  | "settings"
+  | "failed";
 
 /** One entry as stored. */
 export interface PlanningEntry {
@@ -140,10 +141,70 @@ export function rewoundSeqs(entries: readonly PlanningEntry[]): ReadonlySet<numb
   return seqs;
 }
 
-/** The entries of a thread's record without the messages and answers a rewind went back before. */
+/**
+ * A message entry's `subject` (DIPO-558): JSON with the place it was written from (room and
+ * item) and the id `chat.message` replied with.
+ */
+export function messageSubject(
+  context: { readonly room: string; readonly item?: string | undefined } | undefined,
+  id?: string,
+): string {
+  return JSON.stringify({ ...context, ...(id === undefined || id === "" ? {} : { id }) });
+}
+
+/** The id a message entry's `subject` holds; null for a message from before ids. */
+export function messageIdOf(subject: string | null): string | null {
+  if (subject === null) return null;
+  try {
+    const { id } = JSON.parse(subject) as { id?: unknown };
+    return typeof id === "string" && id !== "" ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A held message whose model session did not start (DIPO-558), from a `failed` entry. */
+export interface FailedMessage {
+  readonly id: string;
+  readonly text: string;
+  readonly at: number;
+  readonly reason: string;
+}
+
+/** `failed` entry: `subject` is the message's id, text and time as JSON, `text` the reason. */
+export function failedSubject(message: { id: string; text: string; at: number }): string {
+  return JSON.stringify({ id: message.id, text: message.text, at: message.at });
+}
+
+/** The messages of the thread's record marked failed, oldest first. */
+export function failedMessages(entries: readonly PlanningEntry[]): FailedMessage[] {
+  return entries.flatMap((entry): FailedMessage[] => {
+    if (entry.kind !== "failed" || entry.subject === null) return [];
+    try {
+      const parsed = JSON.parse(entry.subject) as { id?: unknown; text?: unknown; at?: unknown };
+      return typeof parsed.id === "string" &&
+        typeof parsed.text === "string" &&
+        typeof parsed.at === "number"
+        ? [{ id: parsed.id, text: parsed.text, at: parsed.at, reason: entry.text }]
+        : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/**
+ * The entries of a thread's record without the messages and answers a rewind went back before,
+ * and without the messages marked failed: no first message of a later session lists them.
+ */
 export function liveEntries(entries: readonly PlanningEntry[]): PlanningEntry[] {
   const rewound = rewoundSeqs(entries);
-  return entries.filter((entry) => !rewound.has(entry.seq));
+  const failed = new Set(failedMessages(entries).map((message) => message.id));
+  return entries.filter(
+    (entry) =>
+      !rewound.has(entry.seq) &&
+      !(entry.kind === "message" && failed.has(messageIdOf(entry.subject) ?? "")),
+  );
 }
 
 /** One maintainer message of the office's chat, from any thread (DIPO-545). */

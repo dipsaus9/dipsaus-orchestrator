@@ -44,11 +44,18 @@ const withWorld = (fn: (w: PlanningWorld) => Promise<void>, options: PlanningWor
 const officeOf = (w: PlanningWorld) => w.office.officeId as never;
 const viewOf = (w: PlanningWorld) => w.sessions.view(officeOf(w));
 
-const chat = (w: PlanningWorld, text: string, context: ChatContext = DESK, thread?: RunId) =>
+const chat = (
+  w: PlanningWorld,
+  text: string,
+  context: ChatContext = DESK,
+  thread?: RunId,
+  mentions?: string[],
+) =>
   w.sessions.chat(commandContext(w), {
     text,
     context,
     ...(thread === undefined ? {} : { thread }),
+    ...(mentions === undefined ? {} : { mentions }),
   });
 
 /** Waits, moving the test clock on, until the model session waits for the maintainer. */
@@ -66,6 +73,15 @@ const written = (w: PlanningWorld): string[] =>
       ? []
       : [(JSON.parse(text) as { message: { content: string } }).message.content];
   });
+
+/** Waits until a message holding `text` was written to the model session, then until it waits again. */
+const answered = async (w: PlanningWorld, text: string) => {
+  await until(() => {
+    w.t.clock.advance(1_000);
+    return written(w).some((message) => message.includes(text));
+  });
+  await waiting(w);
+};
 
 const ended = (w: PlanningWorld) =>
   entriesAfter(w.office)
@@ -108,13 +124,12 @@ describe("the office chat (DIPO-523)", () => {
       const first = (await chat(w, "First topic")).result.thread as RunId;
       await waiting(w);
       const next = await chat(w, "And one more thing");
-      expect(next.result).toEqual({ thread: first, outcome: "sent" });
-      await waiting(w);
-      expect(written(w).at(-1)).toContain("And one more thing");
+      expect(next.result).toMatchObject({ thread: first, outcome: "queued" });
+      await answered(w, "And one more thing");
 
       // `/new` with a text opens a thread titled by it; the first one's model session ends first.
       const other = await chat(w, "/new Second topic");
-      expect(other.result.outcome).toBe("queued");
+      expect(other.result.outcome).toBe("opened");
       expect(other.result.thread).not.toBe(first);
       await until(() => {
         w.t.clock.advance(1_000);
@@ -126,7 +141,7 @@ describe("the office chat (DIPO-523)", () => {
       // Both stay open: a message naming the first continues it from its record.
       await waiting(w);
       const back = await chat(w, "Back to the first", DESK, first);
-      expect(back.result).toEqual({ thread: first, outcome: "queued" });
+      expect(back.result).toMatchObject({ thread: first, outcome: "queued" });
       await until(() => {
         w.t.clock.advance(1_000);
         return viewOf(w)?.session === first && viewOf(w)?.state === "waiting";
@@ -155,11 +170,12 @@ describe("the office chat (DIPO-523)", () => {
       const thread = (await chat(w, "Plan the export")).result.thread as RunId;
       await waiting(w);
       w.holdAnswers = true;
-      expect((await chat(w, "Look at the CLI first.")).result.outcome).toBe("sent");
-      expect(viewOf(w)?.state).toBe("working");
+      const before = written(w).length;
+      expect((await chat(w, "Look at the CLI first.")).result.outcome).toBe("queued");
+      await until(() => written(w).length === before + 1 && viewOf(w)?.state === "working");
       const writes = written(w).length;
 
-      expect((await chat(w, "Then the docs.")).result).toEqual({ thread, outcome: "queued" });
+      expect((await chat(w, "Then the docs.")).result).toMatchObject({ thread, outcome: "queued" });
       expect((await chat(w, "And the tests.")).result.outcome).toBe("queued");
       expect(written(w)).toHaveLength(writes);
       expect(viewOf(w)?.queued?.map((item) => item.text)).toEqual([
@@ -204,6 +220,130 @@ describe("the office chat (DIPO-523)", () => {
     expect(chatCommandOf("/newer things")).toEqual({ name: null, rest: "/newer things" });
     expect(chatCommandOf("Use /end later")).toEqual({ name: null, rest: "Use /end later" });
   });
+});
+
+/** The `planning.updated` views of the office so far, oldest first. */
+const updates = (w: PlanningWorld) =>
+  entriesAfter(w.office)
+    .filter((entry) => entry.type === "planning.updated")
+    .map((entry) => entry.delta.view as { queued?: { id: string; failed?: string }[] });
+
+describe("a message is held first and answered after (DIPO-558)", () => {
+  it("replies with the message id before the start runs, and the thread's view exists, starting", () =>
+    withWorld(async (w) => {
+      const gate = Promise.withResolvers<void>();
+      w.boxWait = gate.promise;
+      const opened = await chat(w, "Plan the export");
+      expect(opened.result).toMatchObject({ outcome: "opened" });
+      expect(typeof opened.result.message).toBe("string");
+      expect(w.boxes.made).toHaveLength(0);
+      expect(viewOf(w)).toMatchObject({
+        run: opened.result.thread,
+        state: "starting",
+        goal: "Plan the export",
+      });
+      gate.resolve();
+      await waiting(w);
+      expect(w.boxes.made).toHaveLength(1);
+    }));
+
+  it("sends the messages in the order held, also when an earlier one has @ paths and a later one has none", () =>
+    withWorld(async (w) => {
+      await chat(w, "First topic");
+      await waiting(w);
+      w.holdAnswers = true;
+      await chat(w, "Look first");
+      await until(() => viewOf(w)?.state === "working");
+      const first = await chat(w, "Read the plan", DESK, undefined, ["docs/plan.md"]);
+      const second = await chat(w, "And then?");
+      expect(viewOf(w)?.queued?.map((item) => item.id)).toEqual([
+        first.result.message as string,
+        second.result.message as string,
+      ]);
+      const before = written(w).length;
+      w.holdAnswers = false;
+      w.release();
+      await until(() => {
+        w.t.clock.advance(1_000);
+        return written(w).length === before + 1;
+      });
+      const sent = written(w).at(-1) ?? "";
+      expect(sent.indexOf("Read the plan")).toBeGreaterThanOrEqual(0);
+      expect(sent.indexOf("Read the plan")).toBeLessThan(sent.indexOf("And then?"));
+      await waiting(w);
+      expect(viewOf(w)?.messages?.map((message) => message.id)).toEqual([
+        expect.any(String),
+        first.result.message,
+        second.result.message,
+      ]);
+    }));
+
+  it("marks a held message failed when its session does not start, and no later first message lists it", () =>
+    withWorld(async (w) => {
+      const first = (await chat(w, "First topic")).result.thread as RunId;
+      await waiting(w);
+      await chat(w, "/new Second topic");
+      await until(() => {
+        w.t.clock.advance(1_000);
+        return viewOf(w)?.title === "Second topic";
+      });
+      await waiting(w);
+
+      // The first thread continues in a fresh model session, whose box cannot be made.
+      w.boxFailure = "no box today";
+      const lost = await chat(w, "Back to the first", DESK, first);
+      await until(() => {
+        w.t.clock.advance(1_000);
+        return updates(w).some((view) => view.queued?.[0]?.failed !== undefined);
+      });
+      const marked = updates(w).find((view) => view.queued?.[0]?.failed !== undefined);
+      expect(marked?.queued?.[0]).toMatchObject({ id: lost.result.message });
+      expect(marked?.queued?.[0]?.failed).toContain("no box today");
+      expect(readPlanningRecord(w.office, first).some((entry) => entry.kind === "failed")).toBe(
+        true,
+      );
+
+      // A later session starts, and its first message does not list the failed message.
+      w.boxFailure = null;
+      await chat(w, "Try again", DESK, first);
+      await until(() => {
+        w.t.clock.advance(1_000);
+        return viewOf(w)?.session === first && viewOf(w)?.state === "waiting";
+      });
+      const text = (
+        JSON.parse(w.plans.at(-1)?.stdin[0] ?? "{}") as { message: { content: string } }
+      ).message.content;
+      expect(text).toContain("Try again");
+      expect(text).not.toContain("Back to the first");
+      expect(viewOf(w)?.messages?.map((message) => message.text)).toEqual(["Try again"]);
+    }));
+
+  it("gives a continued thread's new session the held message in its first message", () =>
+    withWorld(async (w) => {
+      const first = (await chat(w, "First topic")).result.thread as RunId;
+      await waiting(w);
+      await chat(w, "/new Second topic");
+      await until(() => {
+        w.t.clock.advance(1_000);
+        return viewOf(w)?.title === "Second topic";
+      });
+      await waiting(w);
+      const held = await chat(w, "Back to the first", DESK, first);
+      // The other thread's model session ends first; then the view of this thread exists, starting.
+      await until(() => {
+        w.t.clock.advance(1_000);
+        return viewOf(w)?.session === first;
+      });
+      expect(viewOf(w)?.messages?.map((message) => message.id)).toEqual([held.result.message]);
+      await until(() => {
+        w.t.clock.advance(1_000);
+        return viewOf(w)?.session === first && viewOf(w)?.state === "waiting";
+      });
+      const text = (
+        JSON.parse(w.plans.at(-1)?.stdin[0] ?? "{}") as { message: { content: string } }
+      ).message.content;
+      expect(text).toContain("Back to the first");
+    }));
 });
 
 /** A lane that holds one filing per story entry, each with the gate line `gate`. */
