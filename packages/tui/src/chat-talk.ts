@@ -10,6 +10,7 @@ import { wrapSpans } from "./markdown";
 import type { MentionMenu } from "./mentions";
 import type { Planning, RewindPicker } from "./planning";
 import { type Span, spread } from "./spans";
+import { shortcutSpans } from "./chat-slash";
 import { tokensText } from "./stream";
 
 /** The spinner's frames, one for each second. */
@@ -199,8 +200,10 @@ export function inputSpans(options: {
   readonly panel: boolean;
   /** What shows at the right of the hint row. */
   readonly chip?: string;
-  /** The `@` menu under the input, in the place of the hint row's keys (DIPO-548). */
+  /** The `@` or `/` list under the input, in the place of the hint row's keys (DIPO-548, DIPO-547). */
   readonly menu?: MentionMenu | undefined;
+  /** `?` was pressed on an empty input: the shortcuts take the place of the hint row (DIPO-547). */
+  readonly shortcuts?: boolean;
 }): Span[][] {
   const { draft, width, rows, focused, recalling, ascii } = options;
   const lines: Span[][] = [rule(width, ascii)];
@@ -228,7 +231,12 @@ export function inputSpans(options: {
     paths.forEach((path, i) =>
       lines.push([i === focus ? { text: `  ${path}`, role: "suggest" } : { text: `  ${path}` }]),
     );
-    lines.push([{ text: "  tab complete · ⏎ send", role: "subtle" }]);
+    const hint = options.menu.hint === undefined ? "tab complete · ⏎ send" : options.menu.hint;
+    if (hint !== null) lines.push([{ text: `  ${hint}`, role: "subtle" }]);
+    return lines;
+  }
+  if (options.shortcuts === true && draft === "") {
+    lines.push(...shortcutSpans(ascii));
     return lines;
   }
   const hint = recalling ? "  ↑↓ earlier messages · esc clear" : "  ? for shortcuts";

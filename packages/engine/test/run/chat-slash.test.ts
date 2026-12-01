@@ -12,6 +12,7 @@ import { readPlanningRecord, threadSettings } from "../../src/records/planning-r
 import { openTestState } from "../commands/helpers";
 import { entriesAfter } from "../stories/helpers";
 import {
+  BASE_COMMIT,
   commandContext,
   planningWorld,
   type PlanningWorld,
@@ -256,6 +257,12 @@ describe("what /context shows (DIPO-547)", () => {
       expect(context?.window).toBe(200_000);
       expect(context?.parts.facts).toBeGreaterThan(0);
       expect(context?.parts.instructions).toBeGreaterThan(0);
+      expect(context?.base).toBe(`${BASE_COMMIT.slice(0, 8)}`);
+      expect(viewOf(w)?.defaults).toEqual({ model: "opus", effort: "high" });
+      // What `/cost` adds up: the thread's model sessions by the model each ran with.
+      expect(viewOf(w)?.threadUsage).toEqual([
+        { model: "opus", usage: expect.objectContaining({ inputTokens: expect.any(Number) }) },
+      ]);
 
       // A message from the same place sends no block: the last one sent stays.
       await chat(w, "Again", { room: "desk" });

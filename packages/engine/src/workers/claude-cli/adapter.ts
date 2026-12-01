@@ -28,6 +28,7 @@ import { BOX_DIPO_DIR, BOX_WORKDIR } from "../../box/code";
 import { BoxError } from "../../box/port";
 import type { BoxSession, BoxWorkers } from "../../box/workers";
 import { planInBox } from "./box-plan";
+import { CHAT_CHOICES } from "./chat-choices";
 import { encode } from "./encode";
 import { initialState, interpret, nextSessionOptions, type ClaudeParseState } from "./interpret";
 import { prepareLaunch, type ClaudeLaunchCheckDeps } from "./launch-checks";
@@ -260,6 +261,7 @@ export function claudeWorkerPort(deps: ClaudeWorkerPortDeps): WorkerPort {
   return {
     id: CLAUDE_CLI_ADAPTER_ID,
     reportSchema: REPORT_JSON_SCHEMAS,
+    chatChoices: CHAT_CHOICES,
     adapter: (paths) =>
       claudeCliAdapter(claudeLaunchContext(deps, paths), deps, {
         boxWorker: deps.boxes?.isBoxRun(paths.runDir) === true,

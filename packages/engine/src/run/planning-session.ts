@@ -131,6 +131,7 @@ import {
   planningStart,
   type PlanningState,
   type PlanningMessageView,
+  type ChatModelUsage,
   type PlanningModelSession,
   type PlanningView,
   RunId,
@@ -611,6 +612,8 @@ interface Open {
   /** The `<context>` block of the last message that carried one, as sent, and when (DIPO-547). */
   lastBlock: string | null;
   lastBlockAt: number | null;
+  /** The base copy the model session reads, as the short commit and the base branch (DIPO-547). */
+  base: string | null;
   /** The base copy's tracked paths, read at the start for the chat's `@` menu (DIPO-548). */
   readonly files: readonly string[];
   state: PlanningState;
@@ -2750,6 +2753,7 @@ export class PlanningSessions {
       files,
       lastBlock: null,
       lastBlockAt: null,
+      base: null,
       state: "starting",
       turns: 0,
       lastOutputAt: null,
@@ -2945,6 +2949,7 @@ export class PlanningSessions {
     const { handle, run, agent } = open;
     const paths = runLaunchPaths(git, deps, run);
     const commit = await (deps.baseCommit ?? defaultBaseCommit)(git);
+    open.base = `${commit.slice(0, 8)}${config.base === undefined ? "" : ` (${config.base})`}`;
     const preferences = await (deps.planningFile ?? defaultPlanningFile)(git, commit).catch(
       () => null,
     );
@@ -3495,9 +3500,54 @@ export class PlanningSessions {
           }),
       ...queuedField(queued),
       files: [...open.files],
-      ...this.#settingsField(open),
-      context: this.#contextView(open),
+      ...this.#chatFields(open, sessions),
     };
+  }
+
+  /** What `/model`, `/effort`, `/context` and `/cost` read of the thread (DIPO-547). */
+  #chatFields(
+    open: Open,
+    sessions: readonly PlanningModelSession[],
+  ): Pick<PlanningView, "settings" | "defaults" | "choices" | "context" | "threadUsage"> {
+    const choices = this.#deps.worker.chatChoices;
+    return {
+      ...this.#settingsField(open),
+      ...this.#defaultsField(open),
+      ...(choices === undefined ? {} : { choices }),
+      context: this.#contextView(open),
+      threadUsage: this.#threadUsage(open, sessions),
+    };
+  }
+
+  /** The view's `defaults`: the office's chat model and effort now. */
+  #defaultsField(open: Open): { defaults?: { model: string; effort: string } } {
+    const chat = this.#deps.offices.config(open.office)?.chat;
+    return chat === undefined ? {} : { defaults: { model: chat.model, effort: chat.effort } };
+  }
+
+  /** What each model session of the thread spent, added up by the model it ran with (`/cost`). */
+  #threadUsage(open: Open, sessions: readonly PlanningModelSession[]): ChatModelUsage[] {
+    const byModel = new Map<string, UsageTotals>();
+    for (const session of sessions) {
+      const model =
+        open.handle.get<{ model: string }>(
+          `select model from runs where office_id = $office_id and run_id = $run`,
+          { run: session.run },
+        )?.model ?? open.model;
+      const usage =
+        session.run === open.run && open.state === "starting"
+          ? ZERO_TOTALS
+          : readUsage(open.handle, {
+              run: session.run,
+              agent: open.agent,
+              role: PLANNER_ROLE,
+              tier: "",
+              budgetLimit: 0,
+            }).run;
+      const before = byModel.get(model);
+      byModel.set(model, before === undefined ? usage : addTotals(before, usage));
+    }
+    return [...byModel].map(([model, usage]) => ({ model, usage }));
   }
 
   /** The view's `settings`: what `/model` and `/effort` set for the thread, none when nothing did. */
@@ -3519,6 +3569,7 @@ export class PlanningSessions {
       .filter((entry) => entry.kind === "message" || entry.kind === "answer")
       .reduce((sum, entry) => sum + tokensOf(entry.text), 0);
     return {
+      ...(open.base === null ? {} : { base: open.base }),
       ...(open.lastBlock === null ? {} : { block: open.lastBlock }),
       ...(open.lastBlockAt === null ? {} : { sentAt: iso(open.lastBlockAt) }),
       ...(open.contextTokens === null ? {} : { tokens: open.contextTokens }),
@@ -3530,6 +3581,23 @@ export class PlanningSessions {
       },
     };
   }
+}
+
+/** Two usage totals added up; the cost is known when either knows it. */
+function addTotals(a: UsageTotals, b: UsageTotals): UsageTotals {
+  const cost =
+    a.estimatedCost === undefined && b.estimatedCost === undefined
+      ? {}
+      : { estimatedCost: (a.estimatedCost ?? 0) + (b.estimatedCost ?? 0) };
+  return {
+    inputTokens: a.inputTokens + b.inputTokens,
+    outputTokens: a.outputTokens + b.outputTokens,
+    cacheCreateTokens: a.cacheCreateTokens + b.cacheCreateTokens,
+    cacheReadTokens: a.cacheReadTokens + b.cacheReadTokens,
+    turns: a.turns + b.turns,
+    elapsedMs: a.elapsedMs + b.elapsedMs,
+    ...cost,
+  };
 }
 
 /** The place a message's record subject holds (a `ChatContext` as JSON), or none. */

@@ -298,17 +298,8 @@ export function screenDiff(expected: Screen, got: Screen): CellDiff[] {
  * `row:from-to` (1-based, columns inclusive): the cells `expectScreen` lets differ. Every one must
  * still hide a difference, so the list only shrinks.
  */
-export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readonly string[] }>> = {
-  // The chat's slash commands, pickers and menus are not drawn yet; the story named builds each (DIPO-535).
-  "03-input-menus.txt#K3 Slash commands: / opens the list under the input": { story: "DIPO-547" },
-  "03-input-menus.txt#K3 Slash commands narrowed by typing": { story: "DIPO-547" },
-  "03-input-menus.txt#K3 ? for shortcuts": { story: "DIPO-547" },
-  "04-pickers.txt#K4 /model: the model of this thread": { story: "DIPO-547" },
-  "04-pickers.txt#K4 /effort: the effort of this thread": { story: "DIPO-547" },
-  "04-pickers.txt#K4 /context: what this thread knows": { story: "DIPO-547" },
-  "04-pickers.txt#K4 /cost: this thread's spend": { story: "DIPO-547" },
-  "04-pickers.txt#K4 /compact": { story: "DIPO-547" },
-};
+export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readonly string[] }>> =
+  {};
 
 function covers(spec: string, diff: CellDiff): boolean {
   const [row, range] = spec.split(":");

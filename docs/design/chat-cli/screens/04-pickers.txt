@@ -21,21 +21,31 @@
 
 [subtle] ⏎ to confirm · esc to exit[/]
 [subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
-=== K4 /context: what this thread knows · 112 cols × 22 rows ===
+=== K4 /context: what this thread knows · 112 cols × 32 rows ===
 [subtle]>[/] /context
 [subtle]  ⎿ [/] **Context usage**
-[subtle]     [/][brand]⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛀[/][subtle] ⛶ ⛶ ⛶[/]   opus · 61k of 200k tokens (31%)
-[subtle]     [/][brand]⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛀[/][subtle] ⛶ ⛶ ⛶[/]
-[subtle]     [/][brand]⛁ ⛀[/][subtle] ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[/]   [brand]⛁[/] dipo's instructions and tools: 9.1k
+[subtle]     [/][brand]⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁[/]   opus · 61k of 200k tokens (31%)
+[subtle]     [/][brand]⛁ ⛁ ⛁ ⛁ ⛁[/][subtle] ⛶ ⛶ ⛶ ⛶ ⛶[/]
+[subtle]     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[/]   [brand]⛁[/] dipo's instructions and tools: 9.1k
 [subtle]     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[/]   [brand]⛁[/] dipo's facts of your places: 3.4k
 [subtle]     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[/]   [brand]⛁[/] messages and answers: 48.5k
 [subtle]                                ⛶ free: 139k[/]
 
-[subtle]     [/]**The facts dipo sent with your last message** [subtle](built by code, DIPO-524)[/]
-[subtle]     [/]room       Queue
-[subtle]     [/]item       DIPO-116 · Refined · gate ✗ R15 unknowns list is missing, R18 branch ""
-[subtle]     [/]around it  6 Refined, 3 Ready, 1 running (DIPO-529), next up none
-[subtle]     [/]sent       10:12, with "Can we fix 116 already?"
+[subtle]     [/]**The facts dipo sent with your last message** [subtle](built by code, DIPO-524 · sent 10:12)[/]
+[subtle]     [/]<context room="queue" item="DIPO-116">
+[subtle]     [/]The maintainer writes from the queue room, on DIPO-116. dipo counted these facts; answer from them and the
+[subtle]     [/]repository.
+[subtle]     [/]DIPO-116: Decide how the engine gives a worker the skills and plugins its story needs
+[subtle]     [/]state: Refined, tier M, column refined
+[subtle]     [/]Ready gate: fails: R15: unknowns list is missing; R18: branch ""
+[subtle]     [/]chain: waits on nothing; unblocks DIPO-519
+[subtle]     [/]Ready:
+[subtle]     [/]No story is Ready.
+[subtle]     [/]waiting:
+[subtle]     [/]No story waits.
+[subtle]     [/]files of the stories that run:
+[subtle]     [/]No story runs.
+[subtle]     [/]</context>
 
 [subtle]     [/]**What it can look up**
 [subtle]     [/]files      the base copy at 65c5122d (main) with the backlog, read only
@@ -82,7 +92,7 @@
 --- notes ---
 Pickers take the input's place, as in the CLI: a bold title, one subtle line on what it changes, numbered rows, the focused one in suggest with `❯`, the current choice marked `✔`, a subtle hint row. ⏎ confirms; esc closes and changes nothing.
 /model and /effort set the thread's own model and effort, stored with the thread (a new contract field) and used from its next answer, which starts a fresh model session when they changed; the office default is a new key chat.model and chat.effort, which replaces planning.model and planning.effort (same values, one release as an alias).
-/context: the total comes from the stream's usage; the split into instructions and tools, facts and messages is code's own estimate of each part's size; the lower half is code's: the last `<context>` block exactly as sent, and what the thread can look up. `/context general` and `/context here` replace `/general` and `/here`.
+/context: the total comes from the stream's usage; the split into instructions and tools, facts and messages is code's own estimate of each part's size; the lower half is code's: the last `<context>` block exactly as sent (a long line wraps, a block of more than 40 rows is cut with a count), and what the thread can look up. The grid is 10 by 5 cells of 2% each, filled in reading order from the total; a last cell that is at least half full shows ⛀. `/context general` and `/context here` replace `/general` and `/here`.
 /cost: the thread's spend from the engine's usage, then the office's day and month as the header shows them.
 Rewind: one row per maintainer message of the thread, newest first. A rewind starts a fresh model session whose history is the thread up to before that message (as the 0024 handover does), and puts the message in the input to edit. Commands confirmed after that point stay done; the picker says so.
 Interrupt: esc while an answer runs stops its session at once (the turn is kept as far as it came), marks it `Interrupted` in danger and puts the cursor in the input, between the input's two rules as in 01-chat-working.txt. A queued message (07-states.txt C5) is kept in the input, not sent.

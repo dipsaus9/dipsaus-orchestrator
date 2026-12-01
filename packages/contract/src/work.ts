@@ -970,11 +970,24 @@ export const ChatSettings = z.object({
 });
 export type ChatSettings = z.infer<typeof ChatSettings>;
 
+// What the worker adapter offers `/model` and `/effort` (DIPO-547): the value a thread stores, how
+// the picker names it and a note for the row. The adapter names its own models and efforts, so no
+// client does.
+export const ChatChoices = z.object({
+  models: z.array(
+    z.object({ value: z.string().min(1), label: z.string().min(1), note: z.string().optional() }),
+  ),
+  efforts: z.array(z.object({ value: z.string().min(1), label: z.string().min(1) })),
+});
+export type ChatChoices = z.infer<typeof ChatChoices>;
+
 // What `/context` shows of a thread (DIPO-547): the `<context>` block of the last message that
 // carried one, exactly as it was sent, and when; the model session's own count of the tokens in its
 // context and the window it counts against; and code's estimate of each part's size (a quarter of
 // its characters), the instructions and tools, the facts and the messages and answers.
 export const ChatContextView = z.object({
+  // The base copy the thread reads, as the short commit and the base branch when the office names it.
+  base: z.string().optional(),
   block: z.string().optional(),
   sentAt: Timestamp.optional(),
   tokens: Count.optional(),
@@ -982,6 +995,10 @@ export const ChatContextView = z.object({
   parts: z.object({ instructions: Count, facts: Count, messages: Count }),
 });
 export type ChatContextView = z.infer<typeof ChatContextView>;
+
+// What a thread spent, by the model its model sessions ran with (DIPO-547, `/cost`).
+export const ChatModelUsage = z.object({ model: z.string(), usage: UsageTotals });
+export type ChatModelUsage = z.infer<typeof ChatModelUsage>;
 
 // The view of a planning session, derived by the engine. `usage` is the session's spend so far, as
 // the model proxy counted it; `turns` the answers it finished; `health` is `quiet` or `stuck`
@@ -1031,8 +1048,15 @@ export const PlanningView = z.object({
   files: z.array(z.string()).optional(),
   // The thread's own model and effort (DIPO-547), when `/model` or `/effort` set any.
   settings: ChatSettings.optional(),
+  // The models and efforts `/model` and `/effort` offer, from the worker adapter (DIPO-547).
+  choices: ChatChoices.optional(),
+  // The office's chat model and effort, which the thread has until `/model` or `/effort` sets its
+  // own (DIPO-547).
+  defaults: z.object({ model: z.string(), effort: z.string() }).optional(),
   // What `/context` shows (DIPO-547).
   context: ChatContextView.optional(),
+  // What every model session of the thread spent, by model, for `/cost` (DIPO-547).
+  threadUsage: z.array(ChatModelUsage).optional(),
 });
 export type PlanningView = z.infer<typeof PlanningView>;
 

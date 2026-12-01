@@ -6,6 +6,7 @@
 import type { LaneProgress } from "@dipsaus-orchestrator/contract";
 
 import { type ChatPlace, contextLine } from "./chat-context";
+import { localRows, pickerSpans } from "./chat-slash";
 import { askSpans, inputSpans } from "./chat-talk";
 import type { Display } from "./options";
 import { cardLines, conversationRows, filingRows, type Planning, proposalWords } from "./planning";
@@ -13,7 +14,7 @@ import { inlineSpans } from "./markdown";
 import { type Span } from "./spans";
 import { isFoldLine } from "./stream";
 import { visibleLines } from "./transcript";
-import { glyphs } from "./views";
+import { clockTime, glyphs } from "./views";
 
 /** The rows a message of the input may take: the input grows up to this many. */
 const INPUT_ROWS = 4;
@@ -89,18 +90,32 @@ export function chatRows(input: ChatRowsInput): Span[][] {
   const foot =
     asking.length > 0
       ? []
-      : inputSpans({
-          draft: planning.draft,
+      : planning.choosing !== null
+        ? pickerSpans(planning.choosing, width, ascii)
+        : inputSpans({
+            draft: planning.draft,
+            width,
+            rows: INPUT_ROWS,
+            focused,
+            recalling: planning.recalling,
+            ascii,
+            idle: "` to type here",
+            panel: true,
+            menu: planning.menu ?? undefined,
+            shortcuts: planning.shortcuts,
+          });
+  const local =
+    planning.local === null
+      ? []
+      : localRows({
+          local: planning.local,
+          view,
           width,
-          rows: INPUT_ROWS,
-          focused,
-          recalling: planning.recalling,
           ascii,
-          idle: "` to type here",
-          panel: true,
-          menu: planning.mention ?? undefined,
-        });
-  const below = [...filed, ...asking, ...(asks.length === 0 ? [] : [BLANK, ...asks])];
+          now: input.now,
+          time: (at) => clockTime(Date.parse(at)),
+        }).slice(0, height === null ? undefined : Math.max(3, height - foot.length - 2));
+  const below = [...filed, ...asking, ...(asks.length === 0 ? [] : [BLANK, ...asks]), ...local];
   const fixed = head.length + below.length + foot.length;
   const room = height === null ? Infinity : Math.max(0, height - fixed);
   const talk =

@@ -20,7 +20,7 @@ import type { MilestonesOutcome } from "../../src/milestones";
 import { memoryQueueView, type QueueViewStore } from "../../src/queue-view";
 import type { DigestOutcome } from "../../src/digest";
 import type { RetroOutcome } from "../../src/retro";
-import type { HistoryOutcome } from "../../src/planning";
+import type { HistoryOutcome, ThreadsOutcome } from "../../src/planning";
 import type { RolesOutcome } from "../../src/roles";
 import type { Display } from "../../src/options";
 import type { RangeOutcome } from "../../src/output";
@@ -202,6 +202,11 @@ export async function mount(options: MountOptions = {}) {
         { name: "chat.history" } as never,
         { office: opened } as never,
       )) as HistoryOutcome,
+    readThreads: async (opened) =>
+      (await session.read(
+        { name: "chat.threads" } as never,
+        { office: opened } as never,
+      )) as ThreadsOutcome,
     readRoles: async (opened) =>
       (await session.read(
         { name: "office.roles" } as never,

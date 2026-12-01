@@ -49,6 +49,15 @@ import type { TuiActions } from "./app";
 import { type ActivityState, applyActivity, NO_ACTIVITY } from "./chat-activity";
 import { type ChatCards, useChatCards } from "./chat-card-state";
 import { dropTarget, sendLine } from "./chat-cards";
+import { useSlash } from "./chat-slash-state";
+import {
+  type ChoicePicker,
+  type LocalOutput,
+  localRows,
+  modelWord,
+  pickerSpans,
+  type ThreadRow,
+} from "./chat-slash";
 import { askSpans, answerSeconds, inputSpans, rewindSpans, workingSpans } from "./chat-talk";
 import {
   MENTION_ROWS,
@@ -111,6 +120,13 @@ export type HistoryOutcome =
 
 export type ReadHistory = (office: OfficeId) => Promise<HistoryOutcome>;
 
+/** `chat.threads` for the office, as `/resume` lists them (DIPO-547). */
+export type ThreadsOutcome =
+  | { readonly ok: true; readonly result: { readonly threads: readonly ThreadRow[] } }
+  | { readonly ok: false; readonly error: EngineError };
+
+export type ReadThreads = (office: OfficeId) => Promise<ThreadsOutcome>;
+
 /** What the planning view needs from the app around it. */
 export interface PlanningArgs {
   readonly store: OfficeStore;
@@ -171,8 +187,14 @@ export interface Planning {
   readonly asking: Asking | null;
   /** The rewind picker, in the place of the input, or null (DIPO-549). */
   readonly rewinding: RewindPicker | null;
-  /** The `@` menu under the input, or null while the draft names no file (DIPO-548). */
-  readonly mention: MentionMenu | null;
+  /** The `@` or `/` list under the input, or null while the draft asks for neither (DIPO-548, DIPO-547). */
+  readonly menu: MentionMenu | null;
+  /** The picker of `/model`, `/effort` or `/resume`, in the place of the input, or null (DIPO-547). */
+  readonly choosing: ChoicePicker | null;
+  /** What the last slash command left in the conversation, or null (DIPO-547). */
+  readonly local: LocalOutput | null;
+  /** `?` on an empty input listed the shortcuts in the place of the hint row (DIPO-547). */
+  readonly shortcuts: boolean;
   /** The input holds an earlier message that Up recalled (DIPO-546). */
   readonly recalling: boolean;
   /** The chat's action cards and what became of the ones sent (DIPO-525). */
@@ -436,9 +458,6 @@ export function stayedRefined(view: PlanningView): StayedRefined[] {
     }),
   );
 }
-
-/** The text that asks to end the session; it is typed in the input, with no key of its own. */
-const END_COMMAND = "/end";
 
 /** What the cursor of an ask can be on. */
 const CHOICES = 3;
@@ -987,6 +1006,79 @@ function leavesChat(
   return !on.asking && /^[1-46]$/.test(input);
 }
 
+/** What a key is routed with: the view's own state and what takes keys before the input does. */
+interface KeyParts {
+  readonly args: PlanningArgs;
+  readonly view: PlanningView | null;
+  readonly draft: string;
+  readonly setDraft: (draft: string) => void;
+  readonly answering: boolean;
+  /** A message, a proposal or an end is on its way. */
+  readonly sending: boolean;
+  readonly cards: ReturnType<typeof useCardDeck>["cards"];
+  readonly questions: ReturnType<typeof useQuestions>;
+  readonly scrolled: ReturnType<typeof useScroll>;
+  readonly mention: ReturnType<typeof useMention>;
+  readonly message: (text: string, then: () => void) => void;
+  readonly toggleRail: () => void;
+  readonly history: ReturnType<typeof useHistory>;
+  readonly rewinding: ReturnType<typeof useRewind>;
+  readonly slash: ReturnType<typeof useSlash>;
+  readonly linked: ReturnType<typeof useLinks>;
+}
+
+/** Enter on the draft: saves a proposal's form, runs a slash command or sends the message. */
+function submitDraft(on: KeyParts): void {
+  const text = on.draft.trim();
+  if (on.sending) return;
+  if (on.cards.editing !== null) return on.cards.saveEdit();
+  if (text === "" && on.slash.menu === null) return on.args.setMessage("write a message first");
+  if (on.slash.submit(text)) return;
+  on.message(text, () => {
+    on.setDraft("");
+    on.slash.clearLocal();
+  });
+}
+
+/** A key nothing else took: Tab, the recall of Up, then the composer's own keys. */
+function inputKey(on: KeyParts, input: string, key: Key): void {
+  const { args, view, draft, setDraft, history, slash, linked } = on;
+  if (key.tab) {
+    if (view === null) return;
+    if (linked.links.length > 0) linked.step();
+    else on.toggleRail();
+    return;
+  }
+  if (on.cards.editing === null && history.key(key)) return;
+  const event = composerKey(draft, input, key);
+  if (linked.key(event.kind)) return;
+  if (event.kind === "cancel") {
+    if (!on.answering && slash.dismiss()) return;
+    escape(args, { answering: on.answering, draft, setDraft, history, rewinding: on.rewinding });
+  } else if (event.kind === "send") submitDraft(on);
+  else if (event.kind === "edit") {
+    linked.clear();
+    history.leave();
+    setDraft(event.draft);
+  }
+}
+
+/** Routes a key: what takes it before the input does, in this order, then the input. */
+function routeKey(on: KeyParts, input: string, key: Key): void {
+  const { cards, slash } = on;
+  const taken = [
+    () => on.rewinding.key(key),
+    () => slash.pickerKey(input, key),
+    () => cards.editing === null && cards.asking === null && slash.shortcutKey(input, key),
+    () => on.scrolled.page(key),
+    () => on.questions.onKey(input, key),
+    () => cards.onKey(input, key),
+    () => on.mention.key(key),
+    () => slash.menuKey(key),
+  ].some((took) => took());
+  if (!taken) inputKey(on, input, key);
+}
+
 /** The planning view's state; always mounted, so an open draft survives a visit to another mode. */
 export function usePlanning(args: PlanningArgs): Planning {
   const { state } = args;
@@ -1018,40 +1110,31 @@ export function usePlanning(args: PlanningArgs): Planning {
 
   const message = (text: string, then: () => void) =>
     sendChat(args, send, history.forget, text, then);
+  const slash = useSlash(args, view, draft, setDraft, {
+    message: (text, then) => message(text, then),
+    askEnd: () => askEnd(setDraft, setEnding),
+  });
 
-  const submit = () => {
-    const text = draft.trim();
-    if (sending !== null) return;
-    if (cards.editing !== null) return cards.saveEdit();
-    if (text === "") return args.setMessage("write a message first");
-    if (view !== null && text === END_COMMAND) return askEnd(setDraft, setEnding);
-    message(text, () => setDraft(""));
+  const keys: KeyParts = {
+    args,
+    view,
+    draft,
+    setDraft,
+    answering,
+    sending: sending !== null,
+    cards,
+    questions,
+    scrolled,
+    mention,
+    message,
+    toggleRail: () => setRail((open) => !open),
+    history,
+    rewinding,
+    slash,
+    linked,
   };
-
-  const onKey = (input: string, key: Key) => {
-    if (ending !== null) return endKey(input, key);
-    if (rewinding.key(key)) return;
-    if (scrolled.page(key)) return;
-    if (questions.onKey(input, key)) return;
-    if (cards.onKey(input, key) || mention.key(key)) return;
-    if (key.tab) {
-      if (view === null) return;
-      if (linked.links.length > 0) linked.step();
-      else setRail((open) => !open);
-      return;
-    }
-    if (cards.editing === null && history.key(key)) return;
-    const event = composerKey(draft, input, key);
-    if (linked.key(event.kind)) return;
-    if (event.kind === "cancel") {
-      escape(args, { answering, draft, setDraft, history, rewinding });
-    } else if (event.kind === "send") submit();
-    else if (event.kind === "edit") {
-      linked.clear();
-      history.leave();
-      setDraft(event.draft);
-    }
-  };
+  const onKey = (input: string, key: Key) =>
+    ending !== null ? endKey(input, key) : routeKey(keys, input, key);
 
   return {
     view,
@@ -1064,7 +1147,10 @@ export function usePlanning(args: PlanningArgs): Planning {
     asking: state.planning === null || questions.dialog !== null ? null : cards.asking,
     rewinding: rewinding.picker,
     recalling: history.recalling,
-    mention: mention.menu,
+    menu: slash.menu ?? mention.menu,
+    choosing: slash.picker,
+    local: slash.local,
+    shortcuts: slash.shortcuts,
     chatCards: chat,
     editing: cards.editing,
     rail,
@@ -1076,18 +1162,17 @@ export function usePlanning(args: PlanningArgs): Planning {
     leaveKey: (input) =>
       leavesChat(input, {
         empty: draft === "",
-        stepping: ending !== null || questions.dialog !== null,
+        stepping:
+          ending !== null ||
+          questions.dialog !== null ||
+          slash.picker !== null ||
+          rewinding.picker !== null,
         asking: cards.asking !== null || cards.editing !== null,
       }),
     discuss: setDraft,
-    ask: (text) => message(text, () => {}),
+    ask: (text) => message(text, slash.clearLocal),
     onKey,
   };
-}
-
-/** The model's family as the CLI names it: the word after the vendor, `vendor-family-5-5` is `family`. */
-function modelWord(model: string): string {
-  return /^[a-z]+-([a-z]+)/.exec(model)?.[1] ?? model;
 }
 
 /**
@@ -1492,6 +1577,46 @@ function footRows(on: {
     : [[{ text: ` editing proposal ${editing}:` }], ...input.slice(0, -1)];
 }
 
+/** The picker that takes the input's place, the rewind's or a command's, or null. */
+function pickerRows(planning: Planning, width: number, ascii: boolean): Span[][] | null {
+  if (planning.rewinding !== null) {
+    return rewindSpans({
+      picker: planning.rewinding,
+      width,
+      ascii,
+      time: (at) => clockTime(Date.parse(at)),
+    });
+  }
+  return planning.choosing === null ? null : pickerSpans(planning.choosing, width, ascii);
+}
+
+/** The thread line and what the engine refused, above the conversation. */
+function headBlock(view: PlanningView | null, columns: number, display: Display): Span[][] {
+  return [
+    [{ text: headRow(view, columns, display), role: "subtle" }],
+    ...(view === null
+      ? []
+      : refusalLines(view, columns, display).map((text): Span[] => [
+          { text: ` ${text}`, role: "warning" },
+        ])),
+  ];
+}
+
+/** What the last slash command left in the conversation, cut to `room` rows (DIPO-547). */
+function localBlock(
+  planning: Planning,
+  on: { readonly width: number; readonly ascii: boolean; readonly now: number },
+  room: number,
+): Span[][] {
+  if (planning.local === null) return [];
+  return localRows({
+    local: planning.local,
+    view: planning.view,
+    ...on,
+    time: (at) => clockTime(Date.parse(at)),
+  }).slice(0, room);
+}
+
 /**
  * The chat's full-screen body (chat-cli 01 and 02): the thread line, the conversation as the CLI
  * draws its chat, and at the foot the input between two rules with its hint row; what asks, the
@@ -1502,14 +1627,7 @@ export function PlanningMode(props: PlanningModeProps) {
   const { view } = planning;
   const width = columns - 1;
   const ascii = display.ascii;
-  const head: Span[][] = [
-    [{ text: headRow(view, columns, display), role: "subtle" }],
-    ...(view === null
-      ? []
-      : refusalLines(view, columns, display).map((text): Span[] => [
-          { text: ` ${text}`, role: "warning" },
-        ])),
-  ];
+  const head = headBlock(view, columns, display);
   const step =
     view !== null && planning.ending !== null ? endRows(planning.ending, columns, display) : null;
   const dialog =
@@ -1529,18 +1647,11 @@ export function PlanningMode(props: PlanningModeProps) {
     idle: "",
     panel: false,
     chip: props.chip,
-    menu: planning.mention ?? undefined,
+    menu: planning.menu ?? undefined,
+    shortcuts: planning.shortcuts,
   });
-  const rewind =
-    planning.rewinding === null
-      ? null
-      : rewindSpans({
-          picker: planning.rewinding,
-          width,
-          ascii,
-          time: (at) => clockTime(Date.parse(at)),
-        });
-  const foot = rewind ?? footRows({ step, dialog, asking, editing, input });
+  const picked = pickerRows(planning, width, ascii);
+  const foot = picked ?? footRows({ step, dialog, asking, editing, input });
   const hints: Span[][] =
     props.hint === "" || (step === null && dialog === null && planning.editing === null)
       ? []
@@ -1555,10 +1666,16 @@ export function PlanningMode(props: PlanningModeProps) {
       : railRows(view, columns, display).map((row): Span[] => [
           { text: ` ${row.text}`, ...(row.role === undefined ? {} : { role: row.role }) },
         ]);
+  const local = localBlock(
+    planning,
+    { width, ascii, now: props.now },
+    Math.max(3, props.height - head.length - foot.length - hints.length - 2),
+  );
   const below = [
     ...(filed.length === 0 ? [] : [[], ...filed]),
     ...(asking.length === 0 ? [] : [[], ...asking]),
     ...extra,
+    ...local,
   ];
   const room = Math.max(0, props.height - head.length - foot.length - hints.length - below.length);
   const rows =

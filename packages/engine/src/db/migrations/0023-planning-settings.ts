@@ -1,6 +1,6 @@
 // Migration 23: the entry kind `settings` in a planning record (0024, DIPO-547). `/model` and
 // `/effort` of a chat thread add one; its `subject` is the thread's own choices after the command,
-// as JSON (`{"model":"sonnet","effort":"low"}`), and the newest one holds. SQLite cannot change a
+// as JSON (`{"model":"...","effort":"..."}`), and the newest one holds. SQLite cannot change a
 // check constraint in place, so `planning_records` is built again and its rows copied. No table
 // refers to it.
 

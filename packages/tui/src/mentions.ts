@@ -7,10 +7,15 @@ import { fuzzyMatch } from "./palette";
 /** The rows the `@` menu shows at most. */
 export const MENTION_ROWS = 10;
 
-/** The `@` menu as the input shows it: the matching paths and the one the cursor is on. */
+/**
+ * A list under the input: the `@` menu's matching paths, or the `/` list's commands (DIPO-547),
+ * and the row the cursor is on. `hint` is the row after the list: the `@` menu's by default, none
+ * when null.
+ */
 export interface MentionMenu {
   readonly rows: readonly string[];
   readonly focus: number;
+  readonly hint?: string | null;
 }
 
 /** The text after the `@` the draft ends with, or null when the draft ends with no `@` word. */

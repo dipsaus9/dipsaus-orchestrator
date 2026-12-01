@@ -144,6 +144,8 @@ export class FakeSession implements TuiSession {
   history: string[] = [];
   /** The entries `chat.history` answers instead of `history`, with their numbers and times (DIPO-549). */
   historyRows: Record<string, unknown>[] | null = null;
+  /** The open threads `chat.threads` answers (DIPO-547). */
+  threads: Record<string, unknown>[] = [];
   /** What `office.retro` answers, by its args when a function; null answers with an error (DIPO-453). */
   retro: unknown = null;
   /** What `story.diff` answers, by story key (DIPO-462). */
@@ -254,6 +256,7 @@ export class FakeSession implements TuiSession {
       const losses = this.losses.get(args.story ?? "") ?? { commits: [] };
       return { ok: true, result: { story: args.story, key: args.story, ...losses } };
     }
+    if (definition.name === "chat.threads") return { ok: true, result: { threads: this.threads } };
     if (definition.name === "chat.history") {
       const at = "2026-10-14T10:00:00.000Z";
       const thread = "run_01J9ZK5Q8W3V4X6Y7Z8A9B0P01";
