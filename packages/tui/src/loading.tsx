@@ -154,13 +154,6 @@ export function Loading(props: {
 /** Errors a read of the office gets while the daemon recovers: the store reads again on its own. */
 const RETRIED_CODES: readonly string[] = ["engine.recovering", "database.unavailable"];
 
-/**
- * What the App waits on before its frame shows (DIPO-555): the connection open, the daemon
- * running, and the office open with its snapshot applied and its stream live; with no office
- * registered, or none that opens, the daemon running is enough and Offices opens. Once reached it
- * is drawn again whenever it is lost (DIPO-556): a lost connection, a restart or another version
- * of the daemon, except for a daemon that said it stops (S6). A held database shows the loading screen whenever it is reported.
- */
 /** The office the loading screen opens, and whether it is open, or none was found. */
 type Chosen = OfficeId | "none" | null;
 
@@ -183,6 +176,14 @@ export interface Open {
   readonly office: OfficeId | null;
 }
 
+/**
+ * What the App waits on before its frame shows (DIPO-555): the connection open, the daemon
+ * running, and the office open with its snapshot applied and its stream live; with no office
+ * registered, or none that opens, the daemon running is enough and Offices opens. Once reached it
+ * is drawn again whenever it is lost (DIPO-556): a lost connection, a restart or another version
+ * of the daemon, except for a daemon that said it stops (S6). A held database shows the loading
+ * screen whenever it is reported.
+ */
 export function useLoading(
   store: OfficeStore,
   state: OfficeStoreState,
