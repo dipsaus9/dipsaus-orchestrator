@@ -3,10 +3,10 @@ id: DIPO-559
 title: >-
   Chat: question blocks keep their id across session restarts and clients learn
   when one closes
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 13:07'
-updated_date: '2026-12-01 17:07'
+updated_date: '2026-12-01 17:09'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -20,6 +20,23 @@ references:
   - packages/contract/src/office.ts
   - packages/contract/src/work.ts
   - packages/tui/src/planning.tsx
+modified_files:
+  - packages/contract/schema/commands.schema.json
+  - packages/contract/schema/events.schema.json
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/schema/work.schema.json
+  - packages/contract/src/office.ts
+  - packages/contract/src/work.ts
+  - packages/contract/test/fixtures.ts
+  - packages/engine/src/records/planning-record.ts
+  - packages/engine/src/run/planning-questions.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/engine/test/run/planning-questions.test.ts
+  - packages/engine/test/run/planning-record.test.ts
+  - packages/tui/src/chat.test.tsx
+  - packages/tui/src/planning.test.tsx
+  - packages/tui/src/planning.tsx
+  - packages/tui/src/transcript.test.ts
 priority: high
 type: feature
 ordinal: 516000
@@ -66,3 +83,18 @@ test_plan:
 - [x] #4 The TUI keys its dialog and dismissed blocks by thread and block id, and a dismissed block stays answerable
 - [x] #5 planning.record's question kind writes a one-question block, and old text-only question entries read as open blocks until a choice with their text closes them
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 17:09 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 149,907 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
