@@ -1,10 +1,10 @@
 ---
 id: DIPO-548
 title: 'Chat: @ file mentions from the base copy'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-12-01 09:15'
+updated_date: '2026-12-01 09:20'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -50,8 +50,8 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 @ lists and completes base copy paths as 03-input-menus.txt shows
-- [ ] #2 A mentioned file's text goes with the message within the 0014 budget; a secret file name is never read
+- [x] #1 @ lists and completes base copy paths as 03-input-menus.txt shows
+- [x] #2 A mentioned file's text goes with the message within the 0014 budget; a secret file name is never read
 <!-- AC:END -->
 
 ## Implementation Notes
