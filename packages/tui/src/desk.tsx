@@ -55,7 +55,7 @@ import {
   SegRow,
   spread,
 } from "./segments";
-import { clockTime, glyphs } from "./views";
+import { clockTime, glyphs, NARROW_COLUMNS } from "./views";
 
 /** An accepted idea queued in the lane: its title and the backlog PR it waits on, as words. */
 export interface QueuedAccept {
@@ -79,7 +79,7 @@ export function queuedLine(queued: QueuedAccept, width: number, ascii: boolean):
 }
 
 /** The narrowest terminal that splits the Desk into a list and a preview: 98 cells, as the Desk keeps beside the chat panel (DIPO-526). */
-export const DESK_SPLIT_COLUMNS = 99;
+export const DESK_SPLIT_COLUMNS = NARROW_COLUMNS;
 
 /** The list's width beside the preview. */
 export const DESK_LIST_COLUMNS = 46;

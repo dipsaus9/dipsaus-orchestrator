@@ -327,8 +327,6 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
     story: "DIPO-530",
   },
   "15-budget-and-failed.txt#S6 Run failed · ux-spec mock 19": { story: "DIPO-530" },
-  "16-narrow.txt#S6 At 80 × 24: single pane, no preview, no ticker, no Since line · ux-spec mock 20":
-    { story: "DIPO-530" },
   "17-themes.txt#S10 Truecolor, light (Classical on paper) · ux-spec mock 28": {
     story: "DIPO-530",
   },
