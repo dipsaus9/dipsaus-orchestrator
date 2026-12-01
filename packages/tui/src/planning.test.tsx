@@ -1085,8 +1085,7 @@ describe("a message on its way (DIPO-558)", () => {
         }),
       }),
     );
-    await ui.waitFor("> Alpha message");
-    await Bun.sleep(50);
+    await waitUntil(() => !ui.frame().includes("queued · sends"));
     const done = ui.frame();
     expect(done).not.toContain("queued · sends");
     expect(done).not.toContain("sending…");
