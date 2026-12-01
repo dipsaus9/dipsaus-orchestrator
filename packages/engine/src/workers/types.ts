@@ -294,6 +294,24 @@ export type WorkerEvent =
     }
   | { readonly t: "output"; readonly text: string }
   /**
+   * A main-agent tool call began and ended (DIPO-545): `id` pairs them. `input` is what the
+   * call looks at (a path, a pattern, a URL), scrubbed and cut; `summary` is a one-line result
+   * summary built by code (`Read 92 lines`), never the result itself.
+   */
+  | {
+      readonly t: "toolStart";
+      readonly id: string;
+      readonly tool: string;
+      readonly input?: string;
+    }
+  | {
+      readonly t: "toolEnd";
+      readonly id: string;
+      readonly tool: string;
+      readonly summary: string;
+      readonly ok: boolean;
+    }
+  /**
    * The session read a message dipo wrote to its stdin (DIPO-412): `text` is the message as the
    * session read it, so the engine can tell which steer it was. A message the session reads only
    * after its turn ended starts a new turn.

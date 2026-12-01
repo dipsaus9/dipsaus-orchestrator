@@ -92,7 +92,10 @@ import { join } from "node:path";
 
 import {
   AgentId,
+  type ChatActivity,
   type ChatContext,
+  chatHistory,
+  chatInterrupt,
   chatMessage,
   type Clock,
   ideaOriginWords,
@@ -172,6 +175,7 @@ import {
   outputEndOf,
   planningRecordText,
   planningSessionOfRun,
+  readMessageHistory,
   readPlanningRecord,
   recordLastAnswer,
 } from "../records/planning-record";
@@ -246,6 +250,9 @@ type DeclineArgs = z.output<typeof planningDecline.args>;
 type DeclineResult = z.input<typeof planningDecline.result>;
 type ChatArgs = z.output<typeof chatMessage.args>;
 type ChatResult = z.input<typeof chatMessage.result>;
+type InterruptArgs = z.output<typeof chatInterrupt.args>;
+type InterruptResult = z.input<typeof chatInterrupt.result>;
+type ChatHistoryMessage = z.input<typeof chatHistory.result>["messages"][number];
 
 /** The session's system file in its run directory. */
 export const PLANNING_SYSTEM_FILE = "system-planning.md";
@@ -258,6 +265,10 @@ export const PLANNING_SIGKILL_AFTER_MS = 30_000;
 export const PLANNING_RECOVERY_STEP = "planning-recover";
 /** The most story runs the first message lists. */
 export const PLANNING_RECENT_RUNS = 10;
+/** How many earlier messages `chat.history` returns when it is not given a limit (DIPO-545). */
+export const HISTORY_DEFAULT = 100;
+/** The least time between two `progress` activities of the chat (DIPO-545). */
+export const PROGRESS_EVERY_MS = 1_000;
 /** The size of a model session's last main-agent message from which its context counts as nearly full. */
 export const PLANNING_CONTEXT_TOKENS = 150_000;
 
@@ -565,6 +576,7 @@ interface Open {
   rolesSchema: boolean;
   readonly goal: string;
   readonly model: string;
+  readonly effort: string;
   readonly startedAt: number;
   state: PlanningState;
   turns: number;
@@ -577,6 +589,11 @@ interface Open {
   contextTokens: number | null;
   /** True once the model session compacted its context; it then counts as full. */
   compacted: boolean;
+  /** When the answer in progress was asked for, and the output tokens the run had before it (DIPO-545). */
+  answerAt: number;
+  outputBase: number;
+  /** When the last `progress` activity went out; at most one a second. */
+  progressAt: number;
   /** Why it ends, once its end was asked for or decided. */
   ending: { readonly reason: PlanningEndReason; readonly detail?: string } | null;
   idle: ReturnType<Clock["setTimeout"]> | null;
@@ -800,6 +817,17 @@ export class PlanningSessions {
           handle: (ctx, args) => this.chat(ctx, args),
         });
         registry.addAsyncOfficeCommand({
+          definition: chatInterrupt,
+          handle: (ctx, args) => this.interrupt(ctx, args),
+        });
+        registry.addRead({
+          definition: chatHistory,
+          handle: (ctx, args) => {
+            if (ctx.office === undefined) throw new Error("chat.history runs with its office");
+            return { messages: this.history(ctx.office, args.limit ?? HISTORY_DEFAULT) };
+          },
+        });
+        registry.addAsyncOfficeCommand({
           definition: planningStart,
           handle: (ctx, args) => this.start(ctx, args),
         });
@@ -898,6 +926,127 @@ export class PlanningSessions {
       result: { thread: held.thread, outcome: held.state === "held" ? "queued" : held.state },
       changed: true,
     };
+  }
+
+  /**
+   * `chat.interrupt` (DIPO-545): stops the answer in progress at once. The answer so far is kept
+   * in the record and in the stored output, the model session ends `interrupted` and its thread
+   * stays open; the messages held for the answer are not sent and come back to the caller.
+   */
+  async interrupt(
+    ctx: AsyncCommandContext,
+    args: InterruptArgs,
+  ): Promise<CommandOutcome<InterruptResult>> {
+    const office = ctx.office.officeId as OfficeId;
+    const open = this.#open.get(office);
+    const answering =
+      open !== undefined &&
+      !open.settled &&
+      open.ending === null &&
+      open.state === "working" &&
+      (args.thread === undefined || args.thread === open.session);
+    if (!answering) return { result: { interrupted: false, returned: [] }, changed: false };
+    const list = this.#held.get(office) ?? [];
+    this.#held.set(office, []);
+    this.#settle(list, {
+      error: new CommandError(
+        "chat.interrupted",
+        "The answer was interrupted: the message was not sent.",
+      ),
+    });
+    this.#keepAnswer(open);
+    this.#append(open, () => [
+      {
+        type: "chat.activity",
+        run: open.run,
+        delta: {
+          run: open.run,
+          thread: open.session,
+          activity: { kind: "interrupted" } satisfies ChatActivity,
+        },
+      },
+    ]);
+    await this.#stop(open, { reason: "interrupted" });
+    return {
+      result: { interrupted: true, thread: open.session, returned: list.map((item) => item.text) },
+      changed: true,
+    };
+  }
+
+  /** `chat.history`: the office's earlier maintainer messages, newest first (DIPO-545). */
+  history(handle: OfficeHandle, limit: number): ChatHistoryMessage[] {
+    return readMessageHistory(handle, limit).map((entry) => {
+      const context = entry.kind === "message" ? contextOfSubject(entry.subject) : undefined;
+      return {
+        text: entry.text,
+        at: iso(entry.at),
+        thread: RunId.parse(entry.session),
+        ...(context === undefined ? {} : { context }),
+      };
+    });
+  }
+
+  /**
+   * The `chat.activity` events of a batch of worker events: each tool call as it starts and ends,
+   * a thinking marker (its length only, the adapter never reads its text), and, at most once a
+   * second, the answer's output tokens and elapsed time (DIPO-545). A failure is logged.
+   */
+  #activity(open: Open, events: readonly WorkerEvent[]): void {
+    const activities: ChatActivity[] = [];
+    for (const event of events) {
+      if (event.t === "toolStart") {
+        activities.push({
+          kind: "tool-start",
+          id: event.id,
+          tool: event.tool,
+          ...(event.input === undefined ? {} : { input: event.input }),
+        });
+      } else if (event.t === "toolEnd") {
+        activities.push({
+          kind: "tool-end",
+          id: event.id,
+          tool: event.tool,
+          summary: event.summary,
+          ok: event.ok,
+        });
+      } else if (
+        event.t === "activity" &&
+        event.kind === "thinking" &&
+        event.agentId === undefined
+      ) {
+        activities.push({
+          kind: "thinking",
+          ...(event.ms === undefined ? {} : { ms: event.ms }),
+          ...(event.tokens === undefined ? {} : { tokens: event.tokens }),
+        });
+      }
+    }
+    if (activities.length === 0 || open.settled) return;
+    const now = this.#deps.clock.now();
+    try {
+      if (now - open.progressAt >= PROGRESS_EVERY_MS) {
+        open.progressAt = now;
+        const live = events.findLast((event) => event.t === "liveUsage");
+        const spent = this.#outputSpent(open);
+        activities.push({
+          kind: "progress",
+          outputTokens: Math.max(spent - open.outputBase, live?.output ?? 0),
+          elapsedMs: Math.max(0, now - open.answerAt),
+        });
+      }
+      this.#append(open, () =>
+        activities.map((activity) => ({
+          type: "chat.activity",
+          run: open.run,
+          delta: { run: open.run, thread: open.session, activity },
+        })),
+      );
+    } catch (error) {
+      this.#deps.warn?.("recording the chat's activity failed", {
+        run: open.run,
+        reason: messageOf(error),
+      });
+    }
   }
 
   /** The place a message goes with: `/general` drops the focused item, `/here` brings it back. */
@@ -1509,6 +1658,7 @@ export class PlanningSessions {
     this.#clearIdle(open);
     this.#watchdog.working(open.run);
     open.state = "working";
+    open.answerAt = this.#deps.clock.now();
     this.#append(open, () => [this.#updated(open)]);
     return true;
   }
@@ -1985,14 +2135,22 @@ export class PlanningSessions {
     return { key: found.key, story: found.story };
   }
 
-  /**
-   * Reads the proposal blocks of the answer that ended; refuses the invalid ones (DIPO-450). True
-   * when the refusal went to the session at once, as its next turn.
-   */
-  #readAnswer(open: Open): boolean {
+  /** The output tokens the model session's run has spent so far, as the model proxy counted them. */
+  #outputSpent(open: Open): number {
+    return readUsage(open.handle, {
+      run: open.run,
+      agent: open.agent,
+      role: PLANNER_ROLE,
+      tier: "",
+      budgetLimit: 0,
+    }).run.outputTokens;
+  }
+
+  /** Keeps the answer so far as the model session's last one in the record; returns its text. */
+  #keepAnswer(open: Open): string {
     const text = open.answer.join("\n");
     open.answer = [];
-    if (text === "") return false;
+    if (text === "") return text;
     const at = this.#deps.clock.now();
     try {
       open.handle.immediate(() =>
@@ -2009,6 +2167,17 @@ export class PlanningSessions {
         reason: messageOf(error),
       });
     }
+    return text;
+  }
+
+  /**
+   * Reads the proposal blocks of the answer that ended; refuses the invalid ones (DIPO-450). True
+   * when the refusal went to the session at once, as its next turn.
+   */
+  #readAnswer(open: Open): boolean {
+    const text = this.#keepAnswer(open);
+    if (text === "") return false;
+    const at = this.#deps.clock.now();
     const refused: (readonly string[])[] = [];
     const refusedQuestions: (readonly string[])[] = [];
     for (const read of readQuestionBlocks(text)) {
@@ -2258,12 +2427,16 @@ export class PlanningSessions {
       rolesSchema: args.kind === "roles",
       goal: args.goal,
       model: settings.model,
+      effort: settings.effort,
       startedAt,
       state: "starting",
       turns: 0,
       lastOutputAt: null,
       contextTokens: null,
       compacted: false,
+      answerAt: startedAt,
+      outputBase: 0,
+      progressAt: 0,
       ending: null,
       idle: null,
       grace: null,
@@ -2569,6 +2742,7 @@ export class PlanningSessions {
       hooks: {
         onLines: () => this.#watchdog.lineSeen(run),
         onWorkerEvents: (_run, _agent, events: readonly WorkerEvent[]) => {
+          this.#activity(open, events);
           for (const event of events) {
             if (event.t === "initRejected" || event.t === "startRefused") {
               void this.#stop(open, {
@@ -2643,6 +2817,7 @@ export class PlanningSessions {
   #turnEnded(open: Open): void {
     if (open.settled) return;
     open.turns += 1;
+    open.outputBase = this.#outputSpent(open);
     if (open.ending !== null) return;
     const refusing = this.#readAnswer(open);
     if (
@@ -2741,6 +2916,7 @@ export class PlanningSessions {
       ending.reason === "maintainer" ||
       ending.reason === "context-full" ||
       ending.reason === "switched" ||
+      ending.reason === "interrupted" ||
       ending.reason === "idle" ||
       (ending.reason === "exited" && clean);
     this.#endRecords(open, ending.reason, done ? "done" : "dropped");
@@ -2954,6 +3130,7 @@ export class PlanningSessions {
       goal: open.goal,
       title: threadTitle(open.goal),
       model: open.model,
+      effort: open.effort,
       state: open.state,
       // Quiet or stuck only while it works on an answer, never while it waits (DIPO-447).
       ...(open.state === "working"

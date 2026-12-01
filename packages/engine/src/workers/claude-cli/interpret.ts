@@ -71,8 +71,10 @@ import {
   ThinkingTokensMessage,
   ToolUseBlock,
   ReplayedUserLine,
+  ToolResultLine,
   UserLine,
 } from "./schema";
+import { shownInput, toolSummary } from "./tool-lines";
 import type { z } from "zod";
 
 /** The tool through which `--json-schema` returns the report; not worker activity. */
@@ -226,6 +228,11 @@ export interface ClaudeParseState {
   readonly liveTurns?: number;
   /** The output of the turn in progress that `message_delta` stream events reported (DIPO-296). */
   readonly liveOutput?: number;
+  /**
+   * The main agent's tool calls that wait for their result (DIPO-545): the call's id and tool, so
+   * a result line can name the tool its summary is for. Absent in states stored before it existed.
+   */
+  readonly openCalls?: readonly { readonly id: string; readonly tool: string }[];
   /** The main-agent message the stream sends now, and the output already counted of it. */
   readonly streaming?: { readonly id: string; readonly counted: number };
 }
@@ -436,9 +443,51 @@ function userLine(value: unknown, state: ClaudeParseState): Step {
   if (!parsed.success || (parsed.data.parent_tool_use_id ?? null) !== null) {
     return { events: [], state };
   }
+  const ended = toolResults(value, state);
   // Only a turn the main agent started counts on.
-  if ((state.liveTurns ?? 0) === 0) return { events: [], state };
-  return liveStep(state, { ...state, liveTurns: (state.liveTurns ?? 0) + 1 });
+  if ((ended.state.liveTurns ?? 0) === 0) return ended;
+  const live = liveStep(ended.state, {
+    ...ended.state,
+    liveTurns: (ended.state.liveTurns ?? 0) + 1,
+  });
+  return { events: [...ended.events, ...live.events], state: live.state };
+}
+
+/**
+ * The `toolEnd` events of a main-agent `user` line's tool results (DIPO-545). A result of a call
+ * the parser did not see start (a state stored before it existed) is dropped.
+ */
+function toolResults(value: unknown, state: ClaudeParseState): Step {
+  const parsed = ToolResultLine.safeParse(value);
+  if (!parsed.success) return { events: [], state };
+  const events: WorkerEvent[] = [];
+  let open = state.openCalls ?? [];
+  for (const block of parsed.data.message.content) {
+    if (block.type !== "tool_result" || block.tool_use_id === undefined) continue;
+    const call = open.find((candidate) => candidate.id === block.tool_use_id);
+    if (call === undefined) continue;
+    open = open.filter((candidate) => candidate !== call);
+    const ok = block.is_error !== true;
+    events.push({
+      t: "toolEnd",
+      id: call.id,
+      tool: call.tool,
+      summary: toolSummary(call.tool, resultText(block.content), ok),
+      ok,
+    });
+  }
+  return events.length === 0 ? { events, state } : { events, state: { ...state, openCalls: open } };
+}
+
+/** The text of a tool result's content: a string, or the text blocks of a list. */
+function resultText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .map((block: unknown) =>
+      isRecord(block) && typeof block["text"] === "string" ? block["text"] : "",
+    )
+    .join("\n");
 }
 
 /** A `stream_event` line: a main-agent message's start, and its final output count. */
@@ -1003,6 +1052,19 @@ function assistant(value: unknown, state: ClaudeParseState): Step {
       });
       if (web && agentId === undefined) {
         events.push({ t: "output", text: webLine(tool.data.name, input) });
+      }
+      if (agentId === undefined) {
+        const shown = shownInput(tool.data.name, path, input);
+        events.push({
+          t: "toolStart",
+          id: tool.data.id,
+          tool: tool.data.name,
+          ...(shown === undefined ? {} : { input: shown }),
+        });
+        next = {
+          ...next,
+          openCalls: [...(next.openCalls ?? []), { id: tool.data.id, tool: tool.data.name }],
+        };
       }
     }
   }

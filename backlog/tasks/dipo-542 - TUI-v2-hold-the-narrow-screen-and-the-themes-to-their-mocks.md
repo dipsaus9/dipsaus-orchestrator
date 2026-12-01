@@ -1,10 +1,10 @@
 ---
 id: DIPO-542
 title: 'TUI v2: hold the narrow screen and the themes to their mocks'
-status: Refined
+status: Done
 assignee: []
 created_date: '2026-11-30 15:41'
-updated_date: '2026-11-30 17:27'
+updated_date: '2026-12-01 06:56'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -13,6 +13,13 @@ dependencies: []
 references:
   - docs/design/tui-v2/screens/16-narrow.txt
   - docs/design/tui-v2/screens/17-themes.txt
+  - packages/tui/test/support/mock-screens.ts
+modified_files:
+  - docs/design/tui-v2/screens/16-narrow.txt
+  - docs/design/tui-v2/screens/17-themes.txt
+  - packages/tui/src/desk.tsx
+  - packages/tui/src/narrow-themes.test.tsx
+  - packages/tui/src/views.tsx
   - packages/tui/test/support/mock-screens.ts
 priority: medium
 type: feature
@@ -42,7 +49,22 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every caption of 16-narrow.txt, 17-themes.txt passes expectScreen
-- [ ] #2 No KNOWN_GAPS entry is left for these files
-- [ ] #3 A mock found wrong is changed in the same PR and named in the PR
+- [x] #1 Every caption of 16-narrow.txt, 17-themes.txt passes expectScreen
+- [x] #2 No KNOWN_GAPS entry is left for these files
+- [x] #3 A mock found wrong is changed in the same PR and named in the PR
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 06:56 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 167,392 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->

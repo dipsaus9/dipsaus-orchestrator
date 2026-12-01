@@ -182,7 +182,7 @@ describe("the Roles room's chat (DIPO-475, DIPO-526)", () => {
     });
   });
 
-  it("shows a role proposal as a card in the dock, and c confirms it", async () => {
+  it("asks about a role proposal in the dock, and 1 confirms it", async () => {
     const snapshots = new Map([
       [
         OFFICES.dipsaus,
@@ -227,9 +227,8 @@ describe("the Roles room's chat (DIPO-475, DIPO-526)", () => {
             changed: true,
           }
         : undefined;
-    await ui.press("up");
-    await ui.waitFor("c confirm");
-    await ui.press("c");
+    await ui.waitFor("Do you want to file it?");
+    await ui.press("1");
     for (let i = 0; i < 100 && !session.commands.some((c) => c.name === "planning.confirm"); i++) {
       await Bun.sleep(5);
     }

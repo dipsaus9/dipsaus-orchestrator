@@ -21,8 +21,44 @@ export const ROLES = [
   "err",
   "sel",
   "shade",
+  "brand",
+  "subtle",
+  "success",
+  "danger",
+  "warning",
+  "suggest",
 ] as const;
 export type Role = (typeof ROLES)[number];
+
+/**
+ * The six roles of the chat (chat-cli spec.md, 0001): the CLI's own colours, used only inside the
+ * chat. Each takes a 256-colour code in the default theme, which no tui-v2 role uses, and a
+ * tui-v2 role in 16 colours and under NO_COLOR.
+ */
+export const CHAT_ROLES = ["brand", "subtle", "success", "danger", "warning", "suggest"] as const;
+export type ChatRole = (typeof CHAT_ROLES)[number];
+
+/** The 256-colour code of each chat role in the default theme, dark and light alike. */
+export const CHAT_CODES: Readonly<Record<ChatRole, number>> = {
+  brand: 173,
+  subtle: 246,
+  success: 71,
+  danger: 204,
+  warning: 214,
+  suggest: 147,
+};
+
+/** The tui-v2 role each chat role is painted as in 16 colours. */
+export const CHAT_BASE: Readonly<Record<ChatRole, Role>> = {
+  brand: "acc",
+  subtle: "dim",
+  success: "ok",
+  danger: "err",
+  warning: "acc",
+  suggest: "hi",
+};
+
+const isChatRole = (role: Role): role is ChatRole => role in CHAT_BASE;
 
 /** How a role is painted on one theme. */
 interface Paint {
@@ -33,6 +69,16 @@ interface Paint {
 }
 
 type ByTone = Readonly<Record<Tone, Paint>>;
+
+/** A paint that is the same on a dark and a light terminal. */
+function both(paint: Paint): ByTone {
+  return { dark: paint, light: paint };
+}
+
+/** A chat role's 256-colour paint. */
+function chatPaint(role: ChatRole): Paint {
+  return { color: `ansi256(${CHAT_CODES[role]})` };
+}
 
 /** Each role on its ANSI slot, so the terminal's own theme shows through, in dark and light. */
 const ANSI: Readonly<Record<Role, ByTone>> = {
@@ -52,6 +98,12 @@ const ANSI: Readonly<Record<Role, ByTone>> = {
     dark: { color: "black", faint: true },
     light: { color: "white", faint: true },
   },
+  brand: both(chatPaint("brand")),
+  subtle: both(chatPaint("subtle")),
+  success: both(chatPaint("success")),
+  danger: both(chatPaint("danger")),
+  warning: both(chatPaint("warning")),
+  suggest: both(chatPaint("suggest")),
 };
 
 /** The opt-in truecolor Classical theme, as the HTML previews paint it. */
@@ -66,6 +118,12 @@ export const TRUECOLOR: Readonly<Record<Role, Readonly<Record<Tone, string>>>> =
   err: { dark: "#e58b78", light: "#a33a2b" },
   sel: { dark: "#2a2824", light: "#ebe6de" },
   shade: { dark: "#4a4740", light: "#c9c5c0" },
+  brand: { dark: "#d77757", light: "#d77757" },
+  subtle: { dark: "#999999", light: "#666666" },
+  success: { dark: "#4eba65", light: "#2c7a39" },
+  danger: { dark: "#ff6b80", light: "#ab2b3f" },
+  warning: { dark: "#ffc107", light: "#966c1e" },
+  suggest: { dark: "#b1b9f9", light: "#5769f7" },
 };
 
 /** The ANSI slot of a role (what a terminal that follows its own theme paints). */
@@ -74,8 +132,10 @@ export function ansiPaint(role: Role, tone: Tone): Paint {
 }
 
 /** The Ink style of `role` on `display`; empty when the display has no colour or the role is a default. */
-export function roleStyle(role: Role, display: Display): TextProps {
+export function roleStyle(named: Role, display: Display): TextProps {
   if (!display.color) return {};
+  // In 16 colours a chat role is the tui-v2 role the spec maps it to.
+  const role = display.ansi16 === true && isChatRole(named) ? CHAT_BASE[named] : named;
   const tone = display.tone ?? "dark";
   if (display.classical === true) {
     // The previews paint the background only on the focus row; bg is the terminal's own.

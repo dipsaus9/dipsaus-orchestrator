@@ -3394,6 +3394,9 @@
             "model": {
               "type": "string"
             },
+            "effort": {
+              "type": "string"
+            },
             "state": {
               "anyOf": [
                 {
@@ -3494,7 +3497,8 @@
                     "start-failed",
                     "daemon-stopped",
                     "context-full",
-                    "switched"
+                    "switched",
+                    "interrupted"
                   ]
                 },
                 {
@@ -3540,7 +3544,8 @@
                           "start-failed",
                           "daemon-stopped",
                           "context-full",
-                          "switched"
+                          "switched",
+                          "interrupted"
                         ]
                       },
                       {
@@ -5273,6 +5278,9 @@
             "model": {
               "type": "string"
             },
+            "effort": {
+              "type": "string"
+            },
             "state": {
               "anyOf": [
                 {
@@ -5373,7 +5381,8 @@
                     "start-failed",
                     "daemon-stopped",
                     "context-full",
-                    "switched"
+                    "switched",
+                    "interrupted"
                   ]
                 },
                 {
@@ -5419,7 +5428,8 @@
                           "start-failed",
                           "daemon-stopped",
                           "context-full",
-                          "switched"
+                          "switched",
+                          "interrupted"
                         ]
                       },
                       {
@@ -7139,6 +7149,9 @@
             "model": {
               "type": "string"
             },
+            "effort": {
+              "type": "string"
+            },
             "state": {
               "anyOf": [
                 {
@@ -7239,7 +7252,8 @@
                     "start-failed",
                     "daemon-stopped",
                     "context-full",
-                    "switched"
+                    "switched",
+                    "interrupted"
                   ]
                 },
                 {
@@ -7285,7 +7299,8 @@
                           "start-failed",
                           "daemon-stopped",
                           "context-full",
-                          "switched"
+                          "switched",
+                          "interrupted"
                         ]
                       },
                       {
@@ -8947,6 +8962,119 @@
       },
       "required": ["run", "view"]
     },
+    "chat.activity.data": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "type": "string",
+          "pattern": "^run_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        },
+        "thread": {
+          "type": "string",
+          "pattern": "^run_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        },
+        "activity": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "tool-start"
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tool": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "input": {
+                  "type": "string"
+                }
+              },
+              "required": ["kind", "id", "tool"]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "tool-end"
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tool": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "ok": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["kind", "id", "tool", "summary", "ok"]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "thinking"
+                },
+                "ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "tokens": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": ["kind"]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "progress"
+                },
+                "outputTokens": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "elapsedMs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": ["kind", "outputTokens", "elapsedMs"]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "interrupted"
+                }
+              },
+              "required": ["kind"]
+            }
+          ]
+        }
+      },
+      "required": ["run", "thread", "activity"]
+    },
     "planning.continued.data": {
       "type": "object",
       "properties": {
@@ -8969,7 +9097,8 @@
                 "start-failed",
                 "daemon-stopped",
                 "context-full",
-                "switched"
+                "switched",
+                "interrupted"
               ]
             },
             {
@@ -9026,6 +9155,9 @@
               "required": ["n", "of"]
             },
             "model": {
+              "type": "string"
+            },
+            "effort": {
               "type": "string"
             },
             "state": {
@@ -9128,7 +9260,8 @@
                     "start-failed",
                     "daemon-stopped",
                     "context-full",
-                    "switched"
+                    "switched",
+                    "interrupted"
                   ]
                 },
                 {
@@ -9174,7 +9307,8 @@
                           "start-failed",
                           "daemon-stopped",
                           "context-full",
-                          "switched"
+                          "switched",
+                          "interrupted"
                         ]
                       },
                       {
@@ -10854,7 +10988,8 @@
                 "start-failed",
                 "daemon-stopped",
                 "context-full",
-                "switched"
+                "switched",
+                "interrupted"
               ]
             },
             {
@@ -10911,6 +11046,9 @@
               "required": ["n", "of"]
             },
             "model": {
+              "type": "string"
+            },
+            "effort": {
               "type": "string"
             },
             "state": {
@@ -11013,7 +11151,8 @@
                     "start-failed",
                     "daemon-stopped",
                     "context-full",
-                    "switched"
+                    "switched",
+                    "interrupted"
                   ]
                 },
                 {
@@ -11059,7 +11198,8 @@
                           "start-failed",
                           "daemon-stopped",
                           "context-full",
-                          "switched"
+                          "switched",
+                          "interrupted"
                         ]
                       },
                       {

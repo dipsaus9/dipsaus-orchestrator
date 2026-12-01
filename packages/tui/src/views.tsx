@@ -29,6 +29,9 @@ export function glyphs(ascii: boolean) {
     met: ascii ? "+" : "✓",
     done: ascii ? "=" : "━",
     arrow: ascii ? "->" : "→",
+    /** The chat's answer and tool glyph, and the one that starts a tool's result (DIPO-546). */
+    tool: ascii ? "*" : "⏺",
+    result: ascii ? "L" : "⎿",
   };
 }
 
@@ -124,7 +127,7 @@ export function daemonChip(state: OfficeStoreState, ascii: boolean): DaemonChip 
 }
 
 /** Dollars as `$19.14`. */
-function dollars(amount: number): string {
+export function dollars(amount: number): string {
   return `$${amount.toFixed(2)}`;
 }
 
@@ -225,6 +228,8 @@ export function headerText(
     readonly level?: HeaderLevel;
     /** The attention list's length (DIPO-529); the office's own count of what waits when absent. */
     readonly forYou?: number;
+    /** The thread's spend in Chat, `$0.84 this thread` (DIPO-546); null shows none. */
+    readonly thread?: string | null;
   } = {},
 ): HeaderText {
   const { title, level } = place;
@@ -234,14 +239,15 @@ export function headerText(
   const office = title ?? officeName(state) ?? "no office";
   const others = offices || level !== undefined ? 0 : elsewhere(state);
   const chip = daemonChip(state, ascii);
-  // A level reads `● live`, with no spend: the chip's word shortens where the daemon is live.
-  const word = level !== undefined && chip.word === "daemon live" ? "live" : chip.word;
-  const spend = level === undefined ? spendText(state, offices) : null;
+  // A level reads `● live`, with no spend: the chip's word shortens where the daemon is live. Chat
+  // is a level of the office with the thread's spend: `● dipo live    $0.84 this thread`.
+  const word = levelWord(level, chip.word);
+  const spend = level === undefined ? spendText(state, offices) : (place.thread ?? null);
   const background = offices || level !== undefined ? null : backgroundChip(state, ascii);
   // Offline the chip says when the view froze; spend and time would read as live.
   const offline = isOffline(state);
   return {
-    left: `dipo / ${office}${level === undefined ? "" : ` / ${level.room} / ${level.leaf}`}`,
+    left: `dipo / ${office}${level === undefined ? "" : level.room === "" ? ` / ${level.leaf}` : ` / ${level.room} / ${level.leaf}`}`,
     elsewhere: others === 0 ? "" : `   +${others} elsewhere ${g.dot} O`,
     plan: planOpen && !offline && level === undefined ? `${g.live} plan open    ` : "",
     forYou: forYouText(state, place.forYou, offices || offline),
@@ -252,6 +258,12 @@ export function headerText(
       offline ? null : clockTime(now),
     ),
   };
+}
+
+/** The chip's word at a level: `live`; in Chat, whose level has no room, `dipo live`. */
+function levelWord(level: HeaderLevel | undefined, word: string): string {
+  if (level === undefined || word !== "daemon live") return word;
+  return level.room === "" ? "dipo live" : "live";
 }
 
 /** The minimum gap between the header's left and right parts. */
@@ -320,6 +332,23 @@ function ElsewhereChip(props: {
   );
 }
 
+/** A header chip whose first mark is in the accent; nothing when the chip is absent. */
+function MarkedChip(props: {
+  readonly display: Display;
+  readonly text: string;
+  readonly mark: string;
+}) {
+  if (props.text === "") return null;
+  return (
+    <>
+      <Colored display={props.display} role="acc">
+        {props.mark}
+      </Colored>
+      {props.text.slice(props.mark.length)}
+    </>
+  );
+}
+
 export function Header(props: {
   readonly state: OfficeStoreState;
   readonly display: Display;
@@ -333,11 +362,13 @@ export function Header(props: {
   readonly level?: HeaderLevel;
   /** The attention list's length (DIPO-529). */
   readonly forYou?: number;
+  /** The thread's spend in Chat (DIPO-546). */
+  readonly thread?: string | null;
 }) {
   const { state, display, now, columns } = props;
   const chip = daemonChip(state, display.ascii);
   const g = glyphs(display.ascii);
-  const word = props.level !== undefined && chip.word === "daemon live" ? "live" : chip.word;
+  const word = levelWord(props.level, chip.word);
   const chipText = `${chip.glyph} ${word}`;
   const text = fitHeader(
     headerText(state, display.ascii, now, {
@@ -345,6 +376,7 @@ export function Header(props: {
       planOpen: props.planOpen === true,
       ...(props.level === undefined ? {} : { level: props.level }),
       ...(props.forYou === undefined ? {} : { forYou: props.forYou }),
+      ...(props.thread === undefined ? {} : { thread: props.thread }),
     }),
     chipText,
     columns,
@@ -383,22 +415,8 @@ export function Header(props: {
       )}
       <ElsewhereChip display={display} others={others} dot={g.dot} />
       {" ".repeat(Math.max(HEADER_GAP, columns - used))}
-      {text.plan === "" ? null : (
-        <>
-          <Colored display={display} role="acc">
-            {g.live}
-          </Colored>
-          {text.plan.slice(g.live.length)}
-        </>
-      )}
-      {text.forYou === "" ? null : (
-        <>
-          <Colored display={display} role="acc">
-            !
-          </Colored>
-          {text.forYou.slice(1)}
-        </>
-      )}
+      <MarkedChip display={display} text={text.plan} mark={g.live} />
+      <MarkedChip display={display} text={text.forYou} mark="!" />
       {background === null ? null : (
         <>
           <Colored display={display} role={background.failed ? "err" : "acc"}>
@@ -449,12 +467,18 @@ export function roomCounts(
   };
 }
 
-/** The rooms band as plain text: `1 Desk 6    2 Floor 2    3 Queue 1·4    4 Retro`. */
-export function roomsText(state: OfficeStoreState, ascii: boolean): string {
-  const counts = roomCounts(state, ascii);
+/** Below this many cells a screen is narrow (spec.md, Widths): one pane, shorter group names, a tighter rooms band. */
+export const NARROW_COLUMNS = 99;
+
+/** The gap between two rooms: 4 spaces, 3 on a narrow screen. */
+const roomGap = (narrow: boolean) => (narrow ? "   " : "    ");
+
+/** The rooms band as plain text: `1 Desk 6    2 Floor 2    3 Queue 1·4    4 Retro`; a narrow band has no Queue counts. */
+export function roomsText(state: OfficeStoreState, ascii: boolean, narrow = false): string {
+  const counts = { ...roomCounts(state, ascii), ...(narrow ? { queue: "" } : {}) };
   return ROOMS.map(
     ({ room, key, name }) => `${key} ${name}${counts[room] === "" ? "" : ` ${counts[room]}`}`,
-  ).join("    ");
+  ).join(roomGap(narrow));
 }
 
 /** The rooms band: the current room hi and underlined, the others dim; the Desk count in acc. */
@@ -471,11 +495,12 @@ export function Rooms(props: {
   readonly switcher?: { readonly items: readonly string[]; readonly current: string };
 }) {
   const { state, display, current, switcher: switching } = props;
-  const counts = roomCounts(state, display.ascii);
+  const narrow = (props.width ?? NARROW_COLUMNS) < NARROW_COLUMNS;
+  const counts = { ...roomCounts(state, display.ascii), ...(narrow ? { queue: "" } : {}) };
   const switcher = switching === undefined ? "" : switching.items.join("  ");
   const gap = Math.max(
     1,
-    (props.width ?? 0) - roomsText(state, display.ascii).length - switcher.length,
+    (props.width ?? 0) - roomsText(state, display.ascii, narrow).length - switcher.length,
   );
   return (
     <Text wrap="truncate-end">
@@ -484,7 +509,7 @@ export function Rooms(props: {
         const here = room === current;
         return (
           <Text key={room}>
-            {i === 0 ? "" : "    "}
+            {i === 0 ? "" : roomGap(narrow)}
             <Colored display={display} role={here ? "hi" : "dim"} underline={here}>
               {`${key} ${name}${count === "" ? "" : " "}`}
               {count === "" ? null : (
@@ -601,9 +626,9 @@ const READY_WIDTH = 8;
 
 /** The office column: 56 cells as the mock has it, narrower on a narrow terminal. */
 function officeWidth(cells: readonly OfficeCells[], columns: number): number {
-  const longest = Math.max(6, ...cells.map((cell) => cell.name.length + cell.note.length + 2));
+  const longest = Math.max(6, ...cells.map((cell) => cell.name.length + cell.note.length + 1));
   const room = columns - 4 - NEEDS_WIDTH - RUNNING_WIDTH - READY_WIDTH - BAR_CELLS - 11;
-  return Math.max(longest + 3, Math.min(56, room));
+  return Math.max(longest, Math.min(56, room));
 }
 
 /** The Offices lines as plain text: the titles and one line per office. */
@@ -621,11 +646,11 @@ export function officesLines(
   const width = officeWidth(cells, columns);
   const bar = (cell: OfficeCells) =>
     cell.filled === null ? "" : `${g.done.repeat(BAR_CELLS)} ${cell.share}`;
-  const title = `    ${"OFFICE".padEnd(width - 2)}${"NEEDS YOU".padEnd(NEEDS_WIDTH)}${"RUNNING".padEnd(RUNNING_WIDTH)}${"READY".padEnd(READY_WIDTH)}TODAY`;
+  const title = `    ${"OFFICE".padEnd(width)}${"NEEDS YOU".padEnd(NEEDS_WIDTH)}${"RUNNING".padEnd(RUNNING_WIDTH)}${"READY".padEnd(READY_WIDTH)}TODAY`;
   return [
     title,
     ...cells.map((cell, i) =>
-      `${i === index ? g.bar : " "} ${cell.glyph} ${(cell.name + cell.note).padEnd(width - 2)}${cell.needs.padEnd(NEEDS_WIDTH)}${cell.running.padEnd(RUNNING_WIDTH)}${cell.ready.padEnd(READY_WIDTH)}${bar(cell)}`.trimEnd(),
+      `${i === index ? g.bar : " "} ${cell.glyph} ${(cell.name + cell.note).padEnd(width)}${cell.needs.padEnd(NEEDS_WIDTH)}${cell.running.padEnd(RUNNING_WIDTH)}${cell.ready.padEnd(READY_WIDTH)}${bar(cell)}`.trimEnd(),
     ),
   ];
 }
@@ -635,9 +660,11 @@ function OfficeRow(props: {
   readonly cell: OfficeCells;
   readonly focused: boolean;
   readonly width: number;
+  /** The terminal's columns: the focus row's background runs to the last cell the frame draws. */
+  readonly columns: number;
   readonly display: Display;
 }) {
-  const { cell, focused, width, display } = props;
+  const { cell, focused, width, columns, display } = props;
   const g = glyphs(display.ascii);
   const idle = cell.state === "idle";
   const count = (value: string, w: number) => (
@@ -663,7 +690,7 @@ function OfficeRow(props: {
         {cell.name}
       </Colored>
       <Colored display={display} role="dim">
-        {cell.note.padEnd(Math.max(0, width - 2 - cell.name.length))}
+        {cell.note.padEnd(Math.max(0, width - cell.name.length))}
       </Colored>
       <Colored display={display} role={needs ? "acc" : "dim"} bold={needs}>
         {cell.needs}
@@ -684,6 +711,17 @@ function OfficeRow(props: {
           </Colored>
         </>
       )}
+      {focused
+        ? " ".repeat(
+            Math.max(
+              0,
+              columns -
+                1 -
+                (4 + width + NEEDS_WIDTH + RUNNING_WIDTH + READY_WIDTH) -
+                (cell.filled === null ? 0 : BAR_CELLS + 1 + cell.share.length),
+            ),
+          )
+        : null}
     </Colored>
   );
 }
@@ -720,6 +758,7 @@ export function OfficesBody(props: {
               cell={cell}
               focused={i === index}
               width={width}
+              columns={columns}
               display={display}
             />
           ))}

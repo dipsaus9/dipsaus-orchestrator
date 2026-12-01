@@ -1,5 +1,5 @@
 === S4 Story: read the reviews (Reviews tab) · ux-spec mock 14 · 112 cols × 30 rows ===
-[acc]**dipo**[/][dim] / dipsaus-orchestrator / Retro / [/]DIPO-444                                                   [ok]●[/] live[dim]    10:42[/]
+[acc]**dipo**[/][dim] / dipsaus-orchestrator / Retro / [/]DIPO-444                                    [acc]![/] 2 for you    [ok]●[/] live[dim]    10:42[/]
 [hi]**Say “refused” in daemon status, remove code for older dipo versions, explain the Claude minimum**[/]
 [ok]✓ Done[/][dim] · merged 10:21 · 2 review rounds · 41m · $3.20 · 1 proposal raised[/]
 [dim]Story[/]    [dim]Criteria 3[/]    [hi]__Reviews 2__[/]    [dim]Runs 1[/]    [dim]Diff[/]
@@ -26,6 +26,6 @@
 
 
 
-
+ [acc]>[/] [dim]ask about Story · DIPO-444[/]                                                                             [dim][acc]`[/] chat[/]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-[acc]←→[/] section   [acc]↑↓[/] scroll   [acc]⏎[/] expand round   [acc]o[/] open on GitHub                                     [dim][acc]esc[/] back   [acc]?[/] keys[/]
+[acc]←→[/] section   [acc]↑↓[/] scroll   [acc]⏎[/] expand round   [acc]o[/] open on GitHub               [dim][acc]esc[/] back   [acc]`[/] ask   [acc]\[/] show chat   [acc]?[/] keys[/]

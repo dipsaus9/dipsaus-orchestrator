@@ -1,10 +1,10 @@
 ---
 id: DIPO-549
 title: 'Chat: esc twice rewinds a thread to before one of my messages'
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-11-30 17:21'
+updated_date: '2026-11-30 17:54'
 labels:
   - 'tier:M'
   - 'role:developer'

@@ -32,9 +32,15 @@ export function bodyTop(rooms: boolean): number {
 /**
  * The rows the Frame takes around the body: header, the two rules and the keys, rooms and the
  * ticker's rows. A level (the Run, the story reader) has no rule under its header: the body draws it.
+ * The full-screen chat has no footer: its input and hint row are its body's (DIPO-546).
  */
-export function frameRows(rooms: boolean, tickerRows: number, topRule = true): number {
-  return 3 + (topRule ? 1 : 0) + (rooms ? 1 : 0) + tickerRows;
+export function frameRows(
+  rooms: boolean,
+  tickerRows: number,
+  topRule = true,
+  footer = true,
+): number {
+  return 1 + (footer ? 2 : 0) + (topRule ? 1 : 0) + (rooms ? 1 : 0) + tickerRows;
 }
 
 export interface FrameProps {
@@ -53,6 +59,8 @@ export interface FrameProps {
   readonly panel?: ReactNode;
   /** The chat's rows between the body and the ticker: the strip, the dock or the line. */
   readonly below?: ReactNode;
+  /** False where the body draws its own foot: the rule and the keys are not drawn (DIPO-546). */
+  readonly footer?: boolean;
   /** Only the body, for the expanded run stream. */
   readonly bare?: boolean;
   /** The body: the mode that shows. */
@@ -164,8 +172,12 @@ export function Frame(props: FrameProps) {
           {props.panel}
         </Box>
       )}
-      <Rule display={props.display} columns={width} />
-      <FooterLine display={props.display} hints={props.keys} columns={width} />
+      {props.footer === false ? null : (
+        <>
+          <Rule display={props.display} columns={width} />
+          <FooterLine display={props.display} hints={props.keys} columns={width} />
+        </>
+      )}
     </Box>
   );
 }

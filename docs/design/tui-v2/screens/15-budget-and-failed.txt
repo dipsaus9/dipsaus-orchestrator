@@ -1,18 +1,17 @@
-=== S6 Budget reached (lands on the Desk) · ux-spec mock 18 · 112 cols × 8 rows ===
-[dim]NEEDS YOU · BUDGET[/]
+=== S6 Budget reached (the preview of a PARKED budget-exceeded item on the Desk) · 63 cols × 8 rows ===
+[dim]PARKED · budget-exceeded · 31m · blocks 3[/]
+[hi]**DIPO-447 paused: token budget reached**[/]
 
-[acc]![/] [hi]DIPO-447 paused: token budget reached[/]
+[dim]Used 2.0M of 2.0M · loop 6 of 8 · criteria 8/10[/]
 
-[dim]  Used 2.0M of 2.0M · loop 6 of 8 · criteria 8/10[/]
-[dim]  Last said: “Two flaky shards left, fixing reattach.”[/]
+[dim]Blocks  [/]DIPO-448 · DIPO-449 · DIPO-450
 
-  [acc]r[/] start again with a top-up: +25% · +50% · +100%   [acc]⏎[/] inspect
-=== S6 Run failed · ux-spec mock 19 · 112 cols × 8 rows ===
-[dim]NEEDS YOU · FAILED[/]
+[acc]r[/] start again with a top-up: +25% · +50% · +100%   [acc]⏎[/] inspect
+=== S6 Run failed (the preview of a failed run on the Desk) · 63 cols × 7 rows ===
+[dim]PARKED · verify-failing · 12m[/]
+[hi]**DIPO-450 failed in verify**[/]
+[ok]setup ━━ [/][err]✗ build[/][faint] ┄┄ review ┄┄ test ┄┄ merge[/]
 
-[err]✗[/] [hi]DIPO-450 failed in verify, 3 of 3 attempts[/]
+bun run verify → 2 shards failed (reattach.test.ts)
 
-[ok]  setup ━━ [/][err]✗ build · verify[/][faint] ┄┄ review ┄┄ test ┄┄ merge[/]
-[dim]  bun run verify → 2 shards failed (reattach.test.ts)[/]
-
-  [acc]r[/] start again   [acc]s[/] start again with a hint   [acc]⏎[/] open run
+[acc]r[/] start again   [acc]s[/] start again with a hint   [acc]⏎[/] open run

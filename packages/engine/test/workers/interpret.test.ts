@@ -164,6 +164,7 @@ describe("interpret (0008)", () => {
       // The main agent's first message is its first model turn (DIPO-296).
       { t: "liveUsage", turns: 1, output: 0 },
       { t: "activity", kind: "tool", tool: "Read", path: "${WORKDIR}/a.ts" },
+      { t: "toolStart", id: "toolu-1", tool: "Read", input: "${WORKDIR}/a.ts" },
       { t: "activity", kind: "subagent", tool: "Agent", agentId: "toolu-2" },
       { t: "activity", kind: "text", agentId: "toolu-2" },
     ]);

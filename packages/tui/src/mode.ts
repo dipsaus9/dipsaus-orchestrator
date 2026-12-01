@@ -45,9 +45,9 @@ export type ModeAction =
   | { readonly type: "confirm-privacy"; readonly key: string; readonly value: boolean }
   /** `5` on home: the planning view (DIPO-449). */
   | { readonly type: "planning" }
-  /** `4` on home or in the Roles room: the retro room (DIPO-453). */
+  /** `4` on home, in the Roles room or in Chat: the retro room (DIPO-453, DIPO-546). */
   | { readonly type: "retro" }
-  /** `6` on home or in the retro room: the Roles room (DIPO-473). */
+  /** `6` on home, in the retro room or in Chat: the Roles room (DIPO-473, DIPO-546). */
   | { readonly type: "roles" }
   /** `:` or Ctrl-K: the command palette over `back`. */
   | { readonly type: "palette"; readonly back: Back }
@@ -109,9 +109,13 @@ function roomStep(mode: Mode, action: ModeAction): Mode {
     case "planning":
       return inRoom(mode) ? { kind: "planning" } : mode;
     case "retro":
-      return mode.kind === "home" || mode.kind === "roles" ? { kind: "retro" } : mode;
+      return mode.kind === "home" || mode.kind === "roles" || mode.kind === "planning"
+        ? { kind: "retro" }
+        : mode;
     case "roles":
-      return mode.kind === "home" || mode.kind === "retro" ? { kind: "roles" } : mode;
+      return mode.kind === "home" || mode.kind === "retro" || mode.kind === "planning"
+        ? { kind: "roles" }
+        : mode;
     default:
       return overlayStep(mode, action);
   }

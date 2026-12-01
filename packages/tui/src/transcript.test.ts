@@ -1,5 +1,6 @@
-// The planning conversation as rows (DIPO-486): folds through the Run stream's rows, hidden blocks,
-// the question view, wrapping at the column width and markdown in the roles of roles.json.
+// The planning conversation as rows (DIPO-546): tool lines with their results, the answer glyph,
+// hidden blocks, the question view, wrapping at the column width and markdown in the roles of
+// roles.json.
 
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -11,7 +12,7 @@ import { markdownRows, wrapSpans } from "./markdown";
 import type { Display } from "./options";
 import { dialogRows, freshDialog, type DialogState } from "./question-dialog";
 import { spansText } from "./spans";
-import { foldCount, transcriptRows, visibleLines, type TranscriptOptions } from "./transcript";
+import { cutMiddle, transcriptRows, visibleLines, type TranscriptOptions } from "./transcript";
 
 const ROLES_JSON = join(
   import.meta.dir,
@@ -31,10 +32,8 @@ const options = (extra: Partial<TranscriptOptions> = {}): TranscriptOptions => (
   dot: "·",
   ellipsis: "…",
   rule: "─",
-  bar: "▌",
-  bullet: "●",
-  open: new Set(),
-  focus: null,
+  tool: "⏺",
+  result: "⎿",
   ...extra,
 });
 const display: Display = { color: true, ascii: false } as Display;
@@ -51,29 +50,142 @@ const ANSWER = [
 ].join("\n");
 
 describe("the planning conversation", () => {
-  it("folds thinking and tool lines to one line each, and opens one on demand (#1)", () => {
-    // The run of tool and thinking lines is one fold (DIPO-521).
-    expect(foldCount(ANSWER)).toBe(1);
-    const shut = transcriptRows(ANSWER, 80, options({ focus: 0 }));
-    // The answer's marker, then its fold and text indented under it (DIPO-491).
-    expect(text(shut)).toEqual([
-      "●",
-      "▌ ·· read 1 · 2 thoughts · 3.0s · 0.8k tokens",
-      "  Here is the plan.",
+  it("shows each tool call as one line with its input cut in the middle, and no thinking (#1)", () => {
+    const rows = transcriptRows(ANSWER, 80, options());
+    const lines = text(rows);
+    expect(lines).toHaveLength(4);
+    expect(lines[0]).toBe("");
+    // The input keeps the end of the path, its extension, and the line fits the width.
+    expect(lines[1]).toMatch(/^⏺ Read\(packages\/engine\/src\/.*…\.ts\)$/);
+    expect(lines[1]!.length).toBeLessThanOrEqual(80);
+    expect(lines[2]).toBe("");
+    expect(lines[3]).toBe("⏺ Here is the plan.");
+    expect(lines.join("\n")).not.toContain("thinking");
+    // The name is bold; without an event the call is done: success.
+    expect(rows[1]?.spans).toMatchObject([
+      { text: "⏺", role: "success" },
+      { text: " " },
+      { text: "Read", bold: true },
+      { text: expect.stringMatching(/^\(/) },
     ]);
-    expect(shut[1]?.spans.find((span) => span.role === "dim")).toBeDefined();
-    expect(shut.map((row) => row.fold)).toEqual([undefined, 0, undefined]);
-    const opened = transcriptRows(ANSWER, 80, options({ open: new Set([0]) }));
-    expect(text(opened).length).toBeGreaterThan(3);
-    expect(text(opened).join("").replaceAll(" ", "")).toContain(TARGET);
-    expect(text(opened).at(-1)).toBe("  Here is the plan.");
+  });
+
+  it("follows chat.activity: a running call is brand, a done one has its result in subtle, a failed one is danger", () => {
+    const answer =
+      "[tool] Read a.md\n[tool] Grep docs DIPO-1\n[tool] Read b.md\n[tool] Bash bun test\n";
+    const rows = transcriptRows(
+      answer,
+      80,
+      options({
+        working: true,
+        tools: [
+          { id: "1", tool: "Read", summary: "Read 92 lines", state: "done" },
+          { id: "2", tool: "Grep", summary: "Found 4 files", state: "done" },
+          { id: "3", tool: "Read", summary: "File does not exist.", state: "failed" },
+          { id: "4", tool: "Bash", state: "running" },
+        ],
+      }),
+    );
+    expect(text(rows)).toEqual([
+      "",
+      "⏺ Read(a.md)",
+      "  ⎿  Read 92 lines",
+      "",
+      '⏺ Search(pattern: "DIPO-1", path: "docs")',
+      "  ⎿  Found 4 files",
+      "",
+      "⏺ Read(b.md)",
+      "  ⎿  File does not exist.",
+      "",
+      "⏺ Bash(bun test)",
+    ]);
+    const roles = rows.filter((row) => row.spans[0]?.text === "⏺").map((row) => row.spans[0]?.role);
+    expect(roles).toEqual(["success", "success", "danger", "brand"]);
+    expect(rows[2]?.spans[0]).toMatchObject({ role: "subtle" });
+    expect(rows[8]?.spans[0]).toMatchObject({ role: "danger" });
+  });
+
+  it("keeps the calls from before the TUI opened plain, and the last still running without its start event", () => {
+    const rows = transcriptRows(
+      "[tool] Read old.md\n[tool] Read new.md\n[tool] Bash bun test\n",
+      80,
+      options({
+        working: true,
+        tools: [{ id: "2", tool: "Read", summary: "Read 2 lines", state: "done" }],
+      }),
+    );
+    // One event, for the last of the three lines: the first two have no result, as after a restart.
+    expect(text(rows)).toEqual([
+      "",
+      "⏺ Read(old.md)",
+      "",
+      "⏺ Read(new.md)",
+      "",
+      "⏺ Bash(bun test)",
+      "  ⎿  Read 2 lines",
+    ]);
+    expect(rows[5]?.spans[0]).toMatchObject({ role: "success" });
+  });
+
+  it("closes with the calls whose lines are not stored yet", () => {
+    const rows = transcriptRows(
+      "[tool] Read old.md\n",
+      80,
+      options({
+        tools: [
+          { id: "1", tool: "Read", summary: "Read 2 lines", state: "done" },
+          { id: "2", tool: "Grep", input: "x", state: "running" },
+        ],
+      }),
+    );
+    expect(text(rows)).toEqual([
+      "",
+      "⏺ Read(old.md)",
+      "  ⎿  Read 2 lines",
+      "",
+      '⏺ Search(pattern: "x")',
+    ]);
+    expect(rows[4]?.spans[0]).toMatchObject({ role: "brand" });
+  });
+
+  it("marks an interrupt in danger under the answer it stopped, where the maintainer's messages say", () => {
+    const parts = [
+      { kind: "you", text: "first" },
+      { kind: "model", text: "[tool] Read a.md\n" },
+      { kind: "you", text: "second" },
+      { kind: "model", text: "Done.\n" },
+    ] as const;
+    const rows = transcriptRows(
+      parts,
+      80,
+      options({ interrupts: [1], interrupted: "Interrupted · What should dipo do instead?" }),
+    );
+    expect(text(rows)).toEqual([
+      "",
+      "> first",
+      "",
+      "⏺ Read(a.md)",
+      "  ⎿  Interrupted · What should dipo do instead?",
+      "",
+      "> second",
+      "",
+      "⏺ Done.",
+    ]);
+    expect(rows[4]?.spans[0]).toMatchObject({ role: "danger" });
+  });
+
+  it("cuts a long input in the middle and keeps its extension", () => {
+    expect(cutMiddle("short.md", 20, "…")).toBe("short.md");
+    const cut = cutMiddle("backlog/tasks/dipo-116 - a-very-long-name-indeed.md", 24, "…");
+    expect(cut).toHaveLength(24);
+    expect(cut).toMatch(/^backlog\/tasks\/dipo-1….md$/);
   });
 
   it("no answer row is cut: an answer wraps at the width its indent leaves (#1)", () => {
     const long = `${"word ".repeat(30)}end`;
     const answer = `${long}\n- ${long}\n[tool] Read ${TARGET}\n${long}\n`;
     for (const columns of [60, 80]) {
-      const rows = transcriptRows(answer, columns - 2, options({ focus: 0 }));
+      const rows = transcriptRows(answer, columns - 2, options());
       for (const row of text(rows)) {
         expect(row.length).toBeLessThanOrEqual(columns - 2);
         expect(row.endsWith("…")).toBe(false);
@@ -90,8 +202,8 @@ describe("the planning conversation", () => {
 
   it("marks a list item in an answer with the dot, not the answer's bullet (#3)", () => {
     const rows = transcriptRows("- first item\n2. second item\n", 60, options());
-    expect(text(rows)).toEqual(["● · first item", "  2. second item"]);
-    expect(text(rows)[0]?.slice(2)).not.toContain("●");
+    expect(text(rows)).toEqual(["", "⏺ · first item", "  2. second item"]);
+    expect(text(rows)[1]?.slice(2)).not.toContain("⏺");
   });
 
   it("never shows a question or proposal block as text, closed, open or being written (#2)", () => {
@@ -240,33 +352,34 @@ describe("the planning conversation", () => {
 describe("who wrote a line (DIPO-490, DIPO-491)", () => {
   it("renders a model line that starts with you> as the model's text, not as a maintainer message", () => {
     const rows = transcriptRows("you> is how the model starts a line\n", 60, options());
-    expect(text(rows)).toEqual(["● you> is how the model starts a line"]);
-    expect(rows[0]?.spans.some((span) => span.shade === true)).toBe(false);
+    expect(text(rows)).toEqual(["", "⏺ you> is how the model starts a line"]);
+    expect(rows[1]?.spans.some((span) => span.shade === true)).toBe(false);
   });
 
-  it("shows a maintainer message as its own block: blank rows around it, a > prefix, the shade background (#5)", () => {
+  it("shows a maintainer message as its own block: > in subtle, the shade background, a blank row around it (#5)", () => {
     const parts = [
       { kind: "model", text: "First answer.\n" },
       { kind: "you", text: "confirmed right?" },
       { kind: "model", text: "[thinking] 1.6s ~100 tokens\nYes.\n" },
     ] as const;
     const rows = transcriptRows(parts, 60, options());
-    expect(text(rows)).toEqual([
-      "● First answer.",
-      "",
-      "> confirmed right?",
-      "",
-      "●",
-      "  ·· 1 thought · 1.6s · 0.1k tokens",
-      "  Yes.",
-    ]);
-    const own = rows[2]?.spans ?? [];
+    expect(text(rows)).toEqual(["", "⏺ First answer.", "", "> confirmed right?", "", "⏺ Yes."]);
+    const own = rows[3]?.spans ?? [];
     expect(own.every((span) => span.shade === true)).toBe(true);
-    // The prefix is on the shade background and keeps a role of roles.json; the answer is not shaded.
-    expect(own[0]).toMatchObject({ text: "> ", role: "acc", shade: true });
-    expect(rows[0]?.spans.some((span) => span.shade === true)).toBe(false);
-    // A fold line sits dim under the marker.
-    expect(rows[5]?.spans.some((span) => span.role === "dim")).toBe(true);
+    // The prefix is subtle on the shade background; the answer is not shaded.
+    expect(own[0]).toMatchObject({ text: ">", role: "subtle", shade: true });
+    expect(rows[1]?.spans.some((span) => span.shade === true)).toBe(false);
+  });
+
+  it("draws the place divider in subtle, and none in the panel (places: false)", () => {
+    const parts = [
+      { kind: "place", text: "in Queue · on DIPO-116" },
+      { kind: "you", text: "hi" },
+    ] as const;
+    const rows = transcriptRows(parts, 60, options());
+    expect(text(rows)).toEqual(["", " ── in Queue · on DIPO-116 ──", "", "> hi"]);
+    expect(rows[1]?.spans[0]).toMatchObject({ role: "subtle" });
+    expect(text(transcriptRows(parts, 60, options({ places: false })))).toEqual(["", "> hi"]);
   });
 
   it("falls back to an ASCII marker and keeps the blank rows and prefix without colour", () => {
@@ -276,8 +389,8 @@ describe("who wrote a line (DIPO-490, DIPO-491)", () => {
         { kind: "you", text: "hi" },
       ],
       60,
-      options({ bullet: "*" }),
+      options({ tool: "*" }),
     );
-    expect(text(rows)).toEqual(["* Answer.", "", "> hi", ""]);
+    expect(text(rows)).toEqual(["", "* Answer.", "", "> hi"]);
   });
 });
