@@ -490,3 +490,19 @@ describe("the Ready gate on a PR that also changes code (DIPO-495)", () => {
     });
   }, 60_000);
 });
+
+describe("the Ready gate's mock gap check (DIPO-535)", () => {
+  it("fails a checkout whose KNOWN_GAPS entry names a Done or archived story, with the entry and the story", () =>
+    inFixture([{ id: "DIPO-2", status: "Done", testPlan: CLEAN }], [], async (dir) => {
+      const { cli } = fakeCli([]);
+      const gaps = {
+        "07-states.txt#C5 A": { story: "DIPO-2" },
+        "07-states.txt#C5 B": { story: "DIPO-6" },
+      };
+      const report = await checkReadyGate(dir, cli, { gaps });
+      expect(report.failures).toEqual([
+        "07-states.txt#C5 A: DIPO-2 is Done",
+        "07-states.txt#C5 B: DIPO-6 has no task file under backlog/tasks (archived or not a story)",
+      ]);
+    }));
+});
