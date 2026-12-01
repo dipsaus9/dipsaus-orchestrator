@@ -3,10 +3,10 @@ id: DIPO-540
 title: >-
   TUI v2: hold the overlays to their mocks: palette, test, keys and Desk
   proposals
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-11-30 15:41'
-updated_date: '2026-12-01 06:57'
+updated_date: '2026-12-01 08:47'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -38,16 +38,15 @@ unknowns:
   - q: "Is 13-keys-overlay.txt the design, so the overlay lists only the keys the mock shows (t, y, n, o, enter, a disabled r; room 5 as plan; no 6 roles; no p, i, X or D), or is the code right (room 5 chat, room 6 roles, the full item key set), so the mock changes to match?"
     status: "resolved"
     answer: "The code is right; change the mock. 13-keys-overlay.txt dates from 2026-11-10, before 5 became Chat (DIPO-526), 6 Roles (DIPO-473) and the i, p, X and D item keys. Redraw the mock from the key registry (keys.ts): 5 chat, 6 roles, and every item key the daemon offers for the mock's MERGE item. Grow the box and the screen height if the rows need it. Name the mock change in the PR (criterion 3)."
+  - q: "Two of the four overlays are held to their mocks cell for cell. 13-keys-overlay.txt was redrawn from the key registry as the maintainer directed: the 5 key shows chat, the 6 key shows roles, and the MERGE item shows every item key the daemon offers (answer, approve, reject, idea, start again disabled, test, park, drop, discard). The screen grew from 22 to 24 rows so the box fits. 10-test-overlay.txt was redrawn from the rendered test overlay: the NEEDS YOU heading, the chat line, the shell line, steps 1 and 2 ticked with focus on step 3, and the screen footer. Both mocks have a notes line. The new test file packages/tui/src/overlays-mocks.test.tsx holds both with expectScreen, and their KNOWN_GAPS entries are gone. The guard test and the new test pass (14 tests across the two files), and oxfmt and oxlint are clean on the changed files. I did not run the full bun run verify. Not done: 09-palette.txt and 14-desk-proposals.txt. The palette mock is a Floor with DIPO-447 and DIPO-446 and labels the code does not draw (Expand stream, Parallel slots, Open offices with O). The Desk proposals mock needs a full desk scene with SETUP, PROPOSALS and the proposed-story preview. Both are a larger fixture or code job than this session had budget for, so both KNOWN_GAPS entries stay, owned by DIPO-540 until they are done."
+    status: "resolved"
+    answer: "Same rule as the keys overlay: 09-palette.txt predates the code, so the code is right. Redraw the mock from what the palette lists for a Floor run item (drop Expand stream and Parallel slots; keep the layout, sections, fuzzy underline and footer) and name the change in the PR. 14-desk-proposals.txt: build a Desk fixture with SETUP, PROPOSALS and the proposed-story preview the code already draws; where the drawn Desk and the mock differ in labels, the code wins and the mock changes. If budget runs short again, open the PR with what passes and leave only the remaining entry owned by DIPO-540."
 test_plan:
   entries:
     - kind: "automated"
       check: "(integration) every caption of 09-palette.txt, 10-test-overlay.txt, 13-keys-overlay.txt, 14-desk-proposals.txt passes expectScreen"
     - kind: "automated"
       check: "(unit) mock-screens.test.ts: the guard passes with no KNOWN_GAPS entry left for these files"
-park:
-  reason: "ambiguous-spec"
-  from: "In Progress"
-  note: "Two of the four overlays are held to their mocks cell for cell. 13-keys-overlay.txt was redrawn from the key registry as the maintainer directed: the 5 key shows chat, the 6 key shows roles, and the MERGE item shows every item key the daemon offers (answer, approve, reject, idea, start again disabled, test, park, drop, discard). The screen grew from 22 to 24 rows so the box fits. 10-test-overlay.txt was redrawn from the rendered test overlay: the NEEDS YOU heading, the chat line, the shell line, steps 1 and 2 ticked with focus on step 3, and the screen footer. Both mocks have a notes line. The new test file packages/tui/src/overlays-mocks.test.tsx holds both with expectScreen, and their KNOWN_GAPS entries are gone. The guard test and the new test pass (14 tests across the two files), and oxfmt and oxlint are clean on the changed files. I did not run the full bun run verify. Not done: 09-palette.txt and 14-desk-proposals.txt. The palette mock is a Floor with DIPO-447 and DIPO-446 and labels the code does not draw (Expand stream, Parallel slots, Open offices with O). The Desk proposals mock needs a full desk scene with SETUP, PROPOSALS and the proposed-story preview. Both are a larger fixture or code job than this session had budget for, so both KNOWN_GAPS entries stay, owned by DIPO-540 until they are done."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -80,4 +79,6 @@ Parked 2026-12-01 06:57 UTC: ambiguous-spec
 - Review rounds: 0, failed 0 of 3
 - Budget used: 217,934 of 300,000 tokens; 52 of 90 turns; 5 of 45 minutes
 - Last good commit: 2724c52fe1b327477d7733ff08acfb87df469b7b
+
+Resumed 2026-12-01 08:47 UTC; grants: budget +200,000 tokens, +60 turns, +30 minutes; note: Same rule as the keys overlay: 09-palette.txt predates the code, so the code is right. Redraw the mock from what the palette lists for a Floor run item (drop Expand stream and Parallel slots; keep th…
 <!-- SECTION:NOTES:END -->
