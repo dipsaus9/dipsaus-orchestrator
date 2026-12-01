@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ChatPlace } from "./chat-context";
 import { type ChatPlacement, type ChatRoom, PANEL_WIDTH } from "./chat-layout";
 import { latestAnswerLine } from "./chat-rows";
+import { answerSeconds, workingSpans } from "./chat-talk";
 import { Colored } from "./colour";
 import type { Display } from "./options";
 import type { Planning } from "./planning";
@@ -179,17 +180,6 @@ function fit(spans: readonly Span[], width: number, ellipsis: string): Span[] {
   return out;
 }
 
-/** What the line says while dipo answers: tokens so far and seconds since the message. */
-export function answeringWords(planning: Planning, now: number, dot: string): string {
-  const view = planning.view;
-  if (view === null) return "";
-  const sent = (view.messages ?? []).map((message) => Date.parse(message.at));
-  const since = Math.max(Date.parse(view.startedAt), ...sent);
-  const seconds = Math.max(0, Math.round((now - since) / 1000));
-  const tokens = view.usage.inputTokens + view.usage.outputTokens;
-  return ` ${dot} ${tokensText(tokens)} tokens ${dot} ${seconds}s`;
-}
-
 /**
  * The chat line (`07-states.txt`, C5), the row above the ticker while the chat is hidden or the
  * terminal is below 100 cells: the invitation, the answer in progress, or an answer not seen yet.
@@ -214,9 +204,14 @@ export function lineRow(options: {
     return spread(
       [
         { text: " " },
-        { text: "●", role: "acc" },
-        { text: ` dipo is answering about ${where}` },
-        { text: answeringWords(planning, now, dot), role: "dim" },
+        ...workingSpans({
+          seconds: answerSeconds(planning, now),
+          tokens: planning.activity.outputTokens,
+          thinking: planning.activity.thinking,
+          short: false,
+          ascii: display.ascii,
+          stop: false,
+        }),
       ],
       [key, { text: " watch", role: "dim" }],
       width,

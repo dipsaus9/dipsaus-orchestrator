@@ -338,10 +338,7 @@ describe("the chat strip (DIPO-526)", () => {
     });
     await ui.waitFor("⏎ more");
     await ui.press("j");
-    // The ticker row is there, as in the mock; its words are the events' (DIPO-530).
-    await ui.press("q");
-    await ui.waitFor("press q again to quit");
-    expectScreen(ui, "09-queue-chat-strip.txt");
+    expectScreen(ui, "09-queue-chat-strip.txt", undefined, rowOf(ui.frame(), "519 starts when"));
   });
 });
 
@@ -640,23 +637,30 @@ describe("the chat line (DIPO-526, 07-states.txt C5)", () => {
     expectScreen(ui, "07-states.txt", "C5 Chat line, idle", rowOf(ui.frame(), "ask about Queue"));
   });
 
-  it("says dipo is answering about the Floor's run, with its tokens and seconds", async () => {
+  it("shows the working line with its seconds and tokens while dipo answers", async () => {
     const planning = planningView({
       state: "working",
-      usage: { ...planningView().usage, inputTokens: 2_000, outputTokens: 300 },
-      startedAt: new Date(NOON - 12_000).toISOString(),
+      usage: { ...planningView().usage, inputTokens: 2_000, outputTokens: 9_900 },
+      startedAt: new Date(NOON - 15_000).toISOString(),
       messages: [
-        { run: RUN, text: "what now?", outputOffset: 0, at: new Date(NOON - 12_000).toISOString() },
+        { run: RUN, text: "what now?", outputOffset: 0, at: new Date(NOON - 15_000).toISOString() },
       ],
     });
-    const { ui } = await openLine({ room: "2", story: "DIPO-519", planning, wait: "DIPO-519" });
-    await Bun.sleep(50);
-    expectScreen(
-      ui,
-      "07-states.txt",
-      "C5 Chat line, answering",
-      rowOf(ui.frame(), "dipo is answering"),
+    const { ui, session } = await openLine({
+      room: "2",
+      story: "DIPO-519",
+      planning,
+      wait: "DIPO-519",
+    });
+    session.active(STREAM)?.options.onEvent(
+      officeEvent(70, "chat.activity", {
+        run: RUN,
+        thread: RUN,
+        activity: { kind: "progress", outputTokens: 9_900, elapsedMs: 15_000 },
+      }),
     );
+    await Bun.sleep(50);
+    expectScreen(ui, "07-states.txt", "C5 Chat line, answering", rowOf(ui.frame(), "Pondering"));
   });
 
   it("shows an answer you have not seen next to the invitation", async () => {

@@ -293,11 +293,6 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
     story: "DIPO-526",
     cells: ["1:31-112", "2:8-36", "28:2-112", "30:80-90"],
   },
-  "07-plan.txt#S2d Plan: a conversation with the planner · ux-spec mock 11, changed by DIPO-487": {
-    story: "DIPO-530",
-    // Rows 3 and 4 are the chat room's head (02-chat-room.txt), which replaces this mock's (DIPO-526).
-    cells: ["1", "3", "4", "15", "16", "17", "28:2-2"],
-  },
   "08-offices.txt#S2e Offices · ux-spec mock 12": { story: "DIPO-530" },
   "09-palette.txt#S5 Command palette over the Floor (body behind in shade) · ux-spec mock 15": {
     story: "DIPO-530",
@@ -318,85 +313,15 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
   "17-themes.txt#S10 16 colours, light · ux-spec mock 29": { story: "DIPO-530" },
   "17-themes.txt#S10 16 colours, dark · ux-spec mock 30": { story: "DIPO-530" },
   "17-themes.txt#S10 NO_COLOR · ux-spec mock 31": { story: "DIPO-530" },
-  // The Queue's own rows (DIPO-532), the answer's fold line, which 07-plan draws on two rows (DIPO-521), and the draft beside a focused card, which the keys do not allow.
-  "01-queue-with-dock.txt#C1 Queue with the chat docked (too narrow for the panel, after `) · a command card in focus":
-    {
-      story: "DIPO-532",
-      // The Queue above the dock is the old waiting and refined groups of 05-queue.txt; the room draws the milestones' plan view (10-queue-now.txt, 11-queue-plan.txt, DIPO-532), so its rows are held there.
-      cells: [
-        "1:31-103",
-        "2",
-        ...rowsOf(4, 13),
-        "16:2-55",
-        "17:2-55",
-        "18:2-2",
-        "19:2-54",
-        "27:4-40",
-      ],
-    },
-  "02-chat-room.txt#C2 Chat, full screen (5): one conversation in threads, led by context · changes 07-plan.txt":
-    {
-      story: "DIPO-523",
-      // The header (DIPO-530), the first answer's fold line, which the mock sets beside its dot, and the filed lines, which the mock sets inside the answer and a line for an edit (DIPO-521, DIPO-525); the thread's head, the second answer, and the card are held; the input's `>` stays plain while a card has the focus, as in 07-plan.txt.
-      cells: ["1", ...rowsOf(12, 23), "28:2-2"],
-    },
   "03-floor-background.txt#C3 Floor: the BACKGROUND group, the header chip and the chat line (chat hidden with \\)":
     { story: "DIPO-526", cells: ["2", "27", "30"] },
   "04-background-detail.txt#C3 Floor › a background item: a story PR's checks (chat hidden with \\)":
     { story: "DIPO-526", cells: ["27", "30"] },
-  // Only the focused steer card's cells (rows 13 to 17, from the dock's `│`) are held (DIPO-525); the Run's own chrome of the mock (a breadcrumb header, no rooms band, the pipeline above a full-width rule) is DIPO-530's, and the panel cannot line up with it before that.
-  "05-run-with-dock-wide.txt#C1 Run with the chat docked on the right (152 columns or wider) · a steer card in focus":
-    {
-      story: "DIPO-530",
-      cells: [...rowsOf(1, 12), ...rowsOf(13, 17).map((row) => `${row}:1-96`), ...rowsOf(18, 30)],
-    },
   "06-desk-jump-and-line.txt#C4 Desk: the attention count, a question and the chat line (chat hidden with \\)":
     {
       story: "DIPO-530",
       // The QUESTION preview's kind line and title, its wrap and the Park button's ellipsis, the ticker's `asked a question` and `answered in Chat` events, and the footer's chat keys while the chat is hidden (the line says `\` chat`) are not the Desk's yet (DIPO-530).
       cells: ["4:79-93", "5:59-98", "11:95-97", "28", "30:63-84"],
-    },
-  "07-states.txt#C5 Input while dipo answers: the message waits": { story: "DIPO-526" },
-  "07-states.txt#C5 Context line in the dock": { story: "DIPO-526" },
-  "07-states.txt#C5 A refused command, with its reason (ticker and card)": { story: "DIPO-526" },
-  "07-states.txt#C5 A thread that closed by itself": { story: "DIPO-526" },
-  "07-states.txt#C5 Chat while the daemon is away (conversation in shade, input kept)": {
-    story: "DIPO-526",
-  },
-  "07-states.txt#C6 Too narrow for a dock (below 100 columns): ` opens the chat full screen; esc returns to the room":
-    { story: "DIPO-526" },
-  "08-desk-chat-panel.txt#C7 Desk with the chat panel on (154 columns or wider) · the keyboard in the room":
-    {
-      story: "DIPO-530",
-      cells: [
-        "6:65-96",
-        "7:28-39",
-        "8:50-88",
-        "11:50-76",
-        "12:5-12",
-        "13:83-95",
-        "14:50-57",
-        "15:50-72",
-        "16:50-91",
-        "17:50-64",
-        "18:50-72",
-        "28:4-63",
-      ],
-    },
-  "09-queue-chat-strip.txt#C7 Queue with the chat strip (the Queue below 168 columns) · the keyboard in the room":
-    {
-      story: "DIPO-532",
-      // The rows of the list and the preview are the plan view of DIPO-532 (11-queue-plan.txt), not 05-queue.txt's groups.
-      cells: [
-        "1:36-52",
-        "2:104-112",
-        "4",
-        "5:45-112",
-        ...rowsOf(6, 9),
-        ...rowsOf(11, 13),
-        "28:1-112",
-        "30:51-112",
-      ],
     },
   "10-queue-now.txt#C8 Queue · now: only what can start (chat hidden with \\)": {
     story: "DIPO-526",
@@ -440,24 +365,15 @@ function rowText(screen: Screen, row: number): string {
  * Holds the last frame of `rendered` to the mock `file`, caption part `title`, in every cell, header,
  * rooms row, rules, ticker and footer included. Fails with each differing cell and both rows; the
  * cells of a `KNOWN_GAPS` entry are the only ones allowed to differ. A mock of a few rows is a
-<<<<<<< 6328f219783c09871a651b9b87109ded99aab69e
- * piece of a screen: `at` is the 1-based row of the frame where it starts, and `left` the cells of
- * each row it leaves out before it: the chat panel's mock starts after the panel's rule.
-=======
  * piece of a screen: `at` is the 1-based row of the frame where it starts, and `col` the 1-based
  * column, for a mock of one pane (11-desk-previews.txt, 15-budget-and-failed.txt).
->>>>>>> 84bea0cf9bbc61517b438bc242cf63816400d93d
  */
 export function expectScreen(
   rendered: Pick<Rendered, "rawFrame">,
   file: string,
   title?: string,
   at = 1,
-<<<<<<< 6328f219783c09871a651b9b87109ded99aab69e
-  left = 0,
-=======
   col = 1,
->>>>>>> 84bea0cf9bbc61517b438bc242cf63816400d93d
 ): void {
   const caption = mockCaptions().filter(
     (entry) => entry.file === file && (title === undefined || entry.title.includes(title)),
@@ -471,19 +387,11 @@ export function expectScreen(
     .replace(/\n$/, "")
     .split("\n")
     .slice(at - 1, at - 1 + mock.rows);
-<<<<<<< 6328f219783c09871a651b9b87109ded99aab69e
-  const whole = frameCells(piece.join("\n"), left + mock.cols, mock.rows);
-  const frame: Screen = {
-    ...whole,
-    cols: mock.cols,
-    cells: whole.cells.map((row) => row.slice(left, left + mock.cols)),
-=======
   const whole = frameCells(piece.join("\n"), mock.cols + col - 1, mock.rows);
   const frame: Screen = {
     cols: mock.cols,
     rows: whole.rows,
     cells: whole.cells.map((row) => row.slice(col - 1, col - 1 + mock.cols)),
->>>>>>> 84bea0cf9bbc61517b438bc242cf63816400d93d
   };
   const diffs = screenDiff(mock, frame);
   const specs = KNOWN_GAPS[key]?.cells ?? [];

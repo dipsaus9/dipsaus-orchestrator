@@ -285,7 +285,7 @@ describe("the chat panel draws 05-panel.txt", () => {
     await view.ui.waitFor("↑ 2.1k · esc");
     await Bun.sleep(150);
     // The panel starts after the room's 98 columns; the mock starts after its rule and two spaces.
-    expectScreen(view.ui, "05-panel.txt", undefined, 4, 154 - 56 + 3);
+    expectScreen(view.ui, "05-panel.txt", undefined, 4, 154 - 56 + 4);
   });
 });
 

@@ -38,6 +38,8 @@ export function workingSpans(options: {
   readonly thinking: boolean;
   readonly short: boolean;
   readonly ascii: boolean;
+  /** False on the chat line, which has no room for what stops it (07-states.txt). */
+  readonly stop?: boolean;
 }): Span[] {
   const { seconds, tokens, thinking, short, ascii } = options;
   const frames = ascii ? SPINNER_ASCII : SPINNER;
@@ -48,12 +50,13 @@ export function workingSpans(options: {
   const up = ascii ? "^" : "↑";
   const count = short ? tokensText(tokens) : `${tokensText(tokens)} tokens`;
   const stop = short ? "esc" : "esc to interrupt";
+  const tail = options.stop === false ? "" : ` ${dot} ${stop}`;
   return [
     {
       text: `${frames[(seconds + 1) % frames.length]} ${word}${ascii ? "..." : "…"}`,
       role: "brand",
     },
-    { text: ` (${seconds}s ${dot} ${up} ${count} ${dot} ${stop})`, role: "subtle" },
+    { text: ` (${seconds}s ${dot} ${up} ${count}${tail})`, role: "subtle" },
   ];
 }
 
