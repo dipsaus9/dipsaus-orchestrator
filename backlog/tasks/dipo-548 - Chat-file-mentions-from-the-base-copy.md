@@ -1,10 +1,10 @@
 ---
 id: DIPO-548
 title: 'Chat: @ file mentions from the base copy'
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-12-01 08:19'
+updated_date: '2026-12-01 08:23'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -39,6 +39,10 @@ test_plan:
       check: "(integration) the @ caption of 03-input-menus.txt passes expectScreen"
     - kind: "automated"
       check: "(unit) a message with @path carries the path and the engine adds the file's text within the budget; a secret file is never read"
+park:
+  reason: "ambiguous-spec"
+  from: "In Progress"
+  note: "The 03 mock lists resume.ts, resume-caps.ts, reattach.ts and review-launch.ts for 'packages/engine/src/run/res', but reattach.ts and review-launch.ts match 'res' under no rule (not a substring, not a subsequence, not a prefix). Which matching rule should @ use, or should the mock's rows be corrected so that the list follows that rule?"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -47,3 +51,16 @@ test_plan:
 - [ ] #1 @ lists and completes base copy paths as 03-input-menus.txt shows
 - [ ] #2 A mentioned file's text goes with the message within the 0014 budget; a secret file name is never read
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-01 08:23 UTC: ambiguous-spec
+- Detail: The 03 mock lists resume.ts, resume-caps.ts, reattach.ts and review-launch.ts for 'packages/engine/src/run/res', but reattach.ts and review-launch.ts match 'res' under no rule (not a substring, not a…
+- Run: run_01M8RAZ955F7EP8853DFW4R50J
+- Criteria met: 1 of 2 (as the worker reported them)
+- Loops: 0 of 3; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 98,167 of 300,000 tokens; 37 of 90 turns; 3 of 45 minutes
+- Last good commit: ff345e47e74b819f6684f7ffb37a39db2ffb3c5b
+<!-- SECTION:NOTES:END -->
