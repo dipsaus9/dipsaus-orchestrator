@@ -8,6 +8,8 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
+import type { Clock, TimerHandle } from "@dipsaus-orchestrator/contract";
+
 /** The rooms a restart opens again: the three of home, and the retro, chat and roles rooms. */
 export const VIEWER_ROOMS = ["desk", "overview", "queue", "retro", "planning", "roles"] as const;
 export type ViewerRoom = (typeof VIEWER_ROOMS)[number];
@@ -94,4 +96,42 @@ export function fileViewerStore(path: string): ViewerStore {
 export function memoryViewerStore(initial: ViewerPrefs = DEFAULT_VIEWER): ViewerStore {
   let kept = initial;
   return { load: () => kept, save: (prefs) => void (kept = prefs) };
+}
+
+/** How long after the last key the draft is written. */
+export const DRAFT_SAVE_MS = 250;
+
+/**
+ * Writes the chat's drafts to the viewer's store `delayMs` after the last change, and at once on
+ * `flush` (the TUI's exit): a keystroke costs no write, and a kill loses at most the last
+ * `delayMs` of typing.
+ */
+export class DraftSaver {
+  readonly #viewer: ViewerStore;
+  readonly #clock: Clock;
+  readonly #delayMs: number;
+  #drafts: Readonly<Record<string, string>> | null = null;
+  #timer: TimerHandle | null = null;
+
+  constructor(viewer: ViewerStore, clock: Clock, delayMs: number = DRAFT_SAVE_MS) {
+    this.#viewer = viewer;
+    this.#clock = clock;
+    this.#delayMs = delayMs;
+  }
+
+  /** The drafts as they are now, to be written after the next quiet spell. */
+  save(drafts: Readonly<Record<string, string>>): void {
+    this.#drafts = drafts;
+    if (this.#timer !== null) this.#clock.clearTimeout(this.#timer);
+    this.#timer = this.#clock.setTimeout(() => this.flush(), this.#delayMs);
+  }
+
+  /** Writes what waits, now. */
+  flush(): void {
+    if (this.#timer !== null) this.#clock.clearTimeout(this.#timer);
+    this.#timer = null;
+    const drafts = this.#drafts;
+    this.#drafts = null;
+    if (drafts !== null) this.#viewer.save({ ...this.#viewer.load(), drafts });
+  }
 }

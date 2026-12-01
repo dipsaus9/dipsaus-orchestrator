@@ -539,8 +539,9 @@ describe("the keyboard of the chat (DIPO-526)", () => {
     await first.ui.press("\\");
     await first.ui.waitFor("show chat");
     expect(viewer.load().chat).toBe(false);
-    expect(Object.values(viewer.load().drafts)).toEqual(["hi"]);
     await first.ui.unmount();
+    // The draft is written when the TUI closes (DIPO-560).
+    expect(Object.values(viewer.load().drafts)).toEqual(["hi"]);
     // The room is kept too (focus.test.tsx); this test opens the Floor, as its helper expects.
     viewer.save({ ...viewer.load(), room: null });
     const second = await openDesk({ viewer });
