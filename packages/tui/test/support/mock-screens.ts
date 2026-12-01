@@ -299,9 +299,6 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
   "10-test-overlay.txt#S1d Test overlay over the Desk (t on a MERGE item) · ux-spec mock 7": {
     story: "DIPO-530",
   },
-  "13-keys-overlay.txt#S9 Keys overlay over the Desk (? on a MERGE item) · ux-spec mock 27": {
-    story: "DIPO-530",
-  },
   "14-desk-proposals.txt#S1 Desk: what needs you (Since band, SETUP, PROPOSALS, PROPOSED STORY preview, +2 elsewhere) · ux-spec mock 1":
     { story: "DIPO-530" },
   "16-narrow.txt#S6 At 80 × 24: single pane, no preview, no ticker, no Since line · ux-spec mock 20":
