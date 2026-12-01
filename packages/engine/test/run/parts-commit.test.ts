@@ -48,8 +48,9 @@ import {
 } from "../../src/box/parts";
 import { BOX_GIT_ENV, boxGitInitCommand } from "../../src/box/box-git";
 import { BOX_WORKDIR } from "../../src/box/code";
+import { checkBoxContent } from "../../src/box/content";
 import { BOX_RUN_FILE } from "../../src/box/workers";
-import { type BoxPort } from "../../src/box/port";
+import { BoxError, type BoxPort } from "../../src/box/port";
 import { OfficeGit, spawnGitExec } from "../../src/git";
 import type { GitCall } from "../../src/git/runner";
 import { systemSpawn } from "../../src/platform/process";
@@ -852,4 +853,156 @@ describe("the area of a design or docs run (DIPO-503, 0008)", () => {
         kind === undefined ? {} : { roleKind: kind },
       ));
   }
+});
+
+// ---- a box that lost its files (DIPO-565) --------------------------------------------------------
+
+/**
+ * The part's check wired as the daemon wires it: dipo's content script runs on the box's folder
+ * `at()` (the box's `/work`, swapped for it), with the start commit the box repository was made at.
+ */
+function contentCheck(w: World, start: () => string | undefined, at: () => string) {
+  return async () =>
+    checkBoxContent(
+      {
+        exec: async (_box, command) => {
+          const [shell, flag, script, ...rest] = command;
+          const ran = spawnSync(
+            shell,
+            [flag!, script!.replaceAll(`'${BOX_WORKDIR}'`, `'${at()}'`), ...rest],
+            { encoding: "utf8" },
+          );
+          return { code: ran.status ?? -1, stdout: ran.stdout, stderr: ran.stderr };
+        },
+      },
+      "dipo-run_1",
+      start(),
+    );
+}
+
+/** A box under check: its repository is made at the start; `at` is where the check looks. */
+function boxUnderCheck() {
+  const state: { w: World | null; start: string | undefined; at: string | null } = {
+    w: null,
+    start: undefined,
+    at: null,
+  };
+  const deps: Partial<BoxPartsDeps> = {
+    check: () =>
+      contentCheck(
+        state.w!,
+        () => state.start,
+        () => state.at ?? state.w!.work,
+      )(),
+  };
+  return {
+    state,
+    deps,
+    run: (fn: (w: World) => Promise<void>) =>
+      withBareRemote(async (repo) => {
+        const w = await world(repo, { deps });
+        state.w = w;
+        initBoxRepo(w);
+        state.start = inBox(w, "rev-parse", "HEAD").trim();
+        await fn(w);
+      }),
+  };
+}
+
+const failingCheck = async (): Promise<never> => {
+  throw new BoxError("box.failed", "the exec timed out");
+};
+
+describe("a box that lost its files is never read as the worker deleting them (DIPO-565)", () => {
+  it("still parks scope-violation for a protected file a worker deletes in a box that passes the check", () =>
+    boxUnderCheck().run(async (w) => {
+      rmSync(join(w.work, ".github", "workflows", "ci.yml"));
+      const outcome = await w.parts.deliverLast("run_1", "Done");
+      expect(outcome).toMatchObject({ kind: "hit", hit: "protected-file" });
+      await nothingMoved(w);
+    }));
+
+  it("still parks a changed protected file when the worker forged a .git whose HEAD descends from the start commit", () =>
+    boxUnderCheck().run(async (w) => {
+      writeFileSync(join(w.work, ".github", "workflows", "ci.yml"), "name: evil\n");
+      inBox(w, "commit", "-qam", "Forged work in the box");
+      const outcome = await w.parts.deliverLast("run_1", "Done");
+      expect(outcome).toMatchObject({ kind: "hit", hit: "protected-file" });
+      await nothingMoved(w);
+    }));
+
+  const lose: [string, (w: World, state: { at: string | null }) => void][] = [
+    [".git deleted", (w) => rmSync(join(w.work, ".git"), { recursive: true })],
+    [
+      ".git replaced by a gitfile",
+      (w) => {
+        rmSync(join(w.work, ".git"), { recursive: true });
+        writeFileSync(join(w.work, ".git"), "gitdir: /home/dipo/elsewhere\n");
+      },
+    ],
+    [
+      ".git replaced by a symlink",
+      (w) => {
+        renameSync(join(w.work, ".git"), join(w.repo.root, "moved-git"));
+        symlinkSync(join(w.repo.root, "moved-git"), join(w.work, ".git"));
+      },
+    ],
+    [
+      ".git replaced by a plain file",
+      (w) => {
+        rmSync(join(w.work, ".git"), { recursive: true });
+        writeFileSync(join(w.work, ".git"), "");
+      },
+    ],
+    [
+      "/work emptied",
+      (w) => {
+        for (const name of readdirSync(w.work)) rmSync(join(w.work, name), { recursive: true });
+      },
+    ],
+    [
+      "/work replaced by a symlink",
+      (w, state) => {
+        const link = join(w.repo.root, "work-link");
+        symlinkSync(w.work, link);
+        state.at = link;
+      },
+    ],
+  ];
+  for (const [name, loss] of lose) {
+    it(`counts the box as gone when ${name}: no commit, no push, no park, every way a part is taken`, () => {
+      const box = boxUnderCheck();
+      return box.run(async (w) => {
+        write(w.work, { "src/a.ts": "export const a = 2;\n" });
+        loss(w, box.state);
+        const door = await w.parts.onPart(part("Change a")).then(
+          () => null,
+          (error: unknown) => error as BoxError,
+        );
+        expect(door).toBeInstanceOf(BoxError);
+        expect(await w.parts.deliverLast("run_1", "Done").catch((e: unknown) => e)).toBeInstanceOf(
+          BoxError,
+        );
+        expect(
+          await w.parts.deliverBeforeSession("run_1", "Catch up").catch((e: unknown) => e),
+        ).toBeInstanceOf(BoxError);
+        expect(w.parks).toEqual([]);
+        await nothingMoved(w);
+      });
+    });
+  }
+
+  it("takes no part and commits nothing when the check cannot run", () => {
+    return inParts(
+      async (w) => {
+        rmSync(join(w.work, ".github"), { recursive: true });
+        expect(await w.parts.deliverLast("run_1", "Done").catch((e: unknown) => e)).toBeInstanceOf(
+          BoxError,
+        );
+        expect(w.parks).toEqual([]);
+        await nothingMoved(w);
+      },
+      { deps: { check: failingCheck } },
+    );
+  });
 });

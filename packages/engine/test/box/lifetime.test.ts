@@ -36,6 +36,8 @@ import {
   type RunBoxes,
   type RunBoxRequest,
 } from "../../src/box/lifetime";
+import { BOX_CONTENT_CAUSES, type BoxContentCause } from "../../src/box/content";
+import type { BoxHeld } from "../../src/box/workers";
 import type { RunningModelProxy } from "../../src/box/model-proxy";
 import { BoxError, boxName } from "../../src/box/port";
 import { SecretToken } from "../../src/box/token";
@@ -546,11 +548,15 @@ describe("the delivered code a lost box is rebuilt from", () => {
 /** The box lifetime over scripted box workers, recording what it asked. */
 function scripted(
   presence: "ready" | "gone",
-  options: { readonly installFails?: boolean } = {},
+  options: { readonly installFails?: boolean; readonly holds?: BoxHeld | Error } = {},
 ): { readonly boxes: RunBoxes; readonly calls: string[] } {
   const calls: string[] = [];
   const boxes: RunBoxes = {
-    has: async () => presence,
+    holds: async () => {
+      if (options.holds instanceof Error) throw options.holds;
+      if (options.holds !== undefined) return options.holds;
+      return presence === "ready" ? { kind: "ready" } : { kind: "gone", why: { kind: "backend" } };
+    },
     create: async (input) => {
       calls.push(`create at ${input.code ?? input.startCommit}`);
       return { name: boxName(input.runId), cache: { kind: "off" } };
@@ -622,7 +628,7 @@ describe("a lost box (BoxLifetime.ensure)", () => {
         tmpRoot: tmp,
       });
       const ensured = await lifetime.ensure(request(w), () => {});
-      expect(ensured).toEqual({ kind: "rebuilt", parts: 1 });
+      expect(ensured).toEqual({ kind: "rebuilt", parts: 1, why: { kind: "backend" } });
       const code = await deliveredCode(w.git, {
         stories: backlogLayout,
         story: STORY,
@@ -688,6 +694,7 @@ describe("a lost box (BoxLifetime.ensure)", () => {
       expect(await lifetime.ensure(request(w), () => {})).toEqual({
         kind: "rebuilt",
         parts: 1,
+        why: { kind: "backend" },
       });
       // The new box holds the delivered part and the task file as the start commit held it.
       const work = w.boxes.boxes.get(BOX)?.copies.find((copy) => copy.to === "/work");
@@ -698,11 +705,55 @@ describe("a lost box (BoxLifetime.ensure)", () => {
       expect(await w.workers.has(RUN, w.runDir)).toBe("ready");
     }));
 
+  it("rebuilds a box the backend lists whose /work is empty, and says why (DIPO-565)", () =>
+    inBoxes(async (repo, tmp) => {
+      const w = await world(repo, tmp);
+      await deliverPart(repo);
+      const held: BoxHeld = { kind: "gone", why: { kind: "content", cause: "work" } };
+      const { boxes, calls } = scripted("ready", { holds: held });
+      const lifetime = new BoxLifetime({
+        stories: backlogLayout,
+        boxes,
+        profile: () => PROFILE,
+        tmpRoot: tmp,
+      });
+      const ensured = await lifetime.ensure(request(w), () => {});
+      expect(ensured).toEqual({ kind: "rebuilt", parts: 1, why: held.why });
+      expect(calls).toContain(`discard ${RUN}`);
+      expect(calls.some((call) => call.startsWith("create at "))).toBe(true);
+      expect(boxRebuiltText(STORY, { parts: 1, why: held.why })).toContain(
+        "the backend listed it but its /work is missing",
+      );
+    }));
+
+  it("rebuilds nothing when the check cannot run: the run fails as dipo could not see the box (DIPO-565)", () =>
+    inBoxes(async (repo, tmp) => {
+      const w = await world(repo, tmp);
+      const { boxes, calls } = scripted("ready", { holds: new Error("the exec timed out") });
+      const lifetime = new BoxLifetime({
+        stories: backlogLayout,
+        boxes,
+        profile: () => PROFILE,
+        tmpRoot: tmp,
+      });
+      expect(await lifetime.ensure(request(w), () => {})).toEqual({
+        kind: "failed",
+        reason: "dipo could not see the run's box: the exec timed out",
+      });
+      expect(calls).toEqual([]);
+    }));
+
   it("tells the maintainer what the box was made from and that undelivered work is lost", () => {
-    expect(boxRebuiltText("TASK-1", { parts: 2 })).toBe(
-      "TASK-1's box was gone, so dipo made it again from the start commit and the 2 delivered parts on the story branch. Work the worker had not delivered as a part is lost.",
+    const why = { kind: "backend" } as const;
+    for (const cause of Object.keys(BOX_CONTENT_CAUSES) as BoxContentCause[]) {
+      expect(boxRebuiltText("TASK-1", { parts: 1, why: { kind: "content", cause } })).toContain(
+        BOX_CONTENT_CAUSES[cause],
+      );
+    }
+    expect(boxRebuiltText("TASK-1", { parts: 2, why })).toBe(
+      "TASK-1's box was lost (it was gone from the backend), so dipo made it again from the start commit and the 2 delivered parts on the story branch. Work the worker had not delivered as a part is lost.",
     );
-    expect(boxRebuiltText("TASK-1", { parts: 1 })).toContain("the 1 delivered part ");
+    expect(boxRebuiltText("TASK-1", { parts: 1, why })).toContain("the 1 delivered part ");
   });
 });
 

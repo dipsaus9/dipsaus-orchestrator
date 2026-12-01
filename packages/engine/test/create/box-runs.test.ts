@@ -318,6 +318,7 @@ describe("the box's part before a merge of a moved base (DIPO-464, boxPartOf)", 
   const stored = { runId: "run_1" } as unknown as StoredRun;
   const world = (input: {
     readonly presence: "ready" | "gone";
+    readonly content?: "ready" | "gone";
     readonly pending: { catch_up_id: number; tip_sha: string }[];
     readonly outcome?: PartOutcome;
     readonly box?: boolean;
@@ -335,6 +336,12 @@ describe("the box's part before a merge of a moved base (DIPO-464, boxPartOf)", 
           calls.push("awake");
           return BOX_RUN.box;
         },
+        content: async () => {
+          calls.push("content");
+          return input.content === "gone"
+            ? { kind: "gone", why: { kind: "content", cause: "work" } }
+            : { kind: "ready" };
+        },
       },
       parts: {
         deliverBeforeSession: async (_runId, message) => {
@@ -349,7 +356,13 @@ describe("the box's part before a merge of a moved base (DIPO-464, boxPartOf)", 
   it("wakes a box that is there and takes its work as a part", async () => {
     const w = world({ presence: "ready", pending: [] });
     expect(await w.take()).toEqual({ kind: "taken" });
-    expect(w.calls).toEqual(["has", "awake", `part: ${CATCH_UP_PART_MESSAGE}`]);
+    expect(w.calls).toEqual(["has", "awake", "content", `part: ${CATCH_UP_PART_MESSAGE}`]);
+  });
+
+  it("takes no part from a box the backend lists but whose files are gone (DIPO-565)", async () => {
+    const w = world({ presence: "ready", content: "gone", pending: [] });
+    expect(await w.take()).toEqual({ kind: "taken" });
+    expect(w.calls).toEqual(["has", "awake", "content"]);
   });
 
   it("takes no part from a box that is gone: it holds nothing undelivered", async () => {
