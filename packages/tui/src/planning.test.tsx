@@ -7,7 +7,12 @@ import { afterEach, describe, expect, it } from "bun:test";
 
 import type { Event, LaneProgress, PlanningView, RunId } from "@dipsaus-orchestrator/contract";
 
+<<<<<<< bab089bbd5531e9d598071080d67c5d68aa083e9
 import { goldenSnapshots, OFFICES } from "../test/support/fake-session";
+=======
+import { goldenHello, goldenSnapshots, OFFICES } from "../test/support/fake-session";
+import { expectScreen } from "../test/support/mock-screens";
+>>>>>>> 970d8a2265a53da24447be37f25bac7bf6fc557c
 import { mount } from "../test/support/setup";
 import { NO_ACTIVITY } from "./chat-activity";
 import { conversationRows, type Planning } from "./planning";
@@ -872,6 +877,155 @@ describe("the Ready gate's answer under a filed proposal (DIPO-495)", () => {
   });
 });
 
+<<<<<<< bab089bbd5531e9d598071080d67c5d68aa083e9
+=======
+describe("the Plan view of screens/07-plan.txt (DIPO-487)", () => {
+  it("matches the mock at 112 columns", async () => {
+    const snapshots = new Map([
+      [
+        OFFICES.dipsaus,
+        {
+          ...golden(),
+          // The confirmed story waits for backlog PR #656 (DIPO-481).
+          lane: laneOnPr("running"),
+          planning: planningView({
+            goal: "Split DIPO-116 into stories that can be Ready this week",
+            turns: 2,
+            messages: [
+              {
+                run: RUN,
+                text: "Skip the plugin marketplace for now. What's the smallest story that lets a worker use one skill?",
+                outputOffset: 0,
+                at: AT_MESSAGE,
+              },
+            ],
+            proposals: [
+              filed(1, "Copy referenced skills into the box", "DIPO-488"),
+              {
+                ...withoutSummary(proposal(2, "Refuse a story whose skill is missing", "S")),
+                proposal: {
+                  ...withoutSummary(proposal(2, "Refuse a story whose skill is missing", "S"))
+                    .proposal,
+                  storyLine:
+                    "As maintainer I want the Ready gate to fail when a skill the story names is not in the repository so that a worker never starts without it.",
+                },
+              },
+              {
+                ...withoutSummary(proposal(3, "Show the skill list in the story card", "S")),
+                state: "filing",
+              },
+            ],
+          } as Partial<PlanningView>),
+        },
+      ],
+    ]);
+    const output = new Map([
+      [
+        `${RUN}:worker`,
+        "The smallest useful cut is a story that copies skills named in the story's\nreferences into the box.\nNo discovery and no plugins. Two stories:\n",
+      ],
+    ]);
+    const { ui, session } = await open({
+      columns: 112,
+      rows: 30,
+      snapshots,
+      output,
+      now: "2026-10-14T13:30:00.000Z",
+    });
+    // The header of the mock: today's spend and nothing waiting in the other offices.
+    const summary = (office: string, seq: number, fields: object) =>
+      session.active("software")?.options.onEvent({
+        cursor: { stream: "software", seq },
+        at: "2026-10-14T13:00:00.000Z",
+        type: "office.summary",
+        data: { ...goldenHello.offices[0], office, ...fields },
+      } as Event);
+    summary(OFFICES.dipsaus, 90, {
+      dayUsage: { tokens: 1_000, alert: false, estimatedCost: 0.84 },
+    });
+    summary(OFFICES.couchcade, 91, { waitingOnMaintainer: 0 });
+    summary(OFFICES.slaydoku, 92, { waitingOnMaintainer: 0 });
+    await ui.waitFor("$0.84 today");
+    await ui.press("5");
+    await ui.waitFor("Refuse a story whose skill");
+    await ui.press("up");
+    await ui.waitFor("▌ ◆");
+    // The whole screen, cell for cell: header, rooms, the conversation, the cards, the input and the footer.
+    expectScreen(ui, "07-plan.txt");
+  });
+});
+
+describe("the Chat view of screens/02-chat-room.txt (DIPO-526)", () => {
+  it("matches the mock at 112 columns", async () => {
+    const first =
+      "[thinking] 15.8s ~9900 tokens\n[tool] Read a.md\n[tool] Read b.md\n[tool] Grep c x\nNo: DIPO-116 can never pass the Ready gate without a field block, and an edit can't add one. I\npropose a new story with the same work, and DIPO-518 waiting on it instead.\n";
+    const second =
+      "DIPO-519 merged at 10:11 and is Ready with no dependencies. It starts by itself once a slot\nfrees; DIPO-518 follows when 519 is Done. One thing is left: DIPO-116 will never run.\n";
+    const snapshots = new Map([
+      [
+        OFFICES.dipsaus,
+        {
+          ...golden(),
+          planning: planningView({
+            title: "Unblock the skills-and-plugins decision",
+            goal: "Unblock the skills-and-plugins decision",
+            thread: { n: 2, of: 3 },
+            usage: {
+              inputTokens: 56_000,
+              outputTokens: 15_000,
+              cacheCreateTokens: 92_000,
+              cacheReadTokens: 1_700_000,
+              turns: 2,
+              elapsedMs: 40_000,
+            },
+            messages: [
+              {
+                run: RUN,
+                text: "Can we fix 116 already?",
+                outputOffset: 0,
+                at: AT_MESSAGE,
+                context: { room: "queue", item: "DIPO-116" },
+              },
+              {
+                run: RUN,
+                text: "How about now?",
+                outputOffset: first.length,
+                at: AT_MESSAGE,
+                context: { room: "floor", item: "DIPO-519" },
+              },
+            ],
+            proposals: [
+              filed(1, "Write proposed decision 0023 on granting skills and plugins", "DIPO-519"),
+            ],
+            cards: [
+              {
+                n: 1,
+                card: {
+                  kind: "command",
+                  line: "dipo drop DIPO-116",
+                  effect:
+                    "Archives DIPO-116 and releases its claim. It has no branch or PR, so nothing is lost.",
+                },
+                target: "dipo drop DIPO-116",
+                consequence: "",
+                at: AT_MESSAGE,
+              },
+            ],
+          } as Partial<PlanningView>),
+        },
+      ],
+    ]);
+    const output = new Map([[`${RUN}:worker`, first + second]]);
+    const { ui } = await open({ columns: 112, rows: 30, snapshots, output });
+    await ui.press("5");
+    await ui.waitFor("How about now?");
+    await ui.press("up");
+    await ui.waitFor("▌ ◆");
+    expectScreen(ui, "02-chat-room.txt");
+  });
+});
+
+>>>>>>> 970d8a2265a53da24447be37f25bac7bf6fc557c
 /** A planning session that continued once: two model sessions and the maintainer's messages. */
 const continuedView = (extra: Partial<PlanningView> = {}) =>
   planningView({

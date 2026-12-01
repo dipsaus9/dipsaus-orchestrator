@@ -268,6 +268,7 @@ const rowsOf = (from: number, to: number): string[] =>
  * still hide a difference, so the list only shrinks.
  */
 export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readonly string[] }>> = {
+<<<<<<< bab089bbd5531e9d598071080d67c5d68aa083e9
   // The chat line and its keys, the "! n for you" chip and the rooms row of the chat (DIPO-526) are not in this older mock.
   "04-story-reader.txt#S4 Story: read the reviews (Reviews tab) · ux-spec mock 14": {
     story: "DIPO-526",
@@ -294,6 +295,8 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
     cells: ["1:31-112", "2:8-36", "28:2-112", "30:80-90"],
   },
   "08-offices.txt#S2e Offices · ux-spec mock 12": { story: "DIPO-530" },
+=======
+>>>>>>> 970d8a2265a53da24447be37f25bac7bf6fc557c
   "09-palette.txt#S5 Command palette over the Floor (body behind in shade) · ux-spec mock 15": {
     story: "DIPO-530",
   },

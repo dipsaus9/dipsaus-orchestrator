@@ -1320,11 +1320,51 @@ function footRows(on: {
     : [[{ text: ` editing proposal ${editing}:` }], ...input.slice(0, -1)];
 }
 
+<<<<<<< bab089bbd5531e9d598071080d67c5d68aa083e9
 /**
  * The chat's full-screen body (chat-cli 01 and 02): the thread line, the conversation as the CLI
  * draws its chat, and at the foot the input between two rules with its hint row; what asks, the
  * question dialog and the end question take the place of the input.
  */
+=======
+/** The chat's action cards as blocks of rows, the focused one with its keys (DIPO-525). */
+export function chatBlocksOf(planning: Planning, columns: number, display: Display, gutter = 1) {
+  if (planning.view === null) return [];
+  const { chatCards } = planning;
+  return chatCards.views.map((card) => ({
+    rows: cardRows(card, {
+      focused: card.n === planning.focusedCard,
+      width: Math.max(10, columns - 2),
+      gutter,
+      gutterInside: true,
+      ascii: display.ascii,
+      send: chatCards.sends.get(card.n),
+      edited: chatCards.edited.get(card.n),
+    }),
+    focused: card.n === planning.focusedCard,
+  }));
+}
+
+/** A card's rows as spans: the bar in acc, the rest in the row's role; a focused card is on sel. */
+export function rowSpans(row: Row, focused: boolean, bar: string): Span[] {
+  const sel = focused ? { sel: true } : {};
+  const role = row.role;
+  const style = {
+    ...(role === undefined ? {} : { role }),
+    ...(row.bold === true ? { bold: true } : {}),
+    ...sel,
+  };
+  if (row.text.startsWith(`${bar} `)) {
+    return [
+      { text: bar, role: "acc", ...sel },
+      { text: row.text.slice(bar.length), ...style },
+    ];
+  }
+  return [{ text: row.text, ...style }];
+}
+
+/** The planning mode's body: one conversation column and one input at the foot. */
+>>>>>>> 970d8a2265a53da24447be37f25bac7bf6fc557c
 export function PlanningMode(props: PlanningModeProps) {
   const { planning, display, columns } = props;
   const { view } = planning;
@@ -1344,6 +1384,7 @@ export function PlanningMode(props: PlanningModeProps) {
     planning.dialog === null
       ? null
       : dialogRows(planning.dialog.block, planning.dialog.state, columns, display);
+<<<<<<< bab089bbd5531e9d598071080d67c5d68aa083e9
   const asking =
     view === null ? [] : askSpans({ planning, width, ascii, proposalLines: proposalWords });
   const editing = planning.editing;
@@ -1388,6 +1429,35 @@ export function PlanningMode(props: PlanningModeProps) {
   const filler = Math.max(
     0,
     props.height - head.length - rows.length - below.length - foot.length - hints.length,
+=======
+  const inputLength = dialog?.length ?? composerRows(planning.draft, columns, inputRows).length;
+  const foot = step?.length ?? inputLength + (planning.editing === null ? 0 : 1);
+  const extra: Row[] = view === null || !planning.rail ? [] : railRows(view, columns, display);
+  const { bar } = glyphs(display.ascii);
+  const blocks =
+    view === null
+      ? []
+      : proposalBlocks(view, planning.focused, columns, display, props.lane).map((block) => ({
+          focused: block.focused === true,
+          rows: block.rows.map((row) => rowSpans(row, block.focused === true, bar)),
+        }));
+  const chatBlocks = chatBlocksOf(planning, columns, display);
+  const space = Math.max(1, props.height - head.length - foot - 2);
+  const cards = fitBlocks(blocks, Math.max(1, space - extra.length - 1));
+  const chatRows = fitBlocks(chatBlocks, Math.max(1, space - extra.length - cards.length - 1));
+  const room = Math.max(0, space - cards.length - chatRows.length - extra.length);
+  const rows = view === null ? [] : conversationRows(planning, columns, display, room, true);
+  const line = (row: Row, key: string) => (
+    <Colored
+      key={key}
+      display={display}
+      role={row.role}
+      {...(row.bold === true ? { bold: true } : {})}
+      wrap="truncate-end"
+    >
+      {` ${row.text}`}
+    </Colored>
+>>>>>>> 970d8a2265a53da24447be37f25bac7bf6fc557c
   );
   const all = [
     ...head,
@@ -1399,7 +1469,52 @@ export function PlanningMode(props: PlanningModeProps) {
   ];
   return (
     <Box flexDirection="column" height={props.height}>
+<<<<<<< bab089bbd5531e9d598071080d67c5d68aa083e9
       <Answers rows={all.slice(0, props.height)} display={display} />
+=======
+      {head.map((text, i) => (
+        <Text key={`head:${i}`} wrap="truncate-end">{` ${text}`}</Text>
+      ))}
+      <Colored display={display} role="faint" wrap="truncate-end">
+        {` ${rule}`}
+      </Colored>
+      {view === null ? null : (
+        <Answers
+          view={view}
+          rows={rows}
+          ellipsis={glyphs(display.ascii).ellipsis}
+          display={display}
+        />
+      )}
+      {cards.map((spans: Span[], i) => (
+        <SpanLine
+          key={`card:${i}`}
+          spans={[{ text: " ", ...(spans[0]?.sel === true ? { sel: true } : {}) }, ...spans]}
+          display={display}
+        />
+      ))}
+      {chatRows.map((spans: Span[], i) => (
+        <SpanLine key={`chat:${i}`} spans={spans} display={display} />
+      ))}
+      {extra.map((row, i) => line(row, `extra:${i}`))}
+      <Box flexGrow={1} />
+      {view !== null && step !== null ? (
+        step.map((row, i) => line(row, `step:${i}`))
+      ) : (
+        <>
+          {planning.editing === null ? null : (
+            <Text wrap="truncate-end">{` editing proposal ${planning.editing}:`}</Text>
+          )}
+          {dialog === null ? (
+            <Composer draft={planning.draft} columns={columns} rows={inputRows} />
+          ) : (
+            dialog.map((spans, i) => (
+              <SpanLine key={`dialog:${i}`} spans={[{ text: " " }, ...spans]} display={display} />
+            ))
+          )}
+        </>
+      )}
+>>>>>>> 970d8a2265a53da24447be37f25bac7bf6fc557c
     </Box>
   );
 }

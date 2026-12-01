@@ -1,6 +1,6 @@
 === S2 Floor: what the team is doing · ux-spec mock 8 · 112 cols × 30 rows ===
-[acc]**dipo**[/][dim] / [/]dipsaus-orchestrator                                               [ok]●[/] daemon live[dim]    $19.14 today    10:42[/]
-[dim]1 Desk [acc]3[/][/]    [hi]__2 Floor 2__[/]    [dim]3 Queue 0·6[/]    [dim]4 Retro[/]
+[acc]**dipo**[/][dim] / [/]dipsaus-orchestrator                                [acc]![/] 3 for you    [ok]●[/] daemon live[dim]    $19.14 today    10:42[/]
+[dim]1 Desk [acc]3[/][/]    [hi]__2 Floor [acc]2[/]__[/]    [dim]3 Queue [acc]0·6[/][/]    [dim]4 Retro[/]                                                                 
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 [hi]**RUNNING**[/]                                                                                             [dim]1 of 3 slots[/]
 
@@ -25,7 +25,7 @@
 
 
 
-
+ [acc]>[/] [dim]ask about Floor · DIPO-447[/]                                                                             [dim][acc]`[/] chat[/]
 [dim]10:41 merged DIPO-444  ·  10:40 DIPO-447 → merge  ·  10:38 reviewer raised 2 proposals[/]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-[acc]↑↓[/] move   [acc]⏎[/] watch run   [acc]s[/] steer   [acc]p[/] park                                                     [dim][acc]:[/] commands   [acc]?[/] keys[/]
+[acc]↑↓[/] move   [acc]⏎[/] watch run   [acc]s[/] steer   [acc]p[/] park                               [dim][acc]`[/] ask   [acc]\[/] show chat   [acc]:[/] commands   [acc]?[/] keys[/]
