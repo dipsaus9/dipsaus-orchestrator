@@ -1,7 +1,7 @@
 ---
 id: DIPO-535
 title: Check that each mock gap names a story that is open and names the screen
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-11-30 10:28'
 updated_date: '2026-12-01 09:47'
@@ -68,6 +68,10 @@ test_plan:
       check: "(unit) the guard over the real KNOWN_GAPS and backlog/tasks passes, with each entry the maintainer re-owned"
     - kind: "automated"
       check: "(unit) check-ready-gate fails a checkout whose KNOWN_GAPS entry names a Done or archived story, with the entry and the story"
+park:
+  reason: "ambiguous-spec"
+  from: "In Progress"
+  note: "Eight KNOWN_GAPS entries (03-input-menus.txt K3 slash commands and ? for shortcuts; 04-pickers.txt K4 /model, /effort, /context, /cost, /compact) name DIPO-547, which has no task file in this checkout or on local main. Which story owns each: an existing open story (name its ID), or a new one you file? Until you answer the check cannot pass on the base, so I will not turn it on."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -192,4 +196,13 @@ Parked 2026-12-01 09:42 UTC: ambiguous-spec
 - Last good commit: 08326aa821016c8872b9c7760d8ed99d5099b61c
 
 Resumed 2026-12-01 09:46 UTC; grants: none; note: The smoke job was cancelled on 505cbde80 (superseded by the next push), not failed; on 6baf458d8 it passes. Nothing to fix: change no code and let CI finish.
+
+Parked 2026-12-01 09:47 UTC: ambiguous-spec
+- Detail: Eight KNOWN_GAPS entries (03-input-menus.txt K3 slash commands and ? for shortcuts; 04-pickers.txt K4 /model, /effort, /context, /cost, /compact) name DIPO-547, which has no task file in this checkou…
+- Run: run_01M8PDXSR41VHTNCE64BBR8574
+- Criteria met: 3 of 5 (as the worker reported them)
+- Loops: 1 of 3; CI attempts: 1 of 2
+- Review rounds: 1, failed 0 of 3
+- Budget used: 498,137 of 600,000 tokens; 170 of 180 turns; 20 of 91 minutes
+- Last good commit: 5d19a261e57284dc941c03498b574fcc8a2f3092
 <!-- SECTION:NOTES:END -->
