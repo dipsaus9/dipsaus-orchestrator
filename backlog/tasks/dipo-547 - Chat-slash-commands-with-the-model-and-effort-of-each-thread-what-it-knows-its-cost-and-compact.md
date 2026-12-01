@@ -3,10 +3,10 @@ id: DIPO-547
 title: >-
   Chat: slash commands, with the model and effort of each thread, what it knows,
   its cost and compact
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-12-01 08:19'
+updated_date: '2026-12-01 08:57'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -54,8 +54,8 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The / list opens, narrows and completes as 03-input-menus.txt shows, with exactly the commands of spec.md
-- [ ] #2 /model and /effort set the thread's own model and effort; chat.model and chat.effort are the office defaults, with planning.model and planning.effort as an alias for one release
-- [ ] #3 /context shows the facts dipo sent exactly as sent and what the thread can look up; /cost and /compact work as 04-pickers.txt shows
-- [ ] #4 The captions named in the test plan pass expectScreen
+- [x] #1 The / list opens, narrows and completes as 03-input-menus.txt shows, with exactly the commands of spec.md
+- [x] #2 /model and /effort set the thread's own model and effort; chat.model and chat.effort are the office defaults, with planning.model and planning.effort as an alias for one release
+- [x] #3 /context shows the facts dipo sent exactly as sent and what the thread can look up; /cost and /compact work as 04-pickers.txt shows
+- [x] #4 The captions named in the test plan pass expectScreen
 <!-- AC:END -->
