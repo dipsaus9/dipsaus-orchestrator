@@ -3,10 +3,10 @@ id: DIPO-546
 title: >-
   Chat: draw it as the CLI draws its chat: tool lines, working line, asking
   cards, esc, up history
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-12-01 06:47'
+updated_date: '2026-12-01 07:07'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -63,10 +63,10 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 01-chat-working.txt, 02-chat-card.txt, 05-panel.txt, the K4 Interrupted with esc caption and the K3 Up recalls caption pass expectScreen, with the six chat roles and their 16-colour and NO_COLOR mapping
-- [ ] #2 Tool lines and the working line follow chat.activity; esc interrupts; up recalls earlier messages
-- [ ] #3 Cards ask as numbered choices: 1 sends, 2 copies, 3 or esc declines
-- [ ] #4 Every caption of 02-chat-room.txt, 05-run-with-dock-wide.txt, 08-desk-chat-panel.txt, 01-queue-with-dock.txt, 09-queue-chat-strip.txt and 07-states.txt (C5 and C6) is marked replaced or held, and none has a KNOWN_GAPS entry left
+- [x] #1 01-chat-working.txt, 02-chat-card.txt, 05-panel.txt, the K4 Interrupted with esc caption and the K3 Up recalls caption pass expectScreen, with the six chat roles and their 16-colour and NO_COLOR mapping
+- [x] #2 Tool lines and the working line follow chat.activity; esc interrupts; up recalls earlier messages
+- [x] #3 Cards ask as numbered choices: 1 sends, 2 copies, 3 or esc declines
+- [x] #4 Every caption of 02-chat-room.txt, 05-run-with-dock-wide.txt, 08-desk-chat-panel.txt, 01-queue-with-dock.txt, 09-queue-chat-strip.txt and 07-states.txt (C5 and C6) is marked replaced or held, and none has a KNOWN_GAPS entry left
 <!-- AC:END -->
 
 ## Implementation Notes
