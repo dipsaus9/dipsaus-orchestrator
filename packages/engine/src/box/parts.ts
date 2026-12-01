@@ -1149,6 +1149,12 @@ export interface BoxPartsDeps {
    * DIPO-290), such as one made before the record kept it.
    */
   readonly listedFiles?: (git: OfficeGit) => Promise<readonly string[]>;
+  /**
+   * The check of the box's files before any part is taken (DIPO-565, `BoxWorkers.content`):
+   * `gone` takes no part, and the run's next session rebuilds the box. It throws when it cannot
+   * run, and then no part is taken either.
+   */
+  readonly check?: (run: PartRun) => Promise<{ readonly kind: "ready" | "gone" }>;
   /** True while the run goes on: tracked and nothing decided for it yet. */
   readonly live: (runId: string) => boolean;
   /**
@@ -1613,6 +1619,13 @@ export class BoxParts {
     // Never a part against a tip whose files the box has not received (DIPO-324).
     const behind = this.#deps.behind?.(run) ?? null;
     if (behind !== null) return { kind: "behind", detail: behind };
+    // Never a part from a box that lost its files: they would read as the worker deleting them.
+    if ((await this.#deps.check?.(run))?.kind === "gone") {
+      throw new BoxError(
+        PART_FAILED,
+        `the box of run ${run.runId} no longer holds its files, so no part is taken; the run's next session rebuilds it.`,
+      );
+    }
     for (let attempt = 1; ; attempt += 1) {
       const outcome = await this.#attempt(run, message);
       if (outcome !== null) {

@@ -507,3 +507,4 @@ export type {
   TestBoxScript,
   TestBoxTarget,
 } from "./test-box";
+export { type BoxGoneWhy, boxGoneText } from "./content";

@@ -170,7 +170,7 @@ export function realDir(dir: string): string {
 export function boxPartOf(deps: {
   readonly offices: { get(office: OfficeId): OfficeHandle | undefined };
   readonly partRun: (runId: string) => PartRun | null;
-  readonly workers: Pick<BoxWorkers, "has" | "awake"> | null;
+  readonly workers: Pick<BoxWorkers, "has" | "awake" | "content"> | null;
   readonly parts: Pick<BoxParts, "deliverBeforeSession"> | null;
 }): (office: OfficeId, run: StoredRun) => Promise<BoxPartTaken> {
   return async (office, run) => {
@@ -188,7 +188,10 @@ export function boxPartOf(deps: {
     }
     if ((await workers.has(run.runId, part.runDir)) === "gone") return { kind: "taken" };
     if (pendingBoxCopy(handle, run.runId) !== null) return { kind: "taken" };
-    await workers.awake({ runId: run.runId, runDir: part.runDir });
+    const box = await workers.awake({ runId: run.runId, runDir: part.runDir });
+    // A box that lost its files holds nothing undelivered; no part is taken, and the run's next
+    // session rebuilds it (DIPO-565). A check that cannot run throws: nothing is rebuilt or taken.
+    if ((await workers.content(box)).kind === "gone") return { kind: "taken" };
     const outcome = await parts.deliverBeforeSession(run.runId, CATCH_UP_PART_MESSAGE);
     const park = partPark(outcome);
     return park === null ? { kind: "taken" } : { kind: "park", ...park };

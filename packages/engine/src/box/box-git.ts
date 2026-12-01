@@ -23,6 +23,7 @@
 //   one whose `.git` is not a plain folder) commits nothing.
 
 import { BOX_WORKDIR } from "./code";
+import { START_COMMIT } from "./content";
 import { BoxError, type BoxPort } from "./port";
 
 /** How long the `git init` and the start commit in a box may take. */
@@ -52,7 +53,8 @@ git init -q --template= -b '${BOX_GIT_BRANCH}'
 git config user.name '${BOX_GIT_IDENTITY.name}'
 git config user.email '${BOX_GIT_IDENTITY.email}'
 git add -A
-git commit -q --no-verify --allow-empty -m '${BOX_GIT_START_SUBJECT}'`,
+git commit -q --no-verify --allow-empty -m '${BOX_GIT_START_SUBJECT}'
+git rev-parse --verify HEAD`,
   ];
 }
 
@@ -63,10 +65,14 @@ export const BOX_GIT_ENV: Readonly<Record<string, string>> = {
 };
 
 /**
- * Makes the box's repository in `/work` as the box user (see the file comment). Throws a
+ * Makes the box's repository in `/work` as the box user (see the file comment); returns the start
+ * commit when the script printed one. Throws a
  * `BoxError` when the script fails; the caller deletes the box.
  */
-export async function initBoxRepository(boxes: Pick<BoxPort, "exec">, box: string): Promise<void> {
+export async function initBoxRepository(
+  boxes: Pick<BoxPort, "exec">,
+  box: string,
+): Promise<string | undefined> {
   const result = await boxes.exec(box, boxGitInitCommand(), {
     cwd: BOX_WORKDIR,
     env: BOX_GIT_ENV,
@@ -80,6 +86,9 @@ export async function initBoxRepository(boxes: Pick<BoxPort, "exec">, box: strin
       { box, stderr: result.stderr.trim().slice(-2000) },
     );
   }
+  // The start commit, for the content check (DIPO-565); a box without one is checked by its HEAD.
+  const commit = result.stdout.trim().split("\n").at(-1) ?? "";
+  return START_COMMIT.test(commit) ? commit : undefined;
 }
 
 /** How long one step of the catch-up commit in a box may take. */

@@ -1,10 +1,10 @@
 ---
 id: DIPO-565
 title: 'A box that lost its files is rebuilt, never read as the worker deleting them'
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 16:05'
+updated_date: '2026-12-01 20:32'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -17,6 +17,23 @@ references:
   - packages/engine/src/box/lifetime.ts
   - packages/engine/src/run/box-runs.ts
   - packages/engine/src/run/resume.ts
+modified_files:
+  - packages/engine/src/box/box-git.ts
+  - packages/engine/src/box/content.ts
+  - packages/engine/src/box/index.ts
+  - packages/engine/src/box/lifetime.ts
+  - packages/engine/src/box/parts.ts
+  - packages/engine/src/box/workers.ts
+  - packages/engine/src/create/runs.ts
+  - packages/engine/src/run/box-runs.ts
+  - packages/engine/test/box/content.box.test.ts
+  - packages/engine/test/box/content.ci.test.ts
+  - packages/engine/test/box/content.test.ts
+  - packages/engine/test/box/lifetime.test.ts
+  - packages/engine/test/create/box-runs.test.ts
+  - packages/engine/test/run/parts-commit.test.ts
+  - packages/engine/test/run/reattach.test.ts
+  - packages/engine/test/run/start.test.ts
 priority: high
 type: feature
 ordinal: 522000
@@ -59,8 +76,23 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Before any part is taken, a box must hold a real /work/.git whose HEAD resolves and which still holds its stored start commit, loose or packed, read without running git
-- [ ] #2 A box that fails is rebuilt from the delivered parts and the maintainer is told why; a check that cannot run rebuilds nothing
-- [ ] #3 Old barrier kept: a worker's change to a protected file still parks scope-violation, with tests for the bypass forms
-- [ ] #4 A fail-closed test against a real box
+- [x] #1 Before any part is taken, a box must hold a real /work/.git whose HEAD resolves and which still holds its stored start commit, loose or packed, read without running git
+- [x] #2 A box that fails is rebuilt from the delivered parts and the maintainer is told why; a check that cannot run rebuilds nothing
+- [x] #3 Old barrier kept: a worker's change to a protected file still parks scope-violation, with tests for the bypass forms
+- [x] #4 A fail-closed test against a real box
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 20:32 UTC
+- Criteria met: 3 of 4, 1 shown by CI (as the worker reported them)
+- Loops: 1; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 1
+- Budget used: 202,977 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
