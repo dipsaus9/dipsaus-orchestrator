@@ -27,6 +27,7 @@ interface CriteriaRow {
   known: string | null;
   checked: string | null;
   reported: string | null;
+  ci: string | null;
 }
 
 function numbers(text: string | null): number[] {
@@ -39,8 +40,8 @@ function sortedUnique(values: readonly number[]): number[] {
 
 function criteriaRow(office: OfficeHandle, runId: string): CriteriaRow | null {
   return office.get<CriteriaRow>(
-    `select criteria_known as known, criteria_checked as checked, criteria_reported as reported
-      from runs where office_id = $office_id and run_id = $run`,
+    `select criteria_known as known, criteria_checked as checked, criteria_reported as reported,
+      criteria_ci as ci from runs where office_id = $office_id and run_id = $run`,
     { run: runId },
   );
 }
@@ -65,9 +66,23 @@ export function recordReportedCriteria(
 ): void {
   const row = criteriaRow(office, runId);
   if (row === null || row.known === null) return;
-  const met = JSON.stringify(sortedUnique(report.criteria.filter((c) => c.met).map((c) => c.n)));
-  if (met === row.reported) return;
-  storeReportedCriteria(office, runId, met);
+  const numbersOf = (status: "met" | "ci"): string =>
+    JSON.stringify(
+      sortedUnique(report.criteria.filter((c) => c.status === status).map((c) => c.n)),
+    );
+  const met = numbersOf("met");
+  const ci = numbersOf("ci");
+  if (met === row.reported && ci === (row.ci ?? "[]")) return;
+  storeReportedCriteria(office, runId, { met, ci });
+}
+
+/**
+ * The criterion numbers the run's latest accepted report marks ci (only CI on the story PR can
+ * show them), sorted. The close-out ticks them (0002); they are stored, so they survive a daemon
+ * restart between In Review and the merge.
+ */
+export function reportedCiCriteria(office: OfficeHandle, runId: string): number[] {
+  return numbers(criteriaRow(office, runId)?.ci ?? null);
 }
 
 /**
@@ -80,11 +95,22 @@ export function runCriteriaMet(
   office: OfficeHandle,
   runId: string,
   current: readonly number[] | null,
-): { readonly met: number; readonly known: number } | null {
+): { readonly met: number; readonly ci: number; readonly known: number } | null {
   const row = criteriaRow(office, runId);
   if (row === null || row.known === null) return null;
   const known = numbers(row.known);
   const story = new Set(current ?? known);
   const met = new Set([...numbers(row.checked), ...numbers(row.reported)]);
-  return { met: [...met].filter((n) => story.has(n)).length, known: known.length };
+  // A criterion ticked already counts as met, not twice.
+  const ci = numbers(row.ci).filter((n) => !met.has(n));
+  return {
+    met: [...met].filter((n) => story.has(n)).length,
+    ci: ci.filter((n) => story.has(n)).length,
+    known: known.length,
+  };
+}
+
+/** `, 1 shown by CI` after a count of criteria met; empty for none (DIPO-552). */
+export function shownByCi(ci: number | undefined): string {
+  return ci === undefined || ci === 0 ? "" : `, ${ci} shown by CI`;
 }

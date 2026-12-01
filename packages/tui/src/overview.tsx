@@ -211,14 +211,14 @@ interface FloorOptions {
 
 /** The criteria line of a running story: met of total, the review round and its verdict, the model. */
 function criteriaSpans(view: WorkView, g: ReturnType<typeof glyphs>): Span[] {
-  const { criteriaMet, criteriaTotal, reviewRound } = view.progress;
+  const { criteriaMet, criteriaTotal, criteriaCi = 0, reviewRound } = view.progress;
   const complete = criteriaTotal > 0 && criteriaMet === criteriaTotal;
   // The review passed once the story is past it (spec.md, Floor).
   const approved = reviewRound > 0 && (view.phase === "test" || view.phase === "merge");
   return [
     { text: "criteria ", role: "dim" },
     {
-      text: `${criteriaMet}/${criteriaTotal}${complete ? ` ${g.met}` : ""}`,
+      text: `${criteriaMet}/${criteriaTotal}${complete ? ` ${g.met}` : ""}${criteriaCi > 0 ? ` + ${criteriaCi} by CI` : ""}`,
       role: complete ? "ok" : "dim",
     },
     { text: reviewRound > 0 ? ` ${g.dot} review round ${reviewRound}` : "", role: "dim" },

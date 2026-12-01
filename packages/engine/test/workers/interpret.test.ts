@@ -70,7 +70,7 @@ const assistant = (id: string, content: unknown[], extra: Record<string, unknown
 
 const report: WorkerReport = {
   status: "done",
-  criteria: [{ n: 1, met: true, evidence: "[redacted len:7]" }],
+  criteria: [{ n: 1, status: "met", evidence: "[redacted len:7]" }],
   summary: "[redacted len:18]",
   commitSubject: "[redacted len:21]",
 };

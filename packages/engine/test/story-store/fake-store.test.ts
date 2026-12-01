@@ -153,4 +153,38 @@ describe("the engine on a fake StoryStore", () => {
     expect(closed?.finalSummary).toBe("Done.");
     expect(parseFieldBlock(closed?.description ?? "").fields).toEqual({ branch: BRANCH });
   });
+
+  it("ticks a ci criterion at the close-out and not at In Review (DIPO-552)", async () => {
+    const stories = new FakeStoryStore().put(
+      fakeStory("DIPO-1", {
+        status: "In Progress",
+        acceptanceCriteria: [1, 2, 3].map((index) => ({
+          index,
+          checked: false,
+          text: `c${index}`,
+        })),
+      }),
+    );
+    const ticked = () =>
+      stories.branches.get(BRANCH)?.acceptanceCriteria.map((criterion) => criterion.checked);
+    // At In Review only the criteria reported met are ticked: 1 met, 2 ci, 3 unmet.
+    await stories.editOnBranch(
+      fakeGit,
+      {} as never,
+      { story: "DIPO-1", branch: BRANCH },
+      "DIPO-1: status In Review",
+      async (story) => story.setStatus("In Review", [1]),
+    );
+    expect(ticked()).toEqual([true, false, false]);
+    // The close-out ticks the numbers stored on the run and nothing else.
+    await stories.editOnBranch(
+      fakeGit,
+      {} as never,
+      { story: "DIPO-1", branch: BRANCH },
+      "DIPO-1: status Done",
+      async (story) => closeOutFields(story, [2]),
+    );
+    expect(ticked()).toEqual([true, true, false]);
+    expect(stories.branches.get(BRANCH)?.status).toBe("Done");
+  });
 });

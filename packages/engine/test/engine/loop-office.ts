@@ -170,8 +170,8 @@ function totals(kind: SessionKind) {
 export const DONE: WorkerReport = {
   status: "done",
   criteria: [
-    { n: 1, met: true, evidence: "packages/export/csv.ts writes one row per story" },
-    { n: 2, met: true, evidence: "packages/export/csv.ts writes the header first" },
+    { n: 1, status: "met", evidence: "packages/export/csv.ts writes one row per story" },
+    { n: 2, status: "met", evidence: "packages/export/csv.ts writes the header first" },
   ],
   summary: "The export command writes the stories as CSV.",
   commitSubject: "add the CSV export command",
@@ -227,7 +227,7 @@ const TSV_DESCRIPTION = [
 /** TASK-4's done report. */
 export const TSV_DONE: WorkerReport = {
   status: "done",
-  criteria: [{ n: 1, met: true, evidence: "packages/tsv/tsv.ts writes one row per story" }],
+  criteria: [{ n: 1, status: "met", evidence: "packages/tsv/tsv.ts writes one row per story" }],
   summary: "The export command writes the stories as TSV.",
   commitSubject: "add the TSV export command",
   testPlan: [{ n: 1, status: "done", evidence: "packages/tsv/tsv.test.ts checks the rows" }],

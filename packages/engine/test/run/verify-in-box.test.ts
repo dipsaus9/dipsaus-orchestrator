@@ -1010,8 +1010,8 @@ afterEach(() => {
 const DONE: WorkerReport = {
   status: "done",
   criteria: [
-    { n: 1, met: true, evidence: "tested" },
-    { n: 2, met: false, evidence: "not yet" },
+    { n: 1, status: "met", evidence: "tested" },
+    { n: 2, status: "unmet", evidence: "not yet" },
   ],
   summary: "Prints a greeting.",
   commitSubject: "print a greeting",

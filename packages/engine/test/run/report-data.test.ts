@@ -35,6 +35,13 @@ describe("testPlanGaps", () => {
       { n: 3, check: "(unit) three", reported: "manual" },
     ]);
     expect(testPlanGaps(PLAN, undefined).map((gap) => gap.n)).toEqual([1, 3]);
+    // An entry only CI on the story PR can show is no gap (DIPO-552).
+    expect(
+      testPlanGaps(PLAN, [
+        { n: 1, status: "done", evidence: "e" },
+        { n: 3, status: "ci", evidence: "x.ci.test.ts" },
+      ]),
+    ).toEqual([]);
     // An empty list, which the CLI schema now requires when there is nothing to report (DIPO-416).
     expect(testPlanGaps(PLAN, []).map((gap) => gap.n)).toEqual([1, 3]);
     expect(
@@ -111,7 +118,7 @@ describe("decision note sections", () => {
 describe("splitProposals", () => {
   const done: WorkerReport = {
     status: "done",
-    criteria: [{ n: 1, met: true, evidence: "x" }],
+    criteria: [{ n: 1, status: "met", evidence: "x" }],
     summary: "s",
     commitSubject: "c",
   };

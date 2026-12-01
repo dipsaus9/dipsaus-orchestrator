@@ -327,7 +327,7 @@ function recording(): ConstructorParameters<typeof RunControl>[0]["steering"] {
 
 const report = (summary: string): WorkerReport => ({
   status: "done",
-  criteria: [{ n: 1, met: true, evidence: "the test" }],
+  criteria: [{ n: 1, status: "met", evidence: "the test" }],
   summary,
   commitSubject: "Do the story",
 });

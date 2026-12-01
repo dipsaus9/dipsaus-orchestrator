@@ -378,6 +378,7 @@ export class VerifyCommit implements RunFinisher {
       storeDoneReport(office, run.runId, {
         ...(report.testPlan === undefined ? {} : { testPlan: report.testPlan }),
         ...(report.deviations === undefined ? {} : { deviations: report.deviations }),
+        criteria: report.criteria,
         at,
       }),
     );
@@ -831,8 +832,11 @@ export class VerifyCommit implements RunFinisher {
     const git = this.#deps.story;
     try {
       const known = new Set(input.view.criteria);
+      // A ci criterion is ticked at the close-out, once CI on the story PR has passed (0002).
       const met = [
-        ...new Set(input.report.criteria.filter((c) => c.met && known.has(c.n)).map((c) => c.n)),
+        ...new Set(
+          input.report.criteria.filter((c) => c.status === "met" && known.has(c.n)).map((c) => c.n),
+        ),
       ].toSorted((a, b) => a - b);
       await git.markInReview(officeId, {
         branch,

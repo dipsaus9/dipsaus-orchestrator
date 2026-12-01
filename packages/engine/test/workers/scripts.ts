@@ -19,7 +19,7 @@ const started: WorkerEvent = {
 
 const done: WorkerReport = {
   status: "done",
-  criteria: [{ n: 1, met: true, evidence: "bun test passes" }],
+  criteria: [{ n: 1, status: "met", evidence: "bun test passes" }],
   summary: "The CLI prints hello.",
   commitSubject: "print a greeting",
 };

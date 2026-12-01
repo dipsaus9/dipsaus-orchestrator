@@ -710,6 +710,11 @@
                   "minimum": 0,
                   "maximum": 9007199254740991
                 },
+                "criteriaCi": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
                 "loop": {
                   "type": "integer",
                   "minimum": 0,
@@ -964,6 +969,11 @@
               "minimum": 0,
               "maximum": 9007199254740991
             },
+            "criteriaCi": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
             "loop": {
               "type": "integer",
               "minimum": 0,
@@ -1055,6 +1065,11 @@
                   "maximum": 9007199254740991
                 },
                 "criteriaTotal": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "criteriaCi": {
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 9007199254740991
@@ -1302,6 +1317,11 @@
               "minimum": 0,
               "maximum": 9007199254740991
             },
+            "criteriaCi": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
             "loop": {
               "type": "integer",
               "minimum": 0,
@@ -1393,6 +1413,11 @@
                   "maximum": 9007199254740991
                 },
                 "criteriaTotal": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "criteriaCi": {
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 9007199254740991
@@ -1750,6 +1775,11 @@
                   "minimum": 0,
                   "maximum": 9007199254740991
                 },
+                "criteriaCi": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
                 "loop": {
                   "type": "integer",
                   "minimum": 0,
@@ -2064,6 +2094,11 @@
                   "maximum": 9007199254740991
                 },
                 "criteriaTotal": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "criteriaCi": {
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 9007199254740991
@@ -2483,6 +2518,11 @@
                   "maximum": 9007199254740991
                 },
                 "criteriaTotal": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "criteriaCi": {
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 9007199254740991

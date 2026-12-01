@@ -366,7 +366,13 @@ export class Reviews {
           : { previousFindings: previous.findings as readonly ReviewFinding[] }),
         ...(done === null
           ? {}
-          : { workerReport: { testPlan: done.testPlan, deviations: done.deviations } }),
+          : {
+              workerReport: {
+                criteria: done.criteria,
+                testPlan: done.testPlan,
+                deviations: done.deviations,
+              },
+            }),
         diffBudget: config.prompt.budgets.diff[size],
         contractMax: config.prompt.contractMax,
       }).text;

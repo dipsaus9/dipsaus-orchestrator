@@ -65,10 +65,10 @@ beforeEach(async () => {
     recordReportedCriteria(office, run, {
       status: "blocked",
       criteria: [
-        { n: 1, met: true, evidence: "" },
-        { n: 2, met: true, evidence: "" },
-        { n: 3, met: true, evidence: "" },
-        { n: 4, met: false, evidence: "" },
+        { n: 1, status: "met", evidence: "" },
+        { n: 2, status: "met", evidence: "" },
+        { n: 3, status: "met", evidence: "" },
+        { n: 4, status: "unmet", evidence: "" },
       ],
       summary: "",
       commitSubject: "",
@@ -118,6 +118,31 @@ describe("the park block", () => {
       "- Budget used: 412,000 of 300,000 tokens; 61 of 60 turns; 34 of 90 minutes",
       `- Last good commit: ${"a".repeat(40)}`,
     ]);
+  });
+
+  it("counts the criteria shown only by CI apart from the met ones (DIPO-552)", () => {
+    recordReportedCriteria(f.office, f.run, {
+      status: "done",
+      criteria: [
+        { n: 1, status: "met", evidence: "" },
+        { n: 2, status: "met", evidence: "" },
+        { n: 3, status: "met", evidence: "" },
+        { n: 5, status: "ci", evidence: "test/a.ci.test.ts" },
+      ],
+      summary: "",
+      commitSubject: "",
+    });
+    const run = findRun(f.office, f.run);
+    if (run === null) throw new Error("no run");
+    const block = renderParkBlock({
+      at: AT,
+      reason: "budget-exceeded",
+      detail: "",
+      runId: f.run,
+      ...runSummaryFacts(f.office, run, AT),
+      lastGoodCommit: null,
+    });
+    expect(block).toContain("- Criteria met: 3 of 8, 1 shown by CI (as the worker reported them)");
   });
 
   it("counts a budget grant in the limits", () => {

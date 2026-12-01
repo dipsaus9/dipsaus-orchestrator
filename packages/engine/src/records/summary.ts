@@ -28,7 +28,7 @@ import { formatCount } from "../context/truncate";
 import type { OfficeHandle } from "../db/office";
 
 import { runCaps, runTotals } from "./caps";
-import { runCriteriaMet } from "./criteria";
+import { runCriteriaMet, shownByCi } from "./criteria";
 import type { GrantAmount, RoundCap } from "./grants";
 import { hasTable } from "./open-feedback";
 import { capsStartedAt, findRun, runRoundCounts, type StoredRun } from "./run-records";
@@ -84,7 +84,12 @@ export interface ParkBlockFacts {
   readonly detail: string;
   readonly runId: string;
   /** Criteria met as the worker reported them, of the story's criteria; null when not recorded. */
-  readonly criteria: { readonly met: number; readonly known: number } | null;
+  readonly criteria: {
+    readonly met: number;
+    /** Criteria the worker reported as shown only by CI on the story PR (DIPO-552). */
+    readonly ci?: number;
+    readonly known: number;
+  } | null;
   readonly loops: UsedOf;
   readonly ciAttempts: UsedOf;
   readonly reviewRounds: {
@@ -142,7 +147,7 @@ export function runSummaryFacts(
 function criteriaText(criteria: ParkBlockFacts["criteria"]): string {
   return criteria === null
     ? "not recorded"
-    : `${criteria.met} of ${criteria.known} (as the worker reported them)`;
+    : `${criteria.met} of ${criteria.known}${shownByCi(criteria.ci)} (as the worker reported them)`;
 }
 
 /** The implementation-notes block of a park. */
@@ -204,7 +209,12 @@ export function resumeLine(facts: ResumeLineFacts): string {
 /** The facts of a story's final summary, over every run of the story. */
 export interface FinalSummaryFacts {
   readonly at: number;
-  readonly criteria: { readonly met: number; readonly known: number } | null;
+  readonly criteria: {
+    readonly met: number;
+    /** Criteria the worker reported as shown only by CI on the story PR (DIPO-552). */
+    readonly ci?: number;
+    readonly known: number;
+  } | null;
   readonly loops: number;
   readonly ciAttempts: number;
   readonly reviewRounds: number;

@@ -45,10 +45,10 @@ A worker gets a short prompt that code builds from structured data. It does not 
 
 **The report** (`--json-schema`, 0008) carries:
 - status: `done` or `blocked`;
-- each criterion met or not, with evidence;
+- each criterion `met`, `unmet` or `ci` (only CI on the story PR can show it; its evidence names the CI-only test or job), with evidence; the report is `done` when every criterion is `met` or `ci` (0008);
 - a summary;
 - a commit subject: dipo commits the last part at done with it, since that part has no W1 message of its own (0008);
-- each test-plan entry: done, not done, or manual, with evidence;
+- each test-plan entry: done, not done, manual or ci, with evidence;
 - deviations from the story;
 - an optional question;
 - at most three proposals (0020) and three decision notes. dipo shows a decision note to the maintainer and never writes it into `docs/decisions/`;
@@ -132,6 +132,7 @@ Maintainer text is always wrapped in a template and never starts a message, so i
 
 ## Replaced
 
+- A reviewer task message that carried only the developer's test-plan statuses and deviations (2026-10-24). Replaced by the same section with each criterion's reported status and evidence too (2026-12-01, DIPO-552), so the reviewer can judge a `ci` criterion by the CI test or job it names.
 - One L1 contract that asked every story run for code and tests (2026-10-24). Replaced by the shared contract plus the run kind's section (2026-11-17).
 - Native `--resume`, chosen when context use was under 60% and a re-read cost at most three times a handoff (2026-10-10). Replaced by a handoff in the kept box for every later session (0008, 2026-10-22).
 - Nudges through `PostToolUse` and `SessionStart` hooks: out-of-scope writes, a stale context pack, input changes, 80% of budget (2026-10-10). Removed (2026-10-24): the developer has no hooks, and the budget line plus L1's wrap-up rule cover the budget.

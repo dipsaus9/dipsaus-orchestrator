@@ -427,7 +427,7 @@ describe("the checks on every message (criterion 3)", () => {
 
 const DONE: WorkerReport = {
   status: "done",
-  criteria: [{ n: 1, met: true, evidence: "bun test packages/engine/test/box passes" }],
+  criteria: [{ n: 1, status: "met", evidence: "bun test packages/engine/test/box passes" }],
   summary: "Added the door.",
   commitSubject: "add the box door",
 };

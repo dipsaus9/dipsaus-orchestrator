@@ -61,6 +61,8 @@ export interface StoryMergeRun {
   readonly story: string;
   readonly branch: string;
   readonly startSha: string;
+  /** The criteria the run's report marked ci, ticked at the close-out (DIPO-552). */
+  readonly criteriaCi?: readonly number[];
   /** The conflict item's character budget (`prompt.budgets.feedbackItem` of its tier). */
   readonly itemMax?: number;
 }
@@ -355,7 +357,7 @@ function closeOutIn(
         await summary(story);
         await story.recordModifiedFiles(files);
         // The close-out fields: the park record removed and status Done, read back.
-        await closeOutFields(story);
+        await closeOutFields(story, run.criteriaCi);
       },
     );
     return commit;
