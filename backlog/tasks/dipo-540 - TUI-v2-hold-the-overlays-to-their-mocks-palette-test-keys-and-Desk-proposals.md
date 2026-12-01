@@ -3,10 +3,10 @@ id: DIPO-540
 title: >-
   TUI v2: hold the overlays to their mocks: palette, test, keys and Desk
   proposals
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30 15:41'
-updated_date: '2026-12-01 08:47'
+updated_date: '2026-12-01 08:55'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -52,9 +52,9 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every caption of 09-palette.txt, 10-test-overlay.txt, 13-keys-overlay.txt, 14-desk-proposals.txt passes expectScreen
-- [ ] #2 No KNOWN_GAPS entry is left for these files
-- [ ] #3 A mock found wrong is changed in the same PR and named in the PR
+- [x] #1 Every caption of 09-palette.txt, 10-test-overlay.txt, 13-keys-overlay.txt, 14-desk-proposals.txt passes expectScreen
+- [x] #2 No KNOWN_GAPS entry is left for these files
+- [x] #3 A mock found wrong is changed in the same PR and named in the PR
 <!-- AC:END -->
 
 ## Implementation Notes
