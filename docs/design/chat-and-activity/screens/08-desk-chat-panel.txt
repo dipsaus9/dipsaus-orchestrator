@@ -26,7 +26,7 @@
                                               [faint]│[/]                                                   [faint]│[/]
                                               [faint]│[/]                                                   [faint]│[/]
                                               [faint]│[/]                                                   [faint]│[/]
-[dim]13:04 DIPO-446 review approved  ·  12:58 backlog PR #702 merged[/]                                 [faint]│[/]  [dim]>[/] [dim]tab $1[/]
+[dim]13:04 DIPO-446 review approved  ·  12:58 backlog PR #702 merged[/]                                 [faint]│[/]  [dim]>[/] [dim]tab to type[/]
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 [acc]↑↓[/] move   [acc]t[/] test   [acc]y[/] approve   [acc]n[/] reject   [acc]⏎[/] open story                                                         [dim][acc]tab[/] ask   [acc]\[/] hide chat   [acc]:[/] commands   [acc]?[/] keys[/]
 --- notes ---

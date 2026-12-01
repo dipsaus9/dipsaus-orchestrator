@@ -28,7 +28,7 @@
                             [faint]│[/]                                                                   [faint]│[/]
                             [faint]│[/]                                                                   [faint]│[/]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-[acc]c[/] send   [acc]e[/] edit   [acc]x[/] drop   [acc]↑↓[/] card   [acc]esc[/] to the input                                                          [dim][acc]tab[/] to the run   [acc]tab[/] full screen   [acc]?[/] keys[/]
+[acc]c[/] send   [acc]e[/] edit   [acc]x[/] drop   [acc]↑↓[/] card   [acc]esc[/] to the input                                                          [dim][acc]tab[/] to the run   [acc]?[/] keys[/]
 --- notes ---
 When the room keeps its own minimum width (spec.md P7; the Run needs 96, so 152 columns) the chat panel is the right 56 columns: a faint `│`, two spaces, 53 columns of conversation; the room keeps the rest (here the Run of 03-run.txt at 96 columns, its stream cut to fit). The header and the rules span the whole width; the room's own lines (pipeline, stream) end at the dock.
 The steer card's `c` sends `work.steer` as the maintainer with origin chat; the Run stream then shows the `you` line with its delivery state (03-run.txt, S7). The card turns into `✓ sent 11:03 · delivered next turn` in ok, or `✗ not sent: <reason>` in err with `^R retry`.
