@@ -3,10 +3,10 @@ id: DIPO-551
 title: >-
   Keep a running box's backlog in step with its branch when dipo merges main
   into the story
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 09:50'
-updated_date: '2026-12-01 10:07'
+updated_date: '2026-12-01 10:19'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -62,9 +62,9 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 After a merge is copied into the box, the box's story folders equal the merge's except the story's own task file, also for a box made before this change
-- [ ] #2 The part view, changedSinceStart and a rebuilt box take the story folders from the last copied merge, stored on the run so a restart reads the same view
-- [ ] #3 Files the merge brought into the story folders are never counted as the worker's changes in a part
-- [ ] #4 A part that changes a story-folder path is still refused as protected, and a symlink into a story folder still refuses the catch-up
-- [ ] #5 caughtUpText and the catch-up notice name the story-folder files the box got
+- [x] #1 After a merge is copied into the box, the box's story folders equal the merge's except the story's own task file, also for a box made before this change
+- [x] #2 The part view, changedSinceStart and a rebuilt box take the story folders from the last copied merge, stored on the run so a restart reads the same view
+- [x] #3 Files the merge brought into the story folders are never counted as the worker's changes in a part
+- [x] #4 A part that changes a story-folder path is still refused as protected, and a symlink into a story folder still refuses the catch-up
+- [x] #5 caughtUpText and the catch-up notice name the story-folder files the box got
 <!-- AC:END -->
