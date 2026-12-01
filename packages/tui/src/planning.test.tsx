@@ -108,6 +108,23 @@ const proposal = (n: number, title: string, tier: "S" | "M") => ({
   at: "2026-10-14T10:04:00.000Z",
 });
 
+/** A block of one question, as the engine's view lists it (DIPO-559). */
+const questionBlock = (id: string, question: string) => ({
+  id,
+  at: "2026-10-14T10:04:00.000Z",
+  questions: [
+    {
+      header: "Scope",
+      question,
+      purpose: "It decides the columns.",
+      options: [
+        { label: "No", description: "Only active stories.", recommended: true },
+        { label: "Yes", description: "Archived stories too." },
+      ],
+    },
+  ],
+});
+
 function officeEvent(seq: number, type: string, data: unknown): Event {
   return { cursor: { stream: STREAM, seq }, at: "2026-10-14T10:05:00.000Z", type, data } as Event;
 }
@@ -503,7 +520,7 @@ describe("the planning view", () => {
 
   it("shows a question block as a dialog, picks options and a free answer with keys, and sends the answers as one command (DIPO-455)", async () => {
     const block = {
-      n: 1,
+      id: "q1",
       at: "2026-10-14T10:04:00.000Z",
       questions: [
         {
@@ -572,7 +589,7 @@ describe("the planning view", () => {
 
     session.commandReply = (name) =>
       name === "planning.answer"
-        ? { ok: true, result: { run: RUN, block: 1, delivered: "next-turn" }, changed: true }
+        ? { ok: true, result: { run: RUN, block: "q1", delivered: "next-turn" }, changed: true }
         : undefined;
     await ui.press("enter");
     for (let i = 0; i < 100 && !session.commands.some((c) => c.name === "planning.answer"); i++) {
@@ -580,8 +597,60 @@ describe("the planning view", () => {
     }
     const sent = session.commands.filter((c) => c.name === "planning.answer");
     expect(sent).toHaveLength(1);
-    expect(sent[0]?.args).toEqual({ block: 1, answers: [{ option: 0 }, { option: 1 }] });
+    expect(sent[0]?.args).toEqual({
+      thread: RUN,
+      block: "q1",
+      answers: [{ option: 0 }, { option: 1 }],
+    });
     expect(session.commands.some((c) => c.name === "chat.message")).toBe(false);
+  });
+
+  it("keys its dialog and its dismissed blocks by thread and block id (DIPO-559)", async () => {
+    const other = "run_01J9ZK5Q8W3V4X6Y7Z8A9B0P02" as RunId;
+    const snapshots = new Map([
+      [
+        OFFICES.dipsaus,
+        {
+          ...golden(),
+          planning: planningView({ session: RUN, questions: [questionBlock("q1", "First?")] }),
+        },
+      ],
+    ]);
+    const { ui, session } = await open({ columns: 140, rows: 34, snapshots });
+    await ui.press("5");
+    await ui.waitFor("First?");
+    // Esc hides the block on this screen only; the engine's view still lists it.
+    await ui.press("escape");
+    await waitUntil(() => !ui.frame().includes("question 1 of 1"));
+    const push = (seq: number, view: PlanningView) =>
+      session
+        .active(STREAM)
+        ?.options.onEvent(officeEvent(seq, "planning.updated", { run: view.run, view }));
+    // The same id of another thread is another block: its dialog opens.
+    push(
+      20,
+      planningView({ run: other, session: other, questions: [questionBlock("q1", "Elsewhere?")] }),
+    );
+    await ui.waitFor("Elsewhere?");
+    // A new block of the thread opens a fresh dialog, with its first question.
+    push(
+      21,
+      planningView({ session: other, run: other, questions: [questionBlock("q4", "Newer?")] }),
+    );
+    const fresh = await ui.waitFor("Newer?");
+    expect(fresh).toContain("question 1 of 1");
+    // Back in the first thread, its dismissed block stays dismissed and a block answered leaves.
+    push(22, planningView({ session: RUN, questions: [questionBlock("q1", "First?")] }));
+    await Bun.sleep(50);
+    expect(ui.frame()).not.toContain("First?");
+    push(
+      23,
+      planningView({
+        session: RUN,
+        questions: [questionBlock("q1", "First?"), questionBlock("q5", "Second?")],
+      }),
+    );
+    await ui.waitFor("Second?");
   });
 
   it("asks to end on /end then Enter; y ends the session and lists each story that stayed Refined (DIPO-497)", async () => {

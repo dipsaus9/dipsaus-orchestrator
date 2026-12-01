@@ -226,7 +226,7 @@ describe("the planning conversation", () => {
   });
 
   const block: PlanningQuestionBlock = {
-    n: 1,
+    id: "q1",
     at: "2026-10-14T10:04:00.000Z",
     questions: [
       {

@@ -12,6 +12,9 @@
 //
 // Every function here runs inside the caller's transaction.
 
+import { PlanningStoredQuestion, type PlanningQuestionBlock } from "@dipsaus-orchestrator/contract";
+import { z } from "zod";
+
 import type { OfficeHandle } from "../db/office";
 
 export type PlanningEntryKind =
@@ -39,7 +42,7 @@ export interface PlanningEntry {
    * the thread went back before (DIPO-549).
    */
   readonly subject: string | null;
-  /** The number of the proposal a `story` entry came from. */
+  /** The number of the proposal a `story` entry came from; of a `choice`, the `seq` of the question block it answered (DIPO-559). */
   readonly proposal: number | null;
   /** `message` and `answer`: the end of the model session's stored output when it was made. */
   readonly outputOffset: number | null;
@@ -131,7 +134,7 @@ export function rewoundSeqs(entries: readonly PlanningEntry[]): ReadonlySet<numb
     const from = Number(rewind.subject);
     for (const entry of entries) {
       if (
-        (entry.kind === "message" || entry.kind === "answer") &&
+        (entry.kind === "message" || entry.kind === "answer" || entry.kind === "question") &&
         entry.seq >= from &&
         entry.seq < rewind.seq
       )
@@ -399,18 +402,79 @@ export function closeThread(
   });
 }
 
-/** The open questions: those no later choice answered. */
-export function openQuestions(entries: readonly PlanningEntry[]): string[] {
-  return entries
+/** The id of the question block a `question` entry holds: its place in the thread's record (DIPO-559). */
+export const blockIdOf = (seq: number): string => `q${seq}`;
+
+/** The number in the record a block id names, or null for an id that is none. */
+export function blockSeqOf(id: string): number | null {
+  const seq = /^q([1-9]\d*)$/.exec(id)?.[1];
+  return seq === undefined ? null : Number(seq);
+}
+
+/** `question` entry's `subject` for a block of `questions`. */
+export const blockSubject = (questions: readonly PlanningStoredQuestion[]): string =>
+  JSON.stringify(questions);
+
+const oneLine = (text: string, max: number): string => {
+  const line = text.replace(/\s+/g, " ").trim();
+  return line.length <= max ? line : `${line.slice(0, max - 1)}…`;
+};
+
+/** The one free question a text-only question entry stands for. */
+export const freeQuestion = (text: string): PlanningStoredQuestion => ({
+  header: "Question",
+  question: oneLine(text, 300),
+  purpose: "Recorded as open for the maintainer.",
+  options: [],
+});
+
+const StoredQuestions = z.array(PlanningStoredQuestion).min(1);
+
+/** An open question block with its place in the record. */
+export type OpenBlock = PlanningQuestionBlock & { readonly seq: number };
+
+/**
+ * The thread's question blocks no choice answered yet (DIPO-559), in the order they were asked,
+ * those a rewind went back before left out. A block is a `question` entry: its id comes from its
+ * place in the record. A block is closed by a `choice` that names it, or by later choices with the
+ * text of each of its questions; an entry with no stored questions, a text-only question, is one
+ * free question.
+ */
+export function openBlocks(entries: readonly PlanningEntry[]): OpenBlock[] {
+  return liveEntries(entries)
     .filter((entry) => entry.kind === "question")
-    .filter(
-      (question) =>
-        !entries.some(
-          (entry) =>
-            entry.kind === "choice" && entry.seq > question.seq && entry.subject === question.text,
-        ),
-    )
-    .map((entry) => entry.text);
+    .flatMap((entry) => {
+      const stored = (() => {
+        if (entry.subject === null) return null;
+        try {
+          const parsed = StoredQuestions.safeParse(JSON.parse(entry.subject));
+          return parsed.success ? parsed.data : null;
+        } catch {
+          return null;
+        }
+      })();
+      const texts = (stored ?? [freeQuestion(entry.text)]).map((question) => question.question);
+      const closed =
+        entries.some(
+          (other) =>
+            other.kind === "choice" && other.seq > entry.seq && other.proposal === entry.seq,
+        ) ||
+        texts.every((text) =>
+          entries.some(
+            (other) => other.kind === "choice" && other.seq > entry.seq && other.subject === text,
+          ),
+        );
+      return closed
+        ? []
+        : [
+            {
+              id: blockIdOf(entry.seq),
+              questions: stored ?? [freeQuestion(entry.text)],
+              at: new Date(entry.at).toISOString(),
+              seq: entry.seq,
+            },
+          ];
+    });
 }
 
 const section = (title: string, lines: readonly string[], none: string): string =>
@@ -490,7 +554,9 @@ export function planningRecordText(
       : filed.length === 0
         ? []
         : [filedStoriesText(filed)];
-  const questions = openQuestions(entries).map((question) => `- ${question}`);
+  const questions = openBlocks(entries).flatMap((block) =>
+    block.questions.map((question) => `- ${question.question}`),
+  );
   const continued = entries.filter((entry) => entry.kind === "started").length > 1;
   const message = entries.findLast((entry) => entry.kind === "message");
   const answer = entries.findLast((entry) => entry.kind === "answer");
