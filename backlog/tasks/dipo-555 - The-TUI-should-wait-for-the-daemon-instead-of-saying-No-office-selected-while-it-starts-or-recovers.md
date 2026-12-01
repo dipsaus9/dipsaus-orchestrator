@@ -1,10 +1,10 @@
 ---
 id: DIPO-555
 title: The TUI waits on a loading screen until the daemon runs and the office is open
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-11-25 14:39'
-updated_date: '2026-12-01 12:32'
+updated_date: '2026-12-01 12:35'
 labels:
   - 'tier:M'
   - 'role:developer'
