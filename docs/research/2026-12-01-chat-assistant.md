@@ -169,7 +169,7 @@ The chat is the maintainer's assistant. Its four jobs are to steer dipo, to fix 
 
 - **Q1 Fixing:** small fixes, code included, in the chat's own writable box, as a worker builds; bigger work becomes a story (E2).
 - **Q2 State reads:** always, read-only, with no confirmation (B1).
-- **Q3 Commands:** reads and checks run freely; every command that changes something is a card (C2). Drop and discard keep 0024's rule of being copied to the input.
+- **Q3 Commands:** reads and checks run freely; every command that changes something is a card (C2).
 - **Q4 Role:** one assistant role replaces the planner, with the thread kinds as modes (A1).
 
 ## 5. Improvement plan (confirmed 2026-12-01)
