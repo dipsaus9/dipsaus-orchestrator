@@ -1,10 +1,10 @@
 ---
 id: DIPO-563
 title: 'Tab gives the chat the keyboard and back, and the backtick is only text'
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-12-01 15:06'
-updated_date: '2026-12-01 17:13'
+updated_date: '2026-12-01 18:18'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -153,10 +153,6 @@ test_plan:
     - kind: "manual"
       check: "Open dipo tui on a wide terminal, press Tab on the Desk, type a message with a backtick in it, press Tab, then press 5"
       expect: "The chat takes the keyboard, the backtick is typed in the message, Tab returns to the Desk, and 5 opens Chat full screen"
-park:
-  reason: "verify-failing"
-  from: "In Progress"
-  note: "required checks were red on 2 pushed heads (the CI cap is 2). Required check ci-ok failed on the pushed head.\nJob: ci-ok\nFailing steps: none found\nLink: https://github.com/dipsaus9/dipsaus-orchestrator/actions/runs/46697454489/job/142832318937\nLocations:\n- none found\nLast log lines:\nno log: it failed because other jobs of its workflow run failed (smoke (darwin-arm64)).\nBudget: 72 turns used, 128 left; 99 minutes used, 0 left; 198,917 tokens used, 601,083 left.\n\nRequired check smoke (darwin-arm64) failed on the pushed head.\nJob: smoke (darwin-arm64)\nFailing steps: none found\nLink: https://github.com/dipsaus9/dipsaus-orchestrator/actions/runs/46697454489/job/142821454533\nLocations:\n- none found\nLast log lines:\n(no output)\nBudget: 72 turns used, 128 left; 99 minutes used, 0 left; 198,917 tokens used, 601,083 left."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -187,6 +183,8 @@ Parked 2026-12-01 17:13 UTC: verify-failing
 - Review rounds: 2, failed 0 of 3
 - Budget used: 198,917 of 800,000 tokens; 72 of 200 turns; 100 of 90 minutes
 - Last good commit: cd781ed19347470e66dbe18de89bfa85d508c4ef
+
+Resumed 2026-12-01 18:18 UTC; grants: +1 CI attempt; note: CI is green now; the red head was a macOS runner that never started. Nothing to fix.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
