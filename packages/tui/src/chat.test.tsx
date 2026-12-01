@@ -951,3 +951,114 @@ describe("the Desk of screens/01-desk.txt (DIPO-539)", () => {
     expectScreen(ui, "01-desk.txt");
   });
 });
+
+const BLOCK557 = {
+  n: 1,
+  at: "2026-11-28T12:00:00.000Z",
+  questions: [
+    {
+      header: "Scope",
+      question: "Should the export cover archived stories?",
+      purpose: "It decides whether the CSV needs a status column.",
+      options: [
+        { label: "No", description: "Only active stories.", recommended: true },
+        { label: "Yes", description: "Archived stories too." },
+      ],
+    },
+  ],
+};
+
+describe("a question block outside Chat full screen (DIPO-557)", () => {
+  it("leaves every key to the composer in the panel while the block waits", async () => {
+    const { ui, session } = await openDesk({ planning: planningView({ questions: [BLOCK557] }) });
+    await ui.waitFor("ctrl-q answer");
+    await ui.press("`");
+    await ui.press("2");
+    await ui.press("a");
+    await ui.waitFor("> 2a");
+    await ui.press("enter");
+    for (let i = 0; i < 100 && !session.commands.some((c) => c.name === "chat.message"); i++)
+      await Bun.sleep(5);
+    expect(session.commands.find((c) => c.name === "chat.message")?.args).toMatchObject({
+      text: "2a",
+    });
+    expect(session.commands.some((c) => c.name === "planning.answer")).toBe(false);
+  });
+
+  it("leaves Esc, Tab and the backtick to the chat, and lists no dialog keys", async () => {
+    const { ui } = await openDesk({ planning: planningView({ questions: [BLOCK557] }) });
+    await ui.waitFor("ctrl-q answer");
+    await ui.press("`");
+    await ui.press("escape");
+    await ui.waitFor("` ask");
+    expect(ui.frame()).not.toContain("esc write a message instead");
+    expect(ui.frame()).not.toContain("send the answers");
+    await ui.press("`");
+    await ui.press("tab");
+    await ui.waitFor("` ask");
+    await ui.press("`");
+    const again = await ui.waitFor("ctrl-q answer");
+    expect(again).not.toContain("esc write a message instead");
+  });
+
+  it("draws the question line in the panel, and ctrl-q opens Chat full screen with the dialog", async () => {
+    const { ui, session } = await openDesk({ planning: planningView({ questions: [BLOCK557] }) });
+    const panel = await ui.waitFor("? dipo asks 1 question · ctrl-q answer");
+    expect(panel).not.toContain("Should the export cover archived stories?");
+    await ui.press("ctrl-q");
+    const full = await ui.waitFor("question 1 of 1");
+    expect(full).toContain("Should the export cover archived stories?");
+    expect(full).toContain("▌ 1. No (recommended)");
+    await ui.press("enter");
+    await ui.waitFor("Submit");
+    await ui.press("enter");
+    for (let i = 0; i < 100 && !session.commands.some((c) => c.name === "planning.answer"); i++)
+      await Bun.sleep(5);
+    expect(session.commands.find((c) => c.name === "planning.answer")?.args).toMatchObject({
+      block: 1,
+      answers: [{ option: 0 }],
+    });
+  });
+});
+
+const CARD557 = {
+  n: 1,
+  proposal: {
+    kind: "story",
+    title: "Export as CSV",
+    type: "feature",
+    milestone: "m-3",
+    tier: "M",
+    role: "developer",
+    storyLine:
+      "As maintainer I want to export the stories as a CSV file so that I can share the backlog with people outside dipo.",
+    criteria: ["The export writes one CSV row per active story"],
+    references: ["packages/cli/src/export-command.ts"],
+    testPlan: { entries: [{ kind: "automated", check: "(unit) one CSV row per story" }] },
+    summary: { notDoing: [], adrLines: [], risks: [] },
+    why: "Why Export as CSV: the maintainer asked for it.",
+  },
+  state: "open",
+  at: "2026-11-28T12:00:00.000Z",
+};
+
+describe("a question block beside a card outside Chat full screen (DIPO-557)", () => {
+  it("keeps the card and its keys in the panel while the block waits", async () => {
+    const planning = planningView({
+      questions: [BLOCK557],
+      proposals: [CARD557],
+    } as Partial<PlanningView>);
+    const { ui, session } = await openDesk({ planning });
+    await ui.waitFor("ctrl-q answer");
+    await ui.press("`");
+    const card = await ui.waitFor("Do you want to file it?");
+    expect(card).toContain("Export as CSV");
+    await ui.press("3");
+    for (let i = 0; i < 100 && !session.commands.some((c) => c.name === "planning.decline"); i++)
+      await Bun.sleep(5);
+    expect(session.commands.find((c) => c.name === "planning.decline")?.args).toEqual({
+      proposal: 1,
+    });
+    expect(session.commands.some((c) => c.name === "planning.answer")).toBe(false);
+  });
+});
