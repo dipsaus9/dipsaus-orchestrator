@@ -1503,6 +1503,34 @@
       },
       "required": ["interrupted", "returned"]
     },
+    "chat.rewind.args": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "type": "string",
+          "pattern": "^run_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        },
+        "message": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["message"]
+    },
+    "chat.rewind.result": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "type": "string",
+          "pattern": "^run_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": ["thread", "text"]
+    },
     "planning.start.args": {
       "type": "object",
       "properties": {
@@ -1679,7 +1707,8 @@
                     "daemon-stopped",
                     "context-full",
                     "switched",
-                    "interrupted"
+                    "interrupted",
+                    "rewound"
                   ]
                 },
                 {
@@ -1726,7 +1755,8 @@
                           "daemon-stopped",
                           "context-full",
                           "switched",
-                          "interrupted"
+                          "interrupted",
+                          "rewound"
                         ]
                       },
                       {
@@ -3578,7 +3608,8 @@
                     "daemon-stopped",
                     "context-full",
                     "switched",
-                    "interrupted"
+                    "interrupted",
+                    "rewound"
                   ]
                 },
                 {
@@ -3625,7 +3656,8 @@
                           "daemon-stopped",
                           "context-full",
                           "switched",
-                          "interrupted"
+                          "interrupted",
+                          "rewound"
                         ]
                       },
                       {
@@ -5441,7 +5473,8 @@
                 "daemon-stopped",
                 "context-full",
                 "switched",
-                "interrupted"
+                "interrupted",
+                "rewound"
               ]
             },
             {

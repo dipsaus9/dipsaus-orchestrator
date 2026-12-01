@@ -1,10 +1,10 @@
 ---
 id: DIPO-543
 title: 'Hold the background, focus and Queue screens to their mocks'
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-11-30 15:41'
-updated_date: '2026-11-30 19:47'
+updated_date: '2026-12-01 08:19'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -16,6 +16,22 @@ references:
   - docs/design/chat-and-activity/screens/06-desk-jump-and-line.txt
   - docs/design/chat-and-activity/screens/10-queue-now.txt
   - docs/design/chat-and-activity/screens/11-queue-plan.txt
+  - packages/tui/test/support/mock-screens.ts
+modified_files:
+  - docs/design/chat-and-activity/screens/03-floor-background.txt
+  - docs/design/chat-and-activity/screens/04-background-detail.txt
+  - docs/design/chat-and-activity/screens/06-desk-jump-and-line.txt
+  - docs/design/chat-and-activity/screens/10-queue-now.txt
+  - docs/design/chat-and-activity/screens/11-queue-plan.txt
+  - docs/design/chat-and-activity/spec.md
+  - packages/tui/src/chat-context.ts
+  - packages/tui/src/focus.test.tsx
+  - packages/tui/src/footer.ts
+  - packages/tui/src/home.tsx
+  - packages/tui/src/keys.ts
+  - packages/tui/src/overview.test.tsx
+  - packages/tui/src/screen.tsx
+  - packages/tui/src/ticker.ts
   - packages/tui/test/support/mock-screens.ts
 priority: medium
 type: feature
@@ -45,7 +61,22 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every caption of 03-floor-background.txt, 04-background-detail.txt, 06-desk-jump-and-line.txt, 10-queue-now.txt, 11-queue-plan.txt passes expectScreen
-- [ ] #2 No KNOWN_GAPS entry is left for these files
-- [ ] #3 A mock found wrong is changed in the same PR and named in the PR
+- [x] #1 Every caption of 03-floor-background.txt, 04-background-detail.txt, 06-desk-jump-and-line.txt, 10-queue-now.txt, 11-queue-plan.txt passes expectScreen
+- [x] #2 No KNOWN_GAPS entry is left for these files
+- [x] #3 A mock found wrong is changed in the same PR and named in the PR
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 08:19 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 0
+- Budget used: 198,487 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 1
+<!-- SECTION:FINAL_SUMMARY:END -->

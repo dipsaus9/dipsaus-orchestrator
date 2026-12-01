@@ -175,6 +175,7 @@ function screenKeys(props: ScreenProps, columns: number): Hint[] {
     ascii: display.ascii,
     retroList: props.retro.list !== null,
     queue: { view: home.queueView, head: home.queueHead },
+    backgroundRow: home.backgroundItem !== null,
     planning: {
       session: planning.view !== null,
       sending: planning.sending !== null,
