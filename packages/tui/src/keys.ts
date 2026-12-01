@@ -391,6 +391,8 @@ export interface FooterContext {
   readonly hasRow: boolean;
   /** The Queue's view, `now` or `plan` (DIPO-532); `plan` when absent. */
   readonly queueView?: "now" | "plan";
+  /** The Floor's focus is a BACKGROUND row: its verbs come with the row, not the run's (DIPO-543). */
+  readonly backgroundRow?: boolean;
   /** The Queue's focus is a milestone's head: ⏎ folds it (DIPO-532). */
   readonly queueHead?: boolean;
   /** The attention list is not empty: `!` visits it (DIPO-529). */
@@ -898,7 +900,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     key: "⏎",
     label: "watch run",
     views: ["overview"],
-    when: (ctx) => ctx.hasRow,
+    when: (ctx) => ctx.hasRow && ctx.backgroundRow !== true,
     priority: 60,
   },
   {

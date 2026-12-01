@@ -243,6 +243,27 @@ export function runSummary(
 const isRefined = (row: { readonly view: { readonly lifecycle: string } }) =>
   row.view.lifecycle === "Refined";
 
+/** What a background item is copied as: its story's id for a story PR, else its ref. */
+const backgroundId = (item: BackgroundItem) =>
+  item.kind === "story-pr" ? itemStory(item) : item.ref;
+
+/** The footer's verbs for a focused BACKGROUND row: what Enter opens, the PR, the id. */
+function backgroundHints(item: BackgroundItem): Hint[] {
+  const opens =
+    item.kind === "backlog-pr"
+      ? "list"
+      : item.kind === "test"
+        ? "steps"
+        : item.detail !== undefined
+          ? "checks"
+          : null;
+  return [
+    ...(opens === null ? [] : [{ key: "⏎", label: opens, priority: 60 }]),
+    ...(item.url === undefined ? [] : [{ key: "o", label: "PR", priority: 50 }]),
+    { key: "c", label: "copy id", priority: 20 },
+  ];
+}
+
 function hintOf(entry: { key: string; label: string; priority: number }): Hint {
   return { key: entry.key, label: entry.label, priority: entry.priority };
 }
@@ -887,7 +908,7 @@ export function useHome(args: HomeArgs) {
       const url = item.url;
       void args.openUrl(url).then((failure) => setMessage(failure ?? `opened ${url}`));
     } else if (input === "c") {
-      copyId(item.kind === "story-pr" ? itemStory(item) : item.ref);
+      copyId(backgroundId(item));
     }
   };
 
@@ -931,6 +952,8 @@ export function useHome(args: HomeArgs) {
           steerOrPark("park", overviewEntry.run);
         }
       }
+    } else if (input === "c" && backgroundPick !== null) {
+      copyId(backgroundId(backgroundPick.item));
     } else if (input === "c" && overviewEntry !== null) {
       copyId(String(overviewEntry.story));
     }
@@ -1414,6 +1437,7 @@ export function useHome(args: HomeArgs) {
     if (asks(detail.target.run)) rowHintList.push(hintOf(binding("answer")));
     for (const entry of viewKeys("detail", { commands })) rowHintList.push(hintOf(entry));
   } else if (view === "overview") {
+    if (backgroundPick !== null) rowHintList.push(...backgroundHints(backgroundPick.item));
     if (overviewEntry !== null && asks(overviewEntry.run)) {
       rowHintList.push(hintOf(binding("answer")));
     }
@@ -1523,6 +1547,8 @@ export function useHome(args: HomeArgs) {
     })(),
     doneTotal: milestones?.done ?? 0,
     overviewEntry,
+    /** The BACKGROUND item in focus on the Floor, or null. */
+    backgroundItem: backgroundPick?.item ?? null,
     /** The selected board row, a story's key or a BACKGROUND row's. */
     overviewSelected: overviewPick === null ? null : String(overviewPick.key),
     backgroundOpen,
