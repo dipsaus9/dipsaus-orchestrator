@@ -80,10 +80,10 @@ export function systemTui(
       env: process.env,
       clock: systemClock,
       writeError: (line) => process.stderr.write(`${line}\n`),
-      connect: async (): Promise<TuiSession> => {
+      connect: async (onStarting): Promise<TuiSession> => {
         let session;
         try {
-          ({ session } = await connectOrStart(lifecycle));
+          ({ session } = await connectOrStart(lifecycle, onStarting));
         } catch (error) {
           throw connectFailure(error);
         }
