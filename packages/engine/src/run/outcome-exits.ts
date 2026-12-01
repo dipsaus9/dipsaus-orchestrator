@@ -266,7 +266,13 @@ export class ExitOutcomes {
         // A blocked report's park is the engine's builder's (DIPO-567); the park asks its question
         // (DIPO-159, DIPO-430).
         if (result.report !== null) {
-          const built = blockedParkOf(office, run.runId, result.report, this.#deps.clock.now());
+          const built = blockedParkOf(
+            office,
+            run.runId,
+            result.report,
+            this.#deps.clock.now(),
+            null,
+          );
           await park({
             intent: "park",
             reason: built.reason,
