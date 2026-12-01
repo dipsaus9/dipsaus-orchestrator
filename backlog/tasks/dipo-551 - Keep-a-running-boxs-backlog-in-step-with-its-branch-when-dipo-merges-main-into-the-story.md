@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-01 09:50'
-updated_date: '2026-12-01 09:50'
+updated_date: '2026-12-01 09:54'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -15,6 +15,7 @@ dependencies: []
 references:
   - packages/engine/src/box/collisions.ts
   - packages/engine/src/box/parts.ts
+  - packages/engine/src/box/lifetime.ts
   - packages/engine/src/run/base-merges.ts
   - packages/engine/src/story-store/protected.ts
   - packages/engine/test/box/collisions.test.ts
@@ -28,9 +29,14 @@ ordinal: 509000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Story: As maintainer I want a running box to see the backlog as it is on its story branch after dipo merges main into the story, so that a worker never asks me about stories that exist and a story whose tests read the backlog can pass in its box.
 
-Why (2026-12-01, maintainer): DIPO-535 parked six times in one run and spent about 300k tokens on questions with no answer. Its box was made on 2026-11-30 at 15:32; DIPO-539 to DIPO-549 were filed on main at 18:32 (PR #808). dipo merged main into the story several times, and the branch held every new task file, but the box never got them: a catch-up stages the paths the merge changed outside the story folders only (packages/engine/src/box/collisions.ts, step 2), and the part view keeps the story folders as the start commit holds them (readView in packages/engine/src/box/parts.ts). 535's gap check reads backlog/tasks, so in the box the owners it was told about did not exist, and dipo's verify in the box failed on it (a loop). Any story whose code or tests read the backlog meets the same wall.
+Why (2026-12-01, maintainer): DIPO-535 parked six times in one run and spent about 300k tokens on questions with no answer. Its box was made on 2026-11-30 at 15:32; DIPO-539 to DIPO-549 were filed on main at 18:32 (PR #808). dipo merged main into the story several times, and the branch held every new task file, but the box never got them: a catch-up and the copy of a pending merge (copyPending) write only the paths the merge changed outside the story folders (boxChangesOf in packages/engine/src/box/collisions.ts), and the part view keeps the story folders as the start commit holds them (readViewAt in packages/engine/src/box/parts.ts). 535's gap check reads backlog/tasks, so in the box the owners it was told about did not exist, and dipo's verify in the box failed on it (a loop). Any story whose code or tests read the backlog meets the same wall.
 
-Change: a catch-up merge, and the merge of a moved base before a resumed or fix round session (packages/engine/src/run/base-merges.ts), also write into the box the story-folder paths the merge changed (`StoryStore.storyFolders`): added, changed and removed task files of other stories and the Backlog configuration. The story's own task file stays as the box holds it, since dipo's own task-file commits still never reach the box. The part view (readView) then holds the story folders as the box does after that merge, so these files are never counted as the worker's changes. The worker still cannot write the story folders: the protected-file check of a part (protectedKind in packages/engine/src/story-store/protected.ts) is unchanged and keeps refusing a part that changes one, and a symlink the merge writes into a story folder still refuses the catch-up. One mechanism per goal: the rule that leaves the story folders out of a catch-up is replaced, not kept beside the new one.
+Change: after a merge is copied into the box (a catch-up, or the merge of a moved base before a resumed or fix round session through packages/engine/src/run/base-merges.ts and copyPending), the box's story folders equal the merge's, except the story's own task file. dipo writes the difference between the story folders the box holds now and the merge's (added, changed and removed files, `backlog/config.yml` included), not only this merge's own change, so a box made before this ships also catches up with the task files earlier merges brought. The story's own task file stays as the box holds it: dipo's task-file commits, and a change main makes to this story's task file, never reach the box.
+
+- The view. The story folders of the part view come from a commit the run stores: the last merge copied into the box, set when that copy commits in the box, and the start commit until then. It is stored on the run like `startSha`, so a daemon restart reads the same view, and a merge dipo made but has not copied yet (copyPending) does not count until it is copied. Every place that takes the story folders from the start commit uses it: readView and readViewAt and changedSinceStart in packages/engine/src/box/parts.ts, and deliveredCode in packages/engine/src/box/lifetime.ts, so a rebuilt box holds the same story folders.
+- The guard stays. The worker still cannot write the story folders: the protected-file check of a part (protectedKind in packages/engine/src/story-store/protected.ts) is unchanged, and a symlink the merge writes into a story folder still refuses the catch-up.
+- The texts. caughtUpText in packages/engine/src/run/base-merges.ts (`The merge changed no file outside the story folders`) and the catch-up notice name the story-folder files the box got, with their goldens.
+- One mechanism per goal: the rule that leaves the story folders out of a catch-up is replaced, not kept beside the new one.
 
 ```dipo
 branch: "DIPO-551/box-backlog-follows-merges"
@@ -40,19 +46,25 @@ test_plan:
     - kind: "automated"
       check: "(integration) a catch-up whose base added another story's task file writes it into the box; the box's story folders then equal the merge's, except the story's own task file"
     - kind: "automated"
+      check: "(integration) a box whose branch already holds an earlier merge's task files gets them with the next copied merge, and its next part is not refused"
+    - kind: "automated"
       check: "(integration) the merge of a moved base before a resumed session writes the same story-folder changes into the box"
     - kind: "automated"
-      check: "(unit) after such a merge the next part counts none of those files as the worker's changes"
+      check: "(unit) after a copied merge the next part counts none of the story-folder files as the worker's changes; changedSinceStart and a rebuilt box (deliveredCode) use the same view"
     - kind: "automated"
-      check: "(unit) a part that changes any story-folder path is still refused as protected after the refresh"
+      check: "(unit) after a daemon restart the view is the last copied merge's; a merge not copied yet does not count"
     - kind: "automated"
-      check: "(unit) a symlink the merge writes into a story folder still refuses the catch-up"
+      check: "(unit) a part that changes any story-folder path is still refused as protected, and a symlink the merge writes into a story folder still refuses the catch-up"
+    - kind: "automated"
+      check: "(unit) caughtUpText and the catch-up notice name the story-folder files the box got"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 After a catch-up or a base merge before a resumed or fix round session, the box holds the story folders as the merge does, except the story's own task file
-- [ ] #2 Files the merge brought into the story folders are never counted as the worker's changes in a part
-- [ ] #3 A part that changes a story-folder path is still refused as protected, and a symlink into a story folder still refuses the catch-up
+- [ ] #1 After a merge is copied into the box, the box's story folders equal the merge's except the story's own task file, also for a box made before this change
+- [ ] #2 The part view, changedSinceStart and a rebuilt box take the story folders from the last copied merge, stored on the run so a restart reads the same view
+- [ ] #3 Files the merge brought into the story folders are never counted as the worker's changes in a part
+- [ ] #4 A part that changes a story-folder path is still refused as protected, and a symlink into a story folder still refuses the catch-up
+- [ ] #5 caughtUpText and the catch-up notice name the story-folder files the box got
 <!-- AC:END -->

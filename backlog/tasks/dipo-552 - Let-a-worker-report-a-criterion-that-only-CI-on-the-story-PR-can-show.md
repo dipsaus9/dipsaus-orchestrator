@@ -4,7 +4,7 @@ title: Let a worker report a criterion that only CI on the story PR can show
 status: Refined
 assignee: []
 created_date: '2026-12-01 09:50'
-updated_date: '2026-12-01 09:50'
+updated_date: '2026-12-01 09:54'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -13,10 +13,19 @@ dependencies: []
 references:
   - packages/engine/src/workers/claude-cli/report-schema.ts
   - packages/engine/src/workers/claude-cli/result.ts
+  - packages/engine/src/workers/types.ts
+  - packages/engine/src/run/report-data.ts
+  - packages/engine/src/run/verify-commit.ts
+  - packages/engine/src/merge/close-out.ts
   - packages/engine/src/prompts/contract/implement-box.md
   - packages/engine/src/prompts/contract/review-box.md
+  - packages/engine/src/prompts/handoff.ts
   - packages/engine/src/records/criteria.ts
   - packages/engine/src/records/summary.ts
+  - packages/engine/src/views/work.ts
+  - docs/decisions/0002-review-and-testing.md
+  - docs/decisions/0008-worker-adapter.md
+  - docs/decisions/0014-worker-prompt-assembly.md
 priority: high
 type: feature
 ordinal: 510000
@@ -25,11 +34,19 @@ ordinal: 510000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Story: As maintainer I want a worker to report a criterion that only CI on the story PR can show as shown by CI, so that a finished story hands its PR instead of parking with a question nobody can answer.
+Story: As maintainer I want a worker to report a criterion or a test-plan entry that only CI on the story PR can show as shown by CI, so that a finished story hands its PR instead of parking with a question nobody can answer.
 
-Why (2026-12-01, maintainer): DIPO-535 moved its real-data check to a CI-only test (*.ci.test.ts) on my answer, so its criterion 4 could be shown only by CI on the PR. The worker report knows only met true or false per criterion, and `status` is done only when every criterion is met (WorkerReportSchema in packages/engine/src/workers/claude-cli/report-schema.ts, and the contract's report section in packages/engine/src/prompts/contract/implement-box.md). So the worker had to report blocked, every blocked report parks ambiguous-spec (packages/engine/src/workers/claude-cli/result.ts), and it parked twice more, once with the question `Not applicable: the maintainer already answered`. dipo's merge already waits for ci-ok, so CI is the right judge of such a criterion.
+Why (2026-12-01, maintainer): DIPO-535 moved its real-data check to a CI-only test (*.ci.test.ts) on my answer, so its criterion 4 could be shown only by CI on the PR. The worker report knows only met true or false per criterion (WorkerReportSchema in packages/engine/src/workers/claude-cli/report-schema.ts), and the contract tells the worker to report done only when every criterion is met (packages/engine/src/prompts/contract/implement-box.md). So the worker reported blocked, every blocked report parks ambiguous-spec (packages/engine/src/workers/claude-cli/result.ts), and it parked twice more, once with the question `Not applicable: the maintainer already answered`. The test plan has the same trap: a done entry means written and passing, the contract says to leave CI-only tests to CI (packages/engine/src/prompts/contract/kind/code.md), and testPlanGaps (packages/engine/src/run/report-data.ts) refuses done unless every automated entry is done. dipo's merge already waits for the required checks (0002), so CI is the right judge.
 
-Change: each criterion in the worker report carries a status of met, unmet or ci instead of the met boolean; ci means only CI on the story PR can show it, and its evidence names the CI-only test or the CI job that shows it. A report is done when every criterion is met or ci. dipo counts ci criteria apart wherever it counts criteria met (packages/engine/src/records/criteria.ts, packages/engine/src/records/summary.ts, the park and close notes), for example `4 of 5 met, 1 shown by CI`. The reviewer contract (packages/engine/src/prompts/contract/review-box.md) treats a ci criterion whose evidence names no test or job that CI runs as a blocking finding. Reports stored before the change still read: met true is met, met false is unmet. The merge gate is unchanged: it already waits for ci-ok. One mechanism per goal: the met boolean is replaced, not kept beside the status.
+Change:
+
+- The worker report. Each criterion carries a status of met, unmet or ci instead of the met boolean, and a test-plan entry may be ci next to done, not-done and manual. ci means only CI on the story PR can show it; its evidence names the CI-only test (*.ci.test.ts) or the CI job. The contract says a report is done when every criterion is met or ci, and testPlanGaps counts a ci entry as no gap.
+- Counting. dipo counts ci apart wherever it counts criteria met: packages/engine/src/records/criteria.ts, packages/engine/src/records/summary.ts, the park and close notes, the resume handoff (packages/engine/src/prompts/handoff.ts) and the TUI's criteria (packages/engine/src/views/work.ts), for example `4 of 5 met, 1 shown by CI`. The type WorkerReportCriterion (packages/engine/src/workers/types.ts) follows.
+- Ticking. At In Review dipo ticks the met criteria in the task file as today (packages/engine/src/run/verify-commit.ts); the ci criteria are ticked at close-out (packages/engine/src/merge/close-out.ts), since a merged story passed its required checks.
+- The review. The reviewer keeps its statuses met, unmet and maintainer. It marks a ci criterion met when the CI-only test or job it names exists and checks the criterion, and unmet, a blocking finding, when it names none or checks something else (packages/engine/src/prompts/contract/review-box.md).
+- Old reports. Reports stored before the change still read: met true is met, met false is unmet.
+- The ADRs. 0008 (the report's criteria), 0014 (each criterion met or not) and 0002 (dipo ticks the met criteria) are rewritten to say what runs; their Replaced lists get one line each.
+- One mechanism per goal: the met boolean is replaced, not kept beside the status.
 
 ```dipo
 branch: "DIPO-552/criterion-shown-by-ci"
@@ -37,20 +54,26 @@ unknowns: []
 test_plan:
   entries:
     - kind: "automated"
-      check: "(unit) the report schema takes met, unmet and ci per criterion; a done report with a ci criterion is done, one with an unmet criterion is not"
+      check: "(unit) the report schema takes met, unmet and ci per criterion and ci per test-plan entry; testPlanGaps counts a ci entry as no gap"
     - kind: "automated"
-      check: "(unit) the park and close notes count ci criteria apart from met ones"
+      check: "(unit) the park and close notes, the resume handoff and the TUI's criteria count ci apart from met"
+    - kind: "automated"
+      check: "(unit) a ci criterion is not ticked at In Review and is ticked at close-out"
     - kind: "automated"
       check: "(unit) a stored report with the met boolean reads as met or unmet"
     - kind: "automated"
-      check: "(unit) the worker and reviewer contract goldens name the ci status, and a ci criterion without a CI test or job as evidence is a blocking review finding"
+      check: "(unit) the worker contract golden says a report is done when every criterion is met or ci"
+    - kind: "automated"
+      check: "(unit) the reviewer contract golden says a ci criterion is met when its named CI test or job checks it, and unmet as a blocking finding otherwise"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Each criterion in the worker report is met, unmet or ci, and a report is done when every criterion is met or ci
-- [ ] #2 A ci criterion's evidence names the CI-only test or CI job, and the reviewer blocks one that names none
-- [ ] #3 Park and close notes count ci criteria apart from met ones
-- [ ] #4 Reports stored with the met boolean still read as met or unmet
+- [ ] #1 Each criterion in the worker report is met, unmet or ci, a test-plan entry may be ci, and a report is done when every criterion is met or ci
+- [ ] #2 Park and close notes, the resume handoff and the TUI count ci criteria apart from met ones
+- [ ] #3 A ci criterion is ticked in the task file at close-out, not at In Review
+- [ ] #4 The reviewer marks a ci criterion met when its named CI test or job checks it, and blocks one that names none
+- [ ] #5 Reports stored with the met boolean still read as met or unmet
+- [ ] #6 ADRs 0008, 0014 and 0002 describe the ci status and when it is ticked
 <!-- AC:END -->
