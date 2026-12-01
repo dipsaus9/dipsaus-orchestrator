@@ -1,10 +1,10 @@
 ---
 id: DIPO-563
 title: 'Tab gives the chat the keyboard and back, and the backtick is only text'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 15:06'
-updated_date: '2026-12-01 15:16'
+updated_date: '2026-12-01 15:37'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -107,16 +107,16 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 In every room where the chat can show, Tab shows the chat if it is hidden and gives it the keyboard
-- [ ] #2 Below the strip width, Tab in a room opens Chat full screen
-- [ ] #3 With the panel or the dock holding the keyboard, Tab gives it back to the room
-- [ ] #4 Tab on a QUESTION desk item gives the chat the keyboard with that question, and the Ask dipo first button shows Tab
-- [ ] #5 The backtick does nothing in a room and is typed as text in every chat input, including an empty input in Chat full screen
-- [ ] #6 Room key 5 opens Chat full screen from a room; a second press of a focus key no longer does, and the dock footer offers no full-screen key
-- [ ] #7 In Chat full screen, 1-4 and 6 on an empty input still leave for the room, and Tab still steps the links
-- [ ] #8 In Retro, t switches the tier and type tables, and Tab gives the chat the keyboard
-- [ ] #9 Every footer, the strip input hint, the Queue blocker line and the keys overlay show Tab where they showed the backtick
-- [ ] #10 keymap.json and the keys registry agree, with no entry bound to the backtick
-- [ ] #11 Every changed mock passes expectScreen
-- [ ] #12 ADR 0009 Replaced records the backtick chat keys and what replaced them
+- [x] #1 In every room where the chat can show, Tab shows the chat if it is hidden and gives it the keyboard
+- [x] #2 Below the strip width, Tab in a room opens Chat full screen
+- [x] #3 With the panel or the dock holding the keyboard, Tab gives it back to the room
+- [x] #4 Tab on a QUESTION desk item gives the chat the keyboard with that question, and the Ask dipo first button shows Tab
+- [x] #5 The backtick does nothing in a room and is typed as text in every chat input, including an empty input in Chat full screen
+- [x] #6 Room key 5 opens Chat full screen from a room; a second press of a focus key no longer does, and the dock footer offers no full-screen key
+- [x] #7 In Chat full screen, 1-4 and 6 on an empty input still leave for the room, and Tab still steps the links
+- [x] #8 In Retro, t switches the tier and type tables, and Tab gives the chat the keyboard
+- [x] #9 Every footer, the strip input hint, the Queue blocker line and the keys overlay show Tab where they showed the backtick
+- [x] #10 keymap.json and the keys registry agree, with no entry bound to the backtick
+- [x] #11 Every changed mock passes expectScreen
+- [x] #12 ADR 0009 Replaced records the backtick chat keys and what replaced them
 <!-- AC:END -->
