@@ -41,7 +41,7 @@ import { Ingestor, type IngestAdapter, type IngestedExit } from "../ingest/inges
 import { ensurePrivateDir } from "../platform/paths";
 import { proxyRefusalOf } from "../records/proxy-refusals";
 import { recordAgent } from "../records/agents";
-import type { LaunchedHost } from "../records/worker-hosts";
+import { type LaunchedHost, PendingHostError } from "../records/worker-hosts";
 import {
   SCAN_ROLE,
   type ScanSessionRequest,
@@ -52,7 +52,7 @@ import type { RunLaunchPaths, WorkerPort } from "../workers/port";
 import { PlanError, type WorkerEvent, type WorkerSpec } from "../workers/types";
 
 import type { RunSteering } from "./control-types";
-import { claimHost, connectWhenBound } from "./hosts";
+import { claimHost, connectWhenBound, unclaimedSessionWhy } from "./hosts";
 import { type HostStarter, runLaunchPaths } from "./launch";
 import { sessionUuid } from "./prompts";
 import type { RunEnd } from "../records/lifecycle";
@@ -261,8 +261,9 @@ export class SessionRuns implements ScanSessionRunner {
         },
       });
     } catch (error) {
+      const reason = await this.#notStarted(runId, error);
       this.#end(request.office, office, runId, "dropped");
-      return { kind: "failed", runId, reason: `its host did not start: ${messageOf(error)}` };
+      return { kind: "failed", runId, reason };
     }
     deps.onChanged?.(request.office);
 
@@ -297,6 +298,20 @@ export class SessionRuns implements ScanSessionRunner {
         ? (result.detail ?? result.park?.detail ?? `the session ended ${result.outcome}`)
         : `dipo stopped it: ${followed.stopped}`;
     return { kind: "failed", runId, reason: why };
+  }
+
+  /**
+   * Why a session whose host did not start ends. One that failed after its pending row was written
+   * waits for the settlement at its launch deadline, which ends its agent `exited` (DIPO-564).
+   */
+  async #notStarted(runId: RunId, error: unknown): Promise<string> {
+    if (!(error instanceof PendingHostError)) return `its host did not start: ${messageOf(error)}`;
+    this.#deps.warn?.("a scan session's host did not start; it is settled at its launch deadline", {
+      run: runId,
+      reason: error.message,
+    });
+    await error.settled;
+    return unclaimedSessionWhy(error);
   }
 
   #proxyCap(

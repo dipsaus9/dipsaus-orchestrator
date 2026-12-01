@@ -16,7 +16,12 @@ import { currentProfile } from "../scan/store";
 import type { RunProfile } from "../scan/detect";
 import type { WorkerPort } from "../workers/port";
 import { RunControl, type RunControlDeps, type RunSteering } from "../run/control";
-import { OfficeIngest, type OfficeIngestOptions, type OfficeRunListener } from "../run/hosts";
+import {
+  OfficeIngest,
+  type OfficeIngestOptions,
+  type OfficeRunListener,
+  settlingHosts,
+} from "../run/hosts";
 import { RunLauncher, type HostStarter, type RunIngest, type RunLauncherDeps } from "../run/launch";
 import type { RunOutcomes, RunOutcomesDeps, RunOutcomesPort } from "../run/outcomes";
 import { Places, type PlacesDeps } from "../run-state/places";
@@ -364,6 +369,7 @@ function buildOutcomes(
     profile: profileOf(ports),
     ...given("probe", probe),
     ...given("onChanged", ports.onChanged),
+    ...given("warn", ports.warn),
   });
   const { outcomes, resumption } = createRunOutcomes(
     {
@@ -778,7 +784,11 @@ function connectRunPartners(
 }
 
 /** Builds the run services from `ports`. */
-export function composeRuns(ports: RunPorts): ComposedRuns {
+export function composeRuns(input: RunPorts): ComposedRuns {
+  // A start that failed after its pending row was written is settled by re-attach at its launch
+  // deadline, for every caller of the hosts (DIPO-564).
+  let reattacher: RunReattacher | null = null;
+  const ports: RunPorts = { ...input, hosts: settlingHosts(input.hosts, () => reattacher) };
   const partners = runPartners();
   const control = buildControl(ports, partners);
   const listeners = buildRunListeners(ports, partners);
@@ -788,7 +798,7 @@ export function composeRuns(ports: RunPorts): ComposedRuns {
   const outcomes = built?.outcomes ?? null;
   const exitPort = exitPortOf(ports, built);
   connectRunPartners(partners, { ingest, built, exitPort });
-  const reattacher = buildReattacher(ports, control, ingest, outcomes);
+  reattacher = buildReattacher(ports, control, ingest, outcomes);
   const launcher = buildLauncher(ports, control, ingest);
   const auditSessions = new AuditSessions({
     clock: ports.clock,
