@@ -1,10 +1,10 @@
 ---
 id: DIPO-557
 title: 'Chat: a question dialog takes keys only where it is drawn'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 13:07'
-updated_date: '2026-12-01 13:29'
+updated_date: '2026-12-01 13:30'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -17,6 +17,12 @@ references:
   - packages/tui/src/chat-rows.ts
   - packages/tui/src/screen.tsx
   - packages/tui/src/keys.ts
+modified_files:
+  - packages/tui/src/app.tsx
+  - packages/tui/src/chat-rows.ts
+  - packages/tui/src/chat.test.tsx
+  - packages/tui/src/planning.tsx
+  - packages/tui/test/support/harness.ts
 priority: high
 type: feature
 ordinal: 514000
@@ -53,3 +59,18 @@ test_plan:
 - [x] #2 The panel and the dock show an open question block as one line, and ctrl-q opens Chat full screen with the dialog
 - [x] #3 Every reader of the dialog state (keys, cards, idle, leave and the footer) sees it open only on a surface that draws it
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 13:30 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 113,132 of 300,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 1
+<!-- SECTION:FINAL_SUMMARY:END -->
