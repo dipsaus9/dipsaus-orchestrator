@@ -215,7 +215,7 @@ describe("the palette in the TUI", () => {
     const { ui } = await open();
     await ui.press("5");
     await ui.waitFor("? for shortcuts");
-    await ui.press("`");
+    await ui.press("1");
     await ui.waitFor(": commands");
     await ui.press(":");
     await ui.press("retro");

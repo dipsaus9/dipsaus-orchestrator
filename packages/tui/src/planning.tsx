@@ -1,5 +1,4 @@
-// The chat's full-screen view (DIPO-449, DIPO-526, 0009, 0024): its own mode, opened with `5` or with
-// `` ` `` twice. The office has one standing chat, so there is nothing to start: a message goes to
+// The chat's full-screen view (DIPO-449, DIPO-526, 0009, 0024): its own mode, opened with `5`. The office has one standing chat, so there is nothing to start: a message goes to
 // `chat.message` with the place it is written from, and opens a thread when none is open. The view
 // is one conversation column (DIPO-487): the thread's head, the answers as they stream in (`planning.output`), the proposals that still need
 // a decision as compact cards, one line for each proposal that was confirmed, and one input at the
@@ -228,7 +227,7 @@ export interface Planning {
   readonly waiting: number | null;
   /** Whether this view takes the keys in the mode `mode`: the full-screen chat. */
   keysIn(mode: string): boolean;
-  /** True when `input` leaves the full-screen chat for its room: `` ` `` and the room digits, on an empty input. */
+  /** True when `input` leaves the full-screen chat for its room: the room digits, on an empty input. */
   leaveKey(input: string): boolean;
   /** Puts `text` in the input, as the retro's `d` does (DIPO-479, DIPO-526). */
   discuss(text: string): void;
@@ -1012,13 +1011,12 @@ function askEnd(setDraft: (draft: string) => void, setEnding: (step: EndStep) =>
   setEnding({ stayed: null });
 }
 
-/** True while a key leaves Chat for the room: `` ` `` and the room digits, on an empty input with nothing asking. */
+/** True while a key leaves Chat for the room: the room digits, on an empty input with nothing asking. */
 function leavesChat(
   input: string,
   on: { readonly empty: boolean; readonly stepping: boolean; readonly asking: boolean },
 ): boolean {
   if (!on.empty || on.stepping) return false;
-  if (input === "`") return true;
   return !on.asking && /^[1-46]$/.test(input);
 }
 

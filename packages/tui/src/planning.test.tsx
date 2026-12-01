@@ -681,7 +681,7 @@ describe("the planning view", () => {
     await Bun.sleep(100);
     expect(ui.frame()).toContain("> q");
     await ui.press("backspace");
-    await ui.press("`");
+    await ui.press("2");
     const home = await ui.waitFor("RUNNING");
     expect(home).not.toContain("P plan");
     await ui.press("3");
@@ -747,7 +747,7 @@ describe("the keys of the planning view (DIPO-479)", () => {
       await ui.press(room);
       await ui.press("5");
       await ui.waitFor("no thread yet");
-      await ui.press("`");
+      await ui.press("1");
       await Bun.sleep(50);
       expect(ui.frame()).not.toContain("no thread yet");
     }

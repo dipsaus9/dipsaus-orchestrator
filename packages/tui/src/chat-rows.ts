@@ -113,7 +113,7 @@ export function chatRows(input: ChatRowsInput): Span[][] {
             focused,
             recalling: planning.recalling,
             ascii,
-            idle: "` to type here",
+            idle: "tab to type here",
             panel: true,
             menu: planning.menu ?? undefined,
             shortcuts: planning.shortcuts,

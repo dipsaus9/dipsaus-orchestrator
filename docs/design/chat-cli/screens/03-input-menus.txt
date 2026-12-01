@@ -35,7 +35,7 @@
 [subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
 [subtle]  / for commands                    double tap esc to rewind              ⏎ to send[/]
 [subtle]  @ for file paths                  esc to interrupt                      shift + ⏎ for a new line[/]
-[subtle]  ↑ for earlier messages            ` back (empty input)                  1-4 to a room[/]
+[subtle]  ↑ for earlier messages                                                  1-4 to a room[/]
 === K3 Up recalls an earlier message · 112 cols × 4 rows ===
 [subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
 [subtle]>[/] Can we fix 116 already?_
@@ -47,4 +47,4 @@ The hint row `↑↓ more · tab complete · ⏎ run` shows with the whole list 
 The commands are this list and no other. `/new` and `/end` are dipo's (0024, DIPO-523, DIPO-497) and keep their behaviour; `/general`, `/here` and `/threads` of 02-chat-room.txt fold into `/context` (drop or add the item) and `/resume` (the thread list).
 @ lists paths of the read-only base copy the session reads (the box's checkout), matched as the palette matches (fuzzyMatch: the query's characters in order, the tightest match first), a path that starts with the typed text ranked first; the chosen path goes into the message as `@path`, and the engine adds the file's text to the message within the 0014 budget, as the CLI does.
 ↑ on an empty input, or on the first line, recalls this office's earlier messages, newest first, across threads and restarts.
-On an empty input, `` ` `` and the room digits leave Chat; with text in the input they are text. Esc no longer leaves (it interrupts and rewinds here, as in the CLI). In the panel and dock, esc still gives the keys back to the room when nothing runs (DIPO-526).
+On an empty input the room digits leave Chat; with text in the input they are text. The backtick is text everywhere. Esc no longer leaves (it interrupts and rewinds here, as in the CLI). In the panel and dock, esc still gives the keys back to the room when nothing runs (DIPO-526).

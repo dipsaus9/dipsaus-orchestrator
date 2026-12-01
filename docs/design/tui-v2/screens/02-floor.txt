@@ -25,7 +25,7 @@
 
 
 
- [acc]>[/] [dim]ask about Floor · DIPO-447[/]                                                                             [dim][acc]`[/] chat[/]
+ [acc]>[/] [dim]ask about Floor · DIPO-447[/]                                                                           [dim][acc]tab[/] chat[/]
 [dim]10:41 merged DIPO-444  ·  10:40 DIPO-447 → merge  ·  10:38 reviewer raised 2 proposals[/]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-[acc]↑↓[/] move   [acc]⏎[/] watch run   [acc]s[/] steer   [acc]p[/] park                               [dim][acc]`[/] ask   [acc]\[/] show chat   [acc]:[/] commands   [acc]?[/] keys[/]
+[acc]↑↓[/] move   [acc]⏎[/] watch run   [acc]s[/] steer   [acc]p[/] park                             [dim][acc]tab[/] ask   [acc]\[/] show chat   [acc]:[/] commands   [acc]?[/] keys[/]

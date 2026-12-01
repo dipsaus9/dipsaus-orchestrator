@@ -1,4 +1,4 @@
-// The chat in every room (DIPO-526, 0024): the panel, the strip and the line by width, `\` and `` ` ``,
+// The chat in every room (DIPO-526, 0024): the panel, the strip and the line by width, `\` and Tab,
 // the room keeping the keyboard until the chat takes it, the draft kept across steps and restarts,
 // and the screens of `docs/design/chat-and-activity/screens/` cell for cell.
 
@@ -258,7 +258,7 @@ describe("the chat panel (DIPO-526)", () => {
     expect(frame).toContain(" in Desk · on DIPO-446 · MERGE");
     expect(frame).toContain("> what changed since round 1?");
     expect(frame).toContain("⏺ Two files: the read-only tool set in");
-    expect(frame).toContain("` to type here");
+    expect(frame).toContain("tab to type here");
   });
 });
 
@@ -476,7 +476,7 @@ describe("the chat dock (DIPO-526)", () => {
     const { ui } = await openDock();
     await ui.press("j");
     await ui.press("j");
-    await ui.press("`");
+    await ui.press("tab");
     const frame = await ui.waitFor("dipo command");
     expect(frame).toContain("in Queue · on DIPO-116 · Refined, gate ✗ R15");
     expect(frame).toContain("dipo drop DIPO-116");
@@ -493,35 +493,43 @@ describe("the keyboard of the chat (DIPO-526)", () => {
     for (let i = 0; i < 100 && !session.commands.some((c) => c.name === "gate.approve"); i++)
       await Bun.sleep(5);
     expect(session.commands.some((c) => c.name === "gate.approve")).toBe(true);
-    expect(ui.frame()).toContain("` to type");
-    await ui.press("`");
+    expect(ui.frame()).toContain("tab to type");
+    await ui.press("tab");
     await ui.press("y");
     const typed = await ui.waitFor("> y");
-    expect(typed).not.toContain("` to type");
+    expect(typed).not.toContain("tab to type");
     expect(session.commands.filter((c) => c.name === "gate.approve")).toHaveLength(1);
     await ui.press("escape");
-    const back = await ui.waitFor("` ask");
+    const back = await ui.waitFor("tab ask");
     expect(back).toContain("↑↓ move");
     expect(back).toContain("> y");
   });
 
-  it("opens Chat full screen with ` twice or with 5, the draft kept", async () => {
+  it("opens Chat full screen with 5 from a room, the draft kept, and types the backtick", async () => {
     const { ui } = await openDesk({ planning: planningView() });
-    await ui.press("`");
+    await ui.press("tab");
     await ui.press("h");
     await ui.press("i");
     await ui.waitFor("> hi");
-    await ui.press("`");
-    const full = await ui.waitFor("what changed since round 1?");
-    expect(full).toContain("> hi");
-    expect(full).not.toContain("NEEDS YOU");
-    // With text in the input the backtick is text; on an empty input it leaves Chat.
+    // A backtick in the dock is text, and Tab gives the keyboard back without full screen.
     await ui.press("`");
     await ui.waitFor("> hi`_");
-    await ui.press("backspace");
-    await ui.press("backspace");
-    await ui.press("backspace");
+    await ui.press("tab");
+    expect(ui.frame()).toContain("NEEDS YOU");
     await ui.press("`");
+    expect(ui.frame()).toContain("NEEDS YOU");
+    await ui.press("5");
+    const full = await ui.waitFor("what changed since round 1?");
+    expect(full).toContain("> hi`");
+    expect(full).not.toContain("NEEDS YOU");
+    // With text in the input the room digits are text; on an empty input they leave Chat.
+    await ui.press("1");
+    await ui.waitFor("> hi`1_");
+    for (let i = 0; i < 4; i++) await ui.press("backspace");
+    await ui.press("`");
+    await ui.waitFor("> `_");
+    await ui.press("backspace");
+    await ui.press("1");
     await ui.waitFor("NEEDS YOU");
     await ui.press("5");
     const again = await ui.waitFor("what changed since round 1?");
@@ -531,7 +539,7 @@ describe("the keyboard of the chat (DIPO-526)", () => {
   it("remembers the hide key and the draft over a restart", async () => {
     const viewer = memoryViewerStore({ ...DEFAULT_VIEWER, chat: true });
     const first = await openDesk({ viewer });
-    await first.ui.press("`");
+    await first.ui.press("tab");
     await first.ui.press("h");
     await first.ui.press("i");
     await first.ui.waitFor("> hi");
@@ -547,7 +555,7 @@ describe("the keyboard of the chat (DIPO-526)", () => {
     expect(second.ui.frame()).toContain("show chat");
     await second.ui.press("\\");
     await second.ui.waitFor("hide chat");
-    await second.ui.press("`");
+    await second.ui.press("tab");
     await second.ui.waitFor("> hi");
   });
 });
@@ -562,7 +570,7 @@ describe("the context of the chat (DIPO-526)", () => {
     expect(ui.frame()).not.toContain("on DIPO-446");
     await ui.press("k");
     await ui.waitFor("in Desk · on DIPO-446 · MERGE");
-    await ui.press("`");
+    await ui.press("tab");
     // Down goes into the questions; Up from the input is the earlier messages (DIPO-546).
     await ui.press("down");
     await ui.press("down");
@@ -738,7 +746,7 @@ async function docked() {
   const view = await openDock({ output: longAnswer(40) });
   await view.ui.press("j");
   await view.ui.press("j");
-  await view.ui.press("`");
+  await view.ui.press("tab");
   await view.ui.waitFor("answer line 40");
   // The command card asks first; 3 declines it, and the dock holds the conversation and the input.
   await view.ui.press("3");
@@ -836,8 +844,7 @@ describe("scrolling the chat (DIPO-536)", () => {
     await ui.waitFor("answer line 60");
     await wheel(ui, 150, 8, false);
     await ui.waitFor("paused · PgDn to follow");
-    await ui.press("`");
-    await ui.press("`");
+    await ui.press("5");
     await ui.waitFor("paused · PgDn to follow");
     expect(ui.frame()).not.toContain("answer line 60");
     await ui.press("pagedown");
@@ -972,7 +979,7 @@ describe("a question block outside Chat full screen (DIPO-557)", () => {
   it("leaves every key to the composer in the panel while the block waits", async () => {
     const { ui, session } = await openDesk({ planning: planningView({ questions: [BLOCK557] }) });
     await ui.waitFor("ctrl-q answer");
-    await ui.press("`");
+    await ui.press("tab");
     await ui.press("2");
     await ui.press("a");
     await ui.waitFor("> 2a");
@@ -988,15 +995,15 @@ describe("a question block outside Chat full screen (DIPO-557)", () => {
   it("leaves Esc, Tab and the backtick to the chat, and lists no dialog keys", async () => {
     const { ui } = await openDesk({ planning: planningView({ questions: [BLOCK557] }) });
     await ui.waitFor("ctrl-q answer");
-    await ui.press("`");
+    await ui.press("tab");
     await ui.press("escape");
-    await ui.waitFor("` ask");
+    await ui.waitFor("tab ask");
     expect(ui.frame()).not.toContain("esc write a message instead");
     expect(ui.frame()).not.toContain("send the answers");
-    await ui.press("`");
     await ui.press("tab");
-    await ui.waitFor("` ask");
-    await ui.press("`");
+    await ui.press("tab");
+    await ui.waitFor("tab ask");
+    await ui.press("tab");
     const again = await ui.waitFor("ctrl-q answer");
     expect(again).not.toContain("esc write a message instead");
   });
@@ -1050,7 +1057,7 @@ describe("a question block beside a card outside Chat full screen (DIPO-557)", (
     } as Partial<PlanningView>);
     const { ui, session } = await openDesk({ planning });
     await ui.waitFor("ctrl-q answer");
-    await ui.press("`");
+    await ui.press("tab");
     const card = await ui.waitFor("Do you want to file it?");
     expect(card).toContain("Export as CSV");
     await ui.press("3");
@@ -1060,5 +1067,59 @@ describe("a question block beside a card outside Chat full screen (DIPO-557)", (
       proposal: 1,
     });
     expect(session.commands.some((c) => c.name === "planning.answer")).toBe(false);
+  });
+});
+
+describe("Tab gives the chat the keyboard and back, and the backtick is text (DIPO-563)", () => {
+  it("takes the keyboard in the Desk, Floor, Queue and Retro, and gives it back to the same room", async () => {
+    for (const room of ["1", "2", "3", "4"]) {
+      const { ui } = await openDesk();
+      await ui.press(room);
+      await Bun.sleep(100);
+      await ui.press("tab");
+      await ui.press("x");
+      const typed = await ui.waitFor("> x");
+      expect(typed).not.toContain("tab to type");
+      await ui.press("tab");
+      await ui.press("x");
+      await Bun.sleep(50);
+      expect(ui.frame()).not.toContain("> xx");
+      expect(ui.frame()).toContain("tab ask");
+      await ui.unmount();
+      mounted.pop();
+    }
+  });
+
+  it("shows the hidden chat and focuses it, and below the strip width opens Chat full screen", async () => {
+    const wide = await openLine({ room: "1", wait: "DIPO-446" });
+    expect(wide.ui.frame()).toContain("tab chat");
+    await wide.ui.press("tab");
+    await wide.ui.press("x");
+    await wide.ui.waitFor("> x");
+    await wide.ui.unmount();
+    mounted.pop();
+    const narrow = await openLine({ room: "1", wait: "DIPO-446", columns: 90 });
+    await narrow.ui.press("tab");
+    const full = await narrow.ui.waitFor("no thread yet");
+    expect(full).not.toContain("NEEDS YOU");
+  });
+
+  it("asks dipo first on a QUESTION with Tab, the question as the place", async () => {
+    const { ui } = await openLine({ room: "1", desk: [question512], wait: "DIPO-512" });
+    expect(ui.frame()).toContain("tab Ask dipo first");
+    await ui.press("tab");
+    const focused = await ui.waitFor("in Desk · on DIPO-512");
+    expect(focused).toContain("QUESTION");
+  });
+
+  it("does nothing on a backtick in a room, and types it in the dock", async () => {
+    const { ui } = await openDesk();
+    const before = ui.frame();
+    await ui.press("`");
+    await Bun.sleep(50);
+    expect(ui.frame()).toBe(before);
+    await ui.press("tab");
+    await ui.press("`");
+    await ui.waitFor("> `_");
   });
 });

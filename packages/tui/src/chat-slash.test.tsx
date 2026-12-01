@@ -554,7 +554,6 @@ describe("/clear, /resume, /new, /end and /help (DIPO-547)", () => {
       "↑ for earlier messages",
       "double tap esc to rewind",
       "esc to interrupt",
-      "` back (empty input)",
       "⏎ to send",
       "shift + ⏎ for a new line",
       "1-4 to a room",

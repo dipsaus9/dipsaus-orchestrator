@@ -112,9 +112,10 @@ function chatRoomOf(
   return place.room === "chat" ? null : place.room;
 }
 
-/** The keys of every room: `!` and `'` of focus, `\`` and `\\` of the chat; true when one took the key. */
+/** The keys of every room: `!` and `'` of focus, Tab and `\\` of the chat; true when one took the key. */
 function onFocusKey(
   input: string,
+  key: Key,
   ctx: {
     readonly home: Home;
     readonly focus: ReturnType<typeof useFocus>;
@@ -126,7 +127,7 @@ function onFocusKey(
   const { home, focus, chat, room } = ctx;
   if (input === "!" && !home.filterEditing) focus.next();
   else if (input === "'" && focus.canBack && !home.filterEditing) focus.back();
-  else if (room !== null && input === "`") ctx.focusChat();
+  else if (room !== null && key.tab) ctx.focusChat();
   else if (room !== null && input === "\\") chat.toggle();
   else return false;
   return true;
@@ -395,7 +396,7 @@ function useRooms(options: {
   });
   const { columns } = useWindowSize();
   const fullScreen = () => dispatch({ type: "planning" });
-  /** `: the chat takes the keyboard where it shows; where it cannot, Chat opens full screen. */
+  /** Tab: the chat takes the keyboard where it shows; where it cannot, Chat opens full screen. */
   const focusChat = () => {
     if (columns - 1 < STRIP_MIN_WIDTH) fullScreen();
     else chat.focus();
@@ -468,7 +469,6 @@ function useOffice(args: OfficeArgs) {
   // What home and the planning view call before the focus layer exists: set on every render below.
   const late = useRef({
     goBack: () => {},
-    askChat: () => {},
     openLink: (_link: Link) => {},
   });
   const home = useHome({
@@ -481,7 +481,6 @@ function useOffice(args: OfficeArgs) {
     ...homeLinks(actions, state, dispatch),
     initialView: viewer.load().room,
     goBack: () => late.current.goBack(),
-    askChat: () => late.current.askChat(),
   });
   const { chat, planning, retro, roles, place, room, screen, chatView, focusChat, fullScreen } =
     useRooms({
@@ -510,7 +509,7 @@ function useOffice(args: OfficeArgs) {
     copy: actions.copy,
     setMessage,
   });
-  late.current = { goBack: focus.back, askChat: focusChat, openLink: focus.open };
+  late.current = { goBack: focus.back, openLink: focus.open };
   return {
     home,
     chat,
@@ -527,7 +526,7 @@ function useOffice(args: OfficeArgs) {
   };
 }
 
-/** In Chat: on an empty input `` ` `` and the room digits leave it; with text in it they are text. */
+/** In Chat: on an empty input the room digits leave it; with text in it they are text. */
 function planningKey(
   on: {
     planning: Planning;
@@ -543,7 +542,7 @@ function planningKey(
   else if (input === "6") dispatch({ type: "roles" });
   else {
     dispatch({ type: "home" });
-    if (input !== "`") home.onKey(input, key);
+    home.onKey(input, key);
   }
 }
 
@@ -603,12 +602,11 @@ export function App(props: AppProps) {
     if (mode.kind === "path") onPathKey(mode, input, key, modeKeys);
     else if (mode.kind === "confirm-privacy") onConfirmPrivacyKey(mode, input, modeKeys);
     else if (planning.keysIn(mode.kind)) planningKey({ planning, dispatch, home }, input, key);
-    else if (chat.focused && room !== null)
-      chatKey({ chat, planning, place, input, key, fullScreen });
+    else if (chat.focused && room !== null) chatKey({ chat, planning, place, input, key });
     else if (overlays.onKey(mode, input, key)) return;
     else if (onQuitKey(input)) return;
     else if (mode.kind === "switcher") onSwitcherKey(mode, input, key, modeKeys);
-    else if (onFocusKey(input, { home, focus, chat, room, focusChat })) return;
+    else if (onFocusKey(input, key, { home, focus, chat, room, focusChat })) return;
     else if (Object.hasOwn(ROOM_KEYS, input))
       dispatch({ type: ROOM_KEYS[input as keyof typeof ROOM_KEYS] });
     else if (mode.kind === "retro" || mode.kind === "roles") {

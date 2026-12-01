@@ -7,11 +7,15 @@ import { readFileSync } from "node:fs";
 
 import { fitHints, footerLine } from "./footer";
 import {
+  ASK_FIRST,
   FOOTER_KEYS,
   footerHints,
   type FooterContext,
   type FooterView,
+  GLOBAL_KEYS,
   hintText,
+  KEY_TABLE,
+  MOVE_KEYS,
   NAV_KEYS,
 } from "./keys";
 
@@ -231,7 +235,7 @@ describe("the footer registry", () => {
   it("gives the retro room period, table, stories and discuss, as 06-retro.txt does (DIPO-531)", () => {
     expect(texts("retro")).toEqual([
       "←→ period",
-      "tab tier · type",
+      "t tier · type",
       "⏎ stories behind a row",
       "d discuss in a plan",
       ": commands",
@@ -305,7 +309,7 @@ describe("the key table of DIPO-479", () => {
     expect(entries.get("chatInterrupt")).toBe("esc");
     expect(entries.get("chatHistory")).toBe("↑");
     expect(entries.get("chatShortcuts")).toBe("?");
-    expect(entries.get("chatLeave")).toBe("` 1-4 6");
+    expect(entries.get("chatLeave")).toBe("1-4 6");
   });
 });
 
@@ -332,11 +336,49 @@ describe("the chat keys of keymap.json (DIPO-526)", () => {
 
   it("offers the chat keys in the footer of the rooms and of the chat", () => {
     const chat = { placement: "strip", shown: true, room: "Queue" } as const;
-    expect(texts("queue", { ...ctx, chat })).toContain("` ask");
+    expect(texts("queue", { ...ctx, chat })).toContain("tab ask");
     expect(texts("queue", { ...ctx, chat: { ...chat, placement: "panel" } })).toContain(
       "\\ hide chat",
     );
     expect(texts("queue", { ...ctx, chat: { ...chat, shown: false } })).toContain("\\ show chat");
     expect(texts("dock", { ...ctx, chat })).toContain("⏎ send");
+  });
+});
+
+describe("no key is the backtick (DIPO-563)", () => {
+  const keymap = JSON.parse(
+    readFileSync(new URL("../../../docs/design/tui-v2/keymap.json", import.meta.url), "utf8"),
+  ) as Record<"global" | "actions", { id: string; key: string }[]>;
+  const additions = JSON.parse(
+    readFileSync(
+      new URL("../../../docs/design/chat-and-activity/keymap-additions.json", import.meta.url),
+      "utf8",
+    ),
+  ) as Record<"global" | "actions", { id: string; key: string }[]>;
+
+  it("binds none in keymap.json, its additions or the registries", () => {
+    for (const file of [keymap, additions]) {
+      for (const entry of [...file.global, ...file.actions]) {
+        expect(String(entry.key).includes("`"), entry.id).toBe(false);
+      }
+    }
+    for (const entry of [...KEY_TABLE, ...FOOTER_KEYS, ...NAV_KEYS, ...MOVE_KEYS, ...GLOBAL_KEYS]) {
+      expect(String(entry.key).includes("`"), String(entry.key)).toBe(false);
+    }
+    expect(ASK_FIRST.key).toBe("tab");
+    expect(
+      keymap.global.concat(keymap.actions).some((entry) => entry.id === "chatFullScreen"),
+    ).toBe(false);
+  });
+
+  it("holds the registry ids of the chat keys in keymap.json", () => {
+    const ids = new Set(keymap.global.concat(keymap.actions).map((entry) => entry.id));
+    for (const id of ["chat", "chatLeave", "askFirst", "tierType", "dockToRoom"]) {
+      expect(ids.has(id), id).toBe(true);
+    }
+    const keyOf = (id: string) =>
+      keymap.global.concat(keymap.actions).find((e) => e.id === id)?.key;
+    expect(keyOf("chat")).toBe("tab");
+    expect(keyOf("tierType")).toBe("t");
   });
 });

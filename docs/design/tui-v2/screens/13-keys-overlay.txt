@@ -20,7 +20,7 @@
 [shade]        [/][acc]│[/]  [dim]$ dipo reject DIPO-446[/]                              [acc]q q    [/]quit (daemon keeps working)      [acc]│[/]
 [shade]        [/][acc]│[/]  [faint]──────────────────────────────────────────────────────────────────────────────────────────[/]  [acc]│[/]
 [shade]        [/][acc]│[/]  [dim]Lowercase acts on this item. Capitals spend or destroy.   [/][acc]esc[/][dim] close[/]                         [acc]│[/]
- [acc]>[/] [dim]ask about Desk · DIPO-446[/]                                                                             [acc]`[/][dim] chat[/]
+ [acc]>[/] [dim]ask about Desk · DIPO-446[/]                                                                           [acc]tab[/][dim] chat[/]
 [faint]───────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
 [acc]⏎[/] in the palette   [acc]esc[/] close
 
