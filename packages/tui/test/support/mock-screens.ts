@@ -305,34 +305,11 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
   "10-test-overlay.txt#S1d Test overlay over the Desk (t on a MERGE item) · ux-spec mock 7": {
     story: "DIPO-530",
   },
-  "11-desk-previews.txt#S1c QUESTION preview, `a` pressed (Composer open) · ux-spec mock 3": {
-    story: "DIPO-530",
-  },
-  "11-desk-previews.txt#S1c PARKED budget-exceeded preview, `r` pressed · ux-spec mock 4": {
-    story: "DIPO-530",
-  },
-  "11-desk-previews.txt#S1c NEXT UP preview · ux-spec mock 5": { story: "DIPO-530" },
-  "11-desk-previews.txt#S1c STARTS PAUSED preview · ux-spec mock 6": { story: "DIPO-530" },
-  "12-states.txt#S6 Empty Desk · ux-spec mock 16": { story: "DIPO-530" },
-  "12-states.txt#S6 Daemon stopped · ux-spec mock 17": { story: "DIPO-530" },
-  "12-states.txt#S8 Offline, view frozen (body in shade) · ux-spec mock 25": { story: "DIPO-530" },
-  "12-states.txt#S8 Recovering: database unavailable · ux-spec mock 26": { story: "DIPO-530" },
-  "12-states.txt#S7 Pending action, then the result in place · ux-spec mock 22": {
-    story: "DIPO-530",
-  },
-  "12-states.txt#S7 Discard (D): red border, typed id · ux-spec mock 23": { story: "DIPO-530" },
-  "12-states.txt#S7 Drop (X): acc border, red once the branch box is ticked · ux-spec mock 24": {
-    story: "DIPO-530",
-  },
   "13-keys-overlay.txt#S9 Keys overlay over the Desk (? on a MERGE item) · ux-spec mock 27": {
     story: "DIPO-530",
   },
   "14-desk-proposals.txt#S1 Desk: what needs you (Since band, SETUP, PROPOSALS, PROPOSED STORY preview, +2 elsewhere) · ux-spec mock 1":
     { story: "DIPO-530" },
-  "15-budget-and-failed.txt#S6 Budget reached (lands on the Desk) · ux-spec mock 18": {
-    story: "DIPO-530",
-  },
-  "15-budget-and-failed.txt#S6 Run failed · ux-spec mock 19": { story: "DIPO-530" },
   "16-narrow.txt#S6 At 80 × 24: single pane, no preview, no ticker, no Since line · ux-spec mock 20":
     { story: "DIPO-530" },
   "17-themes.txt#S10 Truecolor, light (Classical on paper) · ux-spec mock 28": {
@@ -463,15 +440,24 @@ function rowText(screen: Screen, row: number): string {
  * Holds the last frame of `rendered` to the mock `file`, caption part `title`, in every cell, header,
  * rooms row, rules, ticker and footer included. Fails with each differing cell and both rows; the
  * cells of a `KNOWN_GAPS` entry are the only ones allowed to differ. A mock of a few rows is a
+<<<<<<< 6328f219783c09871a651b9b87109ded99aab69e
  * piece of a screen: `at` is the 1-based row of the frame where it starts, and `left` the cells of
  * each row it leaves out before it: the chat panel's mock starts after the panel's rule.
+=======
+ * piece of a screen: `at` is the 1-based row of the frame where it starts, and `col` the 1-based
+ * column, for a mock of one pane (11-desk-previews.txt, 15-budget-and-failed.txt).
+>>>>>>> 84bea0cf9bbc61517b438bc242cf63816400d93d
  */
 export function expectScreen(
   rendered: Pick<Rendered, "rawFrame">,
   file: string,
   title?: string,
   at = 1,
+<<<<<<< 6328f219783c09871a651b9b87109ded99aab69e
   left = 0,
+=======
+  col = 1,
+>>>>>>> 84bea0cf9bbc61517b438bc242cf63816400d93d
 ): void {
   const caption = mockCaptions().filter(
     (entry) => entry.file === file && (title === undefined || entry.title.includes(title)),
@@ -485,11 +471,19 @@ export function expectScreen(
     .replace(/\n$/, "")
     .split("\n")
     .slice(at - 1, at - 1 + mock.rows);
+<<<<<<< 6328f219783c09871a651b9b87109ded99aab69e
   const whole = frameCells(piece.join("\n"), left + mock.cols, mock.rows);
   const frame: Screen = {
     ...whole,
     cols: mock.cols,
     cells: whole.cells.map((row) => row.slice(left, left + mock.cols)),
+=======
+  const whole = frameCells(piece.join("\n"), mock.cols + col - 1, mock.rows);
+  const frame: Screen = {
+    cols: mock.cols,
+    rows: whole.rows,
+    cells: whole.cells.map((row) => row.slice(col - 1, col - 1 + mock.cols)),
+>>>>>>> 84bea0cf9bbc61517b438bc242cf63816400d93d
   };
   const diffs = screenDiff(mock, frame);
   const specs = KNOWN_GAPS[key]?.cells ?? [];
