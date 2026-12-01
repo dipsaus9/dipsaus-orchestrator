@@ -3,10 +3,10 @@ id: DIPO-554
 title: >-
   The background event carries the whole list so items that leave it drop off
   the screen
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 12:23'
-updated_date: '2026-12-01 13:10'
+updated_date: '2026-12-01 13:11'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -21,6 +21,18 @@ references:
   - packages/client/src/store/office-store.ts
   - packages/client/test/unit/office-store.test.ts
   - packages/tui/src/overview.tsx
+modified_files:
+  - packages/client/src/store/office-store.ts
+  - packages/client/test/unit/office-store.test.ts
+  - packages/contract/schema/events.schema.json
+  - packages/contract/src/office.ts
+  - packages/contract/test/fixtures.ts
+  - packages/engine/src/run/background.ts
+  - packages/engine/test/run/background.test.ts
+  - packages/tui/src/chat-cli.test.tsx
+  - packages/tui/src/chat.test.tsx
+  - packages/tui/src/focus.test.tsx
+  - packages/tui/src/overview.test.tsx
 type: bug
 ordinal: 512000
 ---
@@ -72,3 +84,18 @@ test_plan:
 - [x] #5 item and line are still sent for each new or changed item, and the ticker shows them as before
 - [x] #6 The contract's background.changed schema and the generated schema files match the new shape
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 13:11 UTC
+- Criteria met: 6 of 6 (as the worker reported them)
+- Loops: 1; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 178,883 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
