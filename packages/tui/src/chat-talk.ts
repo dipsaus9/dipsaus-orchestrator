@@ -7,7 +7,7 @@ import type { ChatCardView, PlanningProposalView } from "@dipsaus-orchestrator/c
 import { cardText, dropTarget } from "./chat-cards";
 import { composerRows } from "./composer";
 import { wrapSpans } from "./markdown";
-import type { Planning } from "./planning";
+import type { Planning, RewindPicker } from "./planning";
 import { type Span, spread } from "./spans";
 import { tokensText } from "./stream";
 
@@ -227,4 +227,61 @@ export function inputSpans(options: {
       : spread([{ text: hint, role: "subtle" }], [{ text: options.chip, role: "subtle" }], width),
   );
   return lines;
+}
+
+/** The widest the rewind picker's rows go: the time of a message ends at this column (chat-cli 04). */
+const REWIND_WIDTH = 94;
+
+/**
+ * The rewind picker in the place of the input (chat-cli 04): a bold title, what it changes in
+ * subtle, one numbered row per message of the thread (newest first, after `(current)`) with the
+ * cursor's in suggest and the time it was sent at the right, what a rewind leaves alone and its
+ * keys, between two rules.
+ */
+export function rewindSpans(options: {
+  readonly picker: RewindPicker;
+  readonly width: number;
+  readonly ascii: boolean;
+  /** The time of day of a message sent at an ISO time. */
+  readonly time: (at: string) => string;
+}): Span[][] {
+  const { picker, width, ascii } = options;
+  const cursor = ascii ? ">" : "❯";
+  const dot = ascii ? "-" : "·";
+  const end = Math.min(width, REWIND_WIDTH);
+  const row = (n: number, label: string, at: string | null): Span[] => {
+    const focused = picker.at === n - 1;
+    const time = at === null ? "" : options.time(at);
+    const left = `${focused ? ` ${cursor} ` : "   "}${n}. ${label}`;
+    const room = Math.max(10, end - time.length);
+    const cut = left.length > room - 1 ? `${left.slice(0, room - 2)}${ascii ? "." : "…"}` : left;
+    const text = time === "" && !focused ? cut : cut.padEnd(room);
+    return [
+      { text, ...(focused ? { role: "suggest" as const } : {}) },
+      ...(time === "" ? [] : [{ text: time, role: "subtle" as const }]),
+    ];
+  };
+  const bar: Span[] = [{ text: (ascii ? "-" : "─").repeat(Math.max(0, width)), role: "subtle" }];
+  return [
+    bar,
+    [{ text: " " }, { text: "Rewind", bold: true }],
+    [
+      {
+        text: " Continue this thread from before one of your messages. The answers after it stay in the thread's record.",
+        role: "subtle",
+      },
+    ],
+    [],
+    row(1, "(current)", null),
+    ...picker.rows.map((message, i) => row(i + 2, message.text.replace(/\s+/g, " "), message.at)),
+    [],
+    [
+      {
+        text: " Cards that were confirmed stay confirmed: a rewind never undoes a command.",
+        role: "subtle",
+      },
+    ],
+    [{ text: ` ${ascii ? "enter" : "⏎"} to rewind ${dot} esc to exit`, role: "subtle" }],
+    bar,
+  ];
 }
