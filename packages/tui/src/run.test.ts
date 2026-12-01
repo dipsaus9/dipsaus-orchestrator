@@ -267,12 +267,12 @@ describe("runTui mouse reporting (DIPO-515)", () => {
       await waitScreen(DESK);
       expect(countIn(terminal.raw(), SCROLL_OFF)).toBe(1);
       expect(countIn(terminal.raw(), OFF)).toBe(0);
-      await terminal.press("`");
+      await terminal.press("tab");
       await Bun.sleep(50);
       expect(countIn(terminal.raw(), OFF)).toBe(1);
       expect(terminal.raw().lastIndexOf(OFF)).toBeGreaterThan(terminal.raw().lastIndexOf(ON));
-      await terminal.press("`");
-      await Bun.sleep(50);
+      await terminal.press("1");
+      await Bun.sleep(100);
       expect(countIn(terminal.raw(), ON)).toBe(2);
       expect(countIn(terminal.raw(), SCROLL_OFF)).toBe(1);
       await terminal.press("ctrl-c");
@@ -302,7 +302,7 @@ describe("runTui mouse reporting (DIPO-515)", () => {
         const { terminal, deps, waitScreen } = setup();
         const running = runTui([flag], deps);
         await waitScreen(DESK);
-        await terminal.press("`");
+        await terminal.press("tab");
         await Bun.sleep(50);
         await terminal.press("escape");
         await Bun.sleep(50);
