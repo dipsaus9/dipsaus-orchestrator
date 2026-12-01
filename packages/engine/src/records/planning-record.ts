@@ -23,12 +23,9 @@ export type PlanningEntryKind =
   | "ended"
   | "message"
   | "answer"
-<<<<<<< a07f6d39595712921daa34e50093703ebe7eb1cd
+  | "rewound"
   | "settings"
   | "facts";
-=======
-  | "rewound";
->>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
 
 /** One entry as stored. */
 export interface PlanningEntry {

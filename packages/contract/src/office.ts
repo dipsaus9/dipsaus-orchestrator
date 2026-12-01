@@ -508,7 +508,6 @@ export const chatInterrupt = defineCommand({
   irreversible: false,
 });
 
-<<<<<<< a07f6d39595712921daa34e50093703ebe7eb1cd
 // `/model` and `/effort` (DIPO-547): the model and the effort of a thread, stored with it and used
 // from its next answer, which starts a fresh model session when they changed. `thread` defaults
 // to the thread messages go to. A key left out stays; the result holds what the thread uses now.
@@ -548,7 +547,10 @@ export const chatResume = defineCommand({
   level: "office",
   args: z.object({ thread: RunId }),
   result: z.object({ thread: RunId, run: RunId }),
-=======
+  confirm: false,
+  irreversible: false,
+});
+
 // Rewinds a thread to before one of the maintainer's messages (DIPO-549, chat-cli, 0024). `message`
 // is the record's number of that message (`chat.history`'s `seq`), `thread` the open thread, else
 // the newest. The model session of the thread ends (`rewound`) and the next message continues it in
@@ -562,7 +564,6 @@ export const chatRewind = defineCommand({
   level: "office",
   args: z.object({ thread: RunId.optional(), message: z.int().positive() }),
   result: z.object({ thread: RunId, text: z.string() }),
->>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
   confirm: false,
   irreversible: false,
 });
@@ -2025,13 +2026,10 @@ export const officeCommands = [
   testRecord,
   chatMessage,
   chatInterrupt,
-<<<<<<< a07f6d39595712921daa34e50093703ebe7eb1cd
+  chatRewind,
   chatSettings,
   chatCompact,
   chatResume,
-=======
-  chatRewind,
->>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
   planningStart,
   planningMessage,
   planningContinue,
