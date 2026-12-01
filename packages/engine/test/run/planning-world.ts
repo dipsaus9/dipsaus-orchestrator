@@ -25,6 +25,7 @@ import type { OfficeHandle } from "../../src/db/office";
 import { GateStore } from "../../src/gate-decisions";
 import type { OfficeGit } from "../../src/git/office";
 import { HOST_LAUNCH_DEADLINE_MS } from "../../src/run/hosts";
+import type { HostStarter } from "../../src/run/launch";
 import type { PlanningGate } from "../../src/run/ready-stories";
 import { PlanningSessions, type PlanningSessionsDeps } from "../../src/run/planning-session";
 import { AdapterPauses } from "../../src/run/starts-paused";
@@ -174,6 +175,8 @@ export interface PlanningWorld {
   boxWait: Promise<void> | null;
   /** While set, making a session's box fails with it (DIPO-558). */
   boxFailure: string | null;
+  /** Takes the place of the scripted host when set (DIPO-564). */
+  failing?: HostStarter;
   /** Gives the answer to the last message it held back. */
   release(): void;
   /** Resolves once no proposal of the open session is still being filed. */
@@ -320,6 +323,7 @@ export function planningWorld(
     },
     hosts: {
       start: async (handle, started) => {
+        if (w.failing !== undefined) return w.failing.start(handle, started);
         w.plans.push(started.plan);
         const runDir = join(started.officeDir, "runs", started.runId);
         const eventFile = join(runDir, "events.ndjson");

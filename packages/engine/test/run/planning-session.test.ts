@@ -10,6 +10,7 @@
 //   `planning.idleHours`, and when the maintainer ends it.
 
 import { describe, expect, it } from "bun:test";
+import { join } from "node:path";
 
 import { RunId } from "@dipsaus-orchestrator/contract";
 import { withTempDir } from "@dipsaus-orchestrator/testkit";
@@ -23,6 +24,9 @@ import { proxiedUsageLedger } from "../../src/records/proxied-usage";
 import { insertRun } from "../../src/records/run-records";
 import { freeSlots, placeHolders, slotHolders } from "../../src/run-state/places";
 import { planningFirstMessage } from "../../src/run/planning-session";
+import { HOST_LAUNCH_DEADLINE_MS } from "../../src/run/hosts";
+import { workerHostsOf } from "../../src/records/worker-hosts";
+import { failingHosts, quietReattacher } from "./failing-hosts";
 import { PLANNING_TOOLS } from "../../src/workers/claude-cli/tools";
 import { openTestState } from "../commands/helpers";
 import { draft, entriesAfter, keyOf, pass, task } from "../stories/helpers";
@@ -566,5 +570,48 @@ describe("when a planning session hands over (DIPO-489)", () => {
       await started(w);
       expect(w.sessions.view(w.office.officeId as never)?.continuedAt).toBeUndefined();
       expect(w.infos).toHaveLength(0);
+    }));
+});
+
+describe("a planning session whose host fails after its pending row (DIPO-564)", () => {
+  it("ends as exited at the launch deadline, when no daemon claimed its host", () =>
+    withTempDir(async (dir) => {
+      const t = await openTestState(dir);
+      try {
+        const w = planningWorld(t, dir);
+        const reattacher = quietReattacher(t.clock, w.office);
+        w.failing = failingHosts(t.clock, join(dir, "rt"), () => reattacher);
+        const startedAt = t.clock.now();
+        const { result } = await w.sessions.start(commandContext(w), {
+          kind: "refine",
+          goal: "Split the M3 drafts",
+        });
+        // Its row waits for the deadline with its agent: the session is not ended before it.
+        expect(workerHostsOf(w.office, result.run)).toEqual([
+          expect.objectContaining({ pending: true }),
+        ]);
+        expect(planningEntries(w, "planning.ended")).toEqual([]);
+        await until(() => {
+          t.clock.advance(1_000);
+          return planningEntries(w, "planning.ended").length > 0;
+        });
+        expect(t.clock.now()).toBeGreaterThanOrEqual(startedAt + HOST_LAUNCH_DEADLINE_MS);
+        const ended = planningEntries(w, "planning.ended");
+        expect(ended.map((entry) => (entry.delta as { reason: string }).reason)).toEqual([
+          "exited",
+        ]);
+        expect(planningRun(w.office, result.run)?.end_kind).toBe("dropped");
+        expect(workerHostsOf(w.office, result.run)).toEqual([]);
+        expect(
+          w.office.get<{ end_reason: string | null }>(
+            "select end_reason from agents where office_id = $office_id and run_id = $run",
+            { run: result.run },
+          ),
+        ).toEqual({ end_reason: "exited" });
+        expect(w.boxes.ended).toHaveLength(1);
+        reattacher.close();
+      } finally {
+        t.state.close();
+      }
     }));
 });

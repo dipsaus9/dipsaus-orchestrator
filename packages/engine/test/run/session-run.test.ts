@@ -25,7 +25,8 @@ import type { OfficeHandle } from "../../src/db/office";
 import type { OfficeGit } from "../../src/git/office";
 import { placeHolders } from "../../src/run-state/places";
 import { SESSION_FOLDER_PREFIX, SessionRuns } from "../../src/run/session-run";
-import { recordWorkerHost, type LaunchedHost } from "../../src/records/worker-hosts";
+import { recordWorkerHost, type LaunchedHost, workerHostsOf } from "../../src/records/worker-hosts";
+import { failingHosts, quietReattacher } from "./failing-hosts";
 import { SCAN_ANSWER_JSON_SCHEMA } from "../../src/scan/answer";
 import { SCAN_MAX_TURNS, type ScanSessionRequest } from "../../src/scan/fallback";
 import { claudeCliAdapter } from "../../src/workers/claude-cli/adapter";
@@ -481,5 +482,37 @@ describe("a scan session run", () => {
       for (const close of closers) close();
       exit({ code: 0, signal: null });
       await (host as WorkerHost | null)?.done;
+    }));
+});
+
+describe("a scan session whose host fails after its pending row (DIPO-564)", () => {
+  it("ends at the launch deadline, when no daemon claimed its host, with its agent exited", () =>
+    withWorld(async (w, dir) => {
+      const reattacher = quietReattacher(w.t.clock, w.office);
+      w.startHost = failingHosts(w.t.clock, join(dir, "rt"), () => reattacher).start;
+      const startedAt = w.t.clock.now();
+      const pending = w.runs.run(request(w));
+      const state = { done: false };
+      void pending.finally(() => {
+        state.done = true;
+      });
+      for (let i = 0; i < 200 && !state.done; i++) {
+        w.t.clock.advance(1_000);
+        await Bun.sleep(1);
+      }
+      const ended = await pending;
+      expect(w.t.clock.now()).toBeGreaterThanOrEqual(startedAt + HOST_LAUNCH_DEADLINE_MS);
+      expect(ended.kind).toBe("failed");
+      if (ended.kind !== "failed") return;
+      expect(ended.reason).toContain("no daemon claimed it by its launch deadline");
+      expect(runEnds(w.office)).toEqual([{ kind: "session", ending: "dropped" }]);
+      expect(workerHostsOf(w.office, ended.runId ?? "")).toEqual([]);
+      expect(
+        w.office.get<{ end_reason: string | null }>(
+          "select end_reason from agents where office_id = $office_id and run_id = $run",
+          { run: ended.runId ?? "" },
+        ),
+      ).toEqual({ end_reason: "exited" });
+      reattacher.close();
     }));
 });

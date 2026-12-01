@@ -7,9 +7,10 @@
 // control tracks, fed turns and exits as ingestion would.
 
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { join } from "node:path";
 
 import {
-  type AgentId,
+  AgentId,
   type OfficeId,
   RoleId,
   type RunId,
@@ -77,6 +78,11 @@ import {
   storyRun,
 } from "./rounds-helpers";
 import { backlogLayout } from "../story-store/backlog";
+import { recordAgent } from "../../src/records/agents";
+import { PendingHostError, workerHostsOf } from "../../src/records/worker-hosts";
+import { hostLaunchDeadline, OfficeIngest } from "../../src/run/hosts";
+import { failingHosts, quietReattacher } from "./failing-hosts";
+import { HOST_UNCLAIMED_WHY, RunReattacher } from "../../src/run/reattach";
 
 let w: RoundsWorld;
 
@@ -220,6 +226,8 @@ interface World {
   readonly reviewedRuns: string[];
   /** What the next session start answers; `started` by default. */
   next: (() => ReviewSessionOutcome | Promise<ReviewSessionOutcome>) | null;
+  /** Takes the place of the fake session start when set, as a launcher of its own (DIPO-564). */
+  launch: ((request: ReviewSessionRequest) => Promise<ReviewSessionOutcome>) | null;
   /** The story branch's head as the fake git reads it. */
   head: string;
   /** Run when the starter reads the head, before its round (DIPO-346). */
@@ -241,11 +249,19 @@ function world(): World {
   const reviewedRuns: string[] = [];
   const state: {
     next: World["next"];
+    launch: World["launch"];
     backstop: string | null;
     head: string;
     onRead: World["onRead"];
     onDiff: World["onDiff"];
-  } = { next: null, backstop: null, head: "e".repeat(40), onRead: null, onDiff: null };
+  } = {
+    next: null,
+    launch: null,
+    backstop: null,
+    head: "e".repeat(40),
+    onRead: null,
+    onDiff: null,
+  };
   let reviews: Reviews | null = null;
   const base: RunOutcomesPort = {
     onTurnProblem: async () => undefined,
@@ -312,6 +328,7 @@ function world(): World {
     story: async () => setting.facts,
     sessions: {
       start: async (request: ReviewSessionRequest) => {
+        if (state.launch !== null) return state.launch(request);
         const outcome = (await state.next?.()) ?? null;
         if (outcome !== null && outcome.kind !== "started") return outcome;
         const agent = addAgent(w, request.run.runId, REVIEWER_ROLE, true, "opus");
@@ -386,6 +403,12 @@ function world(): World {
     },
     set next(value) {
       state.next = value;
+    },
+    get launch() {
+      return state.launch;
+    },
+    set launch(value) {
+      state.launch = value;
     },
     get backstop() {
       return state.backstop;
@@ -1380,5 +1403,150 @@ describe("the review task message of a running run (DIPO-150, the DIPO-303 revie
     );
     await x.places.drain(officeId());
     expect(x.sessions.filter((started) => started.run === s.run)).toEqual([]);
+  });
+});
+
+/** One reviewer start through the failing host starter: its agent and what its start threw. */
+interface FailedStart {
+  readonly agent: AgentId;
+  readonly error: unknown;
+}
+
+/**
+ * Re-attach on the world's run control, with nothing alive and no socket that answers, and a
+ * reviewer launcher whose host starter is the daemon's with the settlement, whose spawn starts
+ * nothing and whose start probe finds no process (DIPO-564). The launcher records the reviewer's
+ * agent with the host row and, as `ReviewLauncher` does for a start that failed after the row,
+ * answers that the session started.
+ */
+function failingReviewers(): {
+  readonly starts: FailedStart[];
+  readonly reattacher: RunReattacher;
+} {
+  const reattacher = quietReattacher(w.t.clock, w.office, {
+    ingest: new OfficeIngest({ clock: w.t.clock, hooks: x.control.hooks }),
+    control: x.control,
+  });
+  const hosts = failingHosts(w.t.clock, join(w.dir, "rt"), () => reattacher);
+  const starts: FailedStart[] = [];
+  x.launch = async (request) => {
+    const agent = AgentId.parse(w.t.ids.next("agt"));
+    const error = await hosts
+      .start(w.office, {
+        runId: request.run.runId,
+        agentId: agent,
+        officeDir: join(w.dir, "office"),
+        plan: { argv: ["/bin/true"], env: {}, cwd: "/", files: [], stdin: [] },
+        record: () =>
+          recordAgent(w.office, {
+            agentId: agent,
+            runId: request.run.runId,
+            role: REVIEWER_ROLE,
+            model: "opus",
+            startedAt: now(),
+          }),
+      })
+      .then(
+        () => null,
+        (caught: unknown) => caught,
+      );
+    starts.push({ agent, error });
+    return { kind: "started", agent };
+  };
+  return { starts, reattacher };
+}
+
+/** Advances the clock in `stepMs` steps, letting the settlement run between them, until `done`. */
+async function advanceUntil(done: () => boolean, stepMs = 250): Promise<void> {
+  for (let i = 0; i < 2_000 && !done(); i += 1) {
+    w.t.clock.advance(stepMs);
+    await Bun.sleep(1);
+  }
+  expect(done()).toBe(true);
+}
+
+const pendingRow = (agent: AgentId) =>
+  workerHostsOf(w.office, findRun(w.office, findRunOf(agent))?.runId ?? "").find(
+    (host) => host.agentId === agent,
+  );
+
+function findRunOf(agent: AgentId): RunId {
+  const row = w.office.get<{ run_id: string }>(
+    "select run_id from agents where office_id = $office_id and agent_id = $agent",
+    { agent },
+  );
+  return (row?.run_id ?? "") as RunId;
+}
+
+const agentOf = (agent: AgentId) =>
+  w.office.get<{ role: string; end_reason: string | null; ended_at: number | null }>(
+    "select role, end_reason, ended_at from agents where office_id = $office_id and agent_id = $agent",
+    { agent },
+  );
+
+describe("a reviewer host whose start probe failed (DIPO-564)", () => {
+  it("keeps its pending row and agent, and at its launch deadline one fresh review session starts", async () => {
+    const s = inReview("DIPO-1", "tree-1");
+    const { starts, reattacher } = failingReviewers();
+    try {
+      await x.places.drain(officeId());
+      expect(starts).toHaveLength(1);
+      const first = starts[0] as FailedStart;
+      expect(first.error).toBeInstanceOf(PendingHostError);
+      expect(pendingRow(first.agent)).toMatchObject({ pending: true, pid: 0 });
+      expect(agentOf(first.agent)).toEqual({
+        role: REVIEWER_ROLE,
+        end_reason: null,
+        ended_at: null,
+      });
+      const deadline = hostLaunchDeadline(pendingRow(first.agent)?.startedAt ?? 0);
+      // The review holds its place while the row waits: nothing is decided before the deadline.
+      expect(findRun(w.office, s.run)).toMatchObject({ endedAt: null, waiting: null });
+
+      await advanceUntil(() => starts.length > 1);
+      await x.control.idle();
+      expect(now()).toBeGreaterThanOrEqual(deadline);
+      // The row went and the agent ended as a crash of the round: one fresh session for it.
+      expect(pendingRow(first.agent)).toBeUndefined();
+      expect(agentOf(first.agent)?.end_reason).toBe("review-crashed");
+      expect(starts).toHaveLength(2);
+      expect(stepsOf(s.run, "review")).toHaveLength(1);
+      const failed = noticesOf(REVIEW_NOTICES.failed);
+      expect(failed).toHaveLength(1);
+      expect(JSON.stringify(failed[0])).toContain(HOST_UNCLAIMED_WHY);
+      expect(parksOf()).toEqual([]);
+      // The failed session's box goes with its exit (DIPO-276).
+      expect(x.finished).toEqual([first.agent]);
+    } finally {
+      reattacher.close();
+    }
+  });
+
+  it("a second reviewer that fails the same way in the same round parks worker-failed naming the launch deadline", async () => {
+    const s = inReview("DIPO-1", "tree-1");
+    const { starts, reattacher } = failingReviewers();
+    try {
+      await x.places.drain(officeId());
+      await advanceUntil(() => starts.length > 1);
+      const second = starts[1] as FailedStart;
+      expect(second.error).toBeInstanceOf(PendingHostError);
+      expect(pendingRow(second.agent)).toMatchObject({ pending: true });
+
+      await advanceUntil(() => parksOf().length > 0);
+      await x.control.idle();
+      expect(parksOf()).toEqual([
+        {
+          story_id: s.story,
+          reason: "worker-failed",
+          detail: `the reviewer failed twice in review round 1: ${HOST_UNCLAIMED_WHY}`,
+        },
+      ]);
+      expect(HOST_UNCLAIMED_WHY).toContain("launch deadline");
+      expect(agentOf(second.agent)?.end_reason).toBe("review-crashed");
+      expect(starts).toHaveLength(2);
+      expect(workerHostsOf(w.office, s.run)).toEqual([]);
+    } finally {
+      reattacher.close();
+    }
   });
 });

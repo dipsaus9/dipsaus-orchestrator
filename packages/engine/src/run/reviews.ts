@@ -29,7 +29,10 @@
 //   `budget-exceeded` (run control). A plan limit pauses the office's starts and parks
 //   `worker-failed` as a developer session's does (0020); its resume when the pause lifts starts a
 //   fresh review. A start failure or a refused launch check holds the adapter with an `engine.notice`; the
-//   story stays In Review and the review waits. A launch plan that refuses the session (a
+//   story stays In Review and the review waits. A reviewer host that did not start before its
+//   pending row was written leaves the review waiting too, with a warning that names the story; one
+//   that failed after it is the settlement's, which decides it at its launch deadline as a crash of
+//   the round (DIPO-564). A launch plan that refuses the session (a
 //   `PlanError`) raises the `run.planRefused` notice with `planRefusedText`, as the worker's launch
 //   does, once per run and refusal (DIPO-247).
 // - Done on the base (DIPO-239). The starter reads the story on the office base before it reopens
@@ -212,6 +215,7 @@ export function blockingDetail(stored: StoredReviewVerdict, failed: number, cap:
 /** Why a reviewer session ended, from its exit record. */
 function exitWhy(end: IngestedExit | null): string {
   if (end === null) return "the reviewer host died while the daemon was down";
+  if (end.crash !== undefined) return end.crash;
   const { code, signal } = end.exit;
   if (signal !== null) return `the reviewer exited on ${signal}`;
   return code === null ? "the reviewer exited" : `the reviewer exited with code ${code}`;
@@ -262,6 +266,7 @@ export class Reviews {
     } catch (error) {
       this.#deps.warn?.("reading a story before its review failed; the review waits", {
         run: run.runId,
+        story: run.story,
         reason: messageOf(error),
       });
       return false;
@@ -379,6 +384,7 @@ export class Reviews {
     } catch (error) {
       this.#deps.warn?.("building a review task message failed; the review waits", {
         run: run.runId,
+        story: run.story,
         reason: messageOf(error),
       });
       return false;
@@ -409,6 +415,7 @@ export class Reviews {
         if (this.#parkedMeanwhile(office, run)) return false;
         this.#deps.warn?.("a reviewer session did not start; the review waits", {
           run: run.runId,
+          story: run.story,
           reason: outcome.reason,
         });
         if (outcome.copyMismatch === true) this.#copyMismatch(office, run, head, outcome.reason);
@@ -858,6 +865,7 @@ export class Reviews {
     } catch (error) {
       this.#deps.warn?.("starting a fresh review session failed; the review waits", {
         run: run.runId,
+        story: run.story,
         reason: messageOf(error),
       });
     }

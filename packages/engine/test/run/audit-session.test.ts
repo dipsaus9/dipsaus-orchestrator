@@ -31,7 +31,9 @@ import {
   auditSystemFile,
   auditTaskMessage,
 } from "../../src/run/idea-audits";
-import { type LaunchedHost, recordWorkerHost } from "../../src/records/worker-hosts";
+import { type LaunchedHost, recordWorkerHost, workerHostsOf } from "../../src/records/worker-hosts";
+import type { HostStarter } from "../../src/run/launch";
+import { failingHosts, quietReattacher } from "./failing-hosts";
 import { claudeWorkerPort } from "../../src/workers/claude-cli/adapter";
 import { PLANNING_TOOLS } from "../../src/workers/claude-cli/tools";
 import { AdapterPauses } from "../../src/run/starts-paused";
@@ -135,6 +137,9 @@ interface AuditWorld {
   eventFile: string;
   /** Runs when the scripted host starts, once the run and its agent are recorded. */
   afterStart?: (run: RunId, handle: OfficeHandle) => void;
+  /** Takes the place of the scripted host when set (DIPO-564). */
+  failing?: HostStarter;
+  readonly dir: string;
 }
 
 function auditBox(): BoxSession {
@@ -166,6 +171,7 @@ function auditWorld(t: TestState, dir: string): AuditWorld {
     boxes: { made: [], ended: [] },
     startLines: initLine + answerLines(ANSWER),
     eventFile: "",
+    dir,
   } as unknown as AuditWorld;
   const clock = t.clock;
   const worker = claudeWorkerPort({
@@ -196,6 +202,7 @@ function auditWorld(t: TestState, dir: string): AuditWorld {
     },
     hosts: {
       start: async (handle, started) => {
+        if (w.failing !== undefined) return w.failing.start(handle, started);
         w.plans.push(started.plan);
         const runDir = join(started.officeDir, "runs", started.runId);
         const eventFile = join(runDir, "events.ndjson");
@@ -413,5 +420,33 @@ describe("an idea's audit session (DIPO-452)", () => {
       expect(auditRun(w, RunId.parse(run))?.end_kind).toBeNull();
       appendFileSync(w.eventFile, answerLines(ANSWER));
       expect((await settled(w, pending)).kind).toBe("answered");
+    }));
+});
+
+describe("an audit session whose host fails after its pending row (DIPO-564)", () => {
+  it("ends as exited at the launch deadline, when no daemon claimed its host", () =>
+    withWorld(async (w) => {
+      const { office, t } = w.planning;
+      const reattacher = quietReattacher(t.clock, office);
+      w.failing = failingHosts(t.clock, join(w.dir, "rt"), () => reattacher);
+      const startedAt = t.clock.now();
+      const result = await settled(w, w.sessions.run(request(w)), 1_000);
+      expect(t.clock.now()).toBeGreaterThanOrEqual(startedAt + HOST_LAUNCH_DEADLINE_MS);
+      expect(result.kind).toBe("failed");
+      if (result.kind !== "failed") return;
+      expect(result.reason).toContain("no daemon claimed it by its launch deadline");
+      const run = result.runId ?? "";
+      expect(auditRun(w, run)?.end_kind).toBe("dropped");
+      // The settlement removed its row and ended its agent, recorded with the row, as exited.
+      expect(workerHostsOf(office, run)).toEqual([]);
+      expect(
+        office.get<{ end_reason: string | null }>(
+          "select end_reason from agents where office_id = $office_id and run_id = $run",
+          { run },
+        ),
+      ).toEqual({ end_reason: "exited" });
+      expect(w.boxes.ended).toHaveLength(1);
+      expect(w.sent).toEqual([]);
+      reattacher.close();
     }));
 });

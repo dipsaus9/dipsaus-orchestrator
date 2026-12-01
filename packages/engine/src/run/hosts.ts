@@ -17,7 +17,12 @@ import type { OutputPrivacy } from "../ingest/output";
 import type { Env } from "../platform/paths";
 import type { ProcessProbe, SpawnDetached } from "../platform/process";
 import type { HostOp, WorkerEvent } from "../workers/types";
-import { type LaunchedHost, startWorkerHost, workerHostsOf } from "../records/worker-hosts";
+import {
+  type LaunchedHost,
+  PendingHostError,
+  startWorkerHost,
+  workerHostsOf,
+} from "../records/worker-hosts";
 
 import type { RunSteering } from "./control";
 import type { HostStarter, RunIngest } from "./launch";
@@ -127,6 +132,44 @@ export function systemHostStarter(options: SystemHostStarterOptions): HostStarte
           ...(run.record === undefined ? {} : { record: run.record }),
         },
       );
+    },
+  };
+}
+
+/**
+ * Why a session outside a story ended whose worker host failed after its pending row was written:
+ * no daemon claimed the host by its launch deadline, so it ends as exited then (DIPO-564).
+ */
+export function unclaimedSessionWhy(error: PendingHostError): string {
+  return `its worker host did not start (${error.message}), and no daemon claimed it by its launch deadline`;
+}
+
+/** What settles a kept pending row: `RunReattacher.settleStarted` (DIPO-564). */
+export interface PendingSettler {
+  settleStarted(office: OfficeId, runId: string, agentId: string): Promise<void>;
+}
+
+/**
+ * `hosts` with the settlement of a start that failed after its pending row was written (DIPO-564):
+ * the row, kept with its agent, goes to `settler`, re-attach's own mechanism, and the
+ * `PendingHostError` the caller gets resolves `settled` once that settlement is done. The caller
+ * decides nothing for such a start; one that failed before the row is still its caller's.
+ */
+export function settlingHosts(
+  hosts: HostStarter,
+  settler: () => PendingSettler | null,
+): HostStarter {
+  return {
+    start: async (office, options) => {
+      try {
+        return await hosts.start(office, options);
+      } catch (error) {
+        const by = settler();
+        if (error instanceof PendingHostError && by !== null) {
+          error.settled = by.settleStarted(office.officeId, options.runId, options.agentId);
+        }
+        throw error;
+      }
     },
   };
 }
@@ -265,6 +308,11 @@ export class OfficeIngest implements RunIngest {
     const ingestor = this.#ingestor(office);
     if (target.work !== undefined) this.#options.watchdog?.track(office, host.runId as RunId);
     ingestor.track(target);
+    // Every warning about the host names its story (DIPO-564).
+    const about = {
+      run: host.runId,
+      ...(target.work === undefined ? {} : { story: target.work.story }),
+    };
     void connectWhenBound(host, this.#options.clock, () => this.#closed)
       .then(async (connected) => {
         if (connected.ok && this.#closed) {
@@ -277,7 +325,7 @@ export class OfficeIngest implements RunIngest {
           if (unclaimed !== null) {
             this.#options.warn?.(
               "the worker host was not claimed; it stops its worker at its launch deadline",
-              { run: host.runId, reason: unclaimed },
+              { ...about, reason: unclaimed },
             );
           }
           await ingestor.watch(host.runId, host.agentId, connected.client);
@@ -288,13 +336,13 @@ export class OfficeIngest implements RunIngest {
         if (!this.#closed) {
           this.#options.warn?.(
             "the engine does not watch the worker host; waiting hook calls get no decision",
-            { run: host.runId, reason: connected.reason },
+            { ...about, reason: connected.reason },
           );
         }
       })
       .catch((error: unknown) => {
         this.#options.warn?.("watching the worker host failed; ingestion polls", {
-          run: host.runId,
+          ...about,
           reason: error instanceof Error ? error.message : String(error),
         });
       });

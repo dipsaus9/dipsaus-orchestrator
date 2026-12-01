@@ -4,9 +4,11 @@
 // records PID, start time, socket path and host protocol version in `worker_hosts`. Hosts are not
 // daemon children (`ChildProcesses`): a drain leaves them running.
 //
-// The row is written pending before the spawn and completed after it (DIPO-93), so a restart in
-// between finds the row: re-attach asks the row's socket for the host's PID, or parks the story when
-// no live host matches it (0005).
+// The row is written pending before the spawn, with the session's agent, and completed after it
+// (DIPO-93), so a restart in between finds the row: re-attach asks the row's socket for the host's
+// PID, or decides the session as a crash when no live host matches it by its launch deadline (0005,
+// 0008). A start that fails after the row was written keeps it (`PendingHostError`, DIPO-564): the
+// running daemon settles it the same way, and the caller does not decide it.
 //
 // Liveness is PID plus start time through the DIPO-23 identity check, where a zombie is dead;
 // the socket is never asked (0005).
@@ -92,6 +94,25 @@ export interface LaunchedHost extends ProcessIdentity {
 
 export class HostStartError extends Error {
   override readonly name = "HostStartError";
+}
+
+/**
+ * A start that failed after its pending row was written (DIPO-564): the spawn, or its start probe.
+ * The row stays, with the session's agent recorded beside it, and the settlement at its launch
+ * deadline decides it (`settlingHosts`, `RunReattacher.settleStarted`); the caller does not.
+ * `settled` resolves once that settlement is done: at the launch deadline, unless `settlingHosts`
+ * handed the row to the reattacher, whose settlement it then is.
+ */
+export class PendingHostError extends Error {
+  override readonly name = "PendingHostError";
+  readonly host: PendingHost;
+  settled: Promise<void>;
+
+  constructor(message: string, host: PendingHost, settled: Promise<void>, cause: unknown) {
+    super(message, { cause });
+    this.host = host;
+    this.settled = settled;
+  }
 }
 
 /**
@@ -226,18 +247,21 @@ export function recordWorkerHost(
 
 /**
  * Records a host before it is spawned (DIPO-93): a `worker_hosts` row with `pending` set and PID
- * and start time 0. Ingestion, steering and re-attach read it as the run's newest host, so a
- * restart between the spawn and `recordWorkerHost` finds it: re-attach records the host its socket
- * names, or parks the story when no live host matches by its launch deadline (0005, DIPO-386); it
- * never starts a second one. Its `started_at` is the host's `startedAt`, so the launch deadline in
- * `launch.json` and the one re-attach reads from the row are one value.
+ * and start time 0, with `record` (the session's agent, DIPO-564) in the same transaction.
+ * Ingestion, steering and re-attach read it as the run's newest host, so a restart between the
+ * spawn and `recordWorkerHost`, or a start that failed after the row, finds it: re-attach records
+ * the host its socket names, or decides the session as a crash when no live host matches by its
+ * launch deadline (0005, 0008, DIPO-386); it never starts a second one. Its `started_at` is the
+ * host's `startedAt`, so the launch deadline in `launch.json` and the one re-attach reads from the
+ * row are one value.
  */
 export function recordPendingHost(
   office: OfficeHandle,
   host: PendingHost,
   processedOffset = 0,
+  record?: () => void,
 ): void {
-  office.immediate(() =>
+  office.immediate(() => {
     office.run(
       `insert into worker_hosts (office_id, run_id, agent_id, pid, start_time_ms, socket_path,
          protocol_version, run_dir, event_file, processed_offset, started_at, pending)
@@ -253,8 +277,9 @@ export function recordPendingHost(
         offset: processedOffset,
         now: host.startedAt,
       },
-    ),
-  );
+    );
+    record?.();
+  });
 }
 
 /** Removes a host row that is still pending: its host never started. */
@@ -270,7 +295,10 @@ export function deletePendingHost(office: OfficeHandle, runId: string, agentId: 
 
 /**
  * Starts the host for a run and records it (DIPO-74 calls this for a claimed run). The row is
- * written pending before the spawn (DIPO-93) and completed after it; a start that fails removes it.
+ * written pending before the spawn (DIPO-93), with `extras.record` (the session's agent), and
+ * completed after it. A start that fails before the row is written throws as it failed, for its
+ * caller to decide; one that fails after it keeps the row and throws `PendingHostError`, for the
+ * settlement at its launch deadline (DIPO-564).
  */
 export async function startWorkerHost(
   office: OfficeHandle,
@@ -278,20 +306,31 @@ export async function startWorkerHost(
   options: LaunchWorkerHostOptions,
   extras: HostRecordExtras = {},
 ): Promise<LaunchedHost> {
-  let pending = false;
+  // Set by the hook, which runs inside the launch.
+  const written: { pending: PendingHost | null } = { pending: null };
   let host: LaunchedHost;
   try {
     host = await launchWorkerHost(options, {
       beforeSpawn: (about) => {
-        recordPendingHost(office, about, extras.processedOffset ?? 0);
-        pending = true;
+        recordPendingHost(office, about, extras.processedOffset ?? 0, extras.record);
+        written.pending = about;
       },
     });
   } catch (error) {
-    if (pending) deletePendingHost(office, options.runId, options.agentId);
-    throw error;
+    const pending = written.pending;
+    if (pending === null) throw error;
+    const left = Math.max(0, options.launchDeadline - clock.now());
+    const settled = new Promise<void>((resolve) => clock.setTimeout(resolve, left));
+    const why = error instanceof Error ? error.message : String(error);
+    throw new PendingHostError(why, pending, settled, error);
   }
-  recordWorkerHost(office, host, clock, extras);
+  // The agent went with the pending row.
+  recordWorkerHost(
+    office,
+    host,
+    clock,
+    extras.processedOffset === undefined ? {} : { processedOffset: extras.processedOffset },
+  );
   return host;
 }
 

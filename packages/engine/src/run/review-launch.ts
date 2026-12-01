@@ -10,10 +10,12 @@
 // box from the office image with a copy of exactly the head the review round read
 // (`ReviewSessionRequest.head`), refused when the story branch has moved since, no `box.files`, and
 // the firewall, the box user and the proxies of any box. Its web traffic goes through the box web
-// proxy. No session has hooks. The box is deleted when the start fails, when the session's exit or
-// exit is decided (`finish`), at daemon stop, and at daemon start for one a stopped daemon
-// left. The head the session reviews is kept in the run directory (`REVIEW_COMMIT_PREFIX`), read
-// back for the verdict (`reviewedCommit`) and removed with the box.
+// proxy. No session has hooks. The box is deleted when the start fails before the host's pending
+// row is written, when the session's exit is decided (`finish`; for a start that failed after the
+// row, the crash its settlement decides at the launch deadline, DIPO-564), at daemon stop, and at
+// daemon start for one a stopped daemon left. The head the session reviews is kept in the run
+// directory (`REVIEW_COMMIT_PREFIX`), read back for the verdict (`reviewedCommit`) and removed with
+// the box.
 //
 // Right before the session starts, the launcher asks again whether the story is held by a park
 // (`ReviewSessionRequest.held`, DIPO-346): a park that landed while the box was made starts no
@@ -51,7 +53,7 @@ import { type ReviewChangedPath, withReviewCommit } from "../prompts/review";
 import { renderSystemFile } from "../prompts/system";
 import { ROLE_TEMPLATES } from "../prompts/templates";
 import { recordAgent } from "../records/agents";
-import { setProcessedOffset } from "../records/worker-hosts";
+import { type LaunchedHost, PendingHostError, setProcessedOffset } from "../records/worker-hosts";
 import { branchTip } from "../git/write";
 import { withWorkViews } from "../views/work";
 import type { AdapterPause } from "./starts-paused";
@@ -564,7 +566,7 @@ export class ReviewLauncher implements ReviewSessions {
       );
     };
     let recorded = false;
-    let host;
+    let host: LaunchedHost | null;
     try {
       host = await deps.hosts.start(office, {
         runId: run.runId,
@@ -578,7 +580,17 @@ export class ReviewLauncher implements ReviewSessions {
         },
       });
     } catch (error) {
-      return { kind: "failed", reason: `the reviewer host did not start: ${messageOf(error)}` };
+      if (!(error instanceof PendingHostError)) {
+        return { kind: "failed", reason: `the reviewer host did not start: ${messageOf(error)}` };
+      }
+      // Its pending row stays with the reviewer's agent: the settlement at its launch deadline
+      // follows it or decides the session as a crash, which the review rounds count (DIPO-564).
+      deps.warn?.("the reviewer host did not start; it is settled at its launch deadline", {
+        run: run.runId,
+        story: run.story,
+        reason: error.message,
+      });
+      host = null;
     }
     if (!recorded) {
       // A host starter that does not take the extras: the same writes, after the start.
@@ -587,24 +599,26 @@ export class ReviewLauncher implements ReviewSessions {
         recordSession();
       });
     }
-    deps.control.track(request.office, {
-      runId: run.runId,
-      work,
-      caps,
-      startedAt: deps.clock.now(),
-    });
-    deps.ingest.start(office, host, {
-      run: run.runId,
-      agent,
-      role: REVIEWER_ROLE,
-      tier: run.tier ?? "",
-      // The reviewer's own token cap per session (0002), never the story's budget.
-      budgetLimit: settings.budgetTokens,
-      model: settings.model,
-      work,
-      adapter: deps.worker.adapter(paths, config) as IngestAdapter,
-      initialState: deps.worker.initialState(spec),
-    });
+    if (host !== null) {
+      deps.control.track(request.office, {
+        runId: run.runId,
+        work,
+        caps,
+        startedAt: deps.clock.now(),
+      });
+      deps.ingest.start(office, host, {
+        run: run.runId,
+        agent,
+        role: REVIEWER_ROLE,
+        tier: run.tier ?? "",
+        // The reviewer's own token cap per session (0002), never the story's budget.
+        budgetLimit: settings.budgetTokens,
+        model: settings.model,
+        work,
+        adapter: deps.worker.adapter(paths, config) as IngestAdapter,
+        initialState: deps.worker.initialState(spec),
+      });
+    }
     const at = deps.clock.now();
     const appended = office.immediate(() => {
       const entries = withWorkViews(office, [

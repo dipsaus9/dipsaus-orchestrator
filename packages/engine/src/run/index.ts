@@ -310,7 +310,7 @@ export type {
 // Re-attach after a daemon restart (DIPO-57).
 export {
   EXIT_CHECK_MS,
-  HOST_NEVER_STARTED,
+  HOST_UNCLAIMED_WHY,
   hostStoppedDetail,
   REATTACH_NOTICES,
   REATTACH_STEP,

@@ -43,13 +43,13 @@ import { AUDITOR_ROLE } from "../records/caps";
 import type { RunEnd } from "../records/lifecycle";
 import { currentProfileId, endRun, insertRun, recordConfigSnapshot } from "../records/run-records";
 import { proxyRefusalOf } from "../records/proxy-refusals";
-import type { LaunchedHost } from "../records/worker-hosts";
+import { type LaunchedHost, PendingHostError } from "../records/worker-hosts";
 import { toJsonSchema } from "../workers/json-schema";
 import type { RunLaunchPaths, WorkerPort } from "../workers/port";
 import { PlanError, type JsonSchema, type WorkerEvent, type WorkerSpec } from "../workers/types";
 
 import type { RunSteering } from "./control-types";
-import { claimHost, connectWhenBound } from "./hosts";
+import { claimHost, connectWhenBound, unclaimedSessionWhy } from "./hosts";
 import type { AuditSessionRequest, AuditSessionResult, AuditSessionRunner } from "./idea-audits";
 import { type HostStarter, runLaunchPaths } from "./launch";
 import { sessionUuid } from "./prompts";
@@ -353,7 +353,17 @@ export class AuditSessions implements AuditSessionRunner {
         },
       });
     } catch (error) {
-      throw new Error(`its host did not start: ${messageOf(error)}`, { cause: error });
+      if (!(error instanceof PendingHostError)) {
+        throw new Error(`its host did not start: ${messageOf(error)}`, { cause: error });
+      }
+      // Its pending row stays with its agent: at its launch deadline the settlement ends the agent
+      // `exited`, and the session ends with it (DIPO-564).
+      deps.warn?.("an audit session's host did not start; it is settled at its launch deadline", {
+        run,
+        reason: error.message,
+      });
+      await error.settled;
+      throw new Error(unclaimedSessionWhy(error), { cause: error });
     }
   }
 

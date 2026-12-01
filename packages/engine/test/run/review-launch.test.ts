@@ -44,8 +44,10 @@ import { renderSystemFile } from "../../src/prompts/system";
 import { ROLE_TEMPLATES } from "../../src/prompts/templates";
 import { reviewComment, reviewerEffort, type StoredReviewVerdict } from "../../src/review";
 import { reviewCommitFile, ReviewLauncher } from "../../src/run";
-import { findRun, recordConfigSnapshot, type StoredRun } from "../../src/records";
-import type { LaunchedHost } from "../../src/records/worker-hosts";
+import { findRun, recordConfigSnapshot, REVIEWER_ROLE, type StoredRun } from "../../src/records";
+import { type LaunchedHost, workerHostsOf } from "../../src/records/worker-hosts";
+import type { HostStarter } from "../../src/run/launch";
+import { failingHosts } from "./failing-hosts";
 import { planInBox } from "../../src/workers/claude-cli/box-plan";
 import { REPORT_JSON_SCHEMAS } from "../../src/workers/claude-cli/report-schema";
 import type { PreparedWorker, RunLaunchPaths, WorkerPort } from "../../src/workers/port";
@@ -111,6 +113,12 @@ interface World {
   prepare: ((spec: WorkerSpec) => PreparedWorker) | null;
   /** Throws from the next host start when set. */
   hostFails: boolean;
+  /** Starts the hosts in place of the stub when set: the daemon's own (DIPO-564). */
+  hosts: HostStarter | null;
+  /** The runs run control was told to track, how many ingestions started, and every warning. */
+  readonly tracked: string[];
+  ingested: number;
+  readonly warned: Readonly<Record<string, unknown>>[];
   /** The `tar` the stand-in boxes unpack the copy with; the system's by default. */
   tar: string | null;
   /** Called by the stand-in boxes while the box is made. */
@@ -185,6 +193,10 @@ async function world(repo: TempRepo): Promise<World> {
     copies,
     prepare: null,
     hostFails: false,
+    hosts: null,
+    tracked: [],
+    ingested: 0,
+    warned: [],
     tar: null,
     duringBox: null,
   } as unknown as World;
@@ -263,15 +275,21 @@ async function world(repo: TempRepo): Promise<World> {
     tmpRoot,
     boxes,
     hosts: {
-      start: async (_office, options) => {
+      start: async (office, options) => {
+        if (w.hosts !== null) return w.hosts.start(office, options);
         if (w.hostFails) throw new Error("the host did not start");
         options.record?.();
         started.push(options.plan);
         return {} as LaunchedHost;
       },
     },
-    ingest: { start: () => undefined },
-    control: { track: () => undefined },
+    ingest: {
+      start: () => {
+        w.ingested += 1;
+      },
+    },
+    control: { track: (_office, tracked) => w.tracked.push(tracked.runId) },
+    warn: (_message, fields) => w.warned.push(fields),
   };
   (w as { deps: typeof deps }).deps = deps;
   w.launcher = new ReviewLauncher(deps);
@@ -698,5 +716,54 @@ describe("the reviewer's model per tier (DIPO-405)", () => {
         `· reviewer sonnet (effort medium) ·`,
       );
       await w.launcher.finish(office.officeId as OfficeId, run.runId, outcome.agent);
+    }));
+});
+
+describe("a reviewer host that fails after its pending row (DIPO-564)", () => {
+  it("is started for its caller: its box, row and agent stay, nothing tracks or ingests it, and the warning names the story", () =>
+    withWorld(async (w) => {
+      w.hosts = failingHosts(w.rounds.t.clock, join(w.repo.root, "rt"), () => null);
+      const outcome = await w.launcher.start({
+        office: w.rounds.office.officeId as OfficeId,
+        run: w.run,
+        taskMessage: TASK,
+        head: w.tip,
+      });
+      expect(outcome.kind).toBe("started");
+      const agent = outcome.kind === "started" ? outcome.agent : "";
+      expect(workerHostsOf(w.rounds.office, w.run.runId)).toEqual([
+        expect.objectContaining({ agentId: agent, pending: true }),
+      ]);
+      expect(
+        w.rounds.office.get<{ role: string; ended_at: number | null }>(
+          "select role, ended_at from agents where office_id = $office_id and agent_id = $agent",
+          { agent },
+        ),
+      ).toEqual({ role: REVIEWER_ROLE, ended_at: null });
+      // Its box stays for the settlement's decision, whose exit deletes it.
+      expect(w.boxLog).toEqual([`review ${agent}`]);
+      expect(w.tracked).toEqual([]);
+      expect(w.ingested).toBe(0);
+      expect(w.warned).toEqual([
+        expect.objectContaining({ run: w.run.runId, story: "DIPO-1", reason: expect.any(String) }),
+      ]);
+      // The settlement's decision would end it; here the test does, so its read-only copy goes.
+      await w.deps.boxes?.endReview(agent);
+    }));
+
+  it("before its row, the start is its caller's: failed, and the box goes", () =>
+    withWorld(async (w) => {
+      const blocked = join(w.repo.root, "not-a-folder");
+      writeFileSync(blocked, "");
+      w.hosts = failingHosts(w.rounds.t.clock, join(blocked, "rt"), () => null);
+      const outcome = await w.launcher.start({
+        office: w.rounds.office.officeId as OfficeId,
+        run: w.run,
+        taskMessage: TASK,
+        head: w.tip,
+      });
+      expect(outcome).toMatchObject({ kind: "failed" });
+      expect(workerHostsOf(w.rounds.office, w.run.runId)).toEqual([]);
+      expect(w.boxLog.map((line) => line.split(" ")[0])).toEqual(["review", "end"]);
     }));
 });
