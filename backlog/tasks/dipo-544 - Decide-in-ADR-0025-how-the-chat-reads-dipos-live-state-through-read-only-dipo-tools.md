@@ -3,10 +3,10 @@ id: DIPO-544
 title: >-
   Decide in ADR 0025 how the chat reads dipo's live state through read-only dipo
   tools
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-12-01 09:15'
+updated_date: '2026-12-01 09:23'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -22,6 +22,8 @@ references:
   - packages/engine/src/run/chat-facts.ts
   - packages/engine/src/context/secrets.ts
   - tools/box-probe/model-proxy.ts
+  - docs/decisions/0025-chat-dipo-tools.md
+modified_files:
   - docs/decisions/0025-chat-dipo-tools.md
 priority: high
 type: spike
@@ -76,3 +78,20 @@ Parked 2026-12-01 08:49 UTC: worker-failed
 
 Resumed 2026-12-01 09:15 UTC; grants: none; note: the worker failed its start checks: model claude-opus-5-5 is not the planned sonnet
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 09:23 UTC
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 137,571 of 1,600,000 tokens
+- Runs: 2; resumes: 1
+- Parks: 2
+  - 2026-11-30 18:08 UTC scope-violation: The part the worker delivered holds what looks like a secret: a private key; an AWS access key, in 1 file. dipo committed and pushed nothing, and the files stay in the box.
+  - 2026-12-01 08:49 UTC worker-failed: the worker failed its start checks: model claude-opus-5-5 is not the planned sonnet
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
