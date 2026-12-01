@@ -102,7 +102,7 @@ L1 holds one sentence for the boundary: dipo handles git, the backlog, the PR an
   - the budget line: turns, minutes and tokens used and left.
 
   A handoff never includes a transcript.
-- **Wrap-up.** At about 80% of any cap, L1 tells the worker to stop new work, finish, and report done or blocked with what is left.
+- **Wrap-up.** At about 80% of any cap, L1 tells the worker to stop new work, push what passes with a part, and report blocked with no question and what is left listed in the summary. A done report with unmet criteria fails review (0002), so the wrap-up never asks for done.
 
 ## 5. The context provider
 
@@ -132,6 +132,7 @@ Maintainer text is always wrapped in a template and never starts a message, so i
 
 ## Replaced
 
+- The wrap-up's choice of done or blocked with what is left (2026-10-24, DIPO-534). Replaced by blocked with no question and what is left in the summary (2026-12-01, DIPO-567), because a done report with unmet criteria fails review, so a short run parked as a question nobody asked.
 - A reviewer task message that carried only the developer's test-plan statuses and deviations (2026-10-24). Replaced by the same section with each criterion's reported status and evidence too (2026-12-01, DIPO-552), so the reviewer can judge a `ci` criterion by the CI test or job it names.
 - One L1 contract that asked every story run for code and tests (2026-10-24). Replaced by the shared contract plus the run kind's section (2026-11-17).
 - Native `--resume`, chosen when context use was under 60% and a re-read cost at most three times a handoff (2026-10-10). Replaced by a handoff in the kept box for every later session (0008, 2026-10-22).

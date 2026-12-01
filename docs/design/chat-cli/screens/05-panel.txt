@@ -27,9 +27,9 @@
 
 
 [subtle]─────────────────────────────────────────────────────[/]
-[subtle]>[/] [subtle]` to type here[/]
+[subtle]>[/] [subtle]tab to type here[/]
 [subtle]─────────────────────────────────────────────────────[/]
 --- notes ---
 The mock is the panel's 53 columns of content: the panel is 56 columns wide, its faint rule and two spaces (DIPO-526) come before the first column drawn here, so every row of a frame is `│  ` and then the row of this mock. The panel is as tall as the body and the ticker together: 30 rows beside a 35-row terminal.
-The panel (DIPO-526: where the room keeps its minimum width beside 56 columns) draws the same chat in 56 columns: no thread line (the context line is row 1), tool lines with their input cut in the middle, and the working line short (`↑ 2.1k · esc`). The input is subtle and says `` ` to type here `` while the room has the keyboard; after `` ` `` it is the input of 01-chat-working.txt with the cursor, and `? for shortcuts` replaces the last rule's row.
+The panel (DIPO-526: where the room keeps its minimum width beside 56 columns) draws the same chat in 56 columns: no thread line (the context line is row 1), tool lines with their input cut in the middle, and the working line short (`↑ 2.1k · esc`). The input is subtle and says `tab to type here` while the room has the keyboard; after Tab it is the input of 01-chat-working.txt with the cursor, and `? for shortcuts` replaces the last rule's row.
 The strip (two rows) and the chat line keep their 07-states.txt C5 forms with the working line's words: `✻ Pondering… (15s · ↑ 9.9k tokens)` in the line while dipo answers. The dock is the panel's form at the dock's width.

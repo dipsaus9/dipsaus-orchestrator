@@ -1,15 +1,15 @@
 {
-  "note": "Entries to add to docs/design/tui-v2/keymap.json, in its schema (proposals P6 and P7). The room keeps the keyboard until ` moves it to the chat. The card keys (cardSend, cardCopy, cardEdit, cardDrop, cardDropStory, cardToInput, cardMove) and chatCards are replaced by the numbered choices of chat-cli (keymap.json: chatPick, chatInterrupt, chatHistory).",
+  "note": "Entries to add to docs/design/tui-v2/keymap.json, in its schema (proposals P6 and P7). The room keeps the keyboard until Tab moves it to the chat. The card keys (cardSend, cardCopy, cardEdit, cardDrop, cardDropStory, cardToInput, cardMove) and chatCards are replaced by the numbered choices of chat-cli (keymap.json: chatPick, chatInterrupt, chatHistory).",
   "global": [
     {
       "id": "chat",
-      "key": "`",
+      "key": "tab",
       "label": "ask",
       "layer": "L3",
       "views": [
         "*"
       ],
-      "when": "gives the chat the keyboard (shows it first if hidden); esc gives it back; twice: Chat full screen",
+      "when": "gives the chat the keyboard (shows it first if hidden); esc or tab gives it back; below the strip width: Chat full screen",
       "priority": 4,
       "side": "right"
     },
@@ -145,7 +145,7 @@
     },
     {
       "id": "askAbout",
-      "key": "`",
+      "key": "tab",
       "label": "ask about it",
       "views": [
         "floor",
@@ -155,7 +155,7 @@
     },
     {
       "id": "askFirst",
-      "key": "`",
+      "key": "tab",
       "label": "ask dipo",
       "views": [
         "desk"
@@ -201,17 +201,6 @@
       ],
       "when": "a PR row",
       "priority": 3
-    },
-    {
-      "id": "chatFullScreen",
-      "key": "`",
-      "label": "full screen",
-      "views": [
-        "dock"
-      ],
-      "when": "the chat has the keyboard; opens Chat full screen (5)",
-      "priority": 4,
-      "side": "right"
     },
     {
       "id": "queueView",

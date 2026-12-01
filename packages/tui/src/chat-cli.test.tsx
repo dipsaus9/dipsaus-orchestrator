@@ -557,10 +557,10 @@ async function openPanel(planning: PlanningView, output = "") {
 describe("Esc in the panel and the dock", () => {
   it("gives the keys back to the room when nothing runs", async () => {
     const { ui } = await openPanel(planningView({ state: "waiting" }));
-    await ui.press("`");
+    await ui.press("tab");
     await ui.waitFor("? for shortcuts");
     await ui.press("escape");
-    await ui.waitFor("` to type here");
+    await ui.waitFor("tab to type here");
     expect(ui.frame()).not.toContain("? for shortcuts");
   });
 
@@ -569,7 +569,7 @@ describe("Esc in the panel and the dock", () => {
       messages: [{ run: RUN, text: "What now?", outputOffset: 0, at: ago(3) }],
     });
     const { ui, session } = await openPanel(view);
-    await ui.press("`");
+    await ui.press("tab");
     await ui.waitFor("? for shortcuts");
     await ui.press("escape");
     await Bun.sleep(100);
@@ -579,9 +579,8 @@ describe("Esc in the panel and the dock", () => {
 });
 
 describe("the keys that leave Chat (DIPO-546)", () => {
-  it("leave it for the room on an empty input: ` and the room digits", async () => {
+  it("leave it for the room on an empty input: the room digits, not the backtick", async () => {
     for (const [key, room] of [
-      ["`", "1 Desk"],
       ["1", "1 Desk"],
       ["4", "30d"],
     ] as const) {
@@ -603,6 +602,14 @@ describe("the keys that leave Chat (DIPO-546)", () => {
     await ui.press("4");
     await ui.press("1");
     await ui.waitFor("> a`41_");
+    expect(ui.frame()).toContain("? for shortcuts");
+  });
+
+  it("type the backtick on an empty input too, and leave nothing", async () => {
+    const { ui } = await openChat(planningView({ state: "waiting" }), INTERRUPT_OUTPUT);
+    await ui.waitFor("? for shortcuts");
+    await ui.press("`");
+    await ui.waitFor("> `_");
     expect(ui.frame()).toContain("? for shortcuts");
   });
 });

@@ -26,9 +26,9 @@
                             [faint]│[/]  [dim]10:40  ··     thinking 1.1s[/][acc] ▍[/]
                             [faint]│[/]
                             [faint]│[/]
- [acc]>[/] [dim]ask about Run · DIPO-447[/]                                                                               [dim][acc]`[/] chat[/]
+ [acc]>[/] [dim]ask about Run · DIPO-447[/]                                                                             [dim][acc]tab[/] chat[/]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-[acc]s[/] steer   [acc]p[/] park   [acc]v[/] stream   [acc]↑↓[/] scroll   [acc]G[/] follow   [acc]c[/] copy id           [dim][acc]esc[/] back   [acc]`[/] ask   [acc]\[/] show chat   [acc]?[/] keys[/]
+[acc]s[/] steer   [acc]p[/] park   [acc]v[/] stream   [acc]↑↓[/] scroll   [acc]G[/] follow   [acc]c[/] copy id         [dim][acc]esc[/] back   [acc]tab[/] ask   [acc]\[/] show chat   [acc]?[/] keys[/]
 === S7 Steer open at the foot of the stream · ux-spec mock 21, changed by DIPO-539 · 112 cols × 30 rows ===
 [acc]**dipo**[/][dim] / dipsaus-orchestrator / Floor / [/]DIPO-447                                    [acc]![/] 2 for you    [ok]●[/] live[dim]    10:42[/]
 [hi]**Run a planning session with Claude in a read-only box that I talk to turn by turn**[/]
@@ -57,9 +57,9 @@
                             [faint]│[/] [acc]│[/]                                                                               [acc]│[/]
                             [faint]│[/] [acc]└───────────────────────────────────────────────────────────────────────────────┘[/]
                             [faint]│[/] [acc]⏎[/][dim] send   [/][acc]⌥⏎[/][dim] new line   [/][acc]esc[/][dim] cancel[/]
- [acc]>[/] [dim]ask about Run · DIPO-447[/]                                                                               [acc]`[/][dim] chat[/]
+ [acc]>[/] [dim]ask about Run · DIPO-447[/]                                                                             [acc]tab[/][dim] chat[/]
 [faint]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
-[acc]s[/] steer   [acc]p[/] park   [acc]v[/] stream   [acc]↑↓[/] scroll   [acc]G[/] follow   [acc]c[/] copy id           [acc]esc[/][dim] back[/]   [acc]`[/][dim] ask[/]   [acc]\[/][dim] show chat[/]   [acc]?[/][dim] keys[/]
+[acc]s[/] steer   [acc]p[/] park   [acc]v[/] stream   [acc]↑↓[/] scroll   [acc]G[/] follow   [acc]c[/] copy id         [acc]esc[/][dim] back[/]   [acc]tab[/][dim] ask[/]   [acc]\[/][dim] show chat[/]   [acc]?[/][dim] keys[/]
 === S7 The sent `you` line, the Composer closed · ux-spec mock 21, changed by DIPO-539 · 112 cols × 30 rows ===
 [acc]**dipo**[/][dim] / dipsaus-orchestrator / Floor / [/]DIPO-447                                    [acc]![/] 2 for you    [ok]●[/] live[dim]    10:42[/]
 [hi]**Run a planning session with Claude in a read-only box that I talk to turn by turn**[/]
@@ -88,8 +88,8 @@
                             [faint]│[/][dim]  10:40  ··     thinking 1.1s[/][acc] ▍[/]
                             [faint]│[/][dim]  10:42  [/][ok]you    [/]Don’t raise the timeout. The real host must … [dim]· delivered next turn[/]
                             [faint]│[/]
- [acc]>[/] [dim]ask about Run · DIPO-447[/]                                                                               [acc]`[/][dim] chat[/]
+ [acc]>[/] [dim]ask about Run · DIPO-447[/]                                                                             [acc]tab[/][dim] chat[/]
 [faint]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
-[acc]s[/] steer   [acc]p[/] park   [acc]v[/] stream   [acc]↑↓[/] scroll   [acc]G[/] follow   [acc]c[/] copy id           [acc]esc[/][dim] back[/]   [acc]`[/][dim] ask[/]   [acc]\[/][dim] show chat[/]   [acc]?[/][dim] keys[/]
+[acc]s[/] steer   [acc]p[/] park   [acc]v[/] stream   [acc]↑↓[/] scroll   [acc]G[/] follow   [acc]c[/] copy id         [acc]esc[/][dim] back[/]   [acc]tab[/][dim] ask[/]   [acc]\[/][dim] show chat[/]   [acc]?[/][dim] keys[/]
 --- notes ---
 The two screens are the whole Run of S3 (DIPO-539 replaced the old 13-row piece, which showed the open Composer and the sent line at once): `s` opens the Composer under the last stream lines; after Enter the message lands as a `you` line with its delivery state.

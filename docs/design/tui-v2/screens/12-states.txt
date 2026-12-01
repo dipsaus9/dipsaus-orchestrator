@@ -32,7 +32,7 @@
   [err]✗[/] [hi]Lost the daemon. Reconnecting…[/]
 [dim]    What you see is from 13:40. Actions are off.[/]
 [dim]    The daemon keeps working if it's still up.[/]
- [acc]>[/] [dim]ask about Desk · DIPO-450's question[/]                                                                  [acc]`[/][dim] chat[/]
+ [acc]>[/] [dim]ask about Desk · DIPO-450's question[/]                                                                [acc]tab[/][dim] chat[/]
 [faint]───────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
 [acc]↑↓[/] move   [acc]⏎[/] read   [acc]q q[/] quit   [err]actions off while offline[/]
 === S8 Loading: connecting to the daemon · 80 cols × 2 rows ===

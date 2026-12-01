@@ -26,8 +26,8 @@
                                               [faint]│[/]
                                               [faint]│[/]
                                               [faint]│[/]
- [acc]>[/] [dim]ask about Desk · DIPO-447[/]                                                                             [acc]`[/][dim] chat[/]
+ [acc]>[/] [dim]ask about Desk · DIPO-447[/]                                                                           [acc]tab[/][dim] chat[/]
 [faint]───────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
-[acc]↑↓[/] move   [acc]y[/] accept   [acc]n[/] dismiss   [acc]⏎[/] open story                         [acc]`[/][dim] ask[/]   [acc]\[/][dim] show chat[/]   [acc]:[/][dim] commands[/]   [acc]?[/][dim] keys[/]
+[acc]↑↓[/] move   [acc]y[/] accept   [acc]n[/] dismiss   [acc]⏎[/] open story                       [acc]tab[/][dim] ask[/]   [acc]\[/][dim] show chat[/]   [acc]:[/][dim] commands[/]   [acc]?[/][dim] keys[/]
 --- notes ---
 Redrawn for DIPO-540 from the rendered Desk with the first proposal focused. The Since band is not in this scene: any key dismisses it, and the key that focuses the proposal dismisses it too. The tab counts, the NEEDS YOU count (4), the header's elsewhere count and the bang count, the activity line, the preview's labels and the footer are the code's. The accept line wraps the full id at the pane width.
