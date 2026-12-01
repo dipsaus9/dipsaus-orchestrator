@@ -3,10 +3,10 @@ id: DIPO-558
 title: >-
   Chat: my message shows at once, as sending and then queued, before a session
   starts
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 13:07'
-updated_date: '2026-12-01 14:05'
+updated_date: '2026-12-01 14:06'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -97,11 +97,11 @@ test_plan:
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-12-01 13:46 UTC
+Closed 2026-12-01 14:06 UTC
 - Criteria met: 6 of 6 (as the worker reported them)
-- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 1, failed 0
-- Budget used: 289,858 of 800,000 tokens
+- Loops: 0; CI attempts: 1 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 0
+- Budget used: 320,563 of 800,000 tokens
 - Runs: 1; resumes: 0
 - Parks: none
 - Grants: none
