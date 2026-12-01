@@ -3,10 +3,10 @@ id: DIPO-551
 title: >-
   Keep a running box's backlog in step with its branch when dipo merges main
   into the story
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 09:50'
-updated_date: '2026-12-01 10:34'
+updated_date: '2026-12-01 10:36'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -95,11 +95,11 @@ test_plan:
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-12-01 10:20 UTC
+Closed 2026-12-01 10:36 UTC
 - Criteria met: 5 of 5 (as the worker reported them)
-- Loops: 1; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 1, failed 0
-- Budget used: 306,658 of 800,000 tokens
+- Loops: 1; CI attempts: 1 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 0
+- Budget used: 338,169 of 800,000 tokens
 - Runs: 1; resumes: 0
 - Parks: none
 - Grants: none
