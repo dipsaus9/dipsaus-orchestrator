@@ -1,10 +1,10 @@
 ---
 id: DIPO-557
 title: 'Chat: a question dialog takes keys only where it is drawn'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 13:07'
-updated_date: '2026-12-01 13:44'
+updated_date: '2026-12-01 13:46'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -63,11 +63,11 @@ test_plan:
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-12-01 13:30 UTC
+Closed 2026-12-01 13:46 UTC
 - Criteria met: 3 of 3 (as the worker reported them)
-- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 1, failed 0
-- Budget used: 113,132 of 300,000 tokens
+- Loops: 0; CI attempts: 1 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 0
+- Budget used: 156,210 of 300,000 tokens
 - Runs: 1; resumes: 0
 - Parks: none
 - Grants: none
