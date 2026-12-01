@@ -1,10 +1,10 @@
 ---
 id: DIPO-535
 title: Check that each mock gap names a story that is open and names the screen
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-11-30 10:28'
-updated_date: '2026-12-01 08:19'
+updated_date: '2026-12-01 08:25'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -50,6 +50,10 @@ test_plan:
       check: "(unit) the guard over the real KNOWN_GAPS and backlog/tasks passes, with each entry the maintainer re-owned"
     - kind: "automated"
       check: "(unit) check-ready-gate fails a checkout whose KNOWN_GAPS entry names a Done or archived story, with the entry and the story"
+park:
+  reason: "ambiguous-spec"
+  from: "In Progress"
+  note: "The check fails on 21 KNOWN_GAPS entries in this box, and I need an owner for each. Do DIPO-540 and DIPO-543 exist on main? Their task files are not in this box, although your answer names them. Which open story should own each of the entries listed in the notes (DIPO-547, DIPO-548 and DIPO-549 are not named by you; DIPO-526 and DIPO-530 are Done)?"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -97,4 +101,13 @@ Parked 2026-11-30 17:36 UTC: ambiguous-spec
 - Last good commit: f25c8f8affba793734004a083ae362308c271fa7
 
 Resumed 2026-12-01 08:19 UTC; grants: none; note: DIPO-539, 540, 541, 542, 543 and 546 are on main (base af8cc25). Merge main into this branch again and use them as owners. DIPO-541 is now Done: if any entry still names it, don't pick another owner…
+
+Parked 2026-12-01 08:25 UTC: ambiguous-spec
+- Detail: The check fails on 21 KNOWN_GAPS entries in this box, and I need an owner for each. Do DIPO-540 and DIPO-543 exist on main? Their task files are not in this box, although your answer names them. Whic…
+- Run: run_01M8PDXSR41VHTNCE64BBR8574
+- Criteria met: 3 of 5 (as the worker reported them)
+- Loops: 0 of 3; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 240,737 of 300,000 tokens; 82 of 90 turns; 8 of 45 minutes
+- Last good commit: 98aa784312af7baa1b9b8ed1710439b0a142aec0
 <!-- SECTION:NOTES:END -->
