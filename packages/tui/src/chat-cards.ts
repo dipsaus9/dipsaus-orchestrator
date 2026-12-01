@@ -6,6 +6,7 @@
 // command card holds a `dipo` line, which is copied; a drop or a discard line opens the existing
 // prompt for the story it names, so a drop or a discard is never sent from a card.
 
+import { type CopyResult, copyVerb } from "./clipboard";
 import type { CommandRequest } from "./actions";
 import type {
   ChatCard,
@@ -77,7 +78,7 @@ export function copyText(card: ChatCard): string | null {
 /** 2: copies the card's text and says so; true when something was copied (a resume without a note says so). */
 export function copyCard(
   card: ChatCard | undefined,
-  copy: (text: string) => void,
+  copy: (text: string) => Promise<CopyResult>,
   say: (message: string) => void,
 ): boolean {
   if (card === undefined) return false;
@@ -86,9 +87,10 @@ export function copyCard(
     say("this card has no note to copy");
     return false;
   }
-  copy(text);
   const line = text.replace(/\s+/g, " ").trim();
-  say(`copied: ${line.length > 60 ? `${line.slice(0, 59)}…` : line}`);
+  void copy(text).then((result) =>
+    say(`${copyVerb(result)}: ${line.length > 60 ? `${line.slice(0, 59)}…` : line}`),
+  );
   return true;
 }
 

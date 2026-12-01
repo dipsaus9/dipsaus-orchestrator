@@ -16,6 +16,7 @@
 // error shows in the footer; a retryable one offers Ctrl-R, which sends the same request again
 // with the same request id. The store's state is taken at most 10 times per second.
 
+import { type CopyResult, copyVerb } from "./clipboard";
 import type { OfficeStore, OfficeStoreState } from "@dipsaus-orchestrator/client";
 import {
   type ChatContext,
@@ -234,7 +235,7 @@ export interface TuiActions {
   /** A fresh request id for a new action; a retry reuses the old one. */
   newRequestId(): RequestId;
   /** Puts text on the clipboard (`c`, DIPO-458). */
-  copy(text: string): void;
+  copy(text: string): Promise<CopyResult>;
   /** Starts the stopped daemon; resolves to why it did not start, or null (DIPO-458). */
   restartDaemon(): Promise<string | null>;
   /** Opens the daemon's log outside the TUI; resolves to why it did not open, or null. */
@@ -320,8 +321,8 @@ function onDaemonScreenKey(
   } else if (input === "l" && screen !== "loading") {
     void actions.openLog().then(report("opened the daemon log"));
   } else if (screen === "database" && input === "c" && state.database?.backup !== undefined) {
-    actions.copy(state.database.backup);
-    setMessage(`copied ${state.database.backup}`);
+    const { backup } = state.database;
+    void actions.copy(backup).then((result) => setMessage(`${copyVerb(result)} ${backup}`));
   }
 }
 

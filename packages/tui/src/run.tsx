@@ -39,7 +39,8 @@ import { useState } from "react";
 
 import { App, type TuiActions } from "./app";
 import { Loading } from "./loading";
-import { MOUSE_OFF, MOUSE_ON, osc52 } from "./colour";
+import { copyToClipboard } from "./clipboard";
+import { MOUSE_OFF, MOUSE_ON } from "./colour";
 import { QUIT_WINDOW_MS } from "./input";
 import { type Display, parseTuiArgs } from "./options";
 import { memoryQueueView, type QueueViewStore } from "./queue-view";
@@ -93,6 +94,8 @@ export interface TuiDeps extends TuiStreams {
   readonly openLog?: () => Promise<string | null>;
   /** Opens an https URL in the browser (`o`, a PR); resolves to why it did not open, or null. */
   readonly openUrl?: (url: string) => Promise<string | null>;
+  /** Puts text on the macOS clipboard with pbcopy (`/copy`, `2`, `c`); true when it took it. Without it, or over ssh, the terminal gets OSC 52. */
+  readonly pbcopy?: (text: string) => Promise<boolean>;
   /** What this viewer keeps between runs: the chat's setting and its drafts (DIPO-526); in memory without it. */
   readonly viewer?: ViewerStore;
   /** Keeps the Queue's view between runs (DIPO-532); in memory when absent. */
@@ -466,9 +469,12 @@ async function runTuiScreen(args: readonly string[], deps: TuiDeps, mouse: Mouse
       },
       ...(deps.viewer === undefined ? {} : { viewer: deps.viewer }),
       newRequestId: requestIds,
-      copy: (text) => {
-        deps.stdout.write(osc52(text));
-      },
+      copy: (text) =>
+        copyToClipboard(text, {
+          env: deps.env,
+          write: (data) => void deps.stdout.write(data),
+          ...(deps.pbcopy === undefined ? {} : { pbcopy: deps.pbcopy }),
+        }),
       restartDaemon: async () =>
         deps.restartDaemon === undefined
           ? "this dipo cannot start the daemon; run dipo daemon start"

@@ -4,6 +4,7 @@
 // their state and keys; `HomeMode` draws the one that shows. `app.tsx` wires it to the modes and
 // the footer. A run's result shows once in the ticker and clears on the next key.
 
+import { type CopyResult, copyVerb } from "./clipboard";
 import {
   cursorReached,
   type OfficeStore,
@@ -293,7 +294,7 @@ export interface HomeArgs {
   /** Esc from a story the retro room opened: back to the retro room. */
   readonly openRetro: () => void;
   /** `c`: copies a story or run id to the clipboard. */
-  readonly copy: (text: string) => void;
+  readonly copy: (text: string) => Promise<CopyResult>;
   /** Asks to confirm a privacy change (the mode `confirm-privacy`). */
   readonly confirmPrivacy: (key: string, value: boolean) => void;
   /** `o`: opens a PR in the browser; resolves to why it did not open, or null. */
@@ -1261,8 +1262,7 @@ export function useHome(args: HomeArgs) {
 
   /** `c`: the id goes to the clipboard, and the ticker says so. */
   const copyId = (id: string) => {
-    args.copy(id);
-    setMessage(`copied ${id}`);
+    void args.copy(id).then((result) => setMessage(`${copyVerb(result)} ${id}`));
   };
 
   /** The open test of a desk row's story, or null. */
