@@ -1,10 +1,10 @@
 ---
 id: DIPO-543
 title: 'Hold the background, focus and Queue screens to their mocks'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30 15:41'
-updated_date: '2026-12-01 06:44'
+updated_date: '2026-12-01 06:53'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -45,7 +45,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every caption of 03-floor-background.txt, 04-background-detail.txt, 06-desk-jump-and-line.txt, 10-queue-now.txt, 11-queue-plan.txt passes expectScreen
-- [ ] #2 No KNOWN_GAPS entry is left for these files
-- [ ] #3 A mock found wrong is changed in the same PR and named in the PR
+- [x] #1 Every caption of 03-floor-background.txt, 04-background-detail.txt, 06-desk-jump-and-line.txt, 10-queue-now.txt, 11-queue-plan.txt passes expectScreen
+- [x] #2 No KNOWN_GAPS entry is left for these files
+- [x] #3 A mock found wrong is changed in the same PR and named in the PR
 <!-- AC:END -->
