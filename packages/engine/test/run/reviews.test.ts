@@ -80,12 +80,8 @@ import {
 import { backlogLayout } from "../story-store/backlog";
 import { recordAgent } from "../../src/records/agents";
 import { PendingHostError, workerHostsOf } from "../../src/records/worker-hosts";
-import {
-  hostLaunchDeadline,
-  OfficeIngest,
-  settlingHosts,
-  systemHostStarter,
-} from "../../src/run/hosts";
+import { hostLaunchDeadline, OfficeIngest } from "../../src/run/hosts";
+import { failingHosts, quietReattacher } from "./failing-hosts";
 import { HOST_UNCLAIMED_WHY, RunReattacher } from "../../src/run/reattach";
 
 let w: RoundsWorld;
@@ -1427,29 +1423,11 @@ function failingReviewers(): {
   readonly starts: FailedStart[];
   readonly reattacher: RunReattacher;
 } {
-  const reattacher = new RunReattacher({
-    clock: w.t.clock,
-    offices: { get: () => w.office },
-    probe: async () => null,
-    signal: () => false,
-    connect: async () => ({ ok: false, reason: "unreachable" }),
+  const reattacher = quietReattacher(w.t.clock, w.office, {
     ingest: new OfficeIngest({ clock: w.t.clock, hooks: x.control.hooks }),
     control: x.control,
-    adapter: () => null,
-    initialState: () => ({}),
-    caps: () => null,
   });
-  const hosts = settlingHosts(
-    systemHostStarter({
-      clock: w.t.clock,
-      runtimeDir: join(w.dir, "rt"),
-      dipoCommand: ["/opt/dipo"],
-      env: {},
-      probe: async () => null,
-      spawnDetached: () => ({ pid: 999_999 }),
-    }),
-    () => reattacher,
-  );
+  const hosts = failingHosts(w.t.clock, join(w.dir, "rt"), () => reattacher);
   const starts: FailedStart[] = [];
   x.launch = async (request) => {
     const agent = AgentId.parse(w.t.ids.next("agt"));

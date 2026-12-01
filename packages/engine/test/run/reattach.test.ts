@@ -67,7 +67,7 @@ import {
 } from "../../src/run";
 import { findRun, insertRun, recordGrant, runIntents, runTotals } from "../../src/records";
 import { recordAgent } from "../../src/records/agents";
-import { settlingHosts, systemHostStarter } from "../../src/run/hosts";
+import { failingHosts } from "./failing-hosts";
 import type { HostStarter } from "../../src/run/launch";
 import { activeSignals, markStuck, raiseSignal } from "../../src/records/signals";
 import { workView } from "../../src/views/work";
@@ -1746,22 +1746,9 @@ describe("re-attach of real worker host processes left pending (DIPO-386)", () =
   );
 });
 
-/**
- * The daemon's host starter with the settlement, whose spawn starts nothing and whose start probe
- * finds no process: every start fails after its pending row was written (DIPO-564).
- */
-function failingHosts(d: Daemon): HostStarter {
-  return settlingHosts(
-    systemHostStarter({
-      clock: w.f.t.clock,
-      runtimeDir: join(w.dir, "rt"),
-      dipoCommand: ["/opt/dipo"],
-      env: {},
-      probe: async () => null,
-      spawnDetached: () => ({ pid: 999_999 }),
-    }),
-    () => d.reattacher,
-  );
+/** The daemon's host starter whose every start fails after its pending row (DIPO-564). */
+function failingHostsOf(d: Daemon): HostStarter {
+  return failingHosts(w.f.t.clock, join(w.dir, "rt"), () => d.reattacher);
 }
 
 /** Starts a session of the run through `hosts` as a caller does; the error it gets, if any. */
@@ -1811,7 +1798,7 @@ describe("a host whose start probe failed in a running daemon (DIPO-564)", () =>
 
   it("a developer gets one fresh session at the launch deadline, then parks worker-failed; its claim is not released", async () => {
     const d = daemon();
-    const starter = failingHosts(d);
+    const starter = failingHostsOf(d);
     const first = await startSession(starter, w.f.agent);
     expect(first).toBeInstanceOf(PendingHostError);
     // The pending row stays, with its agent, and nothing is decided before the deadline.
@@ -1860,7 +1847,7 @@ describe("a host whose start probe failed in a running daemon (DIPO-564)", () =>
     w.hostVersion = 3;
     w.hostPid = 4343;
     w.startTimeMs = w.f.t.clock.now();
-    const failed = startSession(failingHosts(d), w.f.agent);
+    const failed = startSession(failingHostsOf(d), w.f.agent);
     // The host was slow, not gone: it binds its socket a moment later.
     w.f.t.clock.advance(100);
     w.answers = true;
@@ -1879,7 +1866,7 @@ describe("a host whose start probe failed in a running daemon (DIPO-564)", () =>
       ),
     );
     const d = daemon();
-    const error = await startSession(failingHosts(d), w.f.agent);
+    const error = await startSession(failingHostsOf(d), w.f.agent);
     expect(error).toBeInstanceOf(PendingHostError);
     const deadline = hostLaunchDeadline(hostRow().startedAt);
     let done = false;
@@ -1909,7 +1896,7 @@ describe("a next session whose host fails after its pending row (DIPO-564)", () 
     const warned: Readonly<Record<string, unknown>>[] = [];
     const tracked: string[] = [];
     let ingested = 0;
-    const resumer = realResumer(failingHosts(daemon()), {
+    const resumer = realResumer(failingHostsOf(daemon()), {
       warn: (_message, fields) => warned.push(fields),
       control: { track: (_office, run) => tracked.push(run.runId) },
       ingest: { start: () => (ingested += 1) },
