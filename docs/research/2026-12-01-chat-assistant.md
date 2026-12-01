@@ -47,7 +47,7 @@ When git and GitHub could not show the cause, the chat asked first. With "yes, r
 ### 1.4 File work, always through review
 
 - It wrote stories through the Backlog CLI, in a worktree of their own, never by hand and never in dipo's `_backlog` or `_base`. Every story led with who, what and why, with the cause, the change, criteria and a test plan.
-- Stories filed: 534, 535, 539 to 549, 551, 552, and 557 to 562.
+- Stories filed: 534, 535, 539 to 549, 551, 552, 557 to 562, and 564 to 571 (the run gaps below).
 - It ran the Ready gate before every PR.
 - It had a separate agent review every PR against the code, fixed what it found (often in two rounds), and merged only on green CI.
 - It filed Refined and left Ready to the maintainer (0012). Stories that touch the same files are chained with dependencies.
@@ -80,42 +80,42 @@ The chat is the maintainer's assistant. Its four jobs are to steer dipo, to fix 
 
 ### A. Role and conduct
 
-- **A1** The chat runs as one assistant role, which replaces the planner. Steering, explaining, fixing and planning are all its jobs, and the thread kinds (plan, refine, triage, roles) stay as modes of it.
+- **A1** The chat runs as one assistant role, which replaces the planner. Steering, explaining, fixing and planning are all its jobs, and the thread kinds (plan, refine, triage, roles) stay as modes of it; as in 0024, the place sets the context and no kind is chosen for a message.
 - **A2** It asks before it assumes. Every question gives the full context, a recommendation first, and self-contained options.
 - **A3** It explains causes in plain words: what happened, why, and what dipo does next. It cites file:line when it talks about code.
-- **A4** It checks a claim before it repeats it, whether the claim comes from a worker, a park note or itself, and says when it was wrong.
+- **A4** It checks a claim before it repeats it, whether the claim comes from a worker, a park note or itself, and says when it was wrong. Check: a worker's claim that git contradicts is reported as contradicted, with the commit.
 - **A5** It recommends one option rather than listing every possibility.
-- **A6** It never acts on the maintainer's behalf without a confirmation. See C2 for what needs one.
+- **A6** It never acts on the maintainer's behalf without a confirmation. That includes starting a fix in its own box (E2). See C2 for what needs one.
 
 ### B. Knowing dipo's live state, from dipo
 
 - **B1** It reads the live state through the daemon, always, read-only and with no confirmation, and says what it read: the Desk, every story and its branch status, park notes, run summaries, runs and their steps, sessions, background items, questions, the queue and next up, PRs and their checks, CI logs, and the daemon's health and version.
 - **B2** For a run, it can read the record behind a symptom: the run's events, its hosts and agents, its box parts and its decisions. Secrets are always masked.
-- **B3** dipo hands it a digest of the state, not raw tables. Examples: "547: In Review since 09:57, no live session, no verdict, PR conflicting" and "535: parked 6 times, causes …". This replaces each investigation's round trips.
+- **B3** dipo hands it a digest of the state, not raw tables. Examples: "547: In Review since 09:57, no live session, no verdict, PR conflicting" and "535: parked 6 times, causes …". This replaces each investigation's round trips. Check: one tool call answers "why is story N stuck" with status, park, session, verdict and PR facts.
 - **B4** Its view of the repository stays current. It sees main and story branches as they are now, not a copy frozen at the start of the session.
 
 ### C. Acting through dipo
 
-- **C1** It can run every dipo command as a proposal the maintainer confirms: answer, resume with a note and a budget, park, discard, drop, ready, approve, reject, steer, update, daemon restart.
-- **C2** Reads and checks run without a confirmation. Every command that changes something is a card the maintainer confirms. A card for a command that cannot be undone also shows what is lost.
+- **C1** It can propose every dipo command of the command set as a card the maintainer confirms: answer, resume with a note and a budget, park, ready, approve, reject, steer and update. Drop and discard keep 0024's rule: they never run from a card, and the command line is copied to the input instead.
+- **C2** Reads and checks run without a confirmation. Every command that changes something is a card the maintainer confirms, and so is starting a fix (E2).
 - **C3** Before proposing a command, it checks it would work: the story is in the right status, the merge has landed, nothing runs that blocks an update.
 - **C4** It writes the note a resume carries, so the worker gets every fact it needs to avoid another park.
 
 ### D. Knowing the codebase without re-reading it
 
 - **D1** dipo keeps a code map the chat can query: packages, modules, each one's purpose and ADRs, its key functions, and who calls what. It also knows which story built what (story to commit to files).
-- **D2** It answers "does X exist?" and "where is Y decided?" from that map, and reads source only when the map lacks the detail.
+- **D2** It answers "does X exist?" and "where is Y decided?" from that map, and reads source only when the map lacks the detail. Check: a question about where something is decided is answered with file:line and no source read.
 - **D3** It knows the plan: milestones, open stories, dependencies, the ADRs and the design docs.
 
 ### E. Checking and fixing
 
 - **E1** It can run dipo's checks without writing: verify, a single test file, the Ready gate on a story, a check against a branch's tree.
-- **E2** It fixes a small thing itself, code included, in a writable box of its own, the way a worker builds today. It hands in parts that dipo commits, and the PR gets a separate review and green CI before it merges. Work bigger than a small fix becomes a story that dipo's normal run builds. When in doubt, it asks.
+- **E2** It fixes a small thing itself, code included, in a writable box of its own, the way a worker builds today. It hands in parts that dipo commits, and the PR gets a separate review and green CI before it merges. Starting the fix is a card the maintainer confirms (A6, C2). Work bigger than a small fix becomes a story that dipo's normal run builds. When in doubt, it asks.
 - **E3** When the cause is a dipo bug, it names the root cause in dipo's code, not only the symptom.
 
 ### F. Filing and planning
 
-- **F1** It files stories, ideas, spikes and drafts through the Backlog CLI rules (0012): the user story first, then cause, change, criteria and test plan, the Ready gate passed, and Refined, never Ready.
+- **F1** It files stories, ideas, spikes and drafts through the Backlog CLI rules (0012): the user story first, then cause, change, criteria and test plan. As 0022 has it today, a confirmed story is filed Ready when the Ready gate passes and Refined when it fails.
 - **F2** Every filed item gets a separate review against the code before it lands. The chat fixes the findings and says what changed.
 - **F3** It chains dependencies between items that touch the same files.
 - **F4** It keeps a watch list of gaps that is visible and survives across threads. It files a gap only on a yes, or when the gap recurs.
@@ -128,7 +128,7 @@ The chat is the maintainer's assistant. Its four jobs are to steer dipo, to fix 
 
 ### H. Memory and continuity
 
-- **H1** What the maintainer decided carries across threads and sessions: decisions, rules such as "the code wins over a stale mock", and the watch list.
+- **H1** What the maintainer decided carries across threads and sessions: decisions, rules such as "the code wins over a stale mock", and the watch list. Check: a rule decided in one thread is applied in a new thread without being told again.
 - **H2** A session restart never loses an open question, a held message or a pending proposal, and the chat says when it restarted.
 
 ### I. The chat as a CLI-grade tool
@@ -136,7 +136,7 @@ The chat is the maintainer's assistant. Its four jobs are to steer dipo, to fix 
 - **I1** It works like the Claude Code CLI: visible thinking and tool lines, Esc to interrupt, Up for history, slash commands, @ mentions, rewind.
 - **I2** Enter always sends, and the message shows at once.
 - **I3** Text can be copied: /copy for an answer, drag to select.
-- **I4** It stays smooth in long threads.
+- **I4** It stays smooth in long threads. Check: a keystroke in a thread of 500 messages wraps no message again (DIPO-560).
 
 ### J. Safety
 
@@ -147,59 +147,59 @@ The chat is the maintainer's assistant. Its four jobs are to steer dipo, to fix 
 
 | Requirement | Today | Source |
 |---|---|---|
-| A1 assistant role | The role is "planner" (`prompts/roles/planner.md`), and the thread kinds are plan, refine, triage and roles. Steering and fixing are not part of its job. | planning-box.md, planner.md |
+| A1 assistant role | The role prompt (`prompts/roles/planner.md`) covers only planning. 0024 and the contract already cover explaining, helping to decide and to fix, and steering through cards; the role does not say so. | planner.md, 0024 |
 | A2, A4 | "Ask, never assume" is in the prompt. Nothing gives it the means to verify a claim. | planner.md |
-| B1, B2 live state | It has no access to dipo's state. Read, Glob, Grep and the web only reach the base copy. ADR 0025 (read-only dipo tools) is still proposed. | tools.ts, ADR 0025 |
-| B3 digests | Code sends only the place and the item of each message (chat-facts), plus the Desk and runs in the first message. | chat-facts.ts, planning.md |
+| B1, B2 live state | Code sends the facts of its current place only. It has no tool to ask for other state, past runs, or a run's hosts, agents and box parts. The file tools only reach the base copy. ADR 0025 (read-only dipo tools) is still proposed. | tools.ts, chat-facts.ts, 0025 |
+| B3 digests | Code builds facts for each room when the place changes (chat-facts): for a story its state, gate, chain, park, PR, criteria, rounds and runs; for a run its phase, health, budget, findings and the last 200 stream lines with verify and CI output; for Background and Retro their lines. The first message (`prompts/task/planning.md`) holds the record, drafts, Desk, runs, roles and retro. Nothing answers a question about anything else. | chat-facts.ts, 0024 |
 | B4 current repository | The base copy is made once when the session starts and never refreshed. It holds no story branches, PRs or CI. | planning-box.md |
-| C1, C2 commands | Cards map to commands the maintainer confirms with `c`. Their reach is limited, and the chat cannot run reads. | DIPO-525 |
-| C3, C4 | No pre-checks. A resume note is free text. | — |
+| C1, C2 commands | Cards can name any command of the command set, confirmed with `c` (0024). The chat cannot run a read or a check itself. | DIPO-525, 0024 |
+| C3, C4 | Each card is checked against the command's schema and the office's state when the answer is read and again on `c` (0024). It does not check what the command depends on beyond that: that a merge landed, or that nothing blocks an update. A resume note is free text. | 0024 |
 | D1, D2 code map | None. Each question is answered by reading source again with Grep and Read. | — |
 | E1 checks | No shell, so it cannot run tests, the gate or a check against a branch. | planning-box.md |
-| E2 fixes | Read-only. It cannot fix anything, even a typo. | 0022 |
-| F1, F2 filing | Proposals are filed by dipo's code as Refined, which is good. There is no review of a proposal against the code before it lands. | 0022 |
+| E2 fixes | Read-only. It cannot fix anything, even a typo. 0024 says the chat is not an actor. | 0022, 0024 |
+| F1, F2 filing | Confirmed proposals are filed by dipo's code: Ready when the gate passes, Refined when it fails (0022). There is no review of a proposal against the code before it lands. | 0022 |
 | F4 watch list | None. Asides become ideas, but no watch list survives across threads. | — |
-| G1 retro | The Retro room shows data. The chat can read the retro facts in its first message but cannot dig deeper into a run. | 0022 |
+| G1 retro | The Retro room shows data. The chat gets the retro facts, and run facts for a focused active run only. It cannot dig into a past run or one that is not focused. | 0022, chat-facts.ts |
 | H1 memory | Each thread has its own record. Nothing carries across threads except what is in the repository. | planning-record.ts |
-| H2 restarts | Open questions are lost on a restart; DIPO-559 fixes this. Held messages can fail silently; DIPO-558 fixes this. | planning-session.ts |
-| I1 to I4 | Mostly built (DIPO-545 to 549). Open: Enter taken by a hidden dialog (557), no echo when a message is sent (558), lag (560), no copy (561, 562). | — |
-| Model and caps | opus at high effort, 100 turns per answer, a new session at 150k tokens. One session per office: two threads cannot both answer. | schema.ts |
+| H2 restarts | The record keeps each question's text, but the answerable block is lost on a restart, so answering fails; DIPO-559 fixes this. Held messages can fail silently; DIPO-558 fixes this. | planning-session.ts |
+| I1 to I4 | Mostly built (DIPO-545 to 549). Fixed: Enter taken by a hidden dialog (557, Done). Open: no echo when a message is sent (558), lag (560), no copy (561, 562). | — |
+| Model and caps | opus at high effort and 100 turns per answer (config/schema.ts); a new session at 150k tokens (PLANNING_CONTEXT_TOKENS) and one session per office, so two threads cannot both answer (planning-session.ts, 0024). | schema.ts, planning-session.ts |
 
 ## 4. The maintainer's answers (2026-12-01)
 
 - **Q1 Fixing:** small fixes, code included, in the chat's own writable box, as a worker builds; bigger work becomes a story (E2).
 - **Q2 State reads:** always, read-only, with no confirmation (B1).
-- **Q3 Commands:** reads and checks run freely; every command that changes something is a card (C2).
+- **Q3 Commands:** reads and checks run freely; every command that changes something is a card (C2). Drop and discard keep 0024's rule of being copied to the input.
 - **Q4 Role:** one assistant role replaces the planner, with the thread kinds as modes (A1).
 
 ## 5. Improvement plan (confirmed 2026-12-01)
 
-New milestone **M7, the assistant**. The project's rule is that architecture comes first as spikes, each ending in an ADR, and implementation stories are written once a spike resolves.
+New milestone **M7, the assistant**. Adding it changes 0003's milestone list, which needs the maintainer's approval of the wording. The project's rule is that architecture comes first as spikes, each ending in an ADR, and implementation stories are written once a spike resolves.
 
 ### Already under way (m-5)
 
 The chat as a CLI-grade tool (requirements I1 to I4):
 
 - DIPO-557: Done.
-- DIPO-558: In Progress.
-- DIPO-559 and DIPO-560: Ready.
-- DIPO-561 and DIPO-562: queued.
+- DIPO-558: being built (PR #848).
+- DIPO-559 to DIPO-562: Ready.
 
 ### Spikes, in order
 
 1. **S1 · The chat's dipo tools.** Rewrites the proposed ADR 0025.
    - **Covers:** read-only tools through the daemon that reach the whole state (B1, B2), digests (B3), a current view of main and the story branches (B4), and checks run by dipo in a box: verify, a test file, the gate (E1).
-   - **Settles:** what one tool call may cost, secret masking, and how a digest is built by code rather than by the model.
+   - **Settles:** proposed 0025 already covers secret masking, result sizes and results built by code. S1 widens it from the chat's current place to the whole state and past runs, and adds checks that dipo runs (E1). Running checks is a real shift from 0025's premise that no command is in reach, so its ADR says so.
 2. **S2 · The assistant role and its writable box.** A new ADR, which changes 0022 and 0024.
    - **Covers:**
      - one role in place of the planner (A1);
      - the chat's own writable box, reusing the worker's box, parts, verify and review rather than a second build path (E2);
-     - every command as a card, reads free (C1, C2), with checks before the card (C3);
+     - every command as a card, reads free, drop and discard still copied to the input (C1, C2), and the checks a card depends on (C3);
+     - filing as 0022 does today, Ready when the gate passes (F1);
      - the review of what the chat files before it lands (F2).
-   - **Settles:** how a chat fix shows on the Desk, in the retro and in the caps, and when a fix must become a story.
-3. **S3 · What dipo knows about its code.** A new ADR. It takes up the codegraph item from ADR 0003's Later list.
+   - **Settles:** how a chat fix shows on the Desk, in the retro and in the caps, when a fix must become a story, and how 0024's "not an actor" changes now that starting a fix is a card.
+3. **S3 · What dipo knows about its code.** A new ADR. It takes up the codegraph item from ADR 0003's Later list. That item is a context backend for workers (0014), so S3 says how a map for the chat changes what it means.
    - **Covers:** a code map built by code (packages, modules and their purpose, the ADRs, key symbols and their callers), plus a history of which story built what (story, then commit, then files) (D1, D2, D3).
-   - **Settles:** when the map is refreshed, its size against the 0014 prompt budget, and when reading the source is still allowed.
+   - **Settles:** when the map is refreshed, its size against the chat's prompt budget (0014 governs workers' prompts; S3 checks whether it also governs the chat's), and when reading the source is still allowed.
 4. **S4 · Memory across threads.** A new ADR or a change to 0022.
    - **Covers:** decisions and rules the maintainer made, and the watch list of gaps that is visible and survives across threads (H1, F4).
    - **Settles:** where it lives (local state or the repository), and what the chat may write there without asking.
