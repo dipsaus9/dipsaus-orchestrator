@@ -1,10 +1,10 @@
 ---
 id: DIPO-553
 title: A story PR that dipo closes itself leaves the background list
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-01 12:21'
-updated_date: '2026-12-01 16:58'
+updated_date: '2026-12-01 18:17'
 labels:
   - 'tier:M'
   - 'role:developer'
