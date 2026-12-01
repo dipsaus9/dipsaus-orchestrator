@@ -3,10 +3,10 @@ id: DIPO-550
 title: >-
   Screen tests for the state mocks of 12-states, 15-budget-and-failed and
   16-narrow
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 06:52'
-updated_date: '2026-12-01 10:17'
+updated_date: '2026-12-01 10:19'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -77,8 +77,8 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Each of the ten state captions of 12-states, 15-budget-and-failed and 16-narrow has an expectScreen test in the TUI's tests and passes it in full
-- [ ] #2 None of the ten captions has a KNOWN_GAPS entry
-- [ ] #3 Each mock row changed matches the same row in the chat-and-activity design, and no other row changes
-- [ ] #4 The guard test in mock-screens.test.ts passes
+- [x] #1 Each of the ten state captions of 12-states, 15-budget-and-failed and 16-narrow has an expectScreen test in the TUI's tests and passes it in full
+- [x] #2 None of the ten captions has a KNOWN_GAPS entry
+- [x] #3 Each mock row changed matches the same row in the chat-and-activity design, and no other row changes
+- [x] #4 The guard test in mock-screens.test.ts passes
 <!-- AC:END -->
