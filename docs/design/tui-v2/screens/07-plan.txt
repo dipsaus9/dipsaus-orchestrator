@@ -1,10 +1,5 @@
-<<<<<<< bab089bbd5531e9d598071080d67c5d68aa083e9
 === S2d Plan: a conversation with the planner · ux-spec mock 11, changed by DIPO-487 (replaced by chat-cli/01-chat-working.txt and chat-cli/02-chat-card.txt) · 112 cols × 30 rows ===
-[acc]**dipo**[/][dim] / dipsaus-orchestrator / [/]Plan                                 [ok]●[/] planner live[dim]    $0.84 this session    13:30[/]
-=======
-=== S2d Plan: a conversation with the planner · ux-spec mock 11, changed by DIPO-487 · 112 cols × 30 rows ===
 [acc]**dipo**[/][dim] / [/]dipsaus-orchestrator                                [acc]![/] 2 for you    [ok]●[/] daemon live[dim]    $0.84 today    13:30[/]
->>>>>>> 970d8a2265a53da24447be37f25bac7bf6fc557c
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
  Chat · waiting · claude-opus-5-5
  thread: Split DIPO-116 into stories that can be Ready this week

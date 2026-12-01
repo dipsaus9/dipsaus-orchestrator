@@ -238,4 +238,18 @@ describe("the guard", () => {
       .map((name) => readFileSync(new URL(name, dir), "utf8"));
     expect(guardProblems(mockCaptions(), screenCalls(sources), KNOWN_GAPS)).toEqual([]);
   });
+
+  it("leaves no KNOWN_GAPS entry for the chat captions the CLI's chat replaced (DIPO-546)", () => {
+    const files = [
+      "02-chat-room.txt",
+      "05-run-with-dock-wide.txt",
+      "08-desk-chat-panel.txt",
+      "01-queue-with-dock.txt",
+      "09-queue-chat-strip.txt",
+      "07-states.txt",
+    ];
+    expect(
+      Object.keys(KNOWN_GAPS).filter((key) => files.some((file) => key.startsWith(file))),
+    ).toEqual([]);
+  });
 });

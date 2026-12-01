@@ -219,7 +219,7 @@ function toolView(
   };
 }
 
-/** The rows of one tool call: `⏺ Read(path)` and, once it has one, its `⎿` result. */
+/** The rows of one tool call: `⏺ Tool(input)` and, once it has one, its `⎿` result. */
 function toolRows(view: ToolView, width: number, options: TranscriptOptions): TranscriptRow[] {
   const role = view.state === "running" ? "brand" : view.state === "failed" ? "danger" : "success";
   const room = Math.max(4, width - options.tool.length - view.name.length - 3);

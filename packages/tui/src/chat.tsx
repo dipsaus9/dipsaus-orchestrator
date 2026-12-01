@@ -14,7 +14,6 @@ import { answerSeconds, workingSpans } from "./chat-talk";
 import { Colored } from "./colour";
 import type { Display } from "./options";
 import type { Planning } from "./planning";
-import { tokensText } from "./stream";
 import { type Span, SpanLine, spread } from "./spans";
 import type { ViewerStore } from "./viewer";
 import { glyphs } from "./views";

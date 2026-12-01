@@ -3394,6 +3394,9 @@
             "model": {
               "type": "string"
             },
+            "effort": {
+              "type": "string"
+            },
             "state": {
               "anyOf": [
                 {
@@ -5275,6 +5278,9 @@
             "model": {
               "type": "string"
             },
+            "effort": {
+              "type": "string"
+            },
             "state": {
               "anyOf": [
                 {
@@ -7141,6 +7147,9 @@
               "required": ["n", "of"]
             },
             "model": {
+              "type": "string"
+            },
+            "effort": {
               "type": "string"
             },
             "state": {
@@ -9148,6 +9157,9 @@
             "model": {
               "type": "string"
             },
+            "effort": {
+              "type": "string"
+            },
             "state": {
               "anyOf": [
                 {
@@ -11034,6 +11046,9 @@
               "required": ["n", "of"]
             },
             "model": {
+              "type": "string"
+            },
+            "effort": {
               "type": "string"
             },
             "state": {

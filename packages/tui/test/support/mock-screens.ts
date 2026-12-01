@@ -257,10 +257,6 @@ export function screenDiff(expected: Screen, got: Screen): CellDiff[] {
   return diffs;
 }
 
-/** The rows `from` to `to`, as the cell specs of `KNOWN_GAPS` name a whole row. */
-const rowsOf = (from: number, to: number): string[] =>
-  Array.from({ length: to - from + 1 }, (_, index) => String(from + index));
-
 /**
  * Captions with no `expectScreen` test, or with cells it tolerates, each with the story that closes
  * them (DIPO-520). A caption with no `cells` has no test at all. `cells` are `row` or
@@ -268,35 +264,6 @@ const rowsOf = (from: number, to: number): string[] =>
  * still hide a difference, so the list only shrinks.
  */
 export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readonly string[] }>> = {
-<<<<<<< bab089bbd5531e9d598071080d67c5d68aa083e9
-  // The chat line and its keys, the "! n for you" chip and the rooms row of the chat (DIPO-526) are not in this older mock.
-  "04-story-reader.txt#S4 Story: read the reviews (Reviews tab) · ux-spec mock 14": {
-    story: "DIPO-526",
-    cells: ["1:83-93", "28:2-112", "30:74-103"],
-  },
-  // The chat line and its keys, the "! n for you" chip and the rooms row of the chat (DIPO-526) are not in this older mock.
-  "03-run.txt#S3 Run: watch and steer a live box · ux-spec mock 13": {
-    story: "DIPO-526",
-    cells: ["1:83-93", "28:2-112", "30:74-103"],
-  },
-  // The chat line and its keys, the "! n for you" chip and the rooms row of the chat (DIPO-526) are not in this older mock.
-  "02-floor.txt#S2 Floor: what the team is doing · ux-spec mock 8": {
-    story: "DIPO-526",
-    cells: ["1:60-70", "2:21-36", "27:2-112", "30:72-90"],
-  },
-  "01-desk.txt#S1b Desk: a full day, every kind (setup first, then engine order; MERGE in focus; a planning session open) · ux-spec mock 2":
-    { story: "DIPO-530" },
-  "03-run.txt#S7 Steer open at the foot of the stream, then the sent `you` line · ux-spec mock 21":
-    { story: "DIPO-530" },
-  // The header's spend and clock and the rooms row's counts and last two rooms are DIPO-530's; the period at the right end is held.
-  // The chat line and its keys, the "! n for you" chip and the rooms row of the chat (DIPO-526) are not in this older mock.
-  "06-retro.txt#S2c Retro: how to prepare work better (30d) · ux-spec mock 10": {
-    story: "DIPO-526",
-    cells: ["1:31-112", "2:8-36", "28:2-112", "30:80-90"],
-  },
-  "08-offices.txt#S2e Offices · ux-spec mock 12": { story: "DIPO-530" },
-=======
->>>>>>> 970d8a2265a53da24447be37f25bac7bf6fc557c
   "09-palette.txt#S5 Command palette over the Floor (body behind in shade) · ux-spec mock 15": {
     story: "DIPO-530",
   },

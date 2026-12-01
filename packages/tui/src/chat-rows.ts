@@ -8,17 +8,7 @@ import type { LaneProgress } from "@dipsaus-orchestrator/contract";
 import { type ChatPlace, contextLine } from "./chat-context";
 import { askSpans, inputSpans } from "./chat-talk";
 import type { Display } from "./options";
-<<<<<<< bab089bbd5531e9d598071080d67c5d68aa083e9
 import { cardLines, conversationRows, filingRows, type Planning, proposalWords } from "./planning";
-=======
-import {
-  chatBlocksOf,
-  conversationRows,
-  type Planning,
-  proposalBlocks,
-  rowSpans,
-} from "./planning";
->>>>>>> 970d8a2265a53da24447be37f25bac7bf6fc557c
 import { inlineSpans } from "./markdown";
 import { type Span } from "./spans";
 import { isFoldLine } from "./stream";
@@ -49,31 +39,6 @@ export interface ChatRowsInput {
 
 const BLANK: Span[] = [];
 
-<<<<<<< bab089bbd5531e9d598071080d67c5d68aa083e9
-=======
-/** The input as rows: the prompt, the draft and, with the keyboard, the cursor. */
-function inputSpans(input: ChatRowsInput): Span[][] {
-  const { planning, focused, width } = input;
-  const draft = planning.draft;
-  if (!focused && draft === "") {
-    return [[{ text: ">", role: "dim" }, { text: " " }, { text: "` to type", role: "dim" }]];
-  }
-  const rows = composerRows(draft, width + 2, INPUT_ROWS, "> ");
-  if (!focused) {
-    return rows
-      .map((row) => row.replace(/_$/, ""))
-      .map((row, i) => [
-        { text: i === 0 ? ">" : " ", role: "dim" },
-        { text: row.slice(1), role: "dim" },
-      ]);
-  }
-  return rows.map((row, i) => [
-    ...(i === 0 ? [{ text: ">", role: "acc" } as Span] : [{ text: " " }]),
-    { text: row.slice(1) },
-  ]);
-}
-
->>>>>>> 970d8a2265a53da24447be37f25bac7bf6fc557c
 /** `ask about this` and the questions under it; the picked one has the bar. */
 function askRows(input: ChatRowsInput): Span[][] {
   const { place, pick, display, planning } = input;
