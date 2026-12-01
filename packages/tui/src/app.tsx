@@ -602,9 +602,8 @@ export function App(props: AppProps) {
   const modeKey = (input: string, key: Key) => {
     if (mode.kind === "path") onPathKey(mode, input, key, modeKeys);
     else if (mode.kind === "confirm-privacy") onConfirmPrivacyKey(mode, input, modeKeys);
-    else if (planning.keysIn(mode.kind)) {
-      planningKey({ planning, dispatch, home }, input, key);
-    } else if (chat.focused && room !== null)
+    else if (planning.keysIn(mode.kind)) planningKey({ planning, dispatch, home }, input, key);
+    else if (chat.focused && room !== null)
       chatKey({ chat, planning, place, input, key, fullScreen });
     else if (overlays.onKey(mode, input, key)) return;
     else if (onQuitKey(input)) return;
