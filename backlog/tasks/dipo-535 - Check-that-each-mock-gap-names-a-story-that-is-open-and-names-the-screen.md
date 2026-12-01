@@ -1,10 +1,10 @@
 ---
 id: DIPO-535
 title: Check that each mock gap names a story that is open and names the screen
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-11-30 10:28'
-updated_date: '2026-12-01 08:52'
+updated_date: '2026-12-01 08:54'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -53,6 +53,10 @@ test_plan:
       check: "(unit) the guard over the real KNOWN_GAPS and backlog/tasks passes, with each entry the maintainer re-owned"
     - kind: "automated"
       check: "(unit) check-ready-gate fails a checkout whose KNOWN_GAPS entry names a Done or archived story, with the entry and the story"
+park:
+  reason: "ambiguous-spec"
+  from: "In Progress"
+  note: "Do DIPO-540, DIPO-547 and DIPO-548 exist as task files on main? This box has none of them in backlog/tasks, backlog/archive or backlog/drafts, and it cannot fetch origin, so the real-data gap check fails here. If they are on main, please put main's backlog in the box; if they are not, name the open owner for the entries that point at them (09-palette, 10-test-overlay, 13-keys-overlay, 14-desk-proposals, 03-input-menus, 04-pickers)."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -122,4 +126,13 @@ Parked 2026-12-01 08:48 UTC: conflict
 - Last good commit: 50e4eea0e56897cae7efe7e71b4f4e2911454f29
 
 Resumed 2026-12-01 08:52 UTC; grants: +1 conflict hand-off; note: The conflict is resolved at 50e4eea0e: no markers left and the gap check passes. Run verify and hand the PR."
+
+Parked 2026-12-01 08:54 UTC: ambiguous-spec
+- Detail: Do DIPO-540, DIPO-547 and DIPO-548 exist as task files on main? This box has none of them in backlog/tasks, backlog/archive or backlog/drafts, and it cannot fetch origin, so the real-data gap check f…
+- Run: run_01M8PDXSR41VHTNCE64BBR8574
+- Criteria met: 4 of 5 (as the worker reported them)
+- Loops: 0 of 3; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 310,943 of 450,000 tokens; 107 of 135 turns; 11 of 68 minutes
+- Last good commit: d192b53e6b76466e6058058065b1e26f50736e66
 <!-- SECTION:NOTES:END -->
