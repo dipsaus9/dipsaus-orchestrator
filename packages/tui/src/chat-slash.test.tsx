@@ -533,7 +533,7 @@ describe("/clear, /resume, /new, /end and /help (DIPO-547)", () => {
     expect(sent(session, "chat.message")[0]?.args).toMatchObject({ text: "/new Second topic" });
     await ui.press("/end");
     await ui.press("enter");
-    await ui.waitFor("end");
+    await ui.waitFor("End the planning session? [y/N]");
     expect(ui.frame()).not.toContain("Unknown command");
     expect(sent(session, "chat.message")).toHaveLength(1);
   });
