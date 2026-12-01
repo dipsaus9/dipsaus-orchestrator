@@ -1,10 +1,10 @@
 ---
 id: DIPO-562
 title: 'Chat: select text by dragging while the chat has the keyboard'
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-12-01 13:27'
-updated_date: '2026-12-01 20:53'
+updated_date: '2026-12-01 21:51'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -59,10 +59,6 @@ test_plan:
     - kind: "manual"
       check: "(live) in the maintainer's terminal, focus the chat, drag over an answer in Chat full screen and in the dock, turn the wheel with a draft typed, then leave the chat and click a Desk row"
       expect: "the drags select text; a typed draft is unchanged after the wheel; the Desk click focuses the row"
-park:
-  reason: "verify-failing"
-  from: "In Progress"
-  note: "required checks were red on 2 pushed heads (the CI cap is 2). Required check ci-ok failed on the pushed head.\nJob: ci-ok\nFailing steps: none found\nLink: https://github.com/dipsaus9/dipsaus-orchestrator/actions/runs/46739627808/job/142983354869\nLocations:\n- none found\nLast log lines:\nno log: it failed because other jobs of its workflow run failed (smoke (darwin-arm64)).\nBudget: 66 turns used, 134 left; 26 minutes used, 64 left; 119,837 tokens used, 680,163 left.\n\nRequired check smoke (darwin-arm64) failed on the pushed head.\nJob: smoke (darwin-arm64)\nFailing steps: none found\nLink: https://github.com/dipsaus9/dipsaus-orchestrator/actions/runs/46739627808/job/142973350438\nLocations:\n- none found\nLast log lines:\n(no output)\nBudget: 66 turns used, 134 left; 26 minutes used, 64 left; 119,837 tokens used, 680,163 left."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -84,6 +80,8 @@ Parked 2026-12-01 20:53 UTC: verify-failing
 - Review rounds: 2, failed 0 of 3
 - Budget used: 119,837 of 800,000 tokens; 66 of 200 turns; 27 of 90 minutes
 - Last good commit: d9b072d6cb8f79eb7037a745a7e37a00d0b95f0d
+
+Resumed 2026-12-01 21:51 UTC; grants: +1 CI attempt; note: The last red head was not your code: smoke (darwin-arm64) was cancelled before any step ran because GitHub could not get a macOS arm64 runner, and ci-ok failed only because of that. Do not change cod…
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
