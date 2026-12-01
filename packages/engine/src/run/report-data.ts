@@ -32,7 +32,7 @@ import { proposalIdeaText } from "../db/idea-ids";
 import type { OfficeHandle } from "../db/office";
 import { checkStoryLine } from "../gate/rules";
 import { holdIdea } from "../records/ideas";
-import { tellBackground } from "./background";
+import { tellBackground } from "../views/background";
 import type {
   WorkerDecisionNote,
   WorkerDeviation,

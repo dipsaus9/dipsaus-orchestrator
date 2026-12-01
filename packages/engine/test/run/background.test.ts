@@ -20,7 +20,7 @@ import {
   listedBackground,
   rememberStoryPr,
   trackUpdate,
-} from "../../src/run/background";
+} from "../../src/views/background";
 import { insertEntry } from "../../src/backlog/lane/journal";
 import { progressEntriesWithBackground } from "../../src/backlog/lane/progress";
 import { appendEntries } from "../../src/changelog/log";

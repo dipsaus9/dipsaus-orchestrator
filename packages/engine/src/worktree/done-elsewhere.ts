@@ -28,6 +28,7 @@ import type { Clock, LostCommit, OfficeId, RunId, StoryKey } from "@dipsaus-orch
 
 import { appendEntries, type NewEntry } from "../changelog/log";
 import type { OfficeHandle } from "../db/office";
+import { finishedPrEntries } from "../views/background";
 import type { GitSession, OfficeGit } from "../git/office";
 import { closeQuestion, openQuestions } from "../run-state/questions";
 import { CodeHostError, type CodeHost } from "../platform/host";
@@ -568,7 +569,8 @@ async function closePr(deps: DoneElsewhereDeps, row: DoneElsewhereRecord): Promi
     return `${row.story} is Done on ${row.base}, but dipo could not close its PR #${pr.number}: ${error.message}. Close it by hand.`;
   }
   write(deps, () => {
-    setStoryPrState(deps.office, pr.runId, { state: "closed", closedAt: deps.clock.now() });
+    const at = deps.clock.now();
+    setStoryPrState(deps.office, pr.runId, { state: "closed", closedAt: at });
     return [
       {
         type: "story.pr",
@@ -580,6 +582,7 @@ async function closePr(deps: DoneElsewhereDeps, row: DoneElsewhereRecord): Promi
           pr: { number: pr.number, url: pr.url, state: "closed" },
         },
       },
+      ...finishedPrEntries(deps.office, pr, "closed", at),
     ];
   });
   return null;

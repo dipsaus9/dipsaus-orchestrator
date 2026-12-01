@@ -31,7 +31,7 @@ import { heldParkDeskItems } from "../../src/overview/desk";
 import { executeCommand } from "../../src/commands/execute";
 import { CRASH, crashAfterHandler } from "../commands/crash";
 import { executeRead } from "../../src/reads/execute";
-import { stateOfficeDirectory } from "../../src/commands/offices";
+import { type OfficeDirectory, stateOfficeDirectory } from "../../src/commands/offices";
 import { buildRegistry, type FeatureModule } from "../../src/commands/registry";
 import { MemoryRequestTable } from "../../src/commands/requests";
 import type { OfficeHandle } from "../../src/db/office";
@@ -39,6 +39,7 @@ import type { OfficeGit } from "../../src/git";
 import { openPark } from "../../src/run";
 import { insertRun } from "../../src/records";
 import { WorkResumeCommand } from "../../src/run/work-resume";
+import { backgroundItems, rememberStoryPr, tellBackground } from "../../src/views/background";
 import { insertStoryPr, latestStoryPr } from "../../src/records/story-prs";
 import { addStory } from "../../src/records/story-keys";
 import type { BacklogStory } from "../../src/stories/read";
@@ -318,6 +319,20 @@ function park(key: StoryKey, id: string, reason: string, from: string, runId: Ru
   );
 }
 
+const same = (office: OfficeId) => (office === w.office.officeId ? w.office : undefined);
+
+/** The directory answering with the test's own handle, as the daemon keeps one per office (the background board is per handle). */
+function sameOffice(directory: OfficeDirectory): OfficeDirectory {
+  return {
+    ...directory,
+    get: (office) => same(office) ?? directory.get(office),
+    load: async (office) => {
+      const own = same(office);
+      return own === undefined ? await directory.load(office) : { ok: true, office: own };
+    },
+  };
+}
+
 let sequence = 0;
 async function send(
   name: string,
@@ -327,7 +342,7 @@ async function send(
   sequence += 1;
   const deps = {
     registry: w.registry,
-    offices: stateOfficeDirectory(w.t.state),
+    offices: sameOffice(stateOfficeDirectory(w.t.state)),
     clock: w.t.clock,
     ids: w.t.ids,
     softwareRequests: new MemoryRequestTable(w.t.clock),
@@ -905,8 +920,29 @@ describe("story.drop", () => {
         closedAt: null,
       }),
     );
+    rememberStoryPr(w.office, {
+      key,
+      number: 41,
+      url: "https://github.com/acme/app/pull/41",
+      ci: "running",
+      since: w.t.clock.now(),
+    });
+    expect(backgroundItems(w.office, w.t.clock.now(), null)).toHaveLength(1);
+    // The item was sent when the PR was remembered.
+    w.office.immediate(() => tellBackground(w.office, w.t.clock.now()));
+    const sent = w.office.all<{ seq: number }>(
+      "select seq from change_log where office_id = $office_id order by seq desc limit 1",
+    );
     const reply = await send("story.drop", { story: "DIPO-7", deleteBranch: false });
     expect(reply).toMatchObject({ ok: true });
+    // DIPO-553: the PR leaves the background list, told in the write of its story.pr entry.
+    expect(backgroundItems(w.office, w.t.clock.now(), null)).toEqual([]);
+    const written = w.office.all<{ seq: number; type: string }>(
+      "select seq, type from change_log where office_id = $office_id and seq > $sent and type in ('story.pr', 'background.changed') order by seq",
+      { sent: sent[0]?.seq ?? 0 },
+    );
+    expect(written.map((row) => row.type)).toEqual(["story.pr", "background.changed"]);
+    expect(written[1]?.seq).toBe((written[0]?.seq ?? 0) + 1);
     expect(w.closed).toHaveLength(1);
     expect(w.closed[0]).toMatchObject({ repo: "acme/app", number: 41 });
     expect(w.closed[0]?.comment).toContain("DIPO-7");

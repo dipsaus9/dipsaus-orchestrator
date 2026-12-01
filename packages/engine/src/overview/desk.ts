@@ -79,7 +79,7 @@ import type { FeatureRegistry, ReadContext, Registry } from "../commands/registr
 import type { OfficeHandle } from "../db/office";
 import { openParkQuestions, openQuestions, type StoredQuestion } from "../run-state/questions";
 import { heldParks, openPark, type ParkStore } from "../records/park-state";
-import { openTestOf } from "../run/test-records";
+import { openTestOf } from "../views/test-records";
 import { parkResumeNeed, SUGGESTED_SHARE } from "../records/resume-policy";
 import { LIFT_COMMAND, type StartsPausedState } from "../run/starts-paused";
 import { profileDeskItems } from "../scan/profile-view";

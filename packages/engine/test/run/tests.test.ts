@@ -32,7 +32,7 @@ import {
   openTestOf,
   openTestViews,
   testPassedFor,
-} from "../../src/run/test-records";
+} from "../../src/views/test-records";
 import { StoryTests, type TestBoxPort } from "../../src/run/tests";
 import { detect, type Probe } from "../../src/scan/detect";
 import { insertProfile } from "../../src/scan/store";

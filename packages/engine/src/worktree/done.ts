@@ -38,6 +38,7 @@
 import type { Clock, OfficeId, StoryKey, TimerHandle } from "@dipsaus-orchestrator/contract";
 
 import { appendEntries } from "../changelog/log";
+import { finishedPrEntries } from "../views/background";
 import type { FeatureModule } from "../commands/registry";
 import { OFFICE_DEFAULTS, type OfficeConfig } from "../config";
 import type { OfficeHandle } from "../db/office";
@@ -106,7 +107,9 @@ function recordMerged(deps: TeardownDeps, claim: ClaimRecord, pr: DonePr): void 
         pr: { number: stored.number, url: stored.url, state: "merged" },
       },
     };
-    appendEntries(deps.office, [entry], { at });
+    appendEntries(deps.office, [entry, ...finishedPrEntries(deps.office, stored, "merged", at)], {
+      at,
+    });
     return 1;
   });
   if (appended > 0) deps.onChanged?.(deps.officeId);

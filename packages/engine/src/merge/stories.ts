@@ -107,7 +107,7 @@ import {
 } from "../records/story-prs";
 import type { StoryEditor } from "../story-store/store";
 import { withWorkViews } from "../views/work";
-import { latestRecordedTest, testPassedFor } from "../run/test-records";
+import { latestRecordedTest, testPassedFor } from "../views/test-records";
 import { findClaim } from "../worktree/records";
 import { repoOfPrUrl } from "../worktree/release";
 

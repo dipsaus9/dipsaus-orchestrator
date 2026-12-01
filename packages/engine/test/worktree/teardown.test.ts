@@ -28,6 +28,7 @@ import {
   TEARDOWN_STEP,
   tearDown,
 } from "../../src/worktree";
+import { backgroundItems, rememberStoryPr } from "../../src/views/background";
 import { findStoryPr, insertStoryPr } from "../../src/records/story-prs";
 import { HOST_FAILURES_NOTICED, type StoryTeardownDeps } from "../../src/worktree/done";
 import { MERGED_WHILE_PARKED, mergedParkDeskItems } from "../../src/worktree/merged-parked";
@@ -351,6 +352,35 @@ describe("detecting Done (the one Done check, DIPO-363)", () => {
         "select delta from change_log where office_id = $office_id and type = 'story.pr'",
       );
       expect(prEntries.map((row) => JSON.parse(row.delta).pr.state)).toEqual(["merged"]);
+    }));
+
+  it("lists the story PR it recorded merged as a done item, in the write of its story.pr entry (DIPO-553)", () =>
+    withWorld(async (world) => {
+      const officeId = world.office.officeId as OfficeId;
+      const claim = world.claim();
+      const stored = findStoryPr(world.office, claim.runId);
+      if (stored === null) throw new Error("no story PR");
+      rememberStoryPr(world.office, {
+        key: claim.key,
+        number: stored.number,
+        url: stored.url,
+        ci: "running",
+        since: 1,
+      });
+      expect(backgroundItems(world.office, 2, null)[0]?.state).toBe("running");
+      const teardown = teardownOf(world, { host: host({ headSha: "5".repeat(40) }) });
+      world.answer = (args) =>
+        args.join(" ").startsWith("merge-tree") ? { stdout: `${BASE_TREE}\n` } : undefined;
+      await teardown.poll(officeId);
+      const [done] = backgroundItems(world.office, world.t.clock.now(), null);
+      expect(done).toMatchObject({ ref: `PR #${stored.number}`, state: "done" });
+      expect(done?.subject).toContain("merged");
+      const written = world.office.all<{ seq: number; type: string; at: number }>(
+        "select seq, type, at from change_log where office_id = $office_id and type in ('story.pr', 'background.changed') order by seq",
+      );
+      expect(written.map((row) => row.type)).toEqual(["story.pr", "background.changed"]);
+      expect(written[1]?.seq).toBe((written[0]?.seq ?? 0) + 1);
+      expect(written[1]?.at).toBe(written[0]?.at ?? -1);
     }));
 
   it("leaves a story PR dipo already recorded merged as it is", () =>

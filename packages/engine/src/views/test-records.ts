@@ -26,7 +26,7 @@ import {
 import type { NewEntry } from "../changelog/log";
 import type { OfficeHandle } from "../db/office";
 import type { SqlRunner } from "../platform/sqlite";
-import { workRefOf } from "../views/work";
+import { workRefOf } from "./work";
 
 /** The gate kind of the story's test gate. */
 export const TEST_GATE_KIND = "test";

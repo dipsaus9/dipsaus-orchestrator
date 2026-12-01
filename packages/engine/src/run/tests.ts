@@ -61,7 +61,7 @@ import type { Logger } from "../log/logger";
 import { decideTestedMergeGates } from "../run-state/gates";
 import { currentProfile, type StoredProfile } from "../scan/store";
 import { findStoryPr } from "../records/story-prs";
-import { backgroundEntries } from "./background";
+import { backgroundEntries } from "../views/background";
 import { storyView } from "../views/story";
 import { withWorkViews } from "../views/work";
 import { DISCARD_RELEASE_REASON, DROP_RELEASE_REASON } from "../worktree/release";
@@ -83,7 +83,7 @@ import {
   recordTestResult,
   shellLine,
   type StoredTest,
-} from "./test-records";
+} from "../views/test-records";
 
 type StartArgs = z.output<typeof testStart.args>;
 type StartResult = z.input<typeof testStart.result>;

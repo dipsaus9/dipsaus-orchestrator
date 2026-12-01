@@ -79,7 +79,7 @@ import { findClaim } from "../worktree/records";
 
 import { REVIEWER_ROLE, runCaps } from "../records/caps";
 import { runConfigOf } from "../records/config-snapshot";
-import { tellBackground } from "./background";
+import { tellBackground } from "../views/background";
 import type { RunSteering } from "./control-types";
 import { resolveIntent, runIntents, sendAsIntent, type StoredIntent } from "../records/intents";
 import {
