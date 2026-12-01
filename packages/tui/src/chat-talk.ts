@@ -7,6 +7,7 @@ import type { ChatCardView, PlanningProposalView } from "@dipsaus-orchestrator/c
 import { cardText, dropTarget } from "./chat-cards";
 import { composerRows } from "./composer";
 import { wrapSpans } from "./markdown";
+import type { MentionMenu } from "./mentions";
 import type { Planning, RewindPicker } from "./planning";
 import { type Span, spread } from "./spans";
 import { tokensText } from "./stream";
@@ -198,6 +199,8 @@ export function inputSpans(options: {
   readonly panel: boolean;
   /** What shows at the right of the hint row. */
   readonly chip?: string;
+  /** The `@` menu under the input, in the place of the hint row's keys (DIPO-548). */
+  readonly menu?: MentionMenu | undefined;
 }): Span[][] {
   const { draft, width, rows, focused, recalling, ascii } = options;
   const lines: Span[][] = [rule(width, ascii)];
@@ -220,6 +223,14 @@ export function inputSpans(options: {
     ]);
   });
   if (!options.panel) lines.push(rule(width, ascii));
+  if (options.menu !== undefined) {
+    const { rows: paths, focus } = options.menu;
+    paths.forEach((path, i) =>
+      lines.push([i === focus ? { text: `  ${path}`, role: "suggest" } : { text: `  ${path}` }]),
+    );
+    lines.push([{ text: "  tab complete · ⏎ send", role: "subtle" }]);
+    return lines;
+  }
   const hint = recalling ? "  ↑↓ earlier messages · esc clear" : "  ? for shortcuts";
   lines.push(
     options.chip === undefined || recalling

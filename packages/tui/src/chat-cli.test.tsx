@@ -357,6 +357,52 @@ describe("Esc stops an answer (DIPO-545, chat.interrupt)", () => {
   });
 });
 
+describe("@ mentions (DIPO-548, chat-cli 03)", () => {
+  const FILES = [
+    "docs/vision.md",
+    "packages/engine/src/run/resume-caps.ts",
+    "packages/engine/src/run/resume.ts",
+    "packages/engine/src/run/resumption.ts",
+    "packages/engine/src/run/ready-stories.ts",
+  ];
+
+  it("lists the base copy paths the query matches, cell for cell", async () => {
+    const { ui } = await openChat(
+      planningView({ state: "waiting", files: FILES }),
+      INTERRUPT_OUTPUT,
+    );
+    await ui.waitFor("? for shortcuts");
+    await ui.press("Why does @packages/engine/src/run/res");
+    await ui.waitFor("resume-caps.ts");
+    await Bun.sleep(100);
+    expectScreen(
+      ui,
+      "03-input-menus.txt",
+      "K3 @ file mentions: @ lists the files of the base copy",
+      23,
+    );
+  });
+
+  it("completes the cursor's path with tab, and the message names it with its @", async () => {
+    const { ui, session } = await openChat(
+      planningView({ state: "waiting", files: FILES }),
+      INTERRUPT_OUTPUT,
+    );
+    await ui.waitFor("? for shortcuts");
+    await ui.press("Why does @packages/engine/src/run/res");
+    await ui.waitFor("resume-caps.ts");
+    await ui.press("tab");
+    await ui.waitFor("packages/engine/src/run/resume-caps.ts ");
+    await ui.press("enter");
+    await ui.waitFor("? for shortcuts");
+    const sent = session.commands.find((command) => command.name === "chat.message");
+    expect(sent?.args).toMatchObject({
+      text: "Why does @packages/engine/src/run/resume-caps.ts",
+      mentions: ["packages/engine/src/run/resume-caps.ts"],
+    });
+  });
+});
+
 describe("Up recalls an earlier message (DIPO-545, chat.history)", () => {
   it("fills the input with the newest message, then the one before, and Down comes back, cell for cell", async () => {
     const { ui, session } = await openChat(planningView({ state: "waiting" }), INTERRUPT_OUTPUT);

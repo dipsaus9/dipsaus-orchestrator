@@ -302,9 +302,6 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
   // The chat's slash commands, pickers and menus are not drawn yet; the story named builds each (DIPO-535).
   "03-input-menus.txt#K3 Slash commands: / opens the list under the input": { story: "DIPO-547" },
   "03-input-menus.txt#K3 Slash commands narrowed by typing": { story: "DIPO-547" },
-  "03-input-menus.txt#K3 @ file mentions: @ lists the files of the base copy": {
-    story: "DIPO-548",
-  },
   "03-input-menus.txt#K3 ? for shortcuts": { story: "DIPO-547" },
   "04-pickers.txt#K4 /model: the model of this thread": { story: "DIPO-547" },
   "04-pickers.txt#K4 /effort: the effort of this thread": { story: "DIPO-547" },
