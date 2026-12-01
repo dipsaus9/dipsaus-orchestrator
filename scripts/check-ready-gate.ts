@@ -37,7 +37,7 @@ import { ROLES_DIR } from "../packages/engine/src/roles/parse";
 import { systemSpawn } from "../packages/engine/src/platform/process";
 import { StoryParseError } from "../packages/engine/src/story-store/errors";
 import { checkoutFiles } from "../packages/engine/src/story-store/folder";
-import { gapProblems, gapTasks } from "../packages/tui/test/support/mock-screens";
+import { gapProblems, gapTasks, KNOWN_GAPS } from "../packages/tui/test/support/mock-screens";
 
 const READY = "Ready";
 
@@ -220,7 +220,9 @@ if (import.meta.main) {
     const report = await checkReadyGate(
       process.argv[2] ?? process.cwd(),
       REPO_BACKLOG_CLI,
-      baseRef === "" ? {} : { base: `refs/remotes/origin/${baseRef}` },
+      baseRef === ""
+        ? { gaps: KNOWN_GAPS }
+        : { base: `refs/remotes/origin/${baseRef}`, gaps: KNOWN_GAPS },
     );
     for (const warning of report.warnings ?? []) console.warn(warning);
     if (report.failures.length > 0) {
