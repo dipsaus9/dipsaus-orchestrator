@@ -1,10 +1,10 @@
 ---
 id: DIPO-568
 title: A question that my answer already settles gets one reminder before it parks
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 21:41'
+updated_date: '2026-12-01 21:46'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -57,8 +57,8 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 After an answer resume, the first blocked report with a question gets one feedback turn quoting the answer; a second one parks
-- [ ] #2 The feedback is sent once per resume and not again after a daemon restart
-- [ ] #3 The contract forbids asking what the answers settle and a question field that holds no question
-- [ ] #4 ADRs 0020 and 0008 describe the exception
+- [x] #1 After an answer resume, the first blocked report with a question gets one feedback turn quoting the answer; a second one parks
+- [x] #2 The feedback is sent once per resume and not again after a daemon restart
+- [x] #3 The contract forbids asking what the answers settle and a question field that holds no question
+- [x] #4 ADRs 0020 and 0008 describe the exception
 <!-- AC:END -->
