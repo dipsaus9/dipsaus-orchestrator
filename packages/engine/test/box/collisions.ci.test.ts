@@ -304,6 +304,10 @@ async function world(repo: TempRepoWithRemote): Promise<World> {
     taskStatus: async (run, status) => {
       self!.statuses.push({ runId: run.runId, status });
     },
+    // The run as dipo knows it now keeps the last copied merge (DIPO-551).
+    viewed: (run, commit) => {
+      runs.set(run.runId, { ...run, viewSha: commit });
+    },
   });
   self = {
     repo,
