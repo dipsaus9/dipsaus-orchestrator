@@ -1,10 +1,10 @@
 ---
 id: DIPO-535
 title: Check that each mock gap names a story that is open and names the screen
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-11-30 10:28'
-updated_date: '2026-12-01 09:42'
+updated_date: '2026-12-01 09:47'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -57,6 +57,9 @@ unknowns:
   - q: "Not applicable: the maintainer already answered that the CI result on the story PR is the evidence for criterion 4."
     status: "resolved"
     answer: "Report status done. Mark criterion 4 met, with the CI-only real-data test file as its evidence: CI on the PR runs it against the full backlog, and dipo's merge waits for that CI. Do not ask about criterion 4 again."
+  - q: "The darwin-arm64 smoke job failed with no logged output on the pushed head. Can you open the job log (run 46616161079, job 142533775887) or re-run it on the current head, and say whether it fails again? This box cannot build or run dist/dipo for darwin-arm64."
+    status: "resolved"
+    answer: "The smoke job was cancelled on 505cbde80 (superseded by the next push), not failed; on 6baf458d8 it passes. Nothing to fix: change no code and let CI finish."
 test_plan:
   entries:
     - kind: "automated"
@@ -65,10 +68,6 @@ test_plan:
       check: "(unit) the guard over the real KNOWN_GAPS and backlog/tasks passes, with each entry the maintainer re-owned"
     - kind: "automated"
       check: "(unit) check-ready-gate fails a checkout whose KNOWN_GAPS entry names a Done or archived story, with the entry and the story"
-park:
-  reason: "ambiguous-spec"
-  from: "In Progress"
-  note: "The darwin-arm64 smoke job failed with no logged output on the pushed head. Can you open the job log (run 46616161079, job 142533775887) or re-run it on the current head, and say whether it fails again? This box cannot build or run dist/dipo for darwin-arm64."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -191,4 +190,6 @@ Parked 2026-12-01 09:42 UTC: ambiguous-spec
 - Review rounds: 1, failed 0 of 3
 - Budget used: 461,063 of 600,000 tokens; 161 of 180 turns; 20 of 91 minutes
 - Last good commit: 08326aa821016c8872b9c7760d8ed99d5099b61c
+
+Resumed 2026-12-01 09:46 UTC; grants: none; note: The smoke job was cancelled on 505cbde80 (superseded by the next push), not failed; on 6baf458d8 it passes. Nothing to fix: change no code and let CI finish.
 <!-- SECTION:NOTES:END -->
