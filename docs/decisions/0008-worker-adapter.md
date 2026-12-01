@@ -158,11 +158,7 @@ The task message is the first stdin line, never on argv. The box's environment h
 | Observed | dipo does |
 |---|---|
 | Report `done` | The report gate and the review loop (0002). A done report on the turn that crosses a cap is honoured |
-<<<<<<< 1603c7c67fa0372db7457575aa39843e5055abc6
-| Report `blocked` | The engine's one builder decides the park, in order: an open conflict hand-off parks `conflict` when it reaches the cap; a wrap-up sent since its cap was last re-armed, with no question, parks `budget-exceeded` naming the cap; a blocked report with a question, in the first session after the maintainer's answer resume, gets one feedback turn that quotes the resolved question and answer, once per resume (0020); else `ambiguous-spec` with the question, or the summary when there is none (0020). The adapter builds no park |
-=======
-| Report `blocked` | The engine's one builder decides the park, in order: an open conflict hand-off is judged on the branch tip after the turn's parts (the check of done): resolved when nothing is unresolved, else failed, and it parks `conflict` naming the unresolved paths when the failure reaches the cap; a wrap-up sent since its cap was last re-armed, with no question, parks `budget-exceeded` naming the cap; else `ambiguous-spec` with the question, or the summary when there is none (0020). The adapter builds no park |
->>>>>>> acf404721c1ddc98c8c61c717d9982f0166af10d
+| Report `blocked` | The engine's one builder decides the park, in order: an open conflict hand-off is judged on the branch tip after the turn's parts (the check of done): resolved when nothing is unresolved, else failed, and it parks `conflict` naming the unresolved paths when the failure reaches the cap; a wrap-up sent since its cap was last re-armed, with no question, parks `budget-exceeded` naming the cap; a blocked report with a question, in the first session after the maintainer's answer resume, gets one feedback turn that quotes the resolved question and answer, once per resume (0020); else `ambiguous-spec` with the question, or the summary when there is none (0020). The adapter builds no park |
 | A cap reached (tokens, turns, minutes, the CLI's turn backstop) | Parks `budget-exceeded`, naming the cap, and says first when the run handed no part |
 | A report that does not parse or does not match the schema, after one correction turn | Parks `worker-failed`; only a question or a blocked report parks `ambiguous-spec` |
 | A crash while the daemon watches the session | One fresh session with a handoff, then `worker-failed` |

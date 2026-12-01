@@ -52,7 +52,7 @@ export function blockedStepOf(
   report: WorkerReport,
   at: number,
 ): BlockedPark | BlockedReminder {
-  return decide(office, runId, report, at, true);
+  return decide(office, runId, report, at, { unresolved: null, live: true });
 }
 
 /**
@@ -66,8 +66,7 @@ export function blockedParkOf(
   at: number,
   unresolved: readonly string[] | null,
 ): BlockedPark {
-<<<<<<< 1603c7c67fa0372db7457575aa39843e5055abc6
-  return decide(office, runId, report, at, false) as BlockedPark;
+  return decide(office, runId, report, at, { unresolved, live: false }) as BlockedPark;
 }
 
 function decide(
@@ -75,12 +74,9 @@ function decide(
   runId: RunId | string,
   report: WorkerReport,
   at: number,
-  live: boolean,
+  judged: { readonly unresolved: readonly string[] | null; readonly live: boolean },
 ): BlockedPark | BlockedReminder {
-  const handOff = office.immediate(() => blockedHandOff(office, runId, at));
-=======
-  const handOff = office.immediate(() => blockedHandOff(office, runId, at, unresolved));
->>>>>>> acf404721c1ddc98c8c61c717d9982f0166af10d
+  const handOff = office.immediate(() => blockedHandOff(office, runId, at, judged.unresolved));
   if (handOff !== null) return handOff;
   const run = findRun(office, runId as RunId);
   const wrapUp = run === null ? null : sentWrapUpCap(office, run);
@@ -88,7 +84,7 @@ function decide(
     return { reason: "budget-exceeded", detail: wrapUp.detail };
   }
   if (report.question !== undefined) {
-    const answered = live ? latestResumeAnswer(office, runId) : null;
+    const answered = judged.live ? latestResumeAnswer(office, runId) : null;
     const key = answered === null ? "" : `answer-${answered.intentId}`;
     if (
       answered !== null &&
