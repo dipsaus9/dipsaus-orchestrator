@@ -3,10 +3,10 @@ id: DIPO-558
 title: >-
   Chat: my message shows at once, as sending and then queued, before a session
   starts
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 13:07'
-updated_date: '2026-12-01 13:45'
+updated_date: '2026-12-01 13:46'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -19,6 +19,31 @@ references:
   - packages/engine/test/run/chat.test.ts
   - packages/contract/src/work.ts
   - packages/contract/src/office.ts
+modified_files:
+  - packages/client/src/store/office-store.ts
+  - packages/contract/schema/commands.schema.json
+  - packages/contract/schema/events.schema.json
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/schema/work.schema.json
+  - packages/contract/src/office.ts
+  - packages/contract/src/runtime.ts
+  - packages/contract/src/work.ts
+  - packages/engine/src/db/migrations/0024-planning-failed.ts
+  - packages/engine/src/db/schema.ts
+  - packages/engine/src/records/planning-record.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/engine/test/db/migrations.test.ts
+  - packages/engine/test/run/chat-activity.test.ts
+  - packages/engine/test/run/chat-context.test.ts
+  - packages/engine/test/run/chat-rewind.test.ts
+  - packages/engine/test/run/chat-slash.test.ts
+  - packages/engine/test/run/chat.test.ts
+  - packages/engine/test/run/planning-record.test.ts
+  - packages/engine/test/run/planning-world.ts
+  - packages/tui/src/chat-rows.ts
+  - packages/tui/src/planning.test.tsx
+  - packages/tui/src/planning.tsx
+  - packages/tui/src/transcript.ts
 priority: high
 type: feature
 ordinal: 515000
@@ -68,3 +93,18 @@ test_plan:
 - [x] #5 A failed message shows its reason and Up recalls its text; Enter while a message is sending sends the next one behind it
 - [x] #6 The chatMessage contract comments, error list and schemas describe the new outcomes
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 13:46 UTC
+- Criteria met: 6 of 6 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 289,858 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 2
+<!-- SECTION:FINAL_SUMMARY:END -->
