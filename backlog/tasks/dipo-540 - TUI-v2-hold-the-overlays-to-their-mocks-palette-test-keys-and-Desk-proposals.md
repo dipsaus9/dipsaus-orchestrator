@@ -3,10 +3,10 @@ id: DIPO-540
 title: >-
   TUI v2: hold the overlays to their mocks: palette, test, keys and Desk
   proposals
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-30 15:41'
-updated_date: '2026-12-01 08:55'
+updated_date: '2026-12-01 09:15'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -17,6 +17,13 @@ references:
   - docs/design/tui-v2/screens/10-test-overlay.txt
   - docs/design/tui-v2/screens/13-keys-overlay.txt
   - docs/design/tui-v2/screens/14-desk-proposals.txt
+  - packages/tui/test/support/mock-screens.ts
+modified_files:
+  - docs/design/tui-v2/screens/09-palette.txt
+  - docs/design/tui-v2/screens/10-test-overlay.txt
+  - docs/design/tui-v2/screens/13-keys-overlay.txt
+  - docs/design/tui-v2/screens/14-desk-proposals.txt
+  - packages/tui/src/overlays-mocks.test.tsx
   - packages/tui/test/support/mock-screens.ts
 priority: medium
 type: feature
@@ -82,3 +89,21 @@ Parked 2026-12-01 06:57 UTC: ambiguous-spec
 
 Resumed 2026-12-01 08:47 UTC; grants: budget +200,000 tokens, +60 turns, +30 minutes; note: Same rule as the keys overlay: 09-palette.txt predates the code, so the code is right. Redraw the mock from what the palette lists for a Floor run item (drop Expand stream and Parallel slots; keep th…
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 09:15 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 327,715 of 500,000 tokens
+- Runs: 1; resumes: 2
+- Parks: 2
+  - 2026-11-30 19:53 UTC ambiguous-spec: Is 13-keys-overlay.txt the design, so the overlay lists only the keys the mock shows (t, y, n, o, enter, a disabled r; room 5 as plan; no 6 roles; no p, i, X or D), or is the code right (room 5 chat,…
+  - 2026-12-01 06:57 UTC ambiguous-spec: Two of the four overlays are held to their mocks cell for cell. 13-keys-overlay.txt was redrawn from the key registry as the maintainer directed: the 5 key shows chat, the 6 key shows roles, and the…
+- Grants: 1
+  - 2026-12-01 08:47 UTC budget +200,000 tokens, +60 turns, +30 minutes
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 4
+<!-- SECTION:FINAL_SUMMARY:END -->
