@@ -1,10 +1,10 @@
 ---
 id: DIPO-562
 title: 'Chat: select text by dragging while the chat has the keyboard'
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-01 13:27'
-updated_date: '2026-12-01 13:33'
+updated_date: '2026-12-01 22:15'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -21,6 +21,12 @@ references:
   - packages/tui/src/colour.tsx
   - packages/tui/src/planning.tsx
   - packages/tui/src/options.ts
+modified_files:
+  - packages/tui/src/app.tsx
+  - packages/tui/src/chat-cli.test.tsx
+  - packages/tui/src/colour.tsx
+  - packages/tui/src/run.test.ts
+  - packages/tui/src/run.tsx
 priority: high
 type: feature
 ordinal: 519000
@@ -58,7 +64,39 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Mouse reporting is off exactly while keys go to the chat (panel, dock or Chat full screen) and on otherwise, also after a start with the dock focused and after SIGCONT
-- [ ] #2 The start writes ?1007l once, and a typed draft is never changed by Up
-- [ ] #3 --no-mouse and --inline keep reporting off everywhere
+- [x] #1 Mouse reporting is off exactly while keys go to the chat (panel, dock or Chat full screen) and on otherwise, also after a start with the dock focused and after SIGCONT
+- [x] #2 The start writes ?1007l once, and a typed draft is never changed by Up
+- [x] #3 --no-mouse and --inline keep reporting off everywhere
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-01 20:53 UTC: verify-failing
+- Detail: required checks were red on 2 pushed heads (the CI cap is 2). Required check ci-ok failed on the pushed head.
+- Run: run_01M8SKGQP1RNTPEJS338AYXGWD
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0 of 5; CI attempts: 2 of 2
+- Review rounds: 2, failed 0 of 3
+- Budget used: 119,837 of 800,000 tokens; 66 of 200 turns; 27 of 90 minutes
+- Last good commit: d9b072d6cb8f79eb7037a745a7e37a00d0b95f0d
+
+Resumed 2026-12-01 21:51 UTC; grants: +1 CI attempt; note: The last red head was not your code: smoke (darwin-arm64) was cancelled before any step ran because GitHub could not get a macOS arm64 runner, and ci-ok failed only because of that. Do not change cod…
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 22:15 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 3 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 4, failed 0
+- Budget used: 177,139 of 800,000 tokens
+- Runs: 1; resumes: 1
+- Parks: 1
+  - 2026-12-01 20:53 UTC verify-failing: required checks were red on 2 pushed heads (the CI cap is 2). Required check ci-ok failed on the pushed head.
+- Grants: 1
+  - 2026-12-01 21:52 UTC +1 CI attempt
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
