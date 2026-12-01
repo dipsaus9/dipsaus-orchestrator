@@ -36,12 +36,21 @@ const withWorld = (fn: (w: PlanningWorld) => Promise<void>, options: PlanningWor
 const officeOf = (w: PlanningWorld) => w.office.officeId as never;
 const viewOf = (w: PlanningWorld) => w.sessions.view(officeOf(w));
 
-const chat = (w: PlanningWorld, text: string, context: ChatContext = DESK, thread?: RunId) =>
-  w.sessions.chat(commandContext(w), {
+const chat = async (
+  w: PlanningWorld,
+  text: string,
+  context: ChatContext = DESK,
+  thread?: RunId,
+) => {
+  const outcome = await w.sessions.chat(commandContext(w), {
     text,
     context,
     ...(thread === undefined ? {} : { thread }),
   });
+  // The reply comes once the message is held (DIPO-558): wait for what it sets going.
+  await w.sessions.settled(officeOf(w));
+  return outcome;
+};
 
 const waiting = (w: PlanningWorld) =>
   until(() => {

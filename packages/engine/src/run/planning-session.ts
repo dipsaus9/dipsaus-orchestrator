@@ -979,6 +979,11 @@ export class PlanningSessions {
     }
   }
 
+  /** Resolves when what the chat holds for `office` was sent as far as it can be now. */
+  settled(office: OfficeId): Promise<void> {
+    return this.#pumps.get(office) ?? Promise.resolve();
+  }
+
   /** `chat.message`: see the file comment. */
   async chat(ctx: AsyncCommandContext, args: ChatArgs): Promise<CommandOutcome<ChatResult>> {
     const office = ctx.office.officeId as OfficeId;

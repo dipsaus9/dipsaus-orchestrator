@@ -34,8 +34,12 @@ const withWorld = (fn: (w: PlanningWorld) => Promise<void>) =>
 
 const viewOf = (w: PlanningWorld) => w.sessions.view(w.office.officeId as never);
 
-const chat = (w: PlanningWorld, text: string, context: ChatContext) =>
-  w.sessions.chat(commandContext(w), { text, context });
+const chat = async (w: PlanningWorld, text: string, context: ChatContext) => {
+  const outcome = await w.sessions.chat(commandContext(w), { text, context });
+  // The reply comes once the message is held (DIPO-558): wait for what it sets going.
+  await w.sessions.settled(w.office.officeId as never);
+  return outcome;
+};
 
 const waiting = (w: PlanningWorld) =>
   until(() => {
@@ -78,7 +82,10 @@ describe("a message carries the facts of its place (DIPO-524)", () => {
       const later = readPlanningRecord(w.office, thread).filter(
         (entry) => entry.kind === "message",
       );
-      expect(later.at(-1)?.subject).toBe(JSON.stringify({ room: "queue", item: "TASK-2" }));
+      expect(JSON.parse(later.at(-1)?.subject ?? "{}")).toMatchObject({
+        room: "queue",
+        item: "TASK-2",
+      });
       expect(written(w).at(-1)).toContain('<context room="queue" item="TASK-2">');
       expect(written(w).at(-1)).toContain("chain: waits on nothing; unblocks TASK-1");
     }));

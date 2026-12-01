@@ -28,8 +28,12 @@ const withWorld = (fn: (w: PlanningWorld) => Promise<void>) =>
 const officeOf = (w: PlanningWorld) => w.office.officeId as never;
 const viewOf = (w: PlanningWorld) => w.sessions.view(officeOf(w));
 
-const chat = (w: PlanningWorld, text: string) =>
-  w.sessions.chat(commandContext(w), { text, context: DESK });
+const chat = async (w: PlanningWorld, text: string) => {
+  const outcome = await w.sessions.chat(commandContext(w), { text, context: DESK });
+  // The reply comes once the message is held (DIPO-558): wait for what it sets going.
+  await w.sessions.settled(officeOf(w));
+  return outcome;
+};
 
 const waiting = (w: PlanningWorld) =>
   until(() => {

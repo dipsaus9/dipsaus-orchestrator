@@ -1033,3 +1033,118 @@ describe("conversationRows with a scroll position (DIPO-536)", () => {
     );
   });
 });
+
+const sent = (session: { commands: { name: string }[] }) =>
+  session.commands.filter((c) => c.name === "chat.message");
+const count = (frame: string, text: string) => frame.split(text).length - 1;
+const waitUntil = async (done: () => boolean) => {
+  for (let i = 0; i < 200 && !done(); i++) await Bun.sleep(5);
+  expect(done()).toBe(true);
+};
+
+describe("a message on its way (DIPO-558)", () => {
+  it("clears the input and draws the message as sending at once, then queued, then as a you line, matched by its id", async () => {
+    const { ui, session } = await open();
+    await ui.press("5");
+    await ui.waitFor("no thread yet");
+    const reply = Promise.withResolvers<unknown>();
+    session.commandReply = (name) => (name === "chat.message" ? reply.promise : undefined);
+    await ui.press("Alpha message");
+    await ui.press("enter");
+    const frame = await ui.waitFor("sending…");
+    // The text shows once, as the message: the input no longer holds it.
+    expect(count(frame, "Alpha message")).toBe(1);
+    expect(frame).toContain("> Alpha message");
+
+    reply.resolve({
+      ok: true,
+      result: { thread: RUN, message: "msg_1", outcome: "opened" },
+      changed: true,
+    });
+    await ui.waitFor("queued · sends when the answer ends");
+    const stream = session.active(STREAM);
+    stream?.options.onEvent(
+      officeEvent(8, "planning.updated", {
+        run: RUN,
+        view: planningView({
+          state: "working",
+          queued: [{ id: "msg_1", text: "Alpha message", at: AT_MESSAGE }],
+        }),
+      }),
+    );
+    await Bun.sleep(50);
+    expect(ui.frame()).toContain("queued · sends when the answer ends");
+
+    stream?.options.onEvent(
+      officeEvent(9, "planning.updated", {
+        run: RUN,
+        view: planningView({
+          messages: [
+            { id: "msg_1", run: RUN, text: "Alpha message", outputOffset: 0, at: AT_MESSAGE },
+          ],
+        }),
+      }),
+    );
+    await ui.waitFor("> Alpha message");
+    await Bun.sleep(50);
+    const done = ui.frame();
+    expect(done).not.toContain("queued · sends");
+    expect(done).not.toContain("sending…");
+    expect(count(done, "Alpha message")).toBe(1);
+  });
+
+  it("sends a second Enter behind the first, and shows a failed message with its reason that Up recalls", async () => {
+    const { ui, session } = await open();
+    await ui.press("5");
+    await ui.waitFor("no thread yet");
+    const reply = Promise.withResolvers<unknown>();
+    let first = true;
+    session.commandReply = (name) => {
+      if (name !== "chat.message") return undefined;
+      if (!first) return { ok: true, result: { thread: RUN, message: "msg_2", outcome: "queued" } };
+      first = false;
+      return reply.promise;
+    };
+    await ui.press("Alpha message");
+    await ui.press("enter");
+    await ui.waitFor("sending…");
+    await ui.press("Beta message");
+    await ui.press("enter");
+    const both = await ui.waitFor("> Beta message");
+    expect(both).toContain("> Alpha message");
+    // The second goes only once the first was replied to: the engine holds them in this order.
+    expect(sent(session)).toHaveLength(1);
+    reply.resolve({
+      ok: true,
+      result: { thread: RUN, message: "msg_1", outcome: "opened" },
+      changed: true,
+    });
+    await waitUntil(() => sent(session).length === 2);
+    expect(
+      sent(session).map((c) => (c as unknown as { args: { text: string } }).args.text),
+    ).toEqual(["Alpha message", "Beta message"]);
+
+    // Its session did not start: the message shows failed with the reason, and Up recalls its text.
+    const stream = session.active(STREAM);
+    stream?.options.onEvent(
+      officeEvent(8, "planning.updated", {
+        run: RUN,
+        view: planningView({
+          state: "starting",
+          queued: [
+            {
+              id: "msg_1",
+              text: "Alpha message",
+              at: AT_MESSAGE,
+              failed: "its box could not be made",
+            },
+          ],
+        }),
+      }),
+    );
+    const failed = await ui.waitFor("failed: its box could not be made");
+    expect(count(failed, "Alpha message")).toBe(1);
+    await ui.press("up");
+    await waitUntil(() => count(ui.frame(), "Alpha message") === 2);
+  });
+});
