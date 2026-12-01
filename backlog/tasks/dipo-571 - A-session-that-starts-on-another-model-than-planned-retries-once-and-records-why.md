@@ -3,10 +3,10 @@ id: DIPO-571
 title: >-
   A session that starts on another model than planned retries once and records
   why
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 16:05'
+updated_date: '2026-12-01 21:41'
 labels:
   - 'tier:S'
   - 'role:developer'
