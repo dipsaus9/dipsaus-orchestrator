@@ -28,15 +28,9 @@
 // until a key is pressed. Any other key keeps the session open. Stories are set Ready only by the
 // confirm and by `story.ready`, never by ending.
 
-import {
-  healthLabel,
-  type OfficeStore,
-  type OfficeStoreState,
-  usageTokens,
-} from "@dipsaus-orchestrator/client";
+import { type OfficeStore, type OfficeStoreState } from "@dipsaus-orchestrator/client";
 import {
   type ChatActivity,
-  type ChatCardView,
   type ChatContext,
   type EngineError,
   type Clock,
@@ -48,7 +42,7 @@ import {
   type PlanningView,
   type RunId,
 } from "@dipsaus-orchestrator/contract";
-import { Box, type Key, Text } from "ink";
+import { Box, type Key } from "ink";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { TuiActions } from "./app";
@@ -57,8 +51,8 @@ import { type ChatCards, useChatCards } from "./chat-card-state";
 import { dropTarget, sendLine } from "./chat-cards";
 import { askSpans, answerSeconds, inputSpans, workingSpans } from "./chat-talk";
 import { type ChatArea, inChatArea } from "./chat-layout";
-import { Colored, type Role } from "./colour";
-import { COMPOSER_ROWS, Composer, composerKey, composerRows } from "./composer";
+import type { Role } from "./colour";
+import { composerKey } from "./composer";
 import { truncate } from "./format";
 import { waitsOn } from "./lane";
 import type { Link } from "./links";
@@ -801,6 +795,22 @@ function interruptAnswer(args: PlanningArgs, draft: string, setDraft: (draft: st
     });
 }
 
+/** `/end` was sent: the draft goes and the end question asks. */
+function askEnd(setDraft: (draft: string) => void, setEnding: (step: EndStep) => void): void {
+  setDraft("");
+  setEnding({ stayed: null });
+}
+
+/** True while a key leaves Chat for the room: `` ` `` and the room digits, on an empty input with nothing asking. */
+function leavesChat(
+  input: string,
+  on: { readonly empty: boolean; readonly stepping: boolean; readonly asking: boolean },
+): boolean {
+  if (!on.empty || on.stepping) return false;
+  if (input === "`") return true;
+  return !on.asking && /^[1-46]$/.test(input);
+}
+
 /** The planning view's state; always mounted, so an open draft survives a visit to another mode. */
 export function usePlanning(args: PlanningArgs): Planning {
   const { state } = args;
@@ -840,31 +850,14 @@ export function usePlanning(args: PlanningArgs): Planning {
   const submit = () => {
     const text = draft.trim();
     if (sending !== null) return;
-    if (cards.editing !== null) {
-      cards.saveEdit();
-      return;
-    }
-    if (text === "") return void args.setMessage("write a message first");
-    if (view !== null && text === END_COMMAND) {
-      setDraft("");
-      setEnding({ stayed: null });
-      return;
-    }
+    if (cards.editing !== null) return cards.saveEdit();
+    if (text === "") return args.setMessage("write a message first");
+    if (view !== null && text === END_COMMAND) return askEnd(setDraft, setEnding);
     message(text, () => setDraft(""));
   };
 
-  /** True while a key leaves Chat for the room: `` ` `` and the room digits, on an empty input with nothing asking. */
-  const leaveKey = (input: string): boolean => {
-    if (draft !== "" || ending !== null || questions.dialog !== null) return false;
-    if (input === "`") return true;
-    return cards.asking === null && cards.editing === null && /^[1-46]$/.test(input);
-  };
-
   const onKey = (input: string, key: Key) => {
-    if (ending !== null) {
-      endKey(input, key);
-      return;
-    }
+    if (ending !== null) return endKey(input, key);
     if (scrolled.page(key)) return;
     if (questions.onKey(input, key)) return;
     if (cards.onKey(input, key)) return;
@@ -908,7 +901,12 @@ export function usePlanning(args: PlanningArgs): Planning {
     ...scrolled.state,
     dialog: questions.dialog,
     keysIn: (mode) => mode === "planning",
-    leaveKey,
+    leaveKey: (input) =>
+      leavesChat(input, {
+        empty: draft === "",
+        stepping: ending !== null || questions.dialog !== null,
+        asking: cards.asking !== null || cards.editing !== null,
+      }),
     discuss: setDraft,
     ask: (text) => message(text, () => {}),
     onKey,
@@ -1070,12 +1068,6 @@ export interface Row {
   readonly bold?: boolean;
 }
 
-/** The rows of one block of the conversation, kept together when the view is short of room. */
-interface Block {
-  readonly rows: readonly Row[];
-  readonly focused?: boolean;
-}
-
 /** Pure: what a confirmed proposal's line says: where it waits while filing, then where it was filed. */
 function filingWords(
   item: PlanningProposalView,
@@ -1230,8 +1222,7 @@ export function conversationRows(
   columns: number,
   display: Display,
   room: number,
-  now: number,
-  options: { readonly short?: boolean; readonly draw?: boolean } = {},
+  options: { readonly now?: number; readonly short?: boolean; readonly draw?: boolean } = {},
 ) {
   const { dot, ellipsis } = glyphs(display.ascii);
   const { tool, result } = glyphs(display.ascii);
@@ -1254,7 +1245,7 @@ export function conversationRows(
         { spans: [] },
         {
           spans: workingSpans({
-            seconds: answerSeconds(planning, now),
+            seconds: answerSeconds(planning, options.now ?? 0),
             tokens: planning.activity.outputTokens,
             thinking: planning.activity.thinking,
             short: options.short === true,
@@ -1305,6 +1296,30 @@ function Answers(props: { rows: readonly Span[][]; display: Display }) {
 /** The input rows the full screen's foot may take: the input grows up to this many. */
 const FULL_INPUT_ROWS = 6;
 
+/** The rows at the foot: the end step, the question dialog, nothing while a card asks, or the input. */
+function footRows(on: {
+  readonly step: readonly Row[] | null;
+  readonly dialog: readonly Span[][] | null;
+  readonly asking: readonly Span[][];
+  readonly editing: number | null;
+  readonly input: Span[][];
+}): Span[][] {
+  const { step, dialog, asking, editing, input } = on;
+  if (step !== null)
+    return step.map((row): Span[] => [
+      {
+        text: ` ${row.text}`,
+        ...(row.role === undefined ? {} : { role: row.role }),
+        ...(row.bold === true ? { bold: true } : {}),
+      },
+    ]);
+  if (dialog !== null) return dialog.map((spans): Span[] => [{ text: " " }, ...spans]);
+  if (asking.length > 0) return [];
+  return editing === null
+    ? input
+    : [[{ text: ` editing proposal ${editing}:` }], ...input.slice(0, -1)];
+}
+
 /**
  * The chat's full-screen body (chat-cli 01 and 02): the thread line, the conversation as the CLI
  * draws its chat, and at the foot the input between two rules with its hint row; what asks, the
@@ -1343,22 +1358,7 @@ export function PlanningMode(props: PlanningModeProps) {
     panel: false,
     chip: props.chip,
   });
-  const foot: Span[][] =
-    step !== null
-      ? step.map((row): Span[] => [
-          {
-            text: ` ${row.text}`,
-            ...(row.role === undefined ? {} : { role: row.role }),
-            ...(row.bold === true ? { bold: true } : {}),
-          },
-        ])
-      : dialog !== null
-        ? dialog.map((spans): Span[] => [{ text: " " }, ...spans])
-        : asking.length > 0
-          ? []
-          : editing === null
-            ? input
-            : [[{ text: ` editing proposal ${editing}:` }], ...input.slice(0, -1)];
+  const foot = footRows({ step, dialog, asking, editing, input });
   const hints: Span[][] =
     props.hint === "" || (step === null && dialog === null && planning.editing === null)
       ? []
@@ -1382,9 +1382,9 @@ export function PlanningMode(props: PlanningModeProps) {
   const rows =
     view === null
       ? []
-      : conversationRows(planning, width, display, room, props.now, { draw: true }).map((row) => [
-          ...row.spans,
-        ]);
+      : conversationRows(planning, width, display, room, { now: props.now, draw: true }).map(
+          (row) => [...row.spans],
+        );
   const filler = Math.max(
     0,
     props.height - head.length - rows.length - below.length - foot.length - hints.length,

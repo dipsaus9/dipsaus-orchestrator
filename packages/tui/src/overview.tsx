@@ -20,7 +20,6 @@ import type {
   WorkView,
 } from "@dipsaus-orchestrator/contract";
 import { Box, Text } from "ink";
-import { useEffect, useState } from "react";
 
 import { type Chain, upNextSpans } from "./chain";
 import { elapsed, shortModel, truncate } from "./format";

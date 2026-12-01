@@ -510,6 +510,26 @@ function useOffice(args: OfficeArgs) {
   };
 }
 
+/** In Chat: on an empty input `` ` `` and the room digits leave it; with text in it they are text. */
+function planningKey(
+  on: {
+    planning: Planning;
+    dispatch: (action: ModeAction) => void;
+    home: { onKey: (i: string, k: Key) => void };
+  },
+  input: string,
+  key: Key,
+): void {
+  const { planning, dispatch, home } = on;
+  if (!planning.leaveKey(input)) planning.onKey(input, key);
+  else if (input === "4") dispatch({ type: "retro" });
+  else if (input === "6") dispatch({ type: "roles" });
+  else {
+    dispatch({ type: "home" });
+    if (input !== "`") home.onKey(input, key);
+  }
+}
+
 export function App(props: AppProps) {
   const { store, clock, display, actions } = props;
   const state = useBatchedState(store, clock);
@@ -552,14 +572,7 @@ export function App(props: AppProps) {
     if (mode.kind === "path") onPathKey(mode, input, key, modeKeys);
     else if (mode.kind === "confirm-privacy") onConfirmPrivacyKey(mode, input, modeKeys);
     else if (planning.keysIn(mode.kind)) {
-      // On an empty input `` ` `` and the room digits leave Chat; with text in it they are text.
-      if (!planning.leaveKey(input)) planning.onKey(input, key);
-      else if (input === "4") dispatch({ type: "retro" });
-      else if (input === "6") dispatch({ type: "roles" });
-      else {
-        dispatch({ type: "home" });
-        if (input !== "`") home.onKey(input, key);
-      }
+      planningKey({ planning, dispatch, home }, input, key);
     } else if (chat.focused && room !== null)
       chatKey({ chat, planning, place, input, key, fullScreen });
     else if (overlays.onKey(mode, input, key)) return;

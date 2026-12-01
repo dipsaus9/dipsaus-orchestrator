@@ -105,14 +105,11 @@ export function chatRows(input: ChatRowsInput): Span[][] {
   const talk =
     view === null
       ? []
-      : conversationRows(
-          planning,
-          width,
-          display,
-          Number.isFinite(room) ? room : 10_000,
-          input.now,
-          { short: true, draw: height !== null },
-        ).map((row) => [...row.spans]);
+      : conversationRows(planning, width, display, Number.isFinite(room) ? room : 10_000, {
+          now: input.now,
+          short: true,
+          draw: height !== null,
+        }).map((row) => [...row.spans]);
   const body = [...head, ...talk, ...below];
   if (height === null) return [...body, ...foot];
   // The foot sits at the bottom, unless something asks and follows the conversation.

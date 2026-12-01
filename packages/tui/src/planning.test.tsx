@@ -8,7 +8,6 @@ import { afterEach, describe, expect, it } from "bun:test";
 import type { Event, LaneProgress, PlanningView, RunId } from "@dipsaus-orchestrator/contract";
 
 import { goldenSnapshots, OFFICES } from "../test/support/fake-session";
-import { expectScreen } from "../test/support/mock-screens";
 import { mount } from "../test/support/setup";
 import { NO_ACTIVITY } from "./chat-activity";
 import { conversationRows, type Planning } from "./planning";
@@ -1009,27 +1008,27 @@ const display = { ascii: false } as never;
 
 describe("conversationRows with a scroll position (DIPO-536)", () => {
   it("returns the last rows at the bottom", () => {
-    const rows = texts(conversationRows(planning(10, null), 40, display, 4, 0));
+    const rows = texts(conversationRows(planning(10, null), 40, display, 4));
     expect(rows).toHaveLength(4);
     expect(rows.at(-1)).toContain("line 10");
     expect(rows.join("")).not.toContain("paused");
   });
 
   it("returns the earlier rows above the bottom, with the paused line", () => {
-    const bottom = texts(conversationRows(planning(10, null), 40, display, 4, 0));
-    const total = conversationRows(planning(10, null), 40, display, 100, 0).length;
-    const up = texts(conversationRows(planning(10, total - 4), 40, display, 4, 0));
+    const bottom = texts(conversationRows(planning(10, null), 40, display, 4));
+    const total = conversationRows(planning(10, null), 40, display, 100).length;
+    const up = texts(conversationRows(planning(10, total - 4), 40, display, 4));
     expect(up).toHaveLength(4);
     expect(up.at(-1)).toBe("paused · PgDn to follow");
     expect(up.slice(0, -1)).not.toEqual(bottom.slice(0, -1));
   });
 
   it("holds the rows still when the thread grows, and follows once back at the bottom", () => {
-    const total = conversationRows(planning(10, null), 40, display, 100, 0).length;
-    const before = texts(conversationRows(planning(10, total - 4), 40, display, 4, 0));
-    const after = texts(conversationRows(planning(14, total - 4), 40, display, 4, 0));
+    const total = conversationRows(planning(10, null), 40, display, 100).length;
+    const before = texts(conversationRows(planning(10, total - 4), 40, display, 4));
+    const after = texts(conversationRows(planning(14, total - 4), 40, display, 4));
     expect(after).toEqual(before);
-    expect(texts(conversationRows(planning(14, null), 40, display, 4, 0)).join("")).toContain(
+    expect(texts(conversationRows(planning(14, null), 40, display, 4)).join("")).toContain(
       "line 14",
     );
   });

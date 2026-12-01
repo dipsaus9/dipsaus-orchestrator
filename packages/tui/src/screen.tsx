@@ -549,6 +549,16 @@ function useChatArea(props: ScreenProps, sizes: Sizes & { readonly rooms: boolea
   });
 }
 
+/** The header's level, and in Chat full screen the thread's spend (DIPO-546). */
+function headerPlace(level: HeaderLevel | null, chat: Planning | null) {
+  if (chat !== null) return { level: { room: "", leaf: "Chat" }, thread: threadSpend(chat) };
+  return level === null ? {} : { level };
+}
+
+function offlineRows(state: OfficeStoreState, plain: boolean): number {
+  return plain && isOffline(state) ? OFFLINE_LINES : 0;
+}
+
 function RoomScreen(props: ScreenProps) {
   const { mode, state, clock, display, home, planning, chat, retro } = props;
   const { columns, rows } = useWindowSize();
@@ -560,7 +570,7 @@ function RoomScreen(props: ScreenProps) {
   const own = mode.kind === "planning" && screen === null;
   const ticker = own ? props.message : tickerFor(props, columns);
   const { level, room } = placeOf(props, screen === null);
-  const bare = home.expanded && home.detail !== null && screen === null;
+  const bare = screen === null && home.expanded && home.detail !== null;
   const tickerRows =
     ticker === null ? 0 : tickerLines(ticker, panelOn ? width - PANEL_WIDTH : width).length;
   // The bands and the lines under the body stay on screen; the view gets the rest.
@@ -569,7 +579,7 @@ function RoomScreen(props: ScreenProps) {
     frameRows(room !== null, tickerRows, level === null, !own) -
     panelRows(props, roomColumns).length -
     promptHeight(mode, roomColumns) -
-    (isOffline(state) && screen === null ? OFFLINE_LINES : 0);
+    offlineRows(state, screen === null);
   const dockRows = dockRowsOf(props, width, room0);
   const height = bare ? rows - 1 : room0 - belowRows(chat, bare, dockRows);
   const sizes = { width, dockRows, height, tickerRows, bare };
@@ -596,8 +606,7 @@ function RoomScreen(props: ScreenProps) {
           columns={columns - 1}
           planOpen={room === "desk" && planOpenIn(state)}
           forYou={props.focus.count}
-          {...(level === null ? {} : { level })}
-          {...(own ? { level: { room: "", leaf: "Chat" }, thread: threadSpend(planning) } : {})}
+          {...headerPlace(level, own ? planning : null)}
           {...(inSwitcherMode(mode) ? { title: "Offices" } : {})}
         />
       }

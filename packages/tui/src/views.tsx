@@ -332,6 +332,23 @@ function ElsewhereChip(props: {
   );
 }
 
+/** A header chip whose first mark is in the accent; nothing when the chip is absent. */
+function MarkedChip(props: {
+  readonly display: Display;
+  readonly text: string;
+  readonly mark: string;
+}) {
+  if (props.text === "") return null;
+  return (
+    <>
+      <Colored display={props.display} role="acc">
+        {props.mark}
+      </Colored>
+      {props.text.slice(props.mark.length)}
+    </>
+  );
+}
+
 export function Header(props: {
   readonly state: OfficeStoreState;
   readonly display: Display;
@@ -398,22 +415,8 @@ export function Header(props: {
       )}
       <ElsewhereChip display={display} others={others} dot={g.dot} />
       {" ".repeat(Math.max(HEADER_GAP, columns - used))}
-      {text.plan === "" ? null : (
-        <>
-          <Colored display={display} role="acc">
-            {g.live}
-          </Colored>
-          {text.plan.slice(g.live.length)}
-        </>
-      )}
-      {text.forYou === "" ? null : (
-        <>
-          <Colored display={display} role="acc">
-            !
-          </Colored>
-          {text.forYou.slice(1)}
-        </>
-      )}
+      <MarkedChip display={display} text={text.plan} mark={g.live} />
+      <MarkedChip display={display} text={text.forYou} mark="!" />
       {background === null ? null : (
         <>
           <Colored display={display} role={background.failed ? "err" : "acc"}>
