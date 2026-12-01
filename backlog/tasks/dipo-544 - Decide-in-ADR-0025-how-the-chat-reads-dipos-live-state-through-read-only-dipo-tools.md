@@ -3,7 +3,7 @@ id: DIPO-544
 title: >-
   Decide in ADR 0025 how the chat reads dipo's live state through read-only dipo
   tools
-status: In Review
+status: Parked
 assignee: []
 created_date: '2026-11-30 17:21'
 updated_date: '2026-12-01 08:49'
@@ -51,6 +51,10 @@ Design: docs/design/chat-cli/ (spec.md and the screens it names). The mocks win;
 ```dipo
 branch: "DIPO-544/adr-0025-chat-dipo-tools"
 unknowns: []
+park:
+  reason: "worker-failed"
+  from: "In Review"
+  note: "the worker failed its start checks: model claude-opus-5-5 is not the planned sonnet"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -61,3 +65,16 @@ unknowns: []
 - [x] #3 0025 has a Probes section with the steps and expected result of each probe
 - [x] #4 0025 lists the lines of 0024, 0008 and 0023 the decision would change, and none of those files changes in this story
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-01 08:49 UTC: worker-failed
+- Detail: the worker failed its start checks: model claude-opus-5-5 is not the planned sonnet
+- Run: run_01M8RCESXTPY2H21WKASDC1WVD
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 0 of 5; CI attempts: 0 of 2
+- Review rounds: 1, failed 0 of 3
+- Budget used: 73,472 of 800,000 tokens; 15 of 200 turns; 4 of 90 minutes
+- Last good commit: 67eb922d7720ca2af2b14598b4addaf7743667b5
+<!-- SECTION:NOTES:END -->
