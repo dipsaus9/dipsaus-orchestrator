@@ -7,9 +7,9 @@ import { afterEach, describe, expect, it } from "bun:test";
 
 import type { Event, LaneProgress, PlanningView, RunId } from "@dipsaus-orchestrator/contract";
 
-import { goldenHello, goldenSnapshots, OFFICES } from "../test/support/fake-session";
-import { expectScreen } from "../test/support/mock-screens";
+import { goldenSnapshots, OFFICES } from "../test/support/fake-session";
 import { mount } from "../test/support/setup";
+import { NO_ACTIVITY } from "./chat-activity";
 import { conversationRows, type Planning } from "./planning";
 
 const mounted: { unmount(): Promise<void> }[] = [];
@@ -129,10 +129,10 @@ describe("the planning view", () => {
   it("opens a thread with a multi-line message, streams the answer with its spend and ends it", async () => {
     const { ui, session } = await open();
     await ui.press("5");
-    const form = await ui.waitFor("Chat: no thread yet");
+    const form = await ui.waitFor("no thread yet");
     // There is no kind to choose and nothing to start: the first message opens a thread (0024).
     expect(form).not.toContain("kind");
-    expect(form).toContain("⏎ send");
+    expect(form).toContain("? for shortcuts");
 
     await ui.press("Plan the export");
     await ui.press("\u001b[13;2u");
@@ -160,8 +160,8 @@ describe("the planning view", () => {
         view: planningView({ state: "working", turns: 0, goal: "Plan the export\nand its tests" }),
       }),
     );
-    const working = await ui.waitFor("Chat · working");
-    expect(working).toContain("thread: Plan the export and its tests");
+    const working = await ui.waitFor("esc to interrupt");
+    expect(working).toContain("Plan the export and its tests · opus");
     session.output.set(`${RUN}:worker`, "First idea: split it in two.\n");
     stream?.options.onEvent(
       officeEvent(9, "planning.output", {
@@ -176,9 +176,11 @@ describe("the planning view", () => {
     stream?.options.onEvent(
       officeEvent(10, "planning.updated", { run: RUN, view: planningView() }),
     );
-    const done = await ui.waitFor("Chat · waiting");
-    expect(done).toContain("spend: in 12k · out 3k · cache write 1k · cache read 40k");
-    expect(done).toContain("/end close thread");
+    await ui.waitFor("⏺ First idea: split it in two.");
+    await Bun.sleep(150);
+    const done = ui.frame();
+    expect(done).not.toContain("esc to interrupt");
+    expect(done).toContain("? for shortcuts");
 
     // A message of two lines: Option+Enter adds a line, Enter sends; Ctrl-S sends nothing.
     await ui.press("Why two?");
@@ -213,7 +215,7 @@ describe("the planning view", () => {
         }),
       }),
     );
-    const asked = await ui.waitFor("> And the order?");
+    const asked = await ui.waitFor("  And the order?");
     expect(asked).toContain("> Why two?");
 
     // Ending asks first; Ctrl-E does nothing, /end then Enter asks.
@@ -239,7 +241,7 @@ describe("the planning view", () => {
         view: planningView({ state: "ended", ended: "maintainer" }),
       }),
     );
-    await ui.waitFor("Chat: no thread yet");
+    await ui.waitFor("no thread yet");
   });
 
   it("shows the open session again when the TUI opens, with its answers, and says it continued in a fresh session", async () => {
@@ -260,8 +262,8 @@ describe("the planning view", () => {
     const { ui, session } = await open({ columns: 120, rows: 30, snapshots, output });
     await ui.press("5");
     const frame = await ui.waitFor("Earlier answer two.");
-    expect(frame).toContain("Chat · waiting");
-    expect(frame).toContain("thread: Plan the export feature");
+    expect(frame).toContain("? for shortcuts");
+    expect(frame).toContain("Plan the export feature · opus");
     expect(frame).toContain("Earlier answer one.");
 
     // Continue it: a message goes to the chat, which sends it to the open thread.
@@ -277,7 +279,7 @@ describe("the planning view", () => {
     });
   });
 
-  it("shows an open proposal as a card and confirms, declines and edits it with c, x and e (DIPO-487)", async () => {
+  it("asks about an open proposal as numbered choices: 1 files it, 2 edits it, 3 declines it (DIPO-487, DIPO-546)", async () => {
     const snapshots = new Map([
       [
         OFFICES.dipsaus,
@@ -292,12 +294,14 @@ describe("the planning view", () => {
     ]);
     const { ui, session } = await open({ columns: 140, rows: 34, snapshots });
     await ui.press("5");
-    const frame = await ui.waitFor("Export as XML · S");
-    expect(frame).toContain("◆ Export as CSV · M · developer");
+    // The first proposal asks in the place of the input; the second waits behind it.
+    const frame = await ui.waitFor("Export as CSV · M · developer");
+    expect(frame).toContain("Do you want to file it?");
+    expect(frame).toContain("❯ 1. Yes");
     expect(frame).toContain("As maintainer I want to export the stories as a CSV file");
     expect(frame).toContain("refused a proposal at");
-    expect(frame).not.toContain("c confirm");
-    expect(frame).not.toContain("▌ ◆");
+    expect(frame).not.toContain("Export as XML");
+    expect(frame).not.toContain("> _");
 
     const sent = async (name: string) => {
       for (let i = 0; i < 100 && !session.commands.some((c) => c.name === name); i++) {
@@ -306,53 +310,57 @@ describe("the planning view", () => {
       return session.commands.find((c) => c.name === name);
     };
 
-    // The modifier keys do nothing, with the input or a card in focus.
-    for (const key of ["ctrl-y", "ctrl-d", "ctrl-r", "ctrl-g"]) await ui.press(key);
+    // The modifier keys and other keys do nothing while it asks.
+    for (const key of ["ctrl-y", "ctrl-d", "ctrl-r", "ctrl-g", "z"]) await ui.press(key);
     await Bun.sleep(50);
-    expect(
-      session.commands.filter((c) => c.name.startsWith("planning.") && c.name !== "x"),
-    ).toEqual([]);
+    expect(session.commands.filter((c) => c.name.startsWith("planning."))).toEqual([]);
+    expect(ui.frame()).not.toContain("> z");
 
-    // Up on an empty input focuses the last card; the modifier keys still do nothing there.
-    await ui.press("up");
-    const focused = await ui.waitFor("▌ ◆ Export as XML · S");
-    expect(focused).toContain("c confirm   e edit   x decline");
-    for (const key of ["ctrl-y", "ctrl-d", "ctrl-r", "ctrl-g"]) await ui.press(key);
-    await Bun.sleep(50);
-    expect(session.commands.some((c) => c.name.startsWith("planning."))).toBe(false);
-    await ui.press("x");
-    expect((await sent("planning.decline"))?.args).toEqual({ proposal: 2 });
-    await ui.waitFor("▌ ◆ Export as CSV · M");
+    // 3 declines: the engine's view drops it, and the next proposal asks.
+    const declined = planningView({
+      proposals: [
+        { ...proposal(1, "Export as CSV", "M"), state: "declined" },
+        proposal(2, "Export as XML", "S"),
+      ],
+    } as Partial<PlanningView>);
+    session.nextSnapshots.set(OFFICES.dipsaus, { ...golden(), planning: declined });
+    await ui.press("3");
+    expect((await sent("planning.decline"))?.args).toEqual({ proposal: 1 });
+    session
+      .active(STREAM)
+      ?.options.onEvent(officeEvent(120, "planning.updated", { run: RUN, view: declined }));
+    await ui.waitFor("Export as XML · S · developer");
 
+    // 1 files it.
     session.commandReply = (name) =>
       name === "planning.confirm"
         ? {
             ok: true,
-            result: { run: RUN, proposal: 1, state: "filed", stories: ["DIPO-31"] },
+            result: { run: RUN, proposal: 2, state: "filed", stories: ["DIPO-31"] },
             changed: true,
           }
         : undefined;
-    await ui.press("c");
-    expect((await sent("planning.confirm"))?.args).toEqual({ proposal: 1 });
-    await ui.waitFor("proposal 1 confirmed: DIPO-31");
+    await ui.press("1");
+    expect((await sent("planning.confirm"))?.args).toEqual({ proposal: 2 });
+    await ui.waitFor("proposal 2 confirmed: DIPO-31");
+  });
 
-    // Esc and any other printable key return focus to the input; the key is typed there.
-    session.commandReply = () => undefined;
-    await ui.press("up");
-    await ui.waitFor("▌ ◆");
-    await ui.press("escape");
-    await ui.waitFor("> _");
-    expect(ui.frame()).not.toContain("▌ ◆");
-    await ui.press("up");
-    await ui.waitFor("▌ ◆");
-    await ui.press("z");
-    const typed = await ui.waitFor("> z_");
-    expect(typed).not.toContain("▌ ◆");
-
-    // Edit: the proposal goes into the input as a form, and Enter sends it as planning.edit.
-    await ui.press("backspace");
-    await ui.press("up");
-    await ui.press("e");
+  it("edits the proposal that asks with 2: its form goes into the input and Enter sends it as planning.edit (DIPO-450)", async () => {
+    const snapshots = new Map([
+      [
+        OFFICES.dipsaus,
+        {
+          ...golden(),
+          planning: planningView({
+            proposals: [proposal(2, "Export as XML", "S")],
+          } as Partial<PlanningView>),
+        },
+      ],
+    ]);
+    const { ui, session } = await open({ columns: 140, rows: 34, snapshots });
+    await ui.press("5");
+    await ui.waitFor("Export as XML · S · developer");
+    await ui.press("2");
     const editing = await ui.waitFor("editing proposal 2:");
     expect(editing).toContain("tier: S");
     expect(editing).toContain("⏎ save proposal 2");
@@ -360,7 +368,10 @@ describe("the planning view", () => {
     for (let i = 0; i < why.length; i++) await ui.press("backspace");
     await ui.press("why: Shorter why.");
     await ui.press("enter");
-    const edit = await sent("planning.edit");
+    for (let i = 0; i < 100 && !session.commands.some((c) => c.name === "planning.edit"); i++) {
+      await Bun.sleep(5);
+    }
+    const edit = session.commands.find((c) => c.name === "planning.edit");
     expect(edit?.args).toMatchObject({
       proposal: 2,
       edited: { kind: "story", title: "Export as XML", tier: "S", why: "Shorter why." },
@@ -369,7 +380,30 @@ describe("the planning view", () => {
     expect(session.commands.some((c) => c.name === "chat.message")).toBe(false);
   });
 
-  it("shows the summary in full on the focused card and as one count line on the others (DIPO-505)", async () => {
+  it("leaves the form with Esc, unsent, and the proposal asks again", async () => {
+    const snapshots = new Map([
+      [
+        OFFICES.dipsaus,
+        {
+          ...golden(),
+          planning: planningView({
+            proposals: [proposal(2, "Export as XML", "S")],
+          } as Partial<PlanningView>),
+        },
+      ],
+    ]);
+    const { ui, session } = await open({ columns: 140, rows: 34, snapshots });
+    await ui.press("5");
+    await ui.waitFor("Export as XML · S · developer");
+    await ui.press("2");
+    await ui.waitFor("editing proposal 2:");
+    await ui.press("escape");
+    await ui.waitFor("the edit was not sent");
+    await ui.waitFor("Do you want to file it?");
+    expect(session.commands.some((c) => c.name.startsWith("planning."))).toBe(false);
+  });
+
+  it("shows the summary in full in the proposal that asks (DIPO-505)", async () => {
     const snapshots = new Map([
       [
         OFFICES.dipsaus,
@@ -383,11 +417,7 @@ describe("the planning view", () => {
     ]);
     const { ui } = await open({ columns: 140, rows: 50, snapshots });
     await ui.press("5");
-    const unfocused = await ui.waitFor("Export as XML · M");
-    expect(unfocused).toContain("2 not doing, 2 ADR lines, 1 risk");
-    expect(unfocused).not.toContain("It does not export Done stories");
-    await ui.press("up");
-    const frame = await ui.waitFor("▌ ◆ Export as XML · M");
+    const frame = await ui.waitFor("Export as CSV · M");
     expect(frame).toContain("As maintainer I want to export the stories as a CSV file");
     expect(frame).toContain("- It does not export Done stories");
     expect(frame).toContain("- docs/decisions/0012-story-standard.md, section 1. Story fields");
@@ -395,11 +425,11 @@ describe("the planning view", () => {
     expect(frame).toContain("becomes: Short name, at most 80 characters");
     expect(frame).toContain("was: (new line)");
     expect(frame).toContain("- spend: Each session reads one more file");
-    // The other card shows its count line only.
-    expect(frame.match(/2 not doing, 2 ADR lines, 1 risk/g)?.length).toBe(1);
+    // The next proposal waits behind it.
+    expect(frame).not.toContain("Export as XML");
   });
 
-  it("shows a confirmed proposal as one line and a declined one not at all, and focus moves only over cards (DIPO-487)", async () => {
+  it("shows a confirmed proposal as one line and a declined one not at all, and asks about the open ones in turn (DIPO-487)", async () => {
     const snapshots = new Map([
       [
         OFFICES.dipsaus,
@@ -417,34 +447,35 @@ describe("the planning view", () => {
         },
       ],
     ]);
-    const { ui } = await open({ columns: 140, rows: 40, snapshots });
+    const { ui, session } = await open({ columns: 140, rows: 40, snapshots });
     await ui.press("5");
     const frame = await ui.waitFor("filed as DIPO-31");
     expect(frame.match(/filed as DIPO-31/g)).toHaveLength(1);
     expect(frame).toContain("filing… · Export as XML");
-    expect(frame).not.toContain("◆ Export as CSV");
-    expect(frame).not.toContain("◆ Export as XML");
     expect(frame).not.toContain("Export as JSON");
-    expect(frame).toContain("✗ Export as YAML · S");
+    // The failed one asks first, as the older of the two that need a decision.
+    expect(frame).toContain("Export as YAML · S · developer");
     expect(frame).toContain("failed: lane closed it");
-    expect(frame).toContain("◆ Export as TOML · M");
-
-    // Up focuses the last card, again the failed one, and no further: two cards, no others.
-    await ui.press("up");
-    await ui.waitFor("▌ ◆ Export as TOML");
-    await ui.press("up");
-    await ui.waitFor("▌ ✗ Export as YAML");
-    await ui.press("up");
-    await Bun.sleep(50);
-    expect(ui.frame()).toContain("▌ ✗ Export as YAML");
-    await ui.press("down");
-    await ui.waitFor("▌ ◆ Export as TOML");
-    await ui.press("down");
-    await Bun.sleep(50);
-    expect(ui.frame()).toContain("▌ ◆ Export as TOML");
+    expect(frame).toContain("Do you want to file it again?");
+    expect(frame).not.toContain("Export as TOML");
+    // The engine's view after the decline: the office reads it again as well as hearing of it.
+    const declined = planningView({
+      proposals: [
+        { ...proposal(1, "Export as CSV", "M"), state: "filed", stories: ["DIPO-31"] },
+        { ...proposal(4, "Export as YAML", "S"), state: "declined" },
+        proposal(5, "Export as TOML", "M"),
+      ],
+    } as Partial<PlanningView>);
+    session.nextSnapshots.set(OFFICES.dipsaus, { ...golden(), planning: declined });
+    await ui.press("3");
+    session
+      .active(STREAM)
+      ?.options.onEvent(officeEvent(120, "planning.updated", { run: RUN, view: declined }));
+    const next = await ui.waitFor("Export as TOML · M · developer");
+    expect(next).not.toContain("Export as YAML · S");
   });
 
-  it("opens and closes the stories fold-out on Tab, in one column with one input at the foot (DIPO-487)", async () => {
+  it("opens and closes the stories fold-out on Tab, under what asks (DIPO-487)", async () => {
     const snapshots = new Map([
       [
         OFFICES.dipsaus,
@@ -458,15 +489,13 @@ describe("the planning view", () => {
     ]);
     const { ui } = await open({ columns: 112, rows: 30, snapshots });
     await ui.press("5");
-    const closed = await ui.waitFor("◆ Export as XML");
+    const closed = await ui.waitFor("Export as XML · S");
     expect(closed).not.toContain("IN THIS PLAN");
     expect(closed).not.toContain("│");
-    expect(closed.match(/^ > /gm)).toHaveLength(1);
     await ui.press("tab");
     const unfolded = await ui.waitFor("IN THIS PLAN");
     expect(unfolded).toContain("DIPO-31 Export as CSV · filed");
     expect(unfolded).toContain("nothing stayed Refined; /end ends the session");
-    expect(unfolded.match(/^ > /gm)).toHaveLength(1);
     await ui.press("tab");
     await Bun.sleep(50);
     expect(ui.frame()).not.toContain("IN THIS PLAN");
@@ -632,7 +661,7 @@ describe("the planning view", () => {
   it("keeps the session open on any other key than y (DIPO-497)", async () => {
     const { ui, session } = await openSession();
     await ui.press("5");
-    await ui.waitFor("Chat ·");
+    await ui.waitFor("? for shortcuts");
     await ui.press("/end");
     await ui.press("enter");
     await ui.waitFor("End the planning session? [y/N]");
@@ -641,14 +670,18 @@ describe("the planning view", () => {
     expect(session.commands.some((c) => c.name.startsWith("planning."))).toBe(false);
   });
 
-  it("leaves the other views and keys as they were: Esc returns to the overview", async () => {
+  it("leaves the other views and keys as they were: the backtick returns to the overview, Esc does not", async () => {
     const { ui } = await open();
     await ui.press("5");
-    await ui.waitFor("Chat: no thread yet");
-    // q is text in the planning view, not quit.
+    await ui.waitFor("no thread yet");
+    // q is text in the planning view, not quit; Esc leaves Chat open (DIPO-546).
     await ui.press("q");
     await ui.waitFor("> q");
     await ui.press("escape");
+    await Bun.sleep(100);
+    expect(ui.frame()).toContain("> q");
+    await ui.press("backspace");
+    await ui.press("`");
     const home = await ui.waitFor("RUNNING");
     expect(home).not.toContain("P plan");
     await ui.press("3");
@@ -671,7 +704,7 @@ describe("the keys of the planning view (DIPO-479)", () => {
   it("makes a new line on Shift+Enter, Option+Enter and a trailing backslash, and Enter sends", async () => {
     const { ui, session } = await openSession();
     await ui.press("5");
-    await ui.waitFor("Chat ·");
+    await ui.waitFor("? for shortcuts");
     await ui.press("one");
     await ui.press("\u001b\r");
     await ui.press("two");
@@ -690,7 +723,7 @@ describe("the keys of the planning view (DIPO-479)", () => {
   it("asks to end on /end then Enter only, and Ctrl-E does nothing", async () => {
     const { ui, session } = await openSession();
     await ui.press("5");
-    await ui.waitFor("Chat ·");
+    await ui.waitFor("? for shortcuts");
     await ui.press("ctrl-e");
     await Bun.sleep(50);
     expect(ui.frame()).not.toContain("End the planning session?");
@@ -709,18 +742,18 @@ describe("the keys of the planning view (DIPO-479)", () => {
     const { ui } = await open();
     await ui.press("P");
     await Bun.sleep(50);
-    expect(ui.frame()).not.toContain("Chat: no thread yet");
+    expect(ui.frame()).not.toContain("no thread yet");
     for (const room of ["1", "2", "3", "4"]) {
       await ui.press(room);
       await ui.press("5");
-      await ui.waitFor("Chat: no thread yet");
-      await ui.press("escape");
+      await ui.waitFor("no thread yet");
+      await ui.press("`");
       await Bun.sleep(50);
-      expect(ui.frame()).not.toContain("Chat: no thread yet");
+      expect(ui.frame()).not.toContain("no thread yet");
     }
   });
 
-  it("folds tool and thinking lines to one line each, opens a focused fold with Enter and shows no block text (DIPO-486)", async () => {
+  it("shows each tool call as one line, no thinking and no block text (DIPO-546)", async () => {
     const snapshots = new Map([[OFFICES.dipsaus, { ...golden(), planning: planningView() }]]);
     const target = `packages/engine/src/${"deep/".repeat(12)}export-command.ts`;
     const text = [
@@ -737,19 +770,13 @@ describe("the keys of the planning view (DIPO-479)", () => {
     const { ui } = await open({ columns: 100, rows: 30, snapshots, output });
     await ui.press("5");
     const frame = await ui.waitFor("I read the code.");
-    // The answer's tool and thinking lines are one fold line (DIPO-521).
-    expect(frame).toContain("read 1 · 2 thoughts · 3.0s · 0.8k tokens");
-    expect(frame).not.toContain("export-command.ts");
+    // The call is one line, its long path cut in the middle; the thinking is not shown (DIPO-105).
+    expect(frame).toMatch(/⏺ Read\(packages\/engine\/src\/deep\/.*…\.ts\)/);
+    expect(frame).not.toContain("thinking");
+    expect(frame).not.toContain("thoughts");
     expect(frame).not.toContain("dipo-questions");
     expect(frame).not.toContain('"questions"');
     expect(frame).not.toContain("**");
-
-    // Shift+Tab focuses the fold; Enter opens it, its lines in full, and Enter shuts it again.
-    await ui.press("\u001b[Z");
-    await ui.press("enter");
-    expect(await ui.waitFor("port-command.ts")).toContain("port-command.ts");
-    await ui.press("enter");
-    expect(await ui.waitFor("read 1 · 2 thoughts")).not.toContain("port-command.ts");
   });
 });
 
@@ -845,152 +872,6 @@ describe("the Ready gate's answer under a filed proposal (DIPO-495)", () => {
   });
 });
 
-describe("the Plan view of screens/07-plan.txt (DIPO-487)", () => {
-  it("matches the mock at 112 columns", async () => {
-    const snapshots = new Map([
-      [
-        OFFICES.dipsaus,
-        {
-          ...golden(),
-          // The confirmed story waits for backlog PR #656 (DIPO-481).
-          lane: laneOnPr("running"),
-          planning: planningView({
-            goal: "Split DIPO-116 into stories that can be Ready this week",
-            turns: 2,
-            messages: [
-              {
-                run: RUN,
-                text: "Skip the plugin marketplace for now. What's the smallest story that lets a worker use one skill?",
-                outputOffset: 0,
-                at: AT_MESSAGE,
-              },
-            ],
-            proposals: [
-              filed(1, "Copy referenced skills into the box", "DIPO-488"),
-              {
-                ...withoutSummary(proposal(2, "Refuse a story whose skill is missing", "S")),
-                proposal: {
-                  ...withoutSummary(proposal(2, "Refuse a story whose skill is missing", "S"))
-                    .proposal,
-                  storyLine:
-                    "As maintainer I want the Ready gate to fail when a skill the story names is not in the repository so that a worker never starts without it.",
-                },
-              },
-              {
-                ...withoutSummary(proposal(3, "Show the skill list in the story card", "S")),
-                state: "filing",
-              },
-            ],
-          } as Partial<PlanningView>),
-        },
-      ],
-    ]);
-    const output = new Map([
-      [
-        `${RUN}:worker`,
-        "The smallest useful cut is a story that copies skills named in the story's\nreferences into the box.\nNo discovery and no plugins. Two stories:\n",
-      ],
-    ]);
-    const { ui, session } = await open({
-      columns: 112,
-      rows: 30,
-      snapshots,
-      output,
-      now: "2026-10-14T13:30:00.000Z",
-    });
-    // The header of the mock: today's spend and nothing waiting in the other offices.
-    const summary = (office: string, seq: number, fields: object) =>
-      session.active("software")?.options.onEvent({
-        cursor: { stream: "software", seq },
-        at: "2026-10-14T13:00:00.000Z",
-        type: "office.summary",
-        data: { ...goldenHello.offices[0], office, ...fields },
-      } as Event);
-    summary(OFFICES.dipsaus, 90, {
-      dayUsage: { tokens: 1_000, alert: false, estimatedCost: 0.84 },
-    });
-    summary(OFFICES.couchcade, 91, { waitingOnMaintainer: 0 });
-    summary(OFFICES.slaydoku, 92, { waitingOnMaintainer: 0 });
-    await ui.waitFor("$0.84 today");
-    await ui.press("5");
-    await ui.waitFor("Refuse a story whose skill");
-    await ui.press("up");
-    await ui.waitFor("▌ ◆");
-    // The whole screen, cell for cell: header, rooms, the conversation, the cards, the input and the footer.
-    expectScreen(ui, "07-plan.txt");
-  });
-});
-
-describe("the Chat view of screens/02-chat-room.txt (DIPO-526)", () => {
-  it("matches the mock at 112 columns", async () => {
-    const first =
-      "[thinking] 15.8s ~9900 tokens\n[tool] Read a.md\n[tool] Read b.md\n[tool] Grep c x\nNo: DIPO-116 can never pass the Ready gate without a field block, and an edit can't add one. I\npropose a new story with the same work, and DIPO-518 waiting on it instead.\n";
-    const second =
-      "DIPO-519 merged at 10:11 and is Ready with no dependencies. It starts by itself once a slot\nfrees; DIPO-518 follows when 519 is Done. One thing is left: DIPO-116 will never run.\n";
-    const snapshots = new Map([
-      [
-        OFFICES.dipsaus,
-        {
-          ...golden(),
-          planning: planningView({
-            title: "Unblock the skills-and-plugins decision",
-            goal: "Unblock the skills-and-plugins decision",
-            thread: { n: 2, of: 3 },
-            usage: {
-              inputTokens: 56_000,
-              outputTokens: 15_000,
-              cacheCreateTokens: 92_000,
-              cacheReadTokens: 1_700_000,
-              turns: 2,
-              elapsedMs: 40_000,
-            },
-            messages: [
-              {
-                run: RUN,
-                text: "Can we fix 116 already?",
-                outputOffset: 0,
-                at: AT_MESSAGE,
-                context: { room: "queue", item: "DIPO-116" },
-              },
-              {
-                run: RUN,
-                text: "How about now?",
-                outputOffset: first.length,
-                at: AT_MESSAGE,
-                context: { room: "floor", item: "DIPO-519" },
-              },
-            ],
-            proposals: [
-              filed(1, "Write proposed decision 0023 on granting skills and plugins", "DIPO-519"),
-            ],
-            cards: [
-              {
-                n: 1,
-                card: {
-                  kind: "command",
-                  line: "dipo drop DIPO-116",
-                  effect:
-                    "Archives DIPO-116 and releases its claim. It has no branch or PR, so nothing is lost.",
-                },
-                target: "dipo drop DIPO-116",
-                consequence: "",
-                at: AT_MESSAGE,
-              },
-            ],
-          } as Partial<PlanningView>),
-        },
-      ],
-    ]);
-    const output = new Map([[`${RUN}:worker`, first + second]]);
-    const { ui } = await open({ columns: 112, rows: 30, snapshots, output });
-    await ui.press("5");
-    await ui.waitFor("How about now?");
-    await ui.press("up");
-    await ui.waitFor("▌ ◆");
-    expectScreen(ui, "02-chat-room.txt");
-  });
-});
-
 /** A planning session that continued once: two model sessions and the maintainer's messages. */
 const continuedView = (extra: Partial<PlanningView> = {}) =>
   planningView({
@@ -1044,7 +925,7 @@ describe("one conversation per planning session (DIPO-490)", () => {
     await Bun.sleep(50);
     const between = ui.frame();
     expect(between).toContain("It is two stories.");
-    expect(between).not.toContain("Chat: no thread yet");
+    expect(between).not.toContain("no thread yet");
 
     session.output.set(`${RUN2}:worker`, SECOND_OUTPUT);
     stream?.options.onEvent(
@@ -1056,7 +937,7 @@ describe("one conversation per planning session (DIPO-490)", () => {
       }),
     );
     const frame = await ui.waitFor("Picking up: the second story.");
-    expect(frame).not.toContain("Chat: no thread yet");
+    expect(frame).not.toContain("no thread yet");
     const order = [
       "First idea: split it.",
       "> Why two stories?",
@@ -1095,7 +976,7 @@ describe("one conversation per planning session (DIPO-490)", () => {
         view: continuedView({ state: "ended", ended: "maintainer" }),
       }),
     );
-    await ui.waitFor("Chat: no thread yet");
+    await ui.waitFor("no thread yet");
     session.output.set(`${OTHER}:worker`, "A new session's first answer.\n");
     stream?.options.onEvent(
       officeEvent(10, "planning.started", {
@@ -1117,8 +998,8 @@ const texts = (rows: ReturnType<typeof conversationRows>) =>
 const planning = (count: number, scroll: number | null) =>
   ({
     transcript: thread(count),
-    open: new Set(),
-    focus: null,
+    activity: NO_ACTIVITY,
+    answering: false,
     link: null,
     scroll,
     window: { room: 0, total: 0, area: null },

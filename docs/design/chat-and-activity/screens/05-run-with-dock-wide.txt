@@ -1,4 +1,4 @@
-=== C1 Run with the chat docked on the right (152 columns or wider) · a steer card in focus · 152 cols × 30 rows ===
+=== C1 Run with the chat docked on the right (152 columns or wider) · a steer card in focus (replaced by chat-cli/05-panel.txt and chat-cli/02-chat-card.txt) · 152 cols × 30 rows ===
 [acc]**dipo**[/][dim] / dipsaus-orchestrator / Floor / [/]DIPO-512                                                                            [acc]![/] 1 for you    [ok]●[/] live[dim]    11:02[/]
 [hi]**Keep the daemon's lock across a restart**[/]
 [ok]setup ━━ [/][err]✗ build · verify [/][faint]┄┄ review ┄┄ test ┄┄ merge[/]                         [dim]loop 3 of 8 · 41m[/]

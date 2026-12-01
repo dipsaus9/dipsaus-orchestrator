@@ -65,12 +65,15 @@
 [subtle] Cards that were confirmed stay confirmed: a rewind never undoes a command.[/]
 [subtle] ⏎ to rewind · esc to exit[/]
 [subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
-=== K4 Interrupted with esc · 112 cols × 5 rows ===
+=== K4 Interrupted with esc · 112 cols × 8 rows ===
 [success]⏺[/] **Read**(docs/decisions/0023-skills-and-plugins.md)
 [subtle]  ⎿  Read 214 lines[/]
 [danger]  ⎿  Interrupted · What should dipo do instead?[/]
 
+[subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
 [subtle]>[/] _
+[subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+[subtle]  ? for shortcuts                                                                      ◌ 2 in background · 1 run[/]
 === K4 /compact · 112 cols × 4 rows ===
 [subtle]>[/] /compact
 [brand]✻ Compacting…[/] [subtle](8s · esc to cancel)[/]
@@ -82,4 +85,4 @@ Pickers take the input's place, as in the CLI: a bold title, one subtle line on 
 /context: the total comes from the stream's usage; the split into instructions and tools, facts and messages is code's own estimate of each part's size; the lower half is code's: the last `<context>` block exactly as sent, and what the thread can look up. `/context general` and `/context here` replace `/general` and `/here`.
 /cost: the thread's spend from the engine's usage, then the office's day and month as the header shows them.
 Rewind: one row per maintainer message of the thread, newest first. A rewind starts a fresh model session whose history is the thread up to before that message (as the 0024 handover does), and puts the message in the input to edit. Commands confirmed after that point stay done; the picker says so.
-Interrupt: esc while an answer runs stops its session at once (the turn is kept as far as it came), marks it `Interrupted` in danger and puts the cursor in the input. A queued message (07-states.txt C5) is kept in the input, not sent.
+Interrupt: esc while an answer runs stops its session at once (the turn is kept as far as it came), marks it `Interrupted` in danger and puts the cursor in the input, between the input's two rules as in 01-chat-working.txt. A queued message (07-states.txt C5) is kept in the input, not sent.

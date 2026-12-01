@@ -22,6 +22,8 @@ export interface Display {
   readonly tone?: "dark" | "light";
   /** True for the opt-in truecolor Classical theme. */
   readonly classical?: boolean;
+  /** The terminal shows 16 colours: the chat's six roles take their tui-v2 roles. */
+  readonly ansi16?: boolean;
 }
 
 /** `NO_COLOR` set to any non-empty value turns colour off (no-color.org). */

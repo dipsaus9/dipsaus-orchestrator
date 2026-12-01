@@ -1,7 +1,7 @@
 // The state of the chat's cards in the TUI (DIPO-525): which card was sent and how far its command
-// got, which the maintainer dropped from view and which they edited. It is kept per planning
+// got and which the maintainer declined or copied away. It is kept per planning
 // session, so a card of another thread never shows another's result. Sending is the maintainer's
-// key: `send` is called by `c` and nothing else calls it.
+// choice: `send` is called by 1 and nothing else calls it.
 
 import type { OfficeStoreState } from "@dipsaus-orchestrator/client";
 import type { ChatCardView, Clock } from "@dipsaus-orchestrator/contract";
@@ -36,22 +36,19 @@ export interface ChatCardArgs {
 }
 
 export interface ChatCards {
-  /** The cards of the thread the maintainer has not dropped from view, in order. */
+  /** The cards of the thread the maintainer has not declined or copied away, in order. */
   readonly views: readonly ChatCardView[];
   readonly sends: ReadonlyMap<number, CardSend>;
-  readonly edited: ReadonlyMap<number, string>;
-  /** The cards that wait for `c`: none sent yet, none failed. */
+  /** The cards that wait for an answer: none sent yet, none failed. */
   readonly open: readonly ChatCardView[];
-  /** `c`: sends the card's command, or copies a command card's line. */
+  /** 1: sends the card's command as the maintainer's own; a command card sends nothing. */
   send(n: number): void;
-  /** `y`: copies the card's text, edited or not; nothing is sent and the card stays. */
-  copyText(n: number): void;
-  /** `x`: takes the card out of the view; nothing is sent. */
+  /** 2: copies the card's text or a command card's line; true when something was copied. */
+  copy(n: number): boolean;
+  /** 3: takes the card out of the view; nothing is sent. */
   hide(n: number): void;
-  /** `X` or `D` on a command card that names a story: the existing prompt opens. */
+  /** 1 on a command card that names a story: the existing drop or discard prompt opens. */
   startPrompt(n: number, action: "drop" | "discard"): void;
-  /** `e` saved: the text the card sends from now on. */
-  edit(n: number, text: string): void;
   /** `^R`: sends the latest failed card again; false when none failed. */
   retry(): boolean;
 }
@@ -59,14 +56,12 @@ export interface ChatCards {
 interface Kept {
   readonly session: string | null;
   readonly sends: ReadonlyMap<number, CardSend>;
-  readonly edited: ReadonlyMap<number, string>;
   readonly hidden: readonly number[];
 }
 
 const empty = (session: string | null): Kept => ({
   session,
   sends: new Map(),
-  edited: new Map(),
   hidden: [],
 });
 
@@ -114,26 +109,14 @@ export function useChatCards(planning: ChatCardArgs): ChatCards {
   return {
     views,
     sends: current.sends,
-    edited: current.edited,
     open,
     send: (n) => {
       const found = card(n);
-      if (found === undefined || args.office === null) return;
-      if (found.card.kind === "command") {
-        actions.copy(found.card.line);
-        args.setMessage(`copied: ${found.card.line}`);
-        return;
-      }
-      if (args.refusedOffline()) return;
-      const request = cardRequest(
-        found.card,
-        args.office,
-        actions.newRequestId(),
-        current.edited.get(n),
-      );
+      if (found === undefined || args.office === null || args.refusedOffline()) return;
+      const request = cardRequest(found.card, args.office, actions.newRequestId());
       if (request !== null) dispatch(n, request);
     },
-    copyText: (n) => copyCard(card(n)?.card, current.edited.get(n), actions.copy, args.setMessage),
+    copy: (n) => copyCard(card(n)?.card, actions.copy, args.setMessage),
     hide: (n) => update((base) => ({ hidden: [...base.hidden, n] })),
     startPrompt: (n, action) => {
       const found = card(n);
@@ -145,7 +128,6 @@ export function useChatCards(planning: ChatCardArgs): ChatCards {
       if (args.refusedOffline()) return;
       args.startPrompt(action, target.story);
     },
-    edit: (n, text) => update((base) => ({ edited: new Map(base.edited).set(n, text) })),
     retry: () => {
       const failed = [...current.sends.entries()].filter(([, sent]) => sent.status === "failed");
       const latest = failed.at(-1);
@@ -160,9 +142,7 @@ export function useChatCards(planning: ChatCardArgs): ChatCards {
       }
       if (args.refusedOffline()) return true;
       const request =
-        how === "same"
-          ? sent.request
-          : resumeNoteRequest(found.card, sent, actions.newRequestId(), current.edited.get(n));
+        how === "same" ? sent.request : resumeNoteRequest(found.card, sent, actions.newRequestId());
       if (request !== null) dispatch(n, request);
       return true;
     },

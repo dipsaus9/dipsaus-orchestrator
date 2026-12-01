@@ -28,32 +28,31 @@
 // until a key is pressed. Any other key keeps the session open. Stories are set Ready only by the
 // confirm and by `story.ready`, never by ending.
 
+import { type OfficeStore, type OfficeStoreState } from "@dipsaus-orchestrator/client";
 import {
-  healthLabel,
-  type OfficeStore,
-  type OfficeStoreState,
-  usageTokens,
-} from "@dipsaus-orchestrator/client";
-import {
-  type ChatCardView,
+  type ChatActivity,
   type ChatContext,
+  type EngineError,
   type Clock,
   type LaneProgress,
   type PlanningProposalView,
   type PlanningQuestionBlock,
   type PlanningSummary,
+  type OfficeId,
   type PlanningView,
   type RunId,
 } from "@dipsaus-orchestrator/contract";
-import { Box, type Key, Text } from "ink";
+import { Box, type Key } from "ink";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { TuiActions } from "./app";
+import { type ActivityState, applyActivity, NO_ACTIVITY } from "./chat-activity";
 import { type ChatCards, useChatCards } from "./chat-card-state";
-import { cardRows, cardText } from "./chat-cards";
+import { dropTarget, sendLine } from "./chat-cards";
+import { askSpans, answerSeconds, inputSpans, workingSpans } from "./chat-talk";
 import { type ChatArea, inChatArea } from "./chat-layout";
-import { Colored, type Role } from "./colour";
-import { COMPOSER_ROWS, Composer, composerKey, composerRows } from "./composer";
+import type { Role } from "./colour";
+import { composerKey } from "./composer";
 import { truncate } from "./format";
 import { waitsOn } from "./lane";
 import type { Link } from "./links";
@@ -71,7 +70,6 @@ import { type Span, SpanLine } from "./spans";
 import type { ViewerStore } from "./viewer";
 import {
   conversationParts,
-  foldCount,
   latestLinks,
   type Transcript,
   type TranscriptPart,
@@ -86,6 +84,16 @@ const decoder = new TextDecoder();
 /** The lines of the input while it holds a proposal's form (DIPO-450). */
 const FORM_ROWS = 16;
 
+/** `chat.history` for the office, as the chat's Up reads it (DIPO-546). */
+export type HistoryOutcome =
+  | {
+      readonly ok: true;
+      readonly result: { readonly messages: readonly { readonly text: string }[] };
+    }
+  | { readonly ok: false; readonly error: EngineError };
+
+export type ReadHistory = (office: OfficeId) => Promise<HistoryOutcome>;
+
 /** What the planning view needs from the app around it. */
 export interface PlanningArgs {
   readonly store: OfficeStore;
@@ -94,8 +102,6 @@ export interface PlanningArgs {
   readonly setMessage: (message: string | null) => void;
   /** True, with the footer saying so, while offline: the caller sends nothing. */
   readonly refusedOffline: () => boolean;
-  /** Esc: back to home. */
-  readonly leave: () => void;
   /** The place a message is written from: the room and the focused item (DIPO-526). */
   readonly context: () => ChatContext;
   /** What the viewer keeps between runs: the draft of each office. */
@@ -130,15 +136,14 @@ export interface Planning {
   readonly sending: Sending | null;
   /** The end question, or null while the conversation has the keys. */
   readonly ending: EndStep | null;
-  /** The fold under the focus bar and the folds that are open (DIPO-486), by number. */
-  readonly focus: number | null;
-  readonly open: ReadonlySet<number>;
-  /** The number of the focused card, or null while the input has focus (DIPO-487). */
-  readonly focused: number | null;
-  /** The number of the focused chat card (DIPO-525), or null. */
-  readonly focusedCard: number | null;
-  /** The number of the chat card whose text the input holds (DIPO-525), or null. */
-  readonly editingCard: number | null;
+  /** What the chat does while it answers: tool calls, thinking, progress and interrupts (DIPO-546). */
+  readonly activity: ActivityState;
+  /** An answer is in progress: Esc stops it (DIPO-546). */
+  readonly answering: boolean;
+  /** The card or proposal that asks now, in the place of the input (DIPO-546). */
+  readonly asking: Asking | null;
+  /** The input holds an earlier message that Up recalled (DIPO-546). */
+  readonly recalling: boolean;
   /** The chat's action cards and what became of the ones sent (DIPO-525). */
   readonly chatCards: ChatCards;
   /** The number of the proposal whose form the input holds, or null. */
@@ -164,6 +169,8 @@ export interface Planning {
   readonly dialog: { readonly block: PlanningQuestionBlock; readonly state: DialogState } | null;
   /** Whether this view takes the keys in the mode `mode`: the full-screen chat. */
   keysIn(mode: string): boolean;
+  /** True when `input` leaves the full-screen chat for its room: `` ` `` and the room digits, on an empty input. */
+  leaveKey(input: string): boolean;
   /** Puts `text` in the input, as the retro's `d` does (DIPO-479, DIPO-526). */
   discuss(text: string): void;
   /** Sends `text` as a message of the chat, from the place the context names. */
@@ -346,14 +353,26 @@ type Send = (
 ) => void;
 
 interface CardKeys {
-  readonly focused: number | null;
-  readonly focusedCard: number | null;
+  /** The card or proposal that asks now, with the choice the cursor is on, or null (DIPO-546). */
+  readonly asking: Asking | null;
+  /** The number of the proposal whose form the input holds, or null. */
   readonly editing: number | null;
-  readonly editingCard: number | null;
-  /** Handles a key of the cards; false when it is not one of theirs. */
+  /** Handles a key of the asking card; false when it is not one of theirs. */
   onKey(input: string, key: Key): boolean;
-  /** Sends the form in the input as `planning.edit`, or keeps a chat card's edited text. */
+  /** Sends the form in the input as `planning.edit`. */
   saveEdit(): void;
+}
+
+/**
+ * What asks the maintainer now (DIPO-546, chat-cli): a proposal that needs a decision or one of the
+ * chat's action cards, one at a time in the order they came, as the CLI asks before a tool runs.
+ * The three choices are 1 Yes, 2 Edit or Copy, 3 No.
+ */
+export interface Asking {
+  readonly kind: "proposal" | "card";
+  readonly n: number;
+  /** The choice the cursor is on, 0 to 2. */
+  readonly choice: number;
 }
 
 /** What the card keys need of the input. */
@@ -390,147 +409,63 @@ export function stayedRefined(view: PlanningView): StayedRefined[] {
 /** The text that asks to end the session; it is typed in the input, with no key of its own. */
 const END_COMMAND = "/end";
 
-type CardKey =
-  | "up"
-  | "down"
-  | "leave"
-  | "tab"
-  | "confirm"
-  | "decline"
-  | "copyText"
-  | "edit"
-  | "dropStory"
-  | "discardStory"
-  | "ignore"
-  | "type";
+/** What the cursor of an ask can be on. */
+const CHOICES = 3;
 
-/**
- * What a key does while a card has focus: a card key, Esc, Tab (the view's), nothing (Ctrl keys,
- * Enter and the other keys that are not text), or text, which goes back to the input.
- */
-function cardKey(text: string, key: Key): CardKey {
-  if (key.upArrow) return "up";
-  if (key.downArrow) return "down";
-  if (key.escape) return "leave";
-  if (key.tab) return "tab";
-  if (key.ctrl || key.meta || text.length === 0 || text.charCodeAt(0) < 32) return "ignore";
-  if (text === "c") return "confirm";
-  if (text === "x") return "decline";
-  if (text === "y") return "copyText";
-  if (text === "X") return "dropStory";
-  if (text === "D") return "discardStory";
-  return text === "e" ? "edit" : "type";
-}
+/** A card or proposal that asks. */
+type Ask = Pick<Asking, "kind" | "n">;
 
-/** A card with focus: a proposal that needs a decision, or one of the chat's action cards. */
-interface Focus {
-  readonly kind: "proposal" | "card";
-  readonly n: number;
-}
-
-/** The focus `step` places after `focus` in `order`; the last one from the input. */
-function stepFocus(order: readonly Focus[], focus: Focus | null, step: number): Focus | null {
-  if (order.length === 0) return null;
-  const at = order.findIndex((item) => item.kind === focus?.kind && item.n === focus.n);
-  const from = at < 0 ? order.length - 1 : at + step;
-  return order[Math.max(0, Math.min(order.length - 1, from))] ?? null;
-}
-
-/** What the card edits share with the cards' focus: setting focus on a card and leaving it. */
-interface Edits {
-  readonly editing: number | null;
-  readonly editingCard: number | null;
-  startProposal(proposal: PlanningProposalView): void;
-  startCard(card: ChatCardView): void;
-  save(): void;
-  /** Esc: the edit is not sent. */
-  cancel(): void;
-}
-
-/**
- * The edits of a card (DIPO-450, DIPO-525): a proposal's form goes to the input and Enter sends it
- * as `planning.edit`; a chat card's text goes to the input and Enter keeps it for the card's next
- * `c`. Esc leaves either unsent, and the draft the input held comes back.
- */
-function useCardEdits(
-  args: PlanningArgs,
-  input: CardInput,
-  chat: ChatCards,
-  focusCard: (n: number) => void,
-): Edits {
+/** The proposal's form in the input (DIPO-450): Enter sends it as `planning.edit`, Esc leaves it unsent. */
+function useProposalEdits(args: PlanningArgs, input: CardInput) {
   const [editing, setEditing] = useState<number | null>(null);
-  const [editingCard, setEditingCard] = useState<number | null>(null);
   const [kept, setKept] = useState("");
   const stop = () => {
     setEditing(null);
-    setEditingCard(null);
     input.setDraft(kept);
-  };
-  const saveCard = (n: number) => {
-    const text = input.draft.trim();
-    if (text === "") {
-      args.setMessage("the card's text is empty; write it, or Esc to keep it as it was");
-      return;
-    }
-    chat.edit(n, text);
-    args.setMessage(`card ${n} edited; c sends it`);
-    focusCard(n);
-    stop();
-  };
-  const save = () => {
-    if (editingCard !== null) {
-      saveCard(editingCard);
-      return;
-    }
-    const original = (args.state.planning?.proposals ?? []).find((p) => p.n === editing);
-    if (original === undefined) {
-      stop();
-      return;
-    }
-    const read = readProposalForm(original.proposal, input.draft);
-    if (!read.ok) {
-      args.setMessage(read.error);
-      return;
-    }
-    if (args.refusedOffline()) return;
-    input.send("proposal", "planning.edit", { proposal: original.n, edited: read.proposal }, () => {
-      args.setMessage(`proposal ${original.n} edited`);
-      stop();
-    });
   };
   return {
     editing,
-    editingCard,
-    startProposal: (proposal) => {
+    start: (proposal: PlanningProposalView) => {
       setKept(input.draft);
       setEditing(proposal.n);
       input.setDraft(proposalForm(proposal.proposal));
     },
-    startCard: (card) => {
-      if (card.card.kind === "command") {
-        args.setMessage("a command card is copied as it is");
+    save: () => {
+      const original = (args.state.planning?.proposals ?? []).find((p) => p.n === editing);
+      if (original === undefined) {
+        stop();
         return;
       }
-      setKept(input.draft);
-      setEditingCard(card.n);
-      input.setDraft(cardText(card.card, chat.edited.get(card.n)));
+      const read = readProposalForm(original.proposal, input.draft);
+      if (!read.ok) {
+        args.setMessage(read.error);
+        return;
+      }
+      if (args.refusedOffline()) return;
+      input.send(
+        "proposal",
+        "planning.edit",
+        { proposal: original.n, edited: read.proposal },
+        () => {
+          args.setMessage(`proposal ${original.n} edited`);
+          stop();
+        },
+      );
     },
-    save,
     cancel: () => {
       args.setMessage("the edit was not sent");
-      if (editingCard !== null) focusCard(editingCard);
       stop();
     },
   };
 }
 
 /**
- * The card keys (DIPO-450, DIPO-487, DIPO-525): Up on an empty input moves focus into the cards,
- * Up and Down move between them, `c` confirms a proposal, sends a chat card's command or copies a
- * command card's line, `x` declines a proposal or drops a chat card from view, `e` edits (a
- * proposal in a form, a chat card's text), `X` and `D` open the drop and discard prompts of the
- * story a command card names; Esc, or any other printable key, gives focus back to the input.
- * Ctrl keys do nothing.
+ * The keys of the ask (DIPO-546): the first proposal that needs a decision, then each of the chat's
+ * action cards, takes the place of the input and asks as numbered choices. Up and Down move the
+ * cursor, a digit picks and Enter confirms the cursor's choice, Esc is the third. 1 files a proposal
+ * or sends a card's command as the maintainer's own; a command card that names a drop or a discard
+ * opens the existing prompt, which asks first. 2 edits a proposal or copies a card's text. 3 declines.
+ * Ctrl-R sends a failed card again.
  */
 function useCards(
   args: PlanningArgs,
@@ -538,28 +473,24 @@ function useCards(
   dialogOpen: () => boolean,
   chat: ChatCards,
 ): CardKeys {
-  const cards = (args.state.planning?.proposals ?? []).filter(decidable);
-  const order: Focus[] = [
-    ...cards.map((card): Focus => ({ kind: "proposal", n: card.n })),
-    ...chat.open.map((card): Focus => ({ kind: "card", n: card.n })),
+  const proposals = (args.state.planning?.proposals ?? []).filter(decidable);
+  const order: Ask[] = [
+    ...proposals.map((card): Ask => ({ kind: "proposal", n: card.n })),
+    ...chat.open.map((card): Ask => ({ kind: "card", n: card.n })),
   ];
-  const [asked, setFocus] = useState<Focus | null>(null);
-  const edits = useCardEdits(args, input, chat, (n) => setFocus({ kind: "card", n }));
-  const focus =
-    asked !== null && order.some((item) => item.kind === asked.kind && item.n === asked.n)
-      ? asked
-      : null;
-  const focused = focus?.kind === "proposal" ? focus.n : null;
-  const focusedCard = focus?.kind === "card" ? focus.n : null;
+  const edits = useProposalEdits(args, input);
+  const first = order[0] ?? null;
+  const name = first === null ? null : `${first.kind}:${first.n}`;
+  const [moved, setMoved] = useState<{ readonly name: string | null; readonly choice: number }>({
+    name: null,
+    choice: 0,
+  });
+  const choice = moved.name === name ? moved.choice : 0;
+  const asking: Asking | null =
+    first === null || edits.editing !== null ? null : { ...first, choice };
 
-  /** The focus after the card `focus` leaves the deck: its next, else its previous. */
-  const leave = (kind: Focus["kind"], n: number) => {
-    const at = order.findIndex((item) => item.kind === kind && item.n === n);
-    setFocus(order[at + 1] ?? order[at - 1] ?? null);
-  };
   const decide = (proposal: number, command: "planning.confirm" | "planning.decline") => {
     if (input.sending || args.refusedOffline()) return;
-    leave("proposal", proposal);
     input.send("proposal", command, { proposal }, (result) =>
       args.setMessage(
         command === "planning.confirm"
@@ -568,68 +499,48 @@ function useCards(
       ),
     );
   };
-  const onCardKey = (act: CardKey, n: number) => {
+  const pickProposal = (pick: number, n: number) => {
+    const proposal = proposals.find((item) => item.n === n);
+    if (pick === 0) decide(n, "planning.confirm");
+    else if (pick === 1 && proposal !== undefined) edits.start(proposal);
+    else if (pick === 2) decide(n, "planning.decline");
+  };
+  const pickCard = (pick: number, n: number) => {
     const card = chat.views.find((item) => item.n === n);
-    if (act === "confirm") {
-      chat.send(n);
-      if (card?.card.kind !== "command") leave("card", n);
-    } else if (act === "copyText") {
-      chat.copyText(n);
-    } else if (act === "decline") {
-      chat.hide(n);
-      leave("card", n);
-    } else if (act === "edit" && card !== undefined) {
-      if (card.card.kind !== "command") setFocus(null);
-      edits.startCard(card);
-    } else if (act === "dropStory" || act === "discardStory") {
-      chat.startPrompt(n, act === "dropStory" ? "drop" : "discard");
-    }
-  };
-  const onProposalKey = (act: CardKey, n: number) => {
-    const proposal = cards.find((item) => item.n === n);
-    if (act === "confirm") decide(n, "planning.confirm");
-    else if (act === "decline") decide(n, "planning.decline");
-    else if (act === "edit" && proposal !== undefined) {
-      setFocus(null);
-      edits.startProposal(proposal);
-    }
-  };
-  /** A key while the card `on` has focus. */
-  const onFocused = (text: string, key: Key, on: Focus): boolean => {
-    const act = cardKey(text, key);
-    // The drop and discard keys belong to the chat's command cards; on a proposal they type.
-    const typed =
-      act === "type" || (on.kind === "proposal" && (act.endsWith("Story") || act === "copyText"));
-    if (typed) setFocus(null);
-    else if (act === "up" || act === "down") setFocus(stepFocus(order, on, act === "up" ? -1 : 1));
-    else if (act === "leave") setFocus(null);
-    else if (on.kind === "card") onCardKey(act, on.n);
-    else onProposalKey(act, on.n);
-    return !typed && act !== "tab";
+    if (card === undefined) return;
+    const prompt = dropTarget(card.card);
+    if (pick === 2) chat.hide(n);
+    else if (pick === 1 || card.card.kind === "command") {
+      // A command card's line is for the maintainer's own shell: 1 on it copies, as 2 does,
+      // except a drop or a discard, which asks again at its own prompt.
+      if (pick === 0 && prompt !== null) {
+        chat.startPrompt(n, prompt.action);
+        chat.hide(n);
+      } else if (chat.copy(n)) chat.hide(n);
+    } else chat.send(n);
   };
   const onKey = (text: string, key: Key): boolean => {
     if (dialogOpen()) return false;
     if (key.ctrl && text === "r" && chat.retry()) return true;
-    if (edits.editing !== null || edits.editingCard !== null) {
+    if (edits.editing !== null) {
       if (!key.escape) return false;
       edits.cancel();
       return true;
     }
-    if (focus === null) {
-      if (!key.upArrow || input.draft !== "" || order.length === 0) return false;
-      setFocus(order.at(-1) ?? null);
-      return true;
-    }
-    return onFocused(text, key, focus);
+    if (asking === null) return false;
+    const move = (to: number) => setMoved({ name, choice: Math.max(0, Math.min(CHOICES - 1, to)) });
+    const pick = (at: number) =>
+      asking.kind === "proposal" ? pickProposal(at, asking.n) : pickCard(at, asking.n);
+    // Tab and the page keys are the view's; the other keys do nothing while the ask has the input.
+    if (key.tab || key.pageUp || key.pageDown) return false;
+    if (key.upArrow) move(choice - 1);
+    else if (key.downArrow) move(choice + 1);
+    else if (key.return) pick(choice);
+    else if (key.escape) pick(CHOICES - 1);
+    else if (/^[1-3]$/.test(text)) pick(Number(text) - 1);
+    return true;
   };
-  return {
-    focused,
-    focusedCard,
-    editing: edits.editing,
-    editingCard: edits.editingCard,
-    onKey,
-    saveEdit: edits.save,
-  };
+  return { asking, editing: edits.editing, onKey, saveEdit: edits.save };
 }
 
 /** The chat's action cards and the keys of every card, the proposals' too (DIPO-525). */
@@ -746,37 +657,28 @@ function useEnd(
 }
 
 /**
- * The folds of the conversation (DIPO-486): the one under the focus bar and the ones open. Tab
- * walks the folds and Shift+Tab walks back, past the last the focus is off; Enter on an empty
- * input opens the focused fold and shuts it again. A new session starts with every fold shut.
+ * What the chat does while it answers (DIPO-546): the `chat.activity` events of this thread, kept
+ * from the TUI's start; another thread or office starts over.
  */
-function useFolds(transcript: Transcript, session: string | null, office: string | null) {
-  const [focus, setFocus] = useState<number | null>(null);
-  const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
-  const folds = foldCount(transcript);
+function useActivity(args: PlanningArgs, session: string | null): ActivityState {
+  const { store, state } = args;
+  const [activity, setActivity] = useState<ActivityState>(NO_ACTIVITY);
+  const messages = useRef(0);
+  messages.current = state.planning?.messages?.length ?? 0;
   useEffect(() => {
-    setFocus(null);
-    setOpen(new Set());
-  }, [session, office]);
-  return {
-    focus,
-    open,
-    move: (step: number) => {
-      if (folds === 0) return;
-      setFocus((at) => {
-        const next = at === null ? (step > 0 ? 0 : folds - 1) : at + step;
-        return next < 0 || next >= folds ? null : next;
-      });
-    },
-    toggle: () => {
-      if (focus === null) return;
-      setOpen((held) => {
-        const next = new Set(held);
-        if (!next.delete(focus)) next.add(focus);
-        return next;
-      });
-    },
-  };
+    setActivity(NO_ACTIVITY);
+    if (session === null) return;
+    return store.onOfficeEvent((event) => {
+      if (event.type !== "chat.activity") return;
+      const { thread, activity: next } = event.data as {
+        thread: string;
+        activity: ChatActivity;
+      };
+      if (thread !== session) return;
+      setActivity((held) => applyActivity(held, next, messages.current));
+    });
+  }, [store, session, state.office]);
+  return activity;
 }
 
 /**
@@ -808,6 +710,107 @@ function useLinks(
   };
 }
 
+/**
+ * The maintainer's earlier messages for Up (DIPO-546): `chat.history` is read on the first Up and
+ * again after a message was sent; Up goes back one message, Down forward, and past the newest the
+ * draft that was there comes back. Typing leaves the recall; Esc clears the input.
+ */
+function useHistory(args: PlanningArgs, draft: string, setDraft: (draft: string) => void) {
+  const { actions, state } = args;
+  const office = state.office;
+  const [recall, setRecall] = useState<{ readonly at: number; readonly kept: string } | null>(null);
+  const loaded = useRef<{
+    readonly office: string | null;
+    readonly texts: readonly string[];
+  } | null>(null);
+  /** The messages, read once and kept until `forget`. */
+  const read = async (): Promise<readonly string[]> => {
+    if (loaded.current?.office === office) return loaded.current.texts;
+    if (office === null) return [];
+    const outcome = await actions.readHistory(office);
+    const texts = outcome.ok ? outcome.result.messages.map((message) => message.text) : [];
+    loaded.current = { office, texts };
+    return texts;
+  };
+  const show = (at: number, kept: string, texts: readonly string[]) => {
+    setRecall({ at, kept });
+    setDraft(texts[at] ?? "");
+  };
+  return {
+    recalling: recall !== null,
+    /** Up and Down while the input is empty or holds a recalled message; true when taken. */
+    key(key: Key): boolean {
+      if (!key.upArrow && !key.downArrow) return false;
+      if (recall === null && (draft !== "" || key.downArrow)) return false;
+      void read().then((texts) => {
+        if (texts.length === 0) return;
+        if (key.upArrow) {
+          const at = recall === null ? 0 : Math.min(texts.length - 1, recall.at + 1);
+          if (at >= 0) show(at, recall?.kept ?? draft, texts);
+        } else if (recall !== null) {
+          if (recall.at === 0) {
+            setRecall(null);
+            setDraft(recall.kept);
+          } else show(recall.at - 1, recall.kept, texts);
+        }
+      });
+      return true;
+    },
+    /** Esc clears the recalled message; true when there was one. */
+    clear(): boolean {
+      if (recall === null) return false;
+      setRecall(null);
+      setDraft(recall.kept);
+      return true;
+    },
+    leave: () => setRecall(null),
+    /** A message was sent: the next Up reads the history again. */
+    forget: () => {
+      loaded.current = null;
+      setRecall(null);
+    },
+  };
+}
+
+/** Sends `chat.interrupt` for the answer in progress; the messages it held come back to the input. */
+function interruptAnswer(args: PlanningArgs, draft: string, setDraft: (draft: string) => void) {
+  const { actions, state } = args;
+  if (state.office === null || args.refusedOffline()) return;
+  void actions
+    .sendCommand({
+      office: state.office,
+      command: "chat.interrupt",
+      args: {},
+      requestId: actions.newRequestId(),
+      confirmed: false,
+    })
+    .then((outcome) => {
+      if (!outcome.ok) {
+        args.setMessage(`${outcome.error.code}: ${outcome.error.message}`);
+        return;
+      }
+      const returned = (outcome.result as { returned?: readonly string[] } | null)?.returned ?? [];
+      if (returned.length > 0)
+        setDraft([...returned, draft].filter((text) => text !== "").join("\n"));
+    });
+}
+
+/** `/end` was sent: the draft goes and the end question asks. */
+function askEnd(setDraft: (draft: string) => void, setEnding: (step: EndStep) => void): void {
+  setDraft("");
+  setEnding({ stayed: null });
+}
+
+/** True while a key leaves Chat for the room: `` ` `` and the room digits, on an empty input with nothing asking. */
+function leavesChat(
+  input: string,
+  on: { readonly empty: boolean; readonly stepping: boolean; readonly asking: boolean },
+): boolean {
+  if (!on.empty || on.stepping) return false;
+  if (input === "`") return true;
+  return !on.asking && /^[1-46]$/.test(input);
+}
+
 /** The planning view's state; always mounted, so an open draft survives a visit to another mode. */
 export function usePlanning(args: PlanningArgs): Planning {
   const { state } = args;
@@ -819,9 +822,10 @@ export function usePlanning(args: PlanningArgs): Planning {
   const [rail, setRail] = useState(false);
   const [ending, setEnding] = useState<EndStep | null>(null);
   const transcript = useTranscript(args);
-  const fold = useFolds(transcript, session, office);
+  const activity = useActivity(args, session);
   const linked = useLinks(transcript, session, office, args.openLink);
   const scrolled = useScroll(session, office);
+  const history = useHistory(args, draft, setDraft);
   useResets(session, office, setEnding);
   const send: Send = (which, command, commandArgs, done) =>
     sendCommand(args, setSending, which, { command, args: commandArgs }, done);
@@ -832,55 +836,49 @@ export function usePlanning(args: PlanningArgs): Planning {
   );
   const questions = useQuestions(args, send, sending !== null, cards.editing);
   const endKey = useEnd(args, send, sending !== null, ending, setEnding);
+  const answering = view?.state === "working";
 
   /** Sends `text` to the chat from the place the context names; the draft goes when it is the draft. */
   const message = (text: string, then: () => void) => {
     if (args.refusedOffline()) return;
-    send("message", "chat.message", { text, context: args.context() }, then);
+    send("message", "chat.message", { text, context: args.context() }, () => {
+      history.forget();
+      then();
+    });
   };
 
   const submit = () => {
     const text = draft.trim();
     if (sending !== null) return;
-    if (cards.editing !== null || cards.editingCard !== null) {
-      cards.saveEdit();
-      return;
-    }
-    if (text === "") return void args.setMessage("write a message first");
-    if (view !== null && text === END_COMMAND) {
-      setDraft("");
-      setEnding({ stayed: null });
-      return;
-    }
+    if (cards.editing !== null) return cards.saveEdit();
+    if (text === "") return args.setMessage("write a message first");
+    if (view !== null && text === END_COMMAND) return askEnd(setDraft, setEnding);
     message(text, () => setDraft(""));
   };
 
   const onKey = (input: string, key: Key) => {
-    if (ending !== null) {
-      endKey(input, key);
-      return;
-    }
+    if (ending !== null) return endKey(input, key);
     if (scrolled.page(key)) return;
     if (questions.onKey(input, key)) return;
     if (cards.onKey(input, key)) return;
     if (key.tab) {
       if (view === null) return;
-      if (key.shift) fold.move(1);
-      else if (linked.links.length > 0) linked.step();
+      if (linked.links.length > 0) linked.step();
       else setRail((open) => !open);
       return;
     }
+    if (cards.editing === null && history.key(key)) return;
     const event = composerKey(draft, input, key);
     if (linked.key(event.kind)) return;
     if (event.kind === "cancel") {
-      // The thread keeps waiting.
+      // Esc stops the answer in progress; then it clears a recalled message. Chat stays open.
       args.setMessage(null);
-      args.leave();
-    } else if (event.kind === "send" && fold.focus !== null && draft.trim() === "") {
-      fold.toggle();
+      if (answering) interruptAnswer(args, draft, setDraft);
+      else history.clear();
     } else if (event.kind === "send") submit();
     else if (event.kind === "edit") {
       linked.clear();
+      history.leave();
       setDraft(event.draft);
     }
   };
@@ -891,11 +889,10 @@ export function usePlanning(args: PlanningArgs): Planning {
     transcript,
     sending,
     ending,
-    focus: fold.focus,
-    open: fold.open,
-    focused: cards.focused,
-    focusedCard: cards.focusedCard,
-    editingCard: cards.editingCard,
+    activity,
+    answering,
+    asking: state.planning === null || questions.dialog !== null ? null : cards.asking,
+    recalling: history.recalling,
     chatCards: chat,
     editing: cards.editing,
     rail,
@@ -904,43 +901,43 @@ export function usePlanning(args: PlanningArgs): Planning {
     ...scrolled.state,
     dialog: questions.dialog,
     keysIn: (mode) => mode === "planning",
+    leaveKey: (input) =>
+      leavesChat(input, {
+        empty: draft === "",
+        stepping: ending !== null || questions.dialog !== null,
+        asking: cards.asking !== null || cards.editing !== null,
+      }),
     discuss: setDraft,
     ask: (text) => message(text, () => {}),
     onKey,
   };
 }
 
-/** The usage line of the session: its spend so far, as the model proxy counted it. */
-export function spendLine(view: PlanningView, dot: string): string {
-  const usage = view.usage;
-  return [
-    `spend: in ${usageTokens(usage.inputTokens)}`,
-    `out ${usageTokens(usage.outputTokens)}`,
-    `cache write ${usageTokens(usage.cacheCreateTokens)}`,
-    `cache read ${usageTokens(usage.cacheReadTokens)}`,
-  ].join(` ${dot} `);
+/** The model's family as the CLI names it: the word after the vendor, `vendor-family-5-5` is `family`. */
+function modelWord(model: string): string {
+  return /^[a-z]+-([a-z]+)/.exec(model)?.[1] ?? model;
 }
 
-/** The lines above the transcript: the session's kind, goal, state and spend, and the notice. */
-export function headLines(view: PlanningView, columns: number, display: Display): string[] {
+/**
+ * The thread line above the conversation (chat-cli 01): which thread, its title, the model and the
+ * effort it thinks with, in subtle; without a thread, what to do.
+ */
+export function headRow(view: PlanningView | null, columns: number, display: Display): string {
   const { dot, ellipsis } = glyphs(display.ascii);
-  const state =
-    view.state === "ended" && view.ended === "context-full"
-      ? "continuing"
-      : view.health === undefined
-        ? view.state
-        : `${view.state} ${healthLabel(view.health)}`;
-  const lines = [
-    [
-      "Chat",
-      ...(view.thread === undefined ? [] : [`thread ${view.thread.n} of ${view.thread.of}`]),
-      state,
-      view.model,
-    ].join(` ${dot} `),
-    `thread: ${truncate((view.title ?? view.goal).replace(/\s+/g, " "), Math.max(10, columns - 10), ellipsis)}`,
-    spendLine(view, dot),
-  ];
-  return lines;
+  if (view === null) return " no thread yet · write a message to start one".replaceAll("·", dot);
+  const title = truncate(
+    (view.title ?? view.goal).replace(/\s+/g, " "),
+    Math.max(10, columns - 40),
+    ellipsis,
+  );
+  return [
+    ...(view.thread === undefined ? [] : [`thread ${view.thread.n} of ${view.thread.of}`]),
+    title,
+    modelWord(view.model),
+    ...(view.effort === undefined ? [] : [`${view.effort} effort`]),
+  ]
+    .join(` ${dot} `)
+    .replace(/^/, " ");
 }
 
 /** Pure: the line of the latest refused proposal block and its problems; none without one. */
@@ -1071,12 +1068,6 @@ export interface Row {
   readonly bold?: boolean;
 }
 
-/** The rows of one block of the conversation, kept together when the view is short of room. */
-interface Block {
-  readonly rows: readonly Row[];
-  readonly focused?: boolean;
-}
-
 /** Pure: what a confirmed proposal's line says: where it waits while filing, then where it was filed. */
 function filingWords(
   item: PlanningProposalView,
@@ -1092,73 +1083,66 @@ function filingWords(
 
 /**
  * Pure: what the conversation shows of the proposals (DIPO-487): a line for each confirmed one,
- * `filing…` (with the backlog PR it waits on and its CI, from the lane's progress, DIPO-481) and then `filed as DIPO-n`, a card for each one that still needs a decision, and
- * nothing for a declined one. The focused card shows its keys.
+ * `filing…` (with the backlog PR it waits on and its CI, from the lane's progress, DIPO-481) and
+ * then `filed as DIPO-n`, with what the Ready gate decided. One that still needs a decision asks in
+ * the place of the input (`askSpans`); a declined one shows nothing.
  */
-export function proposalBlocks(
+export function filingRows(
   view: PlanningView,
-  focused: number | null,
-  columns: number,
+  lane: LaneProgress | null,
+  width: number,
   display: Display,
-  lane: LaneProgress | null = null,
-): Block[] {
-  const { ellipsis, bar, failed, met } = glyphs(display.ascii);
-  const width = Math.max(10, columns - 4);
-  const lines: Block[] = [];
-  const cards: Block[] = [];
+): Span[][] {
+  const { ellipsis, met } = glyphs(display.ascii);
+  const rows: Span[][] = [];
   for (const item of view.proposals ?? []) {
-    const { title, tier } = proposalHead(item.proposal);
-    const named = `${title}${tier === undefined ? "" : ` · ${tier}`}`;
-    if (item.state === "filing" || item.state === "filed") {
-      const said = filingWords(item, lane, ellipsis);
-      lines.push({
-        rows: [
-          {
-            text: truncate(
-              `  ${item.state === "filed" ? met : " "} ${said} · ${title}`,
-              width,
-              ellipsis,
-            ),
-            role: item.state === "filed" ? "ok" : "dim",
-          },
-          // What the Ready gate decided as each story was filed: Ready, or Refined and why (DIPO-495).
-          ...(item.gate ?? []).map((line): Row => ({
-            text: truncate(`    ${line}`, width, ellipsis),
-            role: "dim",
-          })),
-        ],
-      });
-    } else if (decidable(item)) {
-      const isFocused = item.n === focused;
-      const rows: Row[] = [
-        {
-          text: truncate(
-            `${isFocused ? bar : " "} ${item.state === "failed" ? failed : display.ascii ? "#" : "◆"} ${named}`,
-            width,
-            ellipsis,
-          ),
-          role: isFocused ? "hi" : "fg",
-          bold: isFocused,
-        },
-        { text: truncate(`    ${firstLine(item.proposal)}`, width, ellipsis), role: "dim" },
-      ];
-      const counts = summaryCounts(item.proposal);
-      if (isFocused) rows.push(...summaryRows(item.proposal, width, ellipsis));
-      else if (counts !== null)
-        rows.push({ text: truncate(`    ${counts}`, width, ellipsis), role: "dim" });
-      if (item.state === "failed") {
-        rows.push({
-          text: truncate(`    failed: ${item.detail ?? "not filed"}`, width, ellipsis),
-          role: "err",
-        });
-      }
-      if (isFocused) {
-        rows.push({ text: "    c confirm   e edit   x decline   esc to the input", role: "acc" });
-      }
-      cards.push({ rows, focused: isFocused });
+    if (item.state !== "filing" && item.state !== "filed") continue;
+    const { title } = proposalHead(item.proposal);
+    const filed = item.state === "filed";
+    rows.push([
+      {
+        text: truncate(
+          ` ${filed ? met : " "} ${filingWords(item, lane, ellipsis)} · ${title}`,
+          width,
+          ellipsis,
+        ),
+        role: filed ? "success" : "subtle",
+      },
+    ]);
+    // What the Ready gate decided as each story was filed: Ready, or Refined and why (DIPO-495).
+    for (const line of item.gate ?? []) {
+      rows.push([{ text: truncate(`   ${line}`, width, ellipsis), role: "subtle" }]);
     }
   }
-  return [...lines, ...cards];
+  return rows;
+}
+
+/**
+ * The one line of each card the maintainer answered with 1 (07-states.txt, DIPO-525): sending, sent
+ * or failed, in place under the conversation. `gutter` is the cells before it.
+ */
+export function cardLines(planning: Planning, ascii: boolean, gutter: number): Span[][] {
+  const { views, sends } = planning.chatCards;
+  return views.flatMap((card): Span[][] => {
+    const send = sends.get(card.n);
+    return send === undefined
+      ? []
+      : [[{ text: " ".repeat(gutter) }, ...sendLine(card, send, ascii)]];
+  });
+}
+
+/** The words of a proposal that asks: its title and tier, why, what it changes and what failed. */
+export function proposalWords(item: PlanningProposalView): string[] {
+  const { title, tier } = proposalHead(item.proposal);
+  const lines = [`${title}${tier === undefined ? "" : ` · ${tier}`}`, firstLine(item.proposal)];
+  const summary = summaryRows(item.proposal, 10_000, "…");
+  lines.push(...summary.map((row) => row.text.slice(2)));
+  if (summary.length === 0) {
+    const counts = summaryCounts(item.proposal);
+    if (counts !== null) lines.push(counts);
+  }
+  if (item.state === "failed") lines.push(`failed: ${item.detail ?? "not filed"}`);
+  return lines;
 }
 
 /** Pure: the stories fold-out (Tab): the plan's proposals with their state, and what the end will offer. */
@@ -1229,40 +1213,57 @@ export function endRows(step: EndStep, columns: number, display: Display): Row[]
   ];
 }
 /**
- * The last `room` rows of the conversation, or those above the scroll position, with a dim line
- * at the foot while scrolled up; a focused fold above them pulls the window up to it. A drawn
- * window (`draw`) tells PgUp, PgDn and the wheel what it held.
+ * The last `room` rows of the conversation, or those above the scroll position, with a subtle line
+ * at the foot while scrolled up (DIPO-536, DIPO-546). While an answer runs the working line closes
+ * the conversation. A drawn window (`draw`) tells PgUp, PgDn and the wheel what it held.
  */
 export function conversationRows(
   planning: Planning,
   columns: number,
   display: Display,
   room: number,
-  draw = false,
+  options: { readonly now?: number; readonly short?: boolean; readonly draw?: boolean } = {},
 ) {
-  const { dot, ellipsis, bar, live } = glyphs(display.ascii);
-  const all = transcriptRows(planning.transcript, Math.max(10, columns - 2), {
+  const { dot, ellipsis } = glyphs(display.ascii);
+  const { tool, result } = glyphs(display.ascii);
+  const rows = transcriptRows(planning.transcript, columns, {
     dot,
     ellipsis,
     rule: display.ascii ? "-" : "─",
-    bar,
-    bullet: live,
-    open: planning.open,
-    focus: planning.focus,
+    tool,
+    result,
     link: planning.link,
+    tools: planning.activity.tools,
+    working: planning.answering,
+    interrupts: planning.activity.interrupts,
+    interrupted: "Interrupted · What should dipo do instead?",
+    places: options.short !== true,
   });
-  const focused = all.findIndex((row) => planning.focus !== null && row.fold === planning.focus);
-  if (draw) {
+  const all: TranscriptRow[] = planning.answering
+    ? [
+        ...rows,
+        { spans: [] },
+        {
+          spans: workingSpans({
+            seconds: answerSeconds(planning, options.now ?? 0),
+            tokens: planning.activity.outputTokens,
+            thinking: planning.activity.thinking,
+            short: options.short === true,
+            ascii: display.ascii,
+          }),
+        },
+      ]
+    : rows;
+  if (options.draw === true) {
     planning.window.room = room;
     planning.window.total = all.length;
   }
   const paused = planning.scroll !== null && planning.scroll < all.length && room > 1;
-  const rows = paused ? room - 1 : room;
-  const end = paused ? Math.max(Math.min(rows, all.length), planning.scroll ?? 0) : all.length;
-  const start = Math.min(Math.max(0, end - rows), focused < 0 ? Infinity : focused);
-  const shown = all.slice(start, start + rows);
+  const space = paused ? room - 1 : room;
+  const end = paused ? Math.max(Math.min(space, all.length), planning.scroll ?? 0) : all.length;
+  const shown = all.slice(Math.max(0, end - space), end);
   if (!paused) return shown;
-  return [...shown, { spans: [{ text: `paused ${dot} PgDn to follow`, role: "dim" } as Span] }];
+  return [...shown, { spans: [{ text: `paused ${dot} PgDn to follow`, role: "subtle" } as Span] }];
 }
 
 export interface PlanningModeProps {
@@ -1273,174 +1274,132 @@ export interface PlanningModeProps {
   readonly height: number;
   /** The planning lane's open changes and the backlog PR they wait on (DIPO-481); null when none. */
   readonly lane: LaneProgress | null;
+  /** The clock's now, for the working line's seconds. */
+  readonly now: number;
+  /** What shows at the right of the hint row: what else runs (`◌ 2 in background · 1 run`). */
+  readonly chip: string;
+  /** The keys of the form the foot holds (the dialog, a proposal's edit, the end list), or "". */
+  readonly hint: string;
 }
 
-/** Drops the blocks that fit least, never the focused one, until the rows fit `max`. */
-function fitBlocks<R>(
-  blocks: readonly { readonly rows: readonly R[]; readonly focused?: boolean }[],
-  max: number,
-): R[] {
-  const kept = [...blocks];
-  const count = () => kept.reduce((sum, block) => sum + block.rows.length, 0);
-  while (kept.length > 1 && count() > max) {
-    const drop = kept.findIndex((block) => block.focused !== true);
-    if (drop < 0) break;
-    kept.splice(drop, 1);
-  }
-  return kept.flatMap((block) => block.rows);
-}
-
-/** The answers of the session, or why there are none yet. */
-function Answers(props: {
-  view: PlanningView;
-  rows: readonly TranscriptRow[];
-  ellipsis: string;
-  display: Display;
-}) {
-  const { view, rows, ellipsis, display } = props;
-  if (rows.length === 0) {
-    const none =
-      view.state === "waiting" ? " no answers yet" : ` waiting for the answer${ellipsis}`;
-    return <Text wrap="truncate-end">{none}</Text>;
-  }
+/** The rows of the answers, or why there are none yet. */
+function Answers(props: { rows: readonly Span[][]; display: Display }) {
   return (
     <>
-      {rows.map((row, i) => (
-        <SpanLine key={`row:${i}`} spans={[{ text: " " }, ...row.spans]} display={display} />
+      {props.rows.map((spans, i) => (
+        <SpanLine key={`row:${i}`} spans={spans} display={props.display} />
       ))}
     </>
   );
 }
 
-/** The lines above the conversation: the thread's head, or what to do without one. */
-function viewHead(planning: Planning, columns: number, display: Display): string[] {
-  const { view } = planning;
-  if (view !== null)
-    return [...headLines(view, columns, display), ...refusalLines(view, columns, display)];
-  return ["Chat: no thread yet", "write a message to start one:"];
+/** The input rows the full screen's foot may take: the input grows up to this many. */
+const FULL_INPUT_ROWS = 6;
+
+/** The rows at the foot: the end step, the question dialog, nothing while a card asks, or the input. */
+function footRows(on: {
+  readonly step: readonly Row[] | null;
+  readonly dialog: readonly Span[][] | null;
+  readonly asking: readonly Span[][];
+  readonly editing: number | null;
+  readonly input: Span[][];
+}): Span[][] {
+  const { step, dialog, asking, editing, input } = on;
+  if (step !== null)
+    return step.map((row): Span[] => [
+      {
+        text: ` ${row.text}`,
+        ...(row.role === undefined ? {} : { role: row.role }),
+        ...(row.bold === true ? { bold: true } : {}),
+      },
+    ]);
+  if (dialog !== null) return dialog.map((spans): Span[] => [{ text: " " }, ...spans]);
+  if (asking.length > 0) return [];
+  return editing === null
+    ? input
+    : [[{ text: ` editing proposal ${editing}:` }], ...input.slice(0, -1)];
 }
 
-/** The chat's action cards as blocks of rows, the focused one with its keys (DIPO-525). */
-export function chatBlocksOf(planning: Planning, columns: number, display: Display, gutter = 1) {
-  if (planning.view === null) return [];
-  const { chatCards } = planning;
-  return chatCards.views.map((card) => ({
-    rows: cardRows(card, {
-      focused: card.n === planning.focusedCard,
-      width: Math.max(10, columns - 2),
-      gutter,
-      gutterInside: true,
-      ascii: display.ascii,
-      send: chatCards.sends.get(card.n),
-      edited: chatCards.edited.get(card.n),
-    }),
-    focused: card.n === planning.focusedCard,
-  }));
-}
-
-/** A card's rows as spans: the bar in acc, the rest in the row's role; a focused card is on sel. */
-export function rowSpans(row: Row, focused: boolean, bar: string): Span[] {
-  const sel = focused ? { sel: true } : {};
-  const role = row.role;
-  const style = {
-    ...(role === undefined ? {} : { role }),
-    ...(row.bold === true ? { bold: true } : {}),
-    ...sel,
-  };
-  if (row.text.startsWith(`${bar} `)) {
-    return [
-      { text: bar, role: "acc", ...sel },
-      { text: row.text.slice(bar.length), ...style },
-    ];
-  }
-  return [{ text: row.text, ...style }];
-}
-
-/** The planning mode's body: one conversation column and one input at the foot. */
+/**
+ * The chat's full-screen body (chat-cli 01 and 02): the thread line, the conversation as the CLI
+ * draws its chat, and at the foot the input between two rules with its hint row; what asks, the
+ * question dialog and the end question take the place of the input.
+ */
 export function PlanningMode(props: PlanningModeProps) {
   const { planning, display, columns } = props;
   const { view } = planning;
-  const rule = (display.ascii ? "-" : "─").repeat(Math.max(1, columns - 2));
-  const head = viewHead(planning, columns, display);
-  const inputRows = planning.editing === null ? COMPOSER_ROWS : FORM_ROWS;
+  const width = columns - 1;
+  const ascii = display.ascii;
+  const head: Span[][] = [
+    [{ text: headRow(view, columns, display), role: "subtle" }],
+    ...(view === null
+      ? []
+      : refusalLines(view, columns, display).map((text): Span[] => [
+          { text: ` ${text}`, role: "warning" },
+        ])),
+  ];
   const step =
     view !== null && planning.ending !== null ? endRows(planning.ending, columns, display) : null;
   const dialog =
     planning.dialog === null
       ? null
       : dialogRows(planning.dialog.block, planning.dialog.state, columns, display);
-  const inputLength = dialog?.length ?? composerRows(planning.draft, columns, inputRows).length;
-  const foot = step?.length ?? inputLength + (planning.editing === null ? 0 : 1);
-  const extra: Row[] = view === null || !planning.rail ? [] : railRows(view, columns, display);
-  const { bar } = glyphs(display.ascii);
-  const blocks =
+  const asking =
+    view === null ? [] : askSpans({ planning, width, ascii, proposalLines: proposalWords });
+  const editing = planning.editing;
+  const input = inputSpans({
+    draft: planning.draft,
+    width,
+    rows: editing === null ? FULL_INPUT_ROWS : FORM_ROWS,
+    focused: true,
+    recalling: planning.recalling,
+    ascii,
+    idle: "",
+    panel: false,
+    chip: props.chip,
+  });
+  const foot = footRows({ step, dialog, asking, editing, input });
+  const hints: Span[][] =
+    props.hint === "" || (step === null && dialog === null && planning.editing === null)
+      ? []
+      : [[{ text: `  ${props.hint}`, role: "subtle" }]];
+  const filed = [
+    ...(view === null ? [] : filingRows(view, props.lane, width, display)),
+    ...cardLines(planning, ascii, 1),
+  ];
+  const extra: Span[][] =
+    view === null || !planning.rail
+      ? []
+      : railRows(view, columns, display).map((row): Span[] => [
+          { text: ` ${row.text}`, ...(row.role === undefined ? {} : { role: row.role }) },
+        ]);
+  const below = [
+    ...(filed.length === 0 ? [] : [[], ...filed]),
+    ...(asking.length === 0 ? [] : [[], ...asking]),
+    ...extra,
+  ];
+  const room = Math.max(0, props.height - head.length - foot.length - hints.length - below.length);
+  const rows =
     view === null
       ? []
-      : proposalBlocks(view, planning.focused, columns, display, props.lane).map((block) => ({
-          focused: block.focused === true,
-          rows: block.rows.map((row) => rowSpans(row, block.focused === true, bar)),
-        }));
-  const chatBlocks = chatBlocksOf(planning, columns, display);
-  const space = Math.max(1, props.height - head.length - foot - 2);
-  const cards = fitBlocks(blocks, Math.max(1, space - extra.length - 1));
-  const chatRows = fitBlocks(chatBlocks, Math.max(1, space - extra.length - cards.length - 1));
-  const room = Math.max(0, space - cards.length - chatRows.length - extra.length);
-  const rows = view === null ? [] : conversationRows(planning, columns, display, room, true);
-  const line = (row: Row, key: string) => (
-    <Colored
-      key={key}
-      display={display}
-      role={row.role}
-      {...(row.bold === true ? { bold: true } : {})}
-      wrap="truncate-end"
-    >
-      {` ${row.text}`}
-    </Colored>
+      : conversationRows(planning, width, display, room, { now: props.now, draw: true }).map(
+          (row) => [...row.spans],
+        );
+  const filler = Math.max(
+    0,
+    props.height - head.length - rows.length - below.length - foot.length - hints.length,
   );
+  const all = [
+    ...head,
+    ...rows,
+    ...below,
+    ...Array.from({ length: filler }, (): Span[] => []),
+    ...foot,
+    ...hints,
+  ];
   return (
     <Box flexDirection="column" height={props.height}>
-      {head.map((text, i) => (
-        <Text key={`head:${i}`} wrap="truncate-end">{` ${text}`}</Text>
-      ))}
-      <Colored display={display} role="faint" wrap="truncate-end">
-        {` ${rule}`}
-      </Colored>
-      {view === null ? null : (
-        <Answers
-          view={view}
-          rows={rows}
-          ellipsis={glyphs(display.ascii).ellipsis}
-          display={display}
-        />
-      )}
-      {cards.map((spans: Span[], i) => (
-        <SpanLine
-          key={`card:${i}`}
-          spans={[{ text: " ", ...(spans[0]?.sel === true ? { sel: true } : {}) }, ...spans]}
-          display={display}
-        />
-      ))}
-      {chatRows.map((spans: Span[], i) => (
-        <SpanLine key={`chat:${i}`} spans={spans} display={display} />
-      ))}
-      {extra.map((row, i) => line(row, `extra:${i}`))}
-      <Box flexGrow={1} />
-      {view !== null && step !== null ? (
-        step.map((row, i) => line(row, `step:${i}`))
-      ) : (
-        <>
-          {planning.editing === null ? null : (
-            <Text wrap="truncate-end">{` editing proposal ${planning.editing}:`}</Text>
-          )}
-          {dialog === null ? (
-            <Composer draft={planning.draft} columns={columns} rows={inputRows} />
-          ) : (
-            dialog.map((spans, i) => (
-              <SpanLine key={`dialog:${i}`} spans={[{ text: " " }, ...spans]} display={display} />
-            ))
-          )}
-        </>
-      )}
+      <Answers rows={all.slice(0, props.height)} display={display} />
     </Box>
   );
 }

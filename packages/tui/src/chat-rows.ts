@@ -1,146 +1,120 @@
-// The chat's rows in the panel, the dock, the strip and the line (DIPO-526, 0024), pure: the
-// context line, the conversation as the Plan view draws it (07-plan.txt, DIPO-487), the cards,
-// `ask about this`, and the input. The Screen draws the rows; nothing here sends anything.
+// The chat's rows in the panel and the dock (DIPO-526, DIPO-546, 0024, chat-cli 05), pure: the
+// context line, the conversation as the CLI draws its chat (tool lines, the working line, answers
+// behind `⏺`), what asks in the place of the input, `ask about this`, and the input between two
+// rules. The Screen draws the rows; nothing here sends anything.
 
 import type { LaneProgress } from "@dipsaus-orchestrator/contract";
 
 import { type ChatPlace, contextLine } from "./chat-context";
-import { composerRows } from "./composer";
+import { askSpans, inputSpans } from "./chat-talk";
 import type { Display } from "./options";
-import {
-  chatBlocksOf,
-  conversationRows,
-  type Planning,
-  proposalBlocks,
-  rowSpans,
-} from "./planning";
+import { cardLines, conversationRows, filingRows, type Planning, proposalWords } from "./planning";
 import { inlineSpans } from "./markdown";
-import { type Span, spread } from "./spans";
+import { type Span } from "./spans";
 import { isFoldLine } from "./stream";
 import { visibleLines } from "./transcript";
 import { glyphs } from "./views";
 
 /** The rows a message of the input may take: the input grows up to this many. */
 const INPUT_ROWS = 4;
-/** The blank rows between the last block of the conversation and the focused input. */
-const INPUT_GAP = 2;
 
 export interface ChatRowsInput {
   readonly planning: Planning;
   readonly place: ChatPlace;
   readonly display: Display;
-  /** The cells a row has, after the panel's rule or the dock's one-cell margin. */
+  /** The cells a row has, after the panel's rule or the dock's margin. */
   readonly width: number;
   /** The rows to fill; null gives the rows the content needs, no more. */
   readonly height: number | null;
-  /** The chat has the keyboard: its input is acc with a cursor. */
+  /** The chat has the keyboard: its input shows the cursor. */
   readonly focused: boolean;
   /** The dock's context line also says what `/general` does. */
   readonly dock: boolean;
   readonly lane: LaneProgress | null;
   /** The question of `ask about this` that has focus, or null. */
   readonly pick: number | null;
+  /** The clock's now, for the working line's seconds. */
+  readonly now: number;
 }
 
 const BLANK: Span[] = [];
 
-/** The input as rows: the prompt, the draft and, with the keyboard, the cursor. */
-function inputSpans(input: ChatRowsInput): Span[][] {
-  const { planning, focused, width } = input;
-  const draft = planning.draft;
-  if (!focused && draft === "") {
-    return [[{ text: ">", role: "dim" }, { text: " " }, { text: "` to type", role: "dim" }]];
-  }
-  const rows = composerRows(draft, width + 2, INPUT_ROWS, "> ");
-  if (!focused) {
-    return rows
-      .map((row) => row.replace(/_$/, ""))
-      .map((row, i) => [
-        { text: i === 0 ? ">" : " ", role: "dim" },
-        { text: row.slice(1), role: "dim" },
-      ]);
-  }
-  return rows.map((row, i) => [
-    ...(i === 0 ? [{ text: ">", role: "acc" } as Span] : [{ text: " " }]),
-    { text: row.slice(1) },
-  ]);
-}
-
 /** `ask about this` and the questions under it; the picked one has the bar. */
 function askRows(input: ChatRowsInput): Span[][] {
-  const { place, pick, display } = input;
-  if (place.questions.length === 0) return [];
+  const { place, pick, display, planning } = input;
+  // Nothing to pick while dipo works or something asks.
+  if (place.questions.length === 0 || planning.answering || planning.asking !== null) return [];
   const { dot, bar } = glyphs(display.ascii);
   return [
-    [{ text: "ask about this", role: "dim" }],
+    [{ text: "ask about this", role: "subtle" }],
     ...place.questions.map((question, i): Span[] =>
       i === pick
         ? [
-            { text: bar, role: "acc", sel: true },
-            { text: ` ${dot} ${question}`, role: "hi", sel: true },
+            { text: bar, role: "suggest", sel: true },
+            { text: ` ${dot} ${question}`, role: "suggest", sel: true },
           ]
-        : [{ text: `${dot} ${question}`, role: "dim" }],
+        : [{ text: `${dot} ${question}`, role: "subtle" }],
     ),
   ];
 }
 
-/** The context line, with `/general asks without it` at the right in the dock. */
+/** The context line: where the chat is written from, subtle, with what `/general` does in the dock. */
 function contextRow(input: ChatRowsInput): Span[] {
   const { place, display, width, dock } = input;
   const { dot } = glyphs(display.ascii);
-  const left: Span[] = [{ text: contextLine(place, dot), role: "dim" }];
+  const left: Span[] = [{ text: ` ${contextLine(place, dot)}`, role: "subtle" }];
   if (!dock || place.item === null) return left;
-  return spread(left, [{ text: "/general asks without it ", role: "dim" }], width);
+  const right: Span[] = [{ text: "/general asks without it ", role: "subtle" }];
+  const gap = width - left[0]!.text.length - right[0]!.text.length;
+  return gap < 1 ? left : [...left, { text: " ".repeat(gap) }, ...right];
 }
 
 /**
  * The chat's rows for the panel (`dock` false) or the dock: the context line, the conversation
- * windowed to the last rows that fit, the cards, `ask about this`, and the input, which is pinned
- * to the bottom while the room has the keyboard and follows the content with the keyboard.
+ * windowed to the last rows that fit, what asks or else the input between its rules. The input is
+ * pinned to the bottom; what asks follows the conversation.
  */
 export function chatRows(input: ChatRowsInput): Span[][] {
   const { planning, display, width, height, focused, lane } = input;
-  const { bar } = glyphs(display.ascii);
   const view = planning.view;
-  const cards =
-    view === null
-      ? []
-      : [
-          ...proposalBlocks(view, planning.focused, width + 4, display, lane).flatMap((block) =>
-            block.rows.map((row) => rowSpans(row, block.focused === true, bar)),
-          ),
-          ...chatBlocksOf(planning, width + 2, display, 0).flatMap((block) => block.rows),
-        ];
-  // While a card waits, its keys are what the footer offers: no questions beside it.
-  const asks = planning.chatCards.open.length > 0 ? [] : askRows(input);
-  const entry = inputSpans(input);
+  const ascii = display.ascii;
   const head = [contextRow(input)];
-  const fixed =
-    head.length + cards.length + (asks.length === 0 ? 0 : asks.length + 1) + entry.length;
-  const gap = focused ? INPUT_GAP : 0;
-  const room = height === null ? Infinity : Math.max(0, height - fixed - gap);
+  const asking =
+    view === null ? [] : askSpans({ planning, width, ascii, proposalLines: proposalWords });
+  const filed = [
+    ...(view === null ? [] : filingRows(view, lane, width, display)),
+    ...cardLines(planning, ascii, 0),
+  ];
+  const asks = asking.length > 0 ? [] : askRows(input);
+  const foot =
+    asking.length > 0
+      ? []
+      : inputSpans({
+          draft: planning.draft,
+          width,
+          rows: INPUT_ROWS,
+          focused,
+          recalling: planning.recalling,
+          ascii,
+          idle: "` to type here",
+          panel: true,
+        });
+  const below = [...filed, ...asking, ...(asks.length === 0 ? [] : [BLANK, ...asks])];
+  const fixed = head.length + below.length + foot.length;
+  const room = height === null ? Infinity : Math.max(0, height - fixed);
   const talk =
     view === null
       ? []
-      : conversationRows(
-          planning,
-          width + 2,
-          display,
-          Number.isFinite(room) ? room : 10_000,
-          height !== null,
-        ).map((row) => [...row.spans]);
-  const body = [...head, ...talk, ...cards, ...(asks.length === 0 ? [] : [BLANK, ...asks])];
-  if (height === null)
-    return [...body, ...(focused ? Array.from({ length: gap }, () => BLANK) : []), ...entry];
-  const filler = Math.max(0, height - body.length - entry.length - gap);
-  const middle = focused
-    ? [
-        ...Array.from({ length: gap }, () => BLANK),
-        ...entry,
-        ...Array.from({ length: filler }, () => BLANK),
-      ]
-    : [...Array.from({ length: filler }, () => BLANK), ...entry];
-  return [...body, ...middle].slice(0, height);
+      : conversationRows(planning, width, display, Number.isFinite(room) ? room : 10_000, {
+          now: input.now,
+          short: true,
+          draw: height !== null,
+        }).map((row) => [...row.spans]);
+  const body = [...head, ...talk, ...below];
+  if (height === null) return [...body, ...foot];
+  // The foot sits at the bottom, unless something asks and follows the conversation.
+  const filler = Math.max(0, height - body.length - foot.length);
+  return [...body, ...Array.from({ length: filler }, () => BLANK), ...foot].slice(0, height);
 }
 
 /** The first line of the latest answer's prose as spans, for the strip; null without an answer. */

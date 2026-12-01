@@ -34,6 +34,12 @@ const CODES: Record<Role, string> = {
   err: "31",
   sel: "",
   shade: "30;2",
+  brand: "38;5;173",
+  subtle: "38;5;246",
+  success: "38;5;71",
+  danger: "38;5;204",
+  warning: "38;5;214",
+  suggest: "38;5;147",
 };
 
 /** A screen as the ANSI the TUI would write: each cell its own SGR run. */
@@ -231,5 +237,19 @@ describe("the guard", () => {
       .filter((name) => /\.test\.tsx?$/.test(name))
       .map((name) => readFileSync(new URL(name, dir), "utf8"));
     expect(guardProblems(mockCaptions(), screenCalls(sources), KNOWN_GAPS)).toEqual([]);
+  });
+
+  it("leaves no KNOWN_GAPS entry for the chat captions the CLI's chat replaced (DIPO-546)", () => {
+    const files = [
+      "02-chat-room.txt",
+      "05-run-with-dock-wide.txt",
+      "08-desk-chat-panel.txt",
+      "01-queue-with-dock.txt",
+      "09-queue-chat-strip.txt",
+      "07-states.txt",
+    ];
+    expect(
+      Object.keys(KNOWN_GAPS).filter((key) => files.some((file) => key.startsWith(file))),
+    ).toEqual([]);
   });
 });

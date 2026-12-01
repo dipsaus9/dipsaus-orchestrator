@@ -29,6 +29,9 @@ export function glyphs(ascii: boolean) {
     met: ascii ? "+" : "✓",
     done: ascii ? "=" : "━",
     arrow: ascii ? "->" : "→",
+    /** The chat's answer and tool glyph, and the one that starts a tool's result (DIPO-546). */
+    tool: ascii ? "*" : "⏺",
+    result: ascii ? "L" : "⎿",
   };
 }
 
@@ -124,7 +127,7 @@ export function daemonChip(state: OfficeStoreState, ascii: boolean): DaemonChip 
 }
 
 /** Dollars as `$19.14`. */
-function dollars(amount: number): string {
+export function dollars(amount: number): string {
   return `$${amount.toFixed(2)}`;
 }
 
@@ -225,6 +228,8 @@ export function headerText(
     readonly level?: HeaderLevel;
     /** The attention list's length (DIPO-529); the office's own count of what waits when absent. */
     readonly forYou?: number;
+    /** The thread's spend in Chat, `$0.84 this thread` (DIPO-546); null shows none. */
+    readonly thread?: string | null;
   } = {},
 ): HeaderText {
   const { title, level } = place;
@@ -234,14 +239,15 @@ export function headerText(
   const office = title ?? officeName(state) ?? "no office";
   const others = offices || level !== undefined ? 0 : elsewhere(state);
   const chip = daemonChip(state, ascii);
-  // A level reads `● live`, with no spend: the chip's word shortens where the daemon is live.
-  const word = level !== undefined && chip.word === "daemon live" ? "live" : chip.word;
-  const spend = level === undefined ? spendText(state, offices) : null;
+  // A level reads `● live`, with no spend: the chip's word shortens where the daemon is live. Chat
+  // is a level of the office with the thread's spend: `● dipo live    $0.84 this thread`.
+  const word = levelWord(level, chip.word);
+  const spend = level === undefined ? spendText(state, offices) : (place.thread ?? null);
   const background = offices || level !== undefined ? null : backgroundChip(state, ascii);
   // Offline the chip says when the view froze; spend and time would read as live.
   const offline = isOffline(state);
   return {
-    left: `dipo / ${office}${level === undefined ? "" : ` / ${level.room} / ${level.leaf}`}`,
+    left: `dipo / ${office}${level === undefined ? "" : level.room === "" ? ` / ${level.leaf}` : ` / ${level.room} / ${level.leaf}`}`,
     elsewhere: others === 0 ? "" : `   +${others} elsewhere ${g.dot} O`,
     plan: planOpen && !offline && level === undefined ? `${g.live} plan open    ` : "",
     forYou: forYouText(state, place.forYou, offices || offline),
@@ -252,6 +258,12 @@ export function headerText(
       offline ? null : clockTime(now),
     ),
   };
+}
+
+/** The chip's word at a level: `live`; in Chat, whose level has no room, `dipo live`. */
+function levelWord(level: HeaderLevel | undefined, word: string): string {
+  if (level === undefined || word !== "daemon live") return word;
+  return level.room === "" ? "dipo live" : "live";
 }
 
 /** The minimum gap between the header's left and right parts. */
@@ -320,6 +332,23 @@ function ElsewhereChip(props: {
   );
 }
 
+/** A header chip whose first mark is in the accent; nothing when the chip is absent. */
+function MarkedChip(props: {
+  readonly display: Display;
+  readonly text: string;
+  readonly mark: string;
+}) {
+  if (props.text === "") return null;
+  return (
+    <>
+      <Colored display={props.display} role="acc">
+        {props.mark}
+      </Colored>
+      {props.text.slice(props.mark.length)}
+    </>
+  );
+}
+
 export function Header(props: {
   readonly state: OfficeStoreState;
   readonly display: Display;
@@ -333,11 +362,13 @@ export function Header(props: {
   readonly level?: HeaderLevel;
   /** The attention list's length (DIPO-529). */
   readonly forYou?: number;
+  /** The thread's spend in Chat (DIPO-546). */
+  readonly thread?: string | null;
 }) {
   const { state, display, now, columns } = props;
   const chip = daemonChip(state, display.ascii);
   const g = glyphs(display.ascii);
-  const word = props.level !== undefined && chip.word === "daemon live" ? "live" : chip.word;
+  const word = levelWord(props.level, chip.word);
   const chipText = `${chip.glyph} ${word}`;
   const text = fitHeader(
     headerText(state, display.ascii, now, {
@@ -345,6 +376,7 @@ export function Header(props: {
       planOpen: props.planOpen === true,
       ...(props.level === undefined ? {} : { level: props.level }),
       ...(props.forYou === undefined ? {} : { forYou: props.forYou }),
+      ...(props.thread === undefined ? {} : { thread: props.thread }),
     }),
     chipText,
     columns,
@@ -383,22 +415,8 @@ export function Header(props: {
       )}
       <ElsewhereChip display={display} others={others} dot={g.dot} />
       {" ".repeat(Math.max(HEADER_GAP, columns - used))}
-      {text.plan === "" ? null : (
-        <>
-          <Colored display={display} role="acc">
-            {g.live}
-          </Colored>
-          {text.plan.slice(g.live.length)}
-        </>
-      )}
-      {text.forYou === "" ? null : (
-        <>
-          <Colored display={display} role="acc">
-            !
-          </Colored>
-          {text.forYou.slice(1)}
-        </>
-      )}
+      <MarkedChip display={display} text={text.plan} mark={g.live} />
+      <MarkedChip display={display} text={text.forYou} mark="!" />
       {background === null ? null : (
         <>
           <Colored display={display} role={background.failed ? "err" : "acc"}>
