@@ -3,10 +3,10 @@ id: DIPO-556
 title: >-
   The TUI goes back to the loading screen when the daemon restarts or the
   connection drops
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 12:36'
-updated_date: '2026-12-01 16:11'
+updated_date: '2026-12-01 16:57'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -25,6 +25,26 @@ references:
   - docs/design/tui-v2/spec.md
   - docs/design/tui-v2/screens/12-states.txt
   - docs/decisions/0009-tui.md
+modified_files:
+  - docs/decisions/0009-tui.md
+  - docs/design/tui-v2/screens/12-states.txt
+  - docs/design/tui-v2/spec.md
+  - packages/tui/src/app.test.tsx
+  - packages/tui/src/app.tsx
+  - packages/tui/src/colour.test.ts
+  - packages/tui/src/desk-mocks.test.tsx
+  - packages/tui/src/desk.test.tsx
+  - packages/tui/src/detail.test.tsx
+  - packages/tui/src/live.test.tsx
+  - packages/tui/src/loading.tsx
+  - packages/tui/src/queue.test.tsx
+  - packages/tui/src/run.test.ts
+  - packages/tui/src/run.tsx
+  - packages/tui/src/screen.tsx
+  - packages/tui/src/states.tsx
+  - packages/tui/test/support/colour-main.ts
+  - packages/tui/test/support/pty-main.ts
+  - packages/tui/test/support/setup.tsx
 type: feature
 ordinal: 513000
 ---
@@ -110,3 +130,19 @@ Parked 2026-12-01 13:46 UTC: worker-failed
 
 Resumed 2026-12-01 15:52 UTC; grants: none; note: the worker failed its start checks: model claude-opus-5-5 is not the planned sonnet
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 16:57 UTC
+- Criteria met: 9 of 9 (as the worker reported them)
+- Loops: 0; CI attempts: 1 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 0
+- Budget used: 144,746 of 800,000 tokens
+- Runs: 1; resumes: 1
+- Parks: 1
+  - 2026-12-01 13:46 UTC worker-failed: the worker failed its start checks: model claude-opus-5-5 is not the planned sonnet
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
