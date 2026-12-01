@@ -479,6 +479,8 @@ export const chatMessage = defineCommand({
     thread: RunId.optional(),
     text: z.string().trim().min(1),
     context: ChatContext,
+    // The `@` paths of the message (DIPO-548): the engine reads each from the base copy.
+    mentions: z.array(z.string().min(1)).optional(),
   }),
   result: z.object({
     thread: RunId.optional(),

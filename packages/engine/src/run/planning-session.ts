@@ -139,6 +139,9 @@ import {
   takesRoleProposals,
 } from "./chat-facts";
 import { baseCommit } from "../box/image";
+import { mentionedFiles } from "../context/mentions";
+import { INPUTS_BUDGETS, sizeClassOfWorkspace } from "../context/size";
+import { commitWorkspace } from "../context/workspace";
 import { retro, type RoleRunCounts, roleRunCounts, roleRunLines } from "../records/retro";
 import { loadRoleFiles } from "../roles/base";
 import { REVIEW_CODE_DIR } from "../box/review-box";
@@ -878,6 +881,19 @@ export class PlanningSessions {
     return [...this.#open.values()].map((open) => open.run);
   }
 
+  /**
+   * The text of the `@` paths of a message (DIPO-548): read from the base copy's commit, within the
+   * `inputs` budget of its size (0014). Empty without paths.
+   */
+  async #mentioned(office: OfficeId, paths: readonly string[]): Promise<string> {
+    if (paths.length === 0) return "";
+    const git = this.#deps.git(office);
+    if (git === undefined) return mentionedFiles(null, paths, 0);
+    const commit = await (this.#deps.baseCommit ?? defaultBaseCommit)(git);
+    const ws = commitWorkspace({ git, commit });
+    return mentionedFiles(ws, paths, INPUTS_BUDGETS[await sizeClassOfWorkspace(ws)]);
+  }
+
   /** `chat.message`: see the file comment. */
   async chat(ctx: AsyncCommandContext, args: ChatArgs): Promise<CommandOutcome<ChatResult>> {
     const office = ctx.office.officeId as OfficeId;
@@ -910,15 +926,18 @@ export class PlanningSessions {
         : args.thread !== undefined
           ? this.#openThread(office, handle, args.thread)
           : this.#current(office, handle, { fresh: true });
+    // The `@` files go with the message, read from the base copy before it is held (DIPO-548).
+    const mentioned = await this.#mentioned(office, args.mentions ?? []);
+    const text = mentioned === "" ? command.rest : `${command.rest}\n\n${mentioned}`;
     const held =
       thread === null
         ? this.#hold(office, {
             thread: RunId.parse(this.#deps.ids.next("run")),
             opens: { kind: threadKindOf(context) },
-            text: command.rest,
+            text,
             context,
           })
-        : this.#hold(office, { thread, text: command.rest, context });
+        : this.#hold(office, { thread, text, context });
     if (thread === null) this.#fresh.delete(office);
     await this.#post(office, held);
     if (held.state === "failed") throw held.error;
