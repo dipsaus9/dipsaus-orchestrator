@@ -3,10 +3,10 @@ id: DIPO-539
 title: >-
   TUI v2: hold the rooms to their mocks: Desk, Floor, Run, reader, Retro, Plan
   and Offices
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-30 15:41'
-updated_date: '2026-11-30 20:05'
+updated_date: '2026-12-01 06:48'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -20,6 +20,24 @@ references:
   - docs/design/tui-v2/screens/06-retro.txt
   - docs/design/tui-v2/screens/07-plan.txt
   - docs/design/tui-v2/screens/08-offices.txt
+  - packages/tui/test/support/mock-screens.ts
+modified_files:
+  - docs/design/tui-v2/screens/01-desk.txt
+  - docs/design/tui-v2/screens/02-floor.txt
+  - docs/design/tui-v2/screens/03-run.txt
+  - docs/design/tui-v2/screens/04-story-reader.txt
+  - docs/design/tui-v2/screens/06-retro.txt
+  - docs/design/tui-v2/screens/07-plan.txt
+  - docs/design/tui-v2/screens/08-offices.txt
+  - packages/tui/src/app.test.tsx
+  - packages/tui/src/chat-rows.ts
+  - packages/tui/src/chat.test.tsx
+  - packages/tui/src/planning.test.tsx
+  - packages/tui/src/planning.tsx
+  - packages/tui/src/retro.test.tsx
+  - packages/tui/src/run-mock.test.tsx
+  - packages/tui/src/views.tsx
+  - packages/tui/test/support/mock-screens.test.ts
   - packages/tui/test/support/mock-screens.ts
 priority: medium
 type: feature
@@ -53,3 +71,18 @@ test_plan:
 - [x] #2 No KNOWN_GAPS entry is left for these files
 - [x] #3 A mock found wrong is changed in the same PR and named in the PR
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 06:48 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 236,664 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
