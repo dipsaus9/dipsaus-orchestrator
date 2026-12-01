@@ -1,10 +1,10 @@
 ---
 id: DIPO-548
 title: 'Chat: @ file mentions from the base copy'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-12-01 09:20'
+updated_date: '2026-12-01 09:21'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -16,6 +16,24 @@ references:
   - docs/design/chat-cli/screens/03-input-menus.txt
   - packages/engine/src/run/planning-session.ts
   - packages/engine/src/context/secrets.ts
+modified_files:
+  - docs/design/chat-cli/screens/03-input-menus.txt
+  - packages/contract/schema/commands.schema.json
+  - packages/contract/schema/events.schema.json
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/schema/work.schema.json
+  - packages/contract/src/office.ts
+  - packages/contract/src/work.ts
+  - packages/engine/src/context/index.ts
+  - packages/engine/src/context/mentions.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/engine/test/context/mentions.test.ts
+  - packages/tui/src/chat-cli.test.tsx
+  - packages/tui/src/chat-rows.ts
+  - packages/tui/src/chat-talk.ts
+  - packages/tui/src/mentions.ts
+  - packages/tui/src/planning.tsx
+  - packages/tui/test/support/mock-screens.ts
 priority: high
 type: feature
 ordinal: 506000
@@ -90,3 +108,22 @@ Parked 2026-12-01 08:57 UTC: budget-exceeded
 
 Resumed 2026-12-01 09:15 UTC; grants: budget +150,000 tokens, +45 turns, +23 minutes; note: Carry on with the answers you have: palette fuzzyMatch, and the list the engine already sends. Finish the @ menu, run verify and hand the PR.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 09:21 UTC
+- Criteria met: 2 of 2 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 301,961 of 450,000 tokens
+- Runs: 1; resumes: 3
+- Parks: 3
+  - 2026-12-01 08:23 UTC ambiguous-spec: The 03 mock lists resume.ts, resume-caps.ts, reattach.ts and review-launch.ts for 'packages/engine/src/run/res', but reattach.ts and review-launch.ts match 'res' under no rule (not a substring, not a…
+  - 2026-12-01 08:49 UTC ambiguous-spec: How should the TUI get the base copy's path list for the @ menu: a new read in packages/contract (reads.schema.json and office.ts, which DIPO-547 also changes), or a list the engine already sends wit…
+  - 2026-12-01 08:57 UTC budget-exceeded: turn cap (--max-turns) after 36 turns
+- Grants: 1
+  - 2026-12-01 09:15 UTC budget +150,000 tokens, +45 turns, +23 minutes
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 3
+<!-- SECTION:FINAL_SUMMARY:END -->
