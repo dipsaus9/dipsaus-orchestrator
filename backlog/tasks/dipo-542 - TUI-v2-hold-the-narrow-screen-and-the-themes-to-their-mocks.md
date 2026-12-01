@@ -1,10 +1,10 @@
 ---
 id: DIPO-542
 title: 'TUI v2: hold the narrow screen and the themes to their mocks'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30 15:41'
-updated_date: '2026-12-01 06:44'
+updated_date: '2026-12-01 06:54'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -42,7 +42,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every caption of 16-narrow.txt, 17-themes.txt passes expectScreen
-- [ ] #2 No KNOWN_GAPS entry is left for these files
-- [ ] #3 A mock found wrong is changed in the same PR and named in the PR
+- [x] #1 Every caption of 16-narrow.txt, 17-themes.txt passes expectScreen
+- [x] #2 No KNOWN_GAPS entry is left for these files
+- [x] #3 A mock found wrong is changed in the same PR and named in the PR
 <!-- AC:END -->
