@@ -3,10 +3,10 @@ id: DIPO-558
 title: >-
   Chat: my message shows at once, as sending and then queued, before a session
   starts
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-12-01 13:07'
-updated_date: '2026-12-01 14:22'
+updated_date: '2026-12-01 15:53'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -81,10 +81,6 @@ test_plan:
       check: "(integration) Enter clears the input and draws the message as sending at once; it shows as queued while an answer runs and as a you line once delivered, matched by id"
     - kind: "automated"
       check: "(integration) a failed message shows failed with its reason and Up recalls its text; a second Enter while sending sends a second message behind the first"
-park:
-  reason: "verify-failing"
-  from: "In Progress"
-  note: "required checks were red on 2 pushed heads (the CI cap is 2). Required check ci-ok failed on the pushed head.\nJob: ci-ok\nFailing steps: none found\nLink: https://github.com/dipsaus9/dipsaus-orchestrator/actions/runs/46663646954/job/142710092774\nLocations:\n- none found\nLast log lines:\nno log: it failed because other jobs of its workflow run failed (smoke (darwin-arm64)).\nBudget: 119 turns used, 81 left; 40 minutes used, 50 left; 320,563 tokens used, 479,437 left.\n\nRequired check smoke (darwin-arm64) failed on the pushed head.\nJob: smoke (darwin-arm64)\nFailing steps: none found\nLink: https://github.com/dipsaus9/dipsaus-orchestrator/actions/runs/46663646954/job/142699963867\nLocations:\n- none found\nLast log lines:\n(no output)\nBudget: 119 turns used, 81 left; 40 minutes used, 50 left; 320,563 tokens used, 479,437 left."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -109,6 +105,8 @@ Parked 2026-12-01 14:22 UTC: verify-failing
 - Review rounds: 2, failed 0 of 3
 - Budget used: 320,563 of 800,000 tokens; 119 of 200 turns; 41 of 90 minutes
 - Last good commit: 99ac641a424933974d33981c7f3cad22f62f3445
+
+Resumed 2026-12-01 15:53 UTC; grants: +1 CI attempt; note: smoke (darwin-arm64) never got a macOS runner on both heads; it was rerun and passed. Change no code; let CI finish.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
