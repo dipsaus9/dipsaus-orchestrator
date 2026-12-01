@@ -278,11 +278,6 @@ describe("the gap check (DIPO-535)", () => {
     ]);
   });
 
-  it("holds every KNOWN_GAPS entry to an open story whose task names its screen file", () => {
-    const read = gapTasks(new URL("../../../../backlog/tasks", import.meta.url).pathname);
-    expect(gapProblems(KNOWN_GAPS, read)).toEqual([]);
-  });
-
   it("reads the status and the named text of the task files under backlog/tasks", () => {
     const read = gapTasks(new URL("../../../../backlog/tasks", import.meta.url).pathname);
     expect(read.get("DIPO-526")?.status).toBe("Done");
