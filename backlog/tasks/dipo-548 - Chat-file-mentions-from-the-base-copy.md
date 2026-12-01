@@ -1,10 +1,10 @@
 ---
 id: DIPO-548
 title: 'Chat: @ file mentions from the base copy'
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-12-01 08:23'
+updated_date: '2026-12-01 08:47'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -32,17 +32,16 @@ Design: docs/design/chat-cli/ (spec.md and the screens it names). The mocks win;
 
 ```dipo
 branch: "DIPO-548/chat-file-mentions"
-unknowns: []
+unknowns:
+  - q: "The 03 mock lists resume.ts, resume-caps.ts, reattach.ts and review-launch.ts for 'packages/engine/src/run/res', but reattach.ts and review-launch.ts match 'res' under no rule (not a substring, not a subsequence, not a prefix). Which matching rule should @ use, or should the mock's rows be corrected so that the list follows that rule?"
+    status: "resolved"
+    answer: "The mock is wrong. Use the palette's fuzzyMatch for @ (one matching rule in the TUI), ranking files whose name starts with the typed text first. Redraw the four rows of 03-input-menus.txt from the real tree under that rule (resume.ts, resume-caps.ts, resumption.ts, then the next match) and name the mock change in the PR."
 test_plan:
   entries:
     - kind: "automated"
       check: "(integration) the @ caption of 03-input-menus.txt passes expectScreen"
     - kind: "automated"
       check: "(unit) a message with @path carries the path and the engine adds the file's text within the budget; a secret file is never read"
-park:
-  reason: "ambiguous-spec"
-  from: "In Progress"
-  note: "The 03 mock lists resume.ts, resume-caps.ts, reattach.ts and review-launch.ts for 'packages/engine/src/run/res', but reattach.ts and review-launch.ts match 'res' under no rule (not a substring, not a subsequence, not a prefix). Which matching rule should @ use, or should the mock's rows be corrected so that the list follows that rule?"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -63,4 +62,6 @@ Parked 2026-12-01 08:23 UTC: ambiguous-spec
 - Review rounds: 0, failed 0 of 3
 - Budget used: 98,167 of 300,000 tokens; 37 of 90 turns; 3 of 45 minutes
 - Last good commit: ff345e47e74b819f6684f7ffb37a39db2ffb3c5b
+
+Resumed 2026-12-01 08:47 UTC; grants: none; note: The mock is wrong. Use the palette's fuzzyMatch for @ (one matching rule in the TUI), ranking files whose name starts with the typed text first. Redraw the four rows of 03-input-menus.txt from the re…
 <!-- SECTION:NOTES:END -->
