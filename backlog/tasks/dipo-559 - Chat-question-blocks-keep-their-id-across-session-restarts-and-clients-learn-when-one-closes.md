@@ -3,10 +3,10 @@ id: DIPO-559
 title: >-
   Chat: question blocks keep their id across session restarts and clients learn
   when one closes
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 13:07'
-updated_date: '2026-12-01 16:58'
+updated_date: '2026-12-01 17:07'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -60,9 +60,9 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A question block has an id unique in its thread, is stored whole in the record, and an unanswered one carries over every restart of the thread's model session, listed once in its first message
-- [ ] #2 planning.answer names the block by thread and id, and answering sends a planning.updated view without it at once
-- [ ] #3 A rewind drops the blocks asked after its point
-- [ ] #4 The TUI keys its dialog and dismissed blocks by thread and block id, and a dismissed block stays answerable
-- [ ] #5 planning.record's question kind writes a one-question block, and old text-only question entries read as open blocks until a choice with their text closes them
+- [x] #1 A question block has an id unique in its thread, is stored whole in the record, and an unanswered one carries over every restart of the thread's model session, listed once in its first message
+- [x] #2 planning.answer names the block by thread and id, and answering sends a planning.updated view without it at once
+- [x] #3 A rewind drops the blocks asked after its point
+- [x] #4 The TUI keys its dialog and dismissed blocks by thread and block id, and a dismissed block stays answerable
+- [x] #5 planning.record's question kind writes a one-question block, and old text-only question entries read as open blocks until a choice with their text closes them
 <!-- AC:END -->
