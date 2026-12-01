@@ -101,7 +101,8 @@ function homePlace(home: Home): ChatPlace {
       return queuePlace(home);
     case "overview": {
       const entry = home.overviewEntry;
-      return place("floor", entry === null ? null : String(entry.story), null);
+      const item = entry === null ? (home.backgroundItem?.ref ?? null) : String(entry.story);
+      return place("floor", item, null);
     }
     case "desk":
       return home.card === null

@@ -305,6 +305,8 @@ function backgroundScenario() {
       ci: "failed",
       next: "retries at 10:35; after attempt 3 it goes to your Desk",
       since: at("10:30"),
+      url: "https://github.com/dipsaus/dipsaus-orchestrator/pull/698",
+      detail: { next: [], checks: [] },
     },
     {
       kind: "backlog-pr",
@@ -470,7 +472,9 @@ describe("the Floor", () => {
     summary(90, {
       ...goldenHello.offices[0],
       slots: 3,
-      waitingOnMaintainer: 0,
+      running: 1,
+      waitingOnMaintainer: 1,
+      ready: 0,
       dayUsage: { tokens: 1200, alert: false, estimatedCost: 5.12 },
     });
     summary(91, {

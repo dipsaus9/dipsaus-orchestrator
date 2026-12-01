@@ -310,6 +310,7 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
   },
   "14-desk-proposals.txt#S1 Desk: what needs you (Since band, SETUP, PROPOSALS, PROPOSED STORY preview, +2 elsewhere) · ux-spec mock 1":
     { story: "DIPO-530" },
+<<<<<<< 62e75ecca3c3edacf3fe05769ea0e2e06643b611
   "03-floor-background.txt#C3 Floor: the BACKGROUND group, the header chip and the chat line (chat hidden with \\)":
     { story: "DIPO-543", cells: ["2", "27", "30"] },
   "04-background-detail.txt#C3 Floor › a background item: a story PR's checks (chat hidden with \\)":
@@ -328,6 +329,8 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
     story: "DIPO-543",
     cells: ["1:61-73", "2:34-48", "28", "30"],
   },
+=======
+>>>>>>> 1cd81870953514732a17433ccbb2d8e76287a8cc
   // The chat's slash commands, pickers and menus are not drawn yet; the story named builds each (DIPO-535).
   "03-input-menus.txt#K3 Slash commands: / opens the list under the input": { story: "DIPO-547" },
   "03-input-menus.txt#K3 Slash commands narrowed by typing": { story: "DIPO-547" },
@@ -339,7 +342,6 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
   "04-pickers.txt#K4 /effort: the effort of this thread": { story: "DIPO-547" },
   "04-pickers.txt#K4 /context: what this thread knows": { story: "DIPO-547" },
   "04-pickers.txt#K4 /cost: this thread's spend": { story: "DIPO-547" },
-  "04-pickers.txt#K4 Esc twice: rewind to an earlier message": { story: "DIPO-549" },
   "04-pickers.txt#K4 /compact": { story: "DIPO-547" },
 };
 

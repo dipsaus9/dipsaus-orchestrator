@@ -41,7 +41,16 @@ export function tickerEvent(event: Event, arrow: string): TickerEvent | null {
   const data = event.data as Record<string, unknown>;
   switch (event.type) {
     case "story.state":
-      return data.to === "Done" ? { at, text: `merged ${String(data.story)}` } : null;
+      if (data.to === "Done") return { at, text: `merged ${String(data.story)}` };
+      return data.to === "Ready" ? { at, text: `${String(data.story)} Ready` } : null;
+    case "question.asked": {
+      const work = data.work as { story?: unknown } | undefined;
+      return work?.story === undefined
+        ? null
+        : { at, text: `${String(work.story)} asked a question` };
+    }
+    case "background.changed":
+      return { at, text: String(data.line) };
     case "story.parked":
       return { at, text: `parked ${String(data.story)}: ${String(data.reason)}` };
     case "work.phase": {
