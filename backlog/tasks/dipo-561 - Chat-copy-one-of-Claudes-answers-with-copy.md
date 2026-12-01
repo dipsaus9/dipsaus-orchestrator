@@ -1,10 +1,10 @@
 ---
 id: DIPO-561
 title: 'Chat: copy one of Claude''s answers with /copy'
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-01 13:23'
-updated_date: '2026-12-01 13:29'
+updated_date: '2026-12-01 13:33'
 labels:
   - 'tier:M'
   - 'role:developer'
