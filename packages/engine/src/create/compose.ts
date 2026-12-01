@@ -51,7 +51,7 @@ type Warn = (message: string, fields: Readonly<Record<string, unknown>>) => void
 
 export interface RunPorts {
   /** The story store: the park a pending planning change writes (`plannedPark`, 0010). */
-  readonly stories: ParkStore & Pick<StoryStore, "storyFolders">;
+  readonly stories: ParkStore & Pick<StoryStore, "fileAt" | "storyFolders">;
   readonly clock: Clock;
   readonly ids: IdSource;
   readonly offices: RunResumerDeps["offices"];

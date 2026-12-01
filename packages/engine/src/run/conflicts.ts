@@ -76,6 +76,7 @@ import type { OfficeId, RunId, StoryKey } from "@dipsaus-orchestrator/contract";
 import {
   baseRefOf,
   boxChangesOf,
+  outsideFolders,
   type CatchUpFound,
   type CatchUpMerged,
   type CatchUpPlan,
@@ -774,6 +775,11 @@ export type OutsideMerge =
       readonly conflicts: readonly ConflictFile[];
       /** The paths the merge changed against the tip, outside the story folders, sorted. */
       readonly files: readonly string[];
+      /**
+       * The story-folder files the box gets with the merge (DIPO-551): what differs between the
+       * story folders it holds and the merge's, the story's own task file apart; sorted.
+       */
+      readonly storyFiles: readonly string[];
       /** The content conflicts' hunks at the merge. */
       readonly hunks: readonly string[];
       readonly push: PushResult;
@@ -815,7 +821,11 @@ export async function mergeOutsideBox(
       if (plan.kind !== "merge" || plan.commit === null) return { plan, changes: null, hunks: [] };
       if (base.conflictsOnly && !conflicted(plan)) return { plan, changes: null, hunks: [] };
       const commit = plan.commit;
-      const changes = await boxChangesOf(session, plan.tip, commit, deps.stories);
+      const changes = await boxChangesOf(session, plan.tip, commit, deps.stories, {
+        story: run.story as string,
+        startSha: run.startSha as string,
+        ...(run.boxViewSha == null ? {} : { viewSha: run.boxViewSha }),
+      });
       const content = plan.conflicts.filter((file) => file.kind === "content");
       const hunks = await hunksAt(
         session,
@@ -865,7 +875,7 @@ export async function mergeOutsideBox(
     .catch((error: unknown) => ({ pushed: false, rejected: false, error: messageOf(error) }));
   // Every story-branch push is recorded on its claim (DIPO-315).
   office.immediate(() => recordBranchPush(office, branch, push, deps.clock.now()));
-  const files = [...changes.written, ...changes.removed].toSorted();
+  const files = outsideFolders(changes);
   return {
     kind: "merged",
     onto: plan.onto,
@@ -873,6 +883,7 @@ export async function mergeOutsideBox(
     commit,
     conflicts: plan.conflicts,
     files,
+    storyFiles: changes.inFolders,
     hunks,
     push,
   };

@@ -527,6 +527,7 @@ describe("the delivered code a lost box is rebuilt from", () => {
       const tip = await deliverPart(repo);
       const code = await deliveredCode(w.git, {
         stories: backlogLayout,
+        story: STORY,
         branch: BRANCH,
         startSha: w.start,
         tmpRoot: tmp,
@@ -624,6 +625,7 @@ describe("a lost box (BoxLifetime.ensure)", () => {
       expect(ensured).toEqual({ kind: "rebuilt", parts: 1 });
       const code = await deliveredCode(w.git, {
         stories: backlogLayout,
+        story: STORY,
         branch: BRANCH,
         startSha: w.start,
         tmpRoot: tmp,

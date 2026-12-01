@@ -16,7 +16,8 @@
 // - Rebuilt when lost (`BoxLifetime.ensure`, before every later developer session): a run whose box
 //   the backend no longer has, or whose box was deleted, gets a new box made from the start commit
 //   plus the delivered parts:
-//   the story branch's tip with the story folders as the start commit holds them, the tree the next
+//   the story branch's tip with the story folders as the last merge copied into the box holds them
+//   (the start commit's until then, `boxStoryEntries`, DIPO-551), the tree the next
 //   part is compared with (`box/parts.ts`). The packages are installed again and `/work` is checked
 //   against that tree. Only work the worker had not delivered as a part is lost, and the caller
 //   tells the maintainer (`boxRebuiltText`).
@@ -39,7 +40,7 @@ import { inStoryFolder } from "../story-store/paths";
 import type { StoryStore } from "../story-store/store";
 
 import { cleanDoorText } from "./door";
-import { partNumber } from "./parts";
+import { type BoxStoryView, boxStoryEntries, partNumber } from "./parts";
 import { BoxError } from "./port";
 import { BOX_WAITING, type BoxEnded, type BoxMade, type BoxWorkers } from "./workers";
 
@@ -154,18 +155,18 @@ export interface DeliveredCode {
 /**
  * The delivered code of a story (DIPO-278): the tree the box's `/work` held after its last part,
  * built in a temporary index of dipo's own on the repository without a work tree: the branch tip
- * read, the story folders the tip names (`StoryStore.storyFolders`) replaced by the start commit's
- * (dipo's own task-file commits never reach a box), written as a tree: the view a part is compared
+ * read, the story folders the tip names (`StoryStore.storyFolders`) replaced by the last copied
+ * merge's (`boxStoryEntries`; dipo's own task-file commits never reach a box), written as a tree:
+ * the view a part is compared
  * with (`box/parts.ts`). No checkout of the branch is read or written. Throws when the store cannot
  * tell its folders.
  */
 export async function deliveredCode(
   git: OfficeGit,
-  input: {
+  input: BoxStoryView & {
     readonly branch: string;
-    readonly startSha: string;
     readonly tmpRoot: string;
-    readonly stories: Pick<StoryStore, "storyFolders">;
+    readonly stories: Pick<StoryStore, "fileAt" | "storyFolders">;
   },
 ): Promise<DeliveredCode> {
   const stage = await mkdtemp(join(input.tmpRoot, DELIVERED_INDEX_PREFIX));
@@ -196,9 +197,9 @@ export async function deliveredCode(
           index,
         );
       }
-      const entries = [...(await listTree(session, input.startSha))]
-        .filter(([path]) => inStoryFolder(path, folders))
-        .map(([path, entry]) => `${entry.mode},${entry.id},${path}`);
+      const entries = [...(await boxStoryEntries(session, input.stories, input, folders))].map(
+        ([path, entry]) => `${entry.mode},${entry.id},${path}`,
+      );
       for (let at = 0; at < entries.length; at += 200) {
         const group = entries.slice(at, at + 200).flatMap((entry) => ["--cacheinfo", entry]);
         await session.ok(repo, ["update-index", "--add", "--replace", ...group], index);
@@ -226,14 +227,16 @@ export interface RunBoxRequest {
   readonly story: string;
   readonly branch: string;
   readonly startSha: string;
+  /** The commit whose story folders the box holds, once a merge was copied into it (DIPO-551). */
+  readonly viewSha?: string;
   readonly git: OfficeGit;
   readonly config: OfficeConfig;
 }
 
 export interface BoxLifetimeDeps {
   readonly boxes: RunBoxes;
-  /** The story store: the folders a rebuilt box's tree takes from the start commit. */
-  readonly stories: Pick<StoryStore, "storyFolders">;
+  /** The story store: the folders a rebuilt box's tree takes from the last copied merge. */
+  readonly stories: Pick<StoryStore, "fileAt" | "storyFolders">;
   /**
    * The office's current run profile (DIPO-72), whose install a box gets (DIPO-294); without it
    * no box is made.
@@ -343,6 +346,8 @@ export class BoxLifetime {
       code = await deliveredCode(request.git, {
         branch: request.branch,
         startSha: request.startSha,
+        story: request.story,
+        ...(request.viewSha === undefined ? {} : { viewSha: request.viewSha }),
         tmpRoot: this.#deps.tmpRoot,
         stories: this.#deps.stories,
       });
@@ -420,6 +425,7 @@ export class BoxLifetime {
       story: request.story,
       branch: request.branch,
       startSha: request.startSha,
+      ...(request.viewSha === undefined ? {} : { viewSha: request.viewSha }),
       ...(code === null ? {} : { codeTip: code.tip }),
     });
     if (tree.kind === "changed") return boxTreeChangedText(tree.paths);

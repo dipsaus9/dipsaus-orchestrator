@@ -24,9 +24,11 @@
 //   `BoxParts` (no other part is taken in between):
 //   1. dipo plans again and commits the merge from git objects (`commit-tree` with the tip and the
 //      base as parents); a conflict the part resolved merges nothing;
-//   2. it stages the paths the merge changed against the tip, outside the story folders (dipo's
-//      task-file commits never reach the box, `readView`; a symlink the merge writes that points
-//      into one refuses the catch-up), from a `git archive` of the merge, and checks that
+//   2. it stages the paths the merge changed against the tip, and the story-folder files the box
+//      lacks or holds differently (DIPO-551: the box's story folders end up equal to the merge's,
+//      the story's own task file apart, which stays as the box has it, since dipo's task-file
+//      commits never reach it; `boxChangesOf`; a symlink the merge writes that points into a
+//      story folder refuses the catch-up), from a `git archive` of the merge, and checks that
 //      every staged path is there with the mode and blob of the merge: `export-ignore` or
 //      `export-subst` attributes would otherwise drop or rewrite a file, which fails the catch-up;
 //   3. it takes one more part from the box: a worker that changed files since the first part would
@@ -102,10 +104,13 @@ import { cleanDoorText } from "./door";
 import {
   blobId,
   type BoxParts,
+  type BoxStoryView,
+  boxStoryEntries,
   type PartPark,
   partPark,
   type PartRun,
   partSubject,
+  type TreeEntry,
   unsafePath,
 } from "./parts";
 import { protectedKind } from "../story-store/protected";
@@ -353,17 +358,26 @@ export interface CatchUpFacts {
   readonly onto: string;
   /** The files git could not merge cleanly; empty when only the story's task file conflicted. */
   readonly conflicts: readonly ConflictFile[];
-  /** The paths written into the box and removed from it. */
+  /** The files written into the box and removed from it, outside the story folders. */
   readonly written: number;
   readonly removed: number;
+  /** The story-folder files written into the box or removed from it (DIPO-551), sorted. */
+  readonly storyFiles: readonly string[];
+}
+
+/** Pure: what the box got of the story folders, for a catch-up's texts; empty when nothing. */
+function storyFilesText(storyFiles: readonly string[]): string {
+  return storyFiles.length === 0
+    ? ""
+    : ` It also brought the box's story folders in step with the branch's (${files(storyFiles.length)}: ${shownPaths(storyFiles)}); the story's own task file stays as the box has it.`;
 }
 
 /** Pure: the maintainer's notice of a catch-up. */
 export function catchUpNotice(facts: CatchUpFacts): string {
   const at = `${facts.base} at ${facts.onto.slice(0, 12)}`;
   return facts.conflicts.length === 0
-    ? `git merged ${at} into ${facts.story}'s branch with a conflict only in the story's task file. dipo took the base's version of it, kept the branch's status, and copied the merge into the box.`
-    : `${files(facts.conflicts.length)} conflicted when git merged ${at} into ${facts.story}'s branch (${conflictSummary(facts.conflicts)}). dipo committed the merge as git left it, copied it into the box, and gave the worker a fix round.`;
+    ? `git merged ${at} into ${facts.story}'s branch with a conflict only in the story's task file. dipo took the base's version of it, kept the branch's status, and copied the merge into the box.${storyFilesText(facts.storyFiles)}`
+    : `${files(facts.conflicts.length)} conflicted when git merged ${at} into ${facts.story}'s branch (${conflictSummary(facts.conflicts)}). dipo committed the merge as git left it, copied it into the box, and gave the worker a fix round.${storyFilesText(facts.storyFiles)}`;
 }
 
 /**
@@ -371,7 +385,7 @@ export function catchUpNotice(facts: CatchUpFacts): string {
  * as git left them (`facts.hunks`, from `conflictHunks`), when there are any.
  */
 export function catchUpMessage(facts: CatchUpFacts & { readonly hunks?: string }): string {
-  const copied = `It copied the merge into your box: ${files(facts.written)} written, ${files(facts.removed)} removed.`;
+  const copied = `It copied the merge into your box: ${files(facts.written)} written, ${files(facts.removed)} removed outside the story folders.${storyFilesText(facts.storyFiles)}`;
   if (facts.conflicts.length === 0) {
     return `dipo: git merged ${facts.base} into your branch with a conflict only in your story's task file, which dipo resolved. ${copied} Read the files it changed again before you change them further, and keep going.`;
   }
@@ -581,17 +595,28 @@ function nulList(output: string): string[] {
   return output.split("\0").filter((item) => item !== "");
 }
 
-/** What a merge changes in the box: the paths to write and to remove, outside the story folders. */
+/** What a merge changes in the box: the paths to write and to remove. */
 export interface BoxChanges {
   readonly written: readonly string[];
   readonly removed: readonly string[];
+  /** The paths among `written` and `removed` that lie in a story folder (DIPO-551), sorted. */
+  readonly inFolders: readonly string[];
+}
+
+/** The paths of `changes` outside the story folders, sorted. */
+export function outsideFolders(changes: BoxChanges): string[] {
+  const inside = new Set(changes.inFolders);
+  return [...changes.written, ...changes.removed].filter((path) => !inside.has(path)).toSorted();
 }
 
 /**
- * Pure: the box changes of `git diff-tree -r -z --no-renames <tip> <merge>` output, without the
+ * Pure: the box changes of `git diff-tree -r -z --no-renames <tip> <merge>` output outside the
  * story `folders`. A submodule is never written; a path that became one is removed.
  */
-export function parseBoxChanges(output: string, folders: readonly string[]): BoxChanges {
+export function parseBoxChanges(
+  output: string,
+  folders: readonly string[],
+): Pick<BoxChanges, "written" | "removed"> {
   const items = output.split("\0");
   const written: string[] = [];
   const removed: string[] = [];
@@ -919,22 +944,79 @@ export const COPY_WOULD_OVERWRITE = "box.copyWouldOverwrite";
 export const MERGE_REFUSED = "box.mergeRefused";
 
 /**
- * The box changes of the merge `commit` against the tip it was made on, without the story folders
- * `commit` names. A symlink the merge writes that points into a story folder refuses
- * (`MERGE_REFUSED`): in the box it would lead a worker's write into the folder.
+ * The story-folder changes that bring a box in step with the merge `commit` (DIPO-551): the files
+ * of the tree `commit` in `folders` that the box (`boxStoryEntries`) lacks or holds differently,
+ * and the files it holds that `commit` lacks. Not the story's own task file, which the box keeps
+ * as the start commit holds it, nor what a submodule entry stands for.
+ */
+async function storyFolderChanges(
+  session: GitSession,
+  stories: Pick<StoryStore, "fileAt">,
+  run: BoxStoryView,
+  merge: {
+    readonly commit: string;
+    readonly entries: ReadonlyMap<string, TreeEntry>;
+    readonly folders: readonly string[];
+  },
+): Promise<Pick<BoxChanges, "written" | "removed">> {
+  const { commit, entries, folders } = merge;
+  const own = new Set(
+    [
+      await stories.fileAt(session, commit, run.story),
+      await stories.fileAt(session, run.startSha, run.story),
+    ].filter((path) => path !== null),
+  );
+  const held = await boxStoryEntries(session, stories, run, folders);
+  const written: string[] = [];
+  const removed: string[] = [];
+  for (const [path, entry] of entries) {
+    if (own.has(path) || !inStoryFolder(path, folders)) continue;
+    const had = held.get(path);
+    if (entry.mode === "160000") {
+      if (had !== undefined) removed.push(path);
+    } else if (had?.id !== entry.id || had.mode !== entry.mode) {
+      written.push(path);
+    }
+  }
+  for (const [path, entry] of held) {
+    const kept = entries.get(path);
+    if (own.has(path) || entry.mode === "160000") continue;
+    if (kept === undefined) removed.push(path);
+  }
+  return { written: written.toSorted(), removed: [...new Set(removed)].toSorted() };
+}
+
+/**
+ * The box changes of the merge `commit`: outside the story folders those against the tip it was
+ * made on, inside them those against what the box holds (`storyFolderChanges`, DIPO-551), so the
+ * box's story folders end up equal to the merge's, as a box made before earlier merges is too. A
+ * symlink the merge writes that points into a story folder refuses (`MERGE_REFUSED`): in the box
+ * it would lead a worker's write into the folder.
  */
 export async function boxChangesOf(
   session: GitSession,
   tip: string,
   commit: string,
-  stories: Pick<StoryStore, "storyFolders">,
+  stories: Pick<StoryStore, "fileAt" | "storyFolders">,
+  run: BoxStoryView,
 ): Promise<BoxChanges> {
   const entries = await listTree(session, commit);
-  const folders = await stories.storyFolders(treeFiles(session, entries));
-  const changes = parseBoxChanges(
+  const folders = [
+    ...new Set([
+      ...(await stories.storyFolders(treeFiles(session, entries))),
+      ...(await foldersAt(session, stories, run.viewSha ?? run.startSha)),
+    ]),
+  ];
+  const outside = parseBoxChanges(
     await session.ok(session.repository, ["diff-tree", "-r", "-z", "--no-renames", tip, commit]),
     folders,
   );
+  const inside = await storyFolderChanges(session, stories, run, { commit, entries, folders });
+  const changes: BoxChanges = {
+    written: [...outside.written, ...inside.written].toSorted(),
+    removed: [...outside.removed, ...inside.removed].toSorted(),
+    inFolders: [...inside.written, ...inside.removed].toSorted(),
+  };
   if (![...changes.written, ...changes.removed].every(plainPath)) {
     throw new GitError("git.failed", "the merge holds a path dipo does not copy into a box.");
   }
@@ -1180,6 +1262,12 @@ export interface BoxCollisionsDeps {
    * installs in its own box.
    */
   readonly reinstall?: (run: PartRun, lockfiles: readonly string[]) => Promise<void>;
+  /**
+   * The box now holds the story folders of the merge `commit` (DIPO-551): called once a copy wrote
+   * them, so the run keeps it (`StoredRun.boxViewSha`) and its parts and rebuilt boxes take the
+   * story folders from it. A throw fails the copy.
+   */
+  readonly viewed?: (run: PartRun, commit: string) => void;
   /** The conflict item's character budget for the run (`prompt.budgets.feedbackItem`). */
   readonly itemMax?: (run: PartRun) => number;
   readonly pollMs?: number;
@@ -1356,11 +1444,12 @@ export class BoxCollisions {
 
   /**
    * Copies into the run's box what the story branch's tip holds outside the story folders and the tip
-   * `from` did not (DIPO-324): the merges dipo committed on the branch outside the box since
+   * `from` did not, and the story folders as the tip holds them (DIPO-324, DIPO-551): the merges dipo committed on the branch outside the box since
    * `from` (the auto-merge's conflict hand-off), staged and checked as a catch-up's are, then removed and
    * written in the box. The box must run, and no part is taken meanwhile: the run's session has
-   * not started. A box whose copy of a path to write or remove differs from `from` holds work no
-   * part delivered: nothing is copied (`COPY_WOULD_OVERWRITE`, DIPO-464). Throws when a stage or
+   * not started. A box whose copy of a path outside the story folders to write or remove differs from
+   * `from` holds work no part delivered (a story folder in the box is never one: no part can
+   * deliver it): nothing is copied (`COPY_WOULD_OVERWRITE`, DIPO-464). Throws when a stage or
    * the copy fails; the branch is never moved here.
    */
   async copyPending(run: PartRun, from: string, base = "the base"): Promise<BoxChanges> {
@@ -1369,13 +1458,13 @@ export class BoxCollisions {
     const tip = await git.run((session) => revParse(session, `refs/heads/${run.branch}^{commit}`));
     if (tip === null) throw new BoxError("box.failed", `the branch ${run.branch} is gone.`);
     const changes = await git.run((session) =>
-      boxChangesOf(session, from, tip, this.#deps.stories),
+      boxChangesOf(session, from, tip, this.#deps.stories, run),
     );
     if (changes.written.length === 0 && changes.removed.length === 0) return changes;
-    await this.#unchangedSince(git, run, from, [...changes.written, ...changes.removed]);
+    await this.#unchangedSince(git, run, from, outsideFolders(changes));
     const staged = await this.#stage(git, tip, changes);
     try {
-      await this.#write(run, staged.dir, changes, `Merge ${base} into ${run.branch}`);
+      await this.#write(run, staged.dir, changes, `Merge ${base} into ${run.branch}`, tip);
     } finally {
       await staged.remove();
     }
@@ -1649,7 +1738,7 @@ export class BoxCollisions {
       let changes: BoxChanges;
       try {
         changes = await git.run((session) =>
-          boxChangesOf(session, plan.tip, commit, this.#deps.stories),
+          boxChangesOf(session, plan.tip, commit, this.#deps.stories, run),
         );
       } catch (error) {
         if (!catchUpRefused(error)) throw error;
@@ -1688,7 +1777,13 @@ export class BoxCollisions {
           );
         }
         try {
-          await this.#write(run, staged.dir, changes, `Merge ${plan.base} into ${run.branch}`);
+          await this.#write(
+            run,
+            staged.dir,
+            changes,
+            `Merge ${plan.base} into ${run.branch}`,
+            commit,
+          );
         } catch (error) {
           return copyFailed(error);
         }
@@ -1750,13 +1845,15 @@ export class BoxCollisions {
         reason: messageOf(error),
       });
     }
+    const inside = new Set(changes.inFolders);
     const facts: CatchUpFacts = {
       story: run.story,
       base: plan.base,
       onto: plan.onto,
       conflicts: plan.conflicts,
-      written: changes.written.length,
-      removed: changes.removed.length,
+      written: changes.written.filter((path) => !inside.has(path)).length,
+      removed: changes.removed.filter((path) => !inside.has(path)).length,
+      storyFiles: changes.inFolders,
     };
     this.#deps.info?.("a box run caught up with its base", {
       run: run.runId,
@@ -1929,7 +2026,13 @@ export class BoxCollisions {
    * that commit fails: the box's git is the worker's tool, never what dipo delivers, so a failure
    * is a warning.
    */
-  async #write(run: PartRun, dir: string, changes: BoxChanges, subject: string): Promise<void> {
+  async #write(
+    run: PartRun,
+    dir: string,
+    changes: BoxChanges,
+    subject: string,
+    commit: string,
+  ): Promise<void> {
     for (const group of chunks(changes.removed)) {
       const removed = await this.#deps.boxes.exec(
         run.box,
@@ -1949,6 +2052,8 @@ export class BoxCollisions {
         packFolder(this.#deps.code, this.#deps.tmpRoot, folder),
       );
     }
+    // The box holds the story folders of the merge now (DIPO-551), whatever the commit in its git does.
+    this.#deps.viewed?.(run, commit);
     const paths = [...changes.written, ...changes.removed].toSorted();
     await commitInBoxRepository(this.#deps.boxes, run.box, subject, paths).catch(
       (error: unknown) => {

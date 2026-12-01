@@ -140,7 +140,7 @@ export interface RunStoryFacts {
 
 export interface RunResumerDeps {
   /** The story store: the folders a rebuilt box's tree takes from the start commit. */
-  readonly stories: Pick<StoryStore, "storyFolders">;
+  readonly stories: Pick<StoryStore, "fileAt" | "storyFolders">;
   readonly clock: Clock;
   readonly ids: IdSource;
   readonly offices: {
@@ -641,6 +641,7 @@ export class RunResumer implements NextSession {
         story,
         branch: run.branch,
         startSha: run.startSha,
+        ...(run.boxViewSha == null ? {} : { viewSha: run.boxViewSha }),
         git,
         config,
       },

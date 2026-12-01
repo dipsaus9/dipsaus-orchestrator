@@ -3,10 +3,10 @@ id: DIPO-551
 title: >-
   Keep a running box's backlog in step with its branch when dipo merges main
   into the story
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-01 09:50'
-updated_date: '2026-12-01 10:05'
+updated_date: '2026-12-01 10:36'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -19,6 +19,29 @@ references:
   - packages/engine/src/run/base-merges.ts
   - packages/engine/src/story-store/protected.ts
   - packages/engine/test/box/collisions.test.ts
+modified_files:
+  - packages/engine/src/box/collisions.ts
+  - packages/engine/src/box/lifetime.ts
+  - packages/engine/src/box/parts.ts
+  - packages/engine/src/create/compose.ts
+  - packages/engine/src/create/runs.ts
+  - packages/engine/src/db/migrations/0021-run-box-view.ts
+  - packages/engine/src/db/schema.ts
+  - packages/engine/src/records/index.ts
+  - packages/engine/src/records/run-records.ts
+  - packages/engine/src/run/base-merges.ts
+  - packages/engine/src/run/conflicts.ts
+  - packages/engine/src/run/launch.ts
+  - packages/engine/src/run/resume.ts
+  - packages/engine/test/box/collisions.ci.test.ts
+  - packages/engine/test/box/collisions.test.ts
+  - packages/engine/test/box/lifetime.test.ts
+  - packages/engine/test/box/tracker-folder.test.ts
+  - packages/engine/test/db/migrations.test.ts
+  - packages/engine/test/db/run-box-view-migration.test.ts
+  - packages/engine/test/run/base-merges.test.ts
+  - packages/engine/test/run/conflict-resume.test.ts
+  - packages/engine/test/run/conflicts.ci.test.ts
 priority: high
 type: feature
 ordinal: 509000
@@ -62,9 +85,24 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 After a merge is copied into the box, the box's story folders equal the merge's except the story's own task file, also for a box made before this change
-- [ ] #2 The part view, changedSinceStart and a rebuilt box take the story folders from the last copied merge, stored on the run so a restart reads the same view
-- [ ] #3 Files the merge brought into the story folders are never counted as the worker's changes in a part
-- [ ] #4 A part that changes a story-folder path is still refused as protected, and a symlink into a story folder still refuses the catch-up
-- [ ] #5 caughtUpText and the catch-up notice name the story-folder files the box got
+- [x] #1 After a merge is copied into the box, the box's story folders equal the merge's except the story's own task file, also for a box made before this change
+- [x] #2 The part view, changedSinceStart and a rebuilt box take the story folders from the last copied merge, stored on the run so a restart reads the same view
+- [x] #3 Files the merge brought into the story folders are never counted as the worker's changes in a part
+- [x] #4 A part that changes a story-folder path is still refused as protected, and a symlink into a story folder still refuses the catch-up
+- [x] #5 caughtUpText and the catch-up notice name the story-folder files the box got
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 10:36 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 1; CI attempts: 1 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 0
+- Budget used: 338,169 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
