@@ -338,21 +338,6 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
   },
   "14-desk-proposals.txt#S1 Desk: what needs you (Since band, SETUP, PROPOSALS, PROPOSED STORY preview, +2 elsewhere) · ux-spec mock 1":
     { story: "DIPO-530" },
-<<<<<<< cf467f5d89f92f911f335b2f1d536788d085cd57
-  "15-budget-and-failed.txt#S6 Budget reached (lands on the Desk) · ux-spec mock 18": {
-    story: "DIPO-530",
-  },
-  "15-budget-and-failed.txt#S6 Run failed · ux-spec mock 19": { story: "DIPO-530" },
-=======
-  "16-narrow.txt#S6 At 80 × 24: single pane, no preview, no ticker, no Since line · ux-spec mock 20":
-    { story: "DIPO-530" },
-  "17-themes.txt#S10 Truecolor, light (Classical on paper) · ux-spec mock 28": {
-    story: "DIPO-530",
-  },
-  "17-themes.txt#S10 16 colours, light · ux-spec mock 29": { story: "DIPO-530" },
-  "17-themes.txt#S10 16 colours, dark · ux-spec mock 30": { story: "DIPO-530" },
-  "17-themes.txt#S10 NO_COLOR · ux-spec mock 31": { story: "DIPO-530" },
->>>>>>> 84bea0cf9bbc61517b438bc242cf63816400d93d
   // The Queue's own rows (DIPO-532), the answer's fold line, which 07-plan draws on two rows (DIPO-521), and the draft beside a focused card, which the keys do not allow.
   "01-queue-with-dock.txt#C1 Queue with the chat docked (too narrow for the panel, after `) · a command card in focus":
     {
@@ -462,25 +447,18 @@ function rowText(screen: Screen, row: number): string {
  * Holds the last frame of `rendered` to the mock `file`, caption part `title`, in every cell, header,
  * rooms row, rules, ticker and footer included. Fails with each differing cell and both rows; the
  * cells of a `KNOWN_GAPS` entry are the only ones allowed to differ. A mock of a few rows is a
-<<<<<<< cf467f5d89f92f911f335b2f1d536788d085cd57
- * piece of a screen: `at` is the 1-based row of the frame where it starts. `display` is the theme
- * the frame is painted in (the dark ANSI one by default); without colour every role of the mock is the
- * terminal's own and only `▌` marks the focus row (17-themes.txt), bold and underline stay.
-=======
  * piece of a screen: `at` is the 1-based row of the frame where it starts, and `col` the 1-based
- * column, for a mock of one pane (11-desk-previews.txt, 15-budget-and-failed.txt).
->>>>>>> 84bea0cf9bbc61517b438bc242cf63816400d93d
+ * column, for a mock of one pane (11-desk-previews.txt, 15-budget-and-failed.txt). `display` is the
+ * theme the frame is painted in (the dark ANSI one by default); without colour every role of the mock
+ * is the terminal's own and only `▌` marks the focus row (17-themes.txt), bold and underline stay.
  */
 export function expectScreen(
   rendered: Pick<Rendered, "rawFrame">,
   file: string,
   title?: string,
   at = 1,
-<<<<<<< cf467f5d89f92f911f335b2f1d536788d085cd57
-  display: Display = DARK,
-=======
   col = 1,
->>>>>>> 84bea0cf9bbc61517b438bc242cf63816400d93d
+  display: Display = DARK,
 ): void {
   const caption = mockCaptions().filter(
     (entry) => entry.file === file && (title === undefined || entry.title.includes(title)),
@@ -502,16 +480,12 @@ export function expectScreen(
     .replace(/\n$/, "")
     .split("\n")
     .slice(at - 1, at - 1 + mock.rows);
-<<<<<<< cf467f5d89f92f911f335b2f1d536788d085cd57
-  const frame = frameCells(piece.join("\n"), mock.cols, mock.rows, display);
-=======
-  const whole = frameCells(piece.join("\n"), mock.cols + col - 1, mock.rows);
+  const whole = frameCells(piece.join("\n"), mock.cols + col - 1, mock.rows, display);
   const frame: Screen = {
     cols: mock.cols,
     rows: whole.rows,
     cells: whole.cells.map((row) => row.slice(col - 1, col - 1 + mock.cols)),
   };
->>>>>>> 84bea0cf9bbc61517b438bc242cf63816400d93d
   const diffs = screenDiff(mock, frame);
   const specs = KNOWN_GAPS[key]?.cells ?? [];
   const stale = specs.filter((spec) => !diffs.some((diff) => covers(spec, diff)));

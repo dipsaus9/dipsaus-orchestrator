@@ -156,7 +156,7 @@ async function openThemed(display: Display) {
 describe("the themes (DIPO-542)", () => {
   it("matches the truecolor light card of screens/17-themes.txt", async () => {
     const { ui } = await openThemed({ color: true, ascii: false, tone: "light", classical: true });
-    expectScreen(ui, "17-themes.txt", "Truecolor, light", 1, {
+    expectScreen(ui, "17-themes.txt", "Truecolor, light", 1, 1, {
       color: true,
       ascii: false,
       tone: "light",
@@ -166,7 +166,7 @@ describe("the themes (DIPO-542)", () => {
 
   it("matches the 16 colours light card of screens/17-themes.txt", async () => {
     const { ui } = await openThemed({ color: true, ascii: false, tone: "light" });
-    expectScreen(ui, "17-themes.txt", "16 colours, light", 1, {
+    expectScreen(ui, "17-themes.txt", "16 colours, light", 1, 1, {
       color: true,
       ascii: false,
       tone: "light",
@@ -180,6 +180,6 @@ describe("the themes (DIPO-542)", () => {
 
   it("matches the NO_COLOR card of screens/17-themes.txt", async () => {
     const { ui } = await openThemed({ color: false, ascii: false });
-    expectScreen(ui, "17-themes.txt", "NO_COLOR", 1, { color: false, ascii: false });
+    expectScreen(ui, "17-themes.txt", "NO_COLOR", 1, 1, { color: false, ascii: false });
   });
 });
