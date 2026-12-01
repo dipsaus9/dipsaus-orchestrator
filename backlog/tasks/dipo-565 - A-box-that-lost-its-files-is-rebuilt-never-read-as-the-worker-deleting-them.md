@@ -1,10 +1,10 @@
 ---
 id: DIPO-565
 title: 'A box that lost its files is rebuilt, never read as the worker deleting them'
-status: In Review
+status: In Progress
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 20:20'
+updated_date: '2026-12-01 20:29'
 labels:
   - 'tier:M'
   - 'role:developer'
