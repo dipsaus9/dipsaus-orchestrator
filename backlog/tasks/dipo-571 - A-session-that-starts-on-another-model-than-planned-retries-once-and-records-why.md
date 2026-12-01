@@ -1,0 +1,59 @@
+---
+id: DIPO-571
+title: >-
+  A session that starts on another model than planned retries once and records
+  why
+status: Refined
+assignee: []
+created_date: '2026-12-01 15:14'
+updated_date: '2026-12-01 15:14'
+labels:
+  - 'tier:S'
+  - 'role:developer'
+milestone: m-1
+dependencies: []
+references:
+  - packages/engine/src/workers/claude-cli/interpret.ts
+  - packages/engine/src/workers/claude-cli/box-plan.ts
+  - packages/engine/src/workers/claude-cli/adapter.ts
+  - packages/engine/src/workers/claude-cli/result.ts
+priority: high
+type: feature
+ordinal: 528000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Story: As maintainer I want a session that Claude starts on another model than dipo asked for to be retried once, and the evidence kept, so that a run does not park on a passing glitch and the cause can be found when it recurs.
+
+Why (2026-12-01, maintainer): Two tier M runs, DIPO-544 and DIPO-547, had a session rejected at init with `model claude-opus-5-5 is not the planned sonnet`, while earlier sessions of the same runs passed. dipo passes --model with the planned model (packages/engine/src/workers/claude-cli/box-plan.ts) and rejects an init model that is neither planned nor already accepted (packages/engine/src/workers/claude-cli/interpret.ts, acceptedModels carried over by nextSessionOptions), then parks worker-failed with one line (packages/engine/src/workers/claude-cli/result.ts). Code cannot show why the CLI chose opus; a tier's budget is tied to its model (0008), so accepting another model stays refused. The maintainer chose to fix the run gaps of 2026-12-01 before M7 (docs/research/2026-12-01-chat-assistant.md), because a chat that steers dipo is only as good as runs that park for the right reason.
+
+Change:
+
+- A model mismatch at init (before any model turn) restarts the session once instead of parking; a second mismatch in the run parks worker-failed with a plain cause line: the Claude Code version, the planned and the started model, and that it was retried once.
+- Each rejected init records its evidence on the run: the init line as received (model, version, any limit fields), the argv model, the model key of the box user's settings file and the model environment variables, the last rate-limit and retry lines, and the accepted models carried in. A model switch accepted in one session still holds in the next after a daemon restart.
+- If the evidence of the next occurrence does not show the cause, a spike follows.
+
+```dipo
+branch: "DIPO-571/model-mismatch-retry"
+unknowns: []
+test_plan:
+  entries:
+    - kind: "automated"
+      check: "(unit) a mismatched init restarts the session once without a park"
+    - kind: "automated"
+      check: "(unit) a second mismatch parks worker-failed naming the version, the planned and the started model"
+    - kind: "automated"
+      check: "(unit) a rejected init records the init model, the argv model, the version, the settings and environment model and the carried accepted models"
+    - kind: "automated"
+      check: "(unit) a switch accepted in session 1 survives a daemon restart before session 2"
+```
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A model mismatch at init retries the session once; a second one parks worker-failed with the cause
+- [ ] #2 Every rejected init records the evidence needed to find the cause
+- [ ] #3 An accepted model switch survives a daemon restart
+<!-- AC:END -->

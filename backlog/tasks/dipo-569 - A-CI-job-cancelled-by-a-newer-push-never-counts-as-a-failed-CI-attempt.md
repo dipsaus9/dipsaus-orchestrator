@@ -1,0 +1,56 @@
+---
+id: DIPO-569
+title: A CI job cancelled by a newer push never counts as a failed CI attempt
+status: Refined
+assignee: []
+created_date: '2026-12-01 15:14'
+updated_date: '2026-12-01 15:14'
+labels:
+  - 'tier:S'
+  - 'role:developer'
+milestone: m-1
+dependencies: []
+references:
+  - packages/engine/src/story-pr/prs.ts
+  - packages/engine/src/story-pr/checks.ts
+  - packages/engine/src/story-pr/ci-class.ts
+  - .github/workflows/ci.yml
+priority: high
+type: feature
+ordinal: 526000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Story: As maintainer I want a CI run that GitHub cancelled because a newer push replaced it to be rerun or ignored, so that a story never spends a CI attempt or asks me to read an empty log for it.
+
+Why (2026-12-01, maintainer): On DIPO-535's PR the smoke job of an older head was cancelled when the next push started a new run (.github/workflows/ci.yml has concurrency with cancel-in-progress); ci-ok runs with if: always(), sees a cancelled job and fails, so GitHub reports it failed. dipo counted a CI attempt and the worker asked me to open the log. checks.ts and isFailed (packages/engine/src/story-pr/checks.ts, packages/engine/src/story-pr/prs.ts) count cancel as failed, #readRed reads the cancelled log, no INFRA_PATTERNS entry matches it (packages/engine/src/story-pr/ci-class.ts), so it is the code's failure; the only stale-head guard compares two separate reads (onHead in prs.ts, an empty host head counting as on head). The maintainer chose to fix the run gaps of 2026-12-01 before M7 (docs/research/2026-12-01-chat-assistant.md), because a chat that steers dipo is only as good as runs that park for the right reason.
+
+Change:
+
+- In #readRed a failed check whose bucket is cancel is class infra without reading its log, so a red head whose failures are all cancellations goes through the existing rerun path (DIPO-465) and counts no attempt, still capped by CI_RERUNS_PER_HEAD; this replaces the code class for cancelled jobs.
+- #red reads the PR head again before it appends a ci step; a red for a head that is no longer the tip counts nothing, and an empty host head is not on head.
+
+```dipo
+branch: "DIPO-569/ci-cancel-not-red"
+unknowns: []
+test_plan:
+  entries:
+    - kind: "automated"
+      check: "(unit) a red head whose only failed jobs are cancelled reruns and counts no CI attempt"
+    - kind: "automated"
+      check: "(unit) a red read for a head that is no longer the PR tip appends no ci step, and an empty host head reads no checks as on head"
+    - kind: "automated"
+      check: "(unit) a head cancelled more often than CI_RERUNS_PER_HEAD turns red and counts one attempt"
+    - kind: "automated"
+      check: "(unit) a real failure next to a cancelled job is still the code's"
+```
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A red head whose failures are all cancellations is rerun and counts no CI attempt, within the rerun cap
+- [ ] #2 A red read for a head that is no longer the PR tip counts nothing
+- [ ] #3 A real failure beside a cancelled job still counts
+<!-- AC:END -->
