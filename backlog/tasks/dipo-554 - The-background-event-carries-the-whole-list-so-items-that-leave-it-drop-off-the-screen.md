@@ -3,10 +3,10 @@ id: DIPO-554
 title: >-
   The background event carries the whole list so items that leave it drop off
   the screen
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-01 12:23'
-updated_date: '2026-12-01 12:23'
+updated_date: '2026-12-01 12:35'
 labels:
   - 'tier:M'
   - 'role:developer'
