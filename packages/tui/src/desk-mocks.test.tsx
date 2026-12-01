@@ -94,14 +94,6 @@ const question = item("QUESTION", "DIPO-450", {
   actions: [{ command: "work.answer", cli: 'dipo answer q_7f2c "…"' }],
 });
 
-/** The question of the offline mock: its story is a running one, so its preview shows the pipeline. */
-const asking = item("QUESTION", "DIPO-450", {
-  key: "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C19",
-  question: "qst_01J9ZK5Q8W3V4X6Y7Z8A9B0Q19",
-  detail: '"Should filed stories keep their ordinal?"',
-  actions: [{ command: "work.answer", cli: 'dipo answer q_7f2c "…"' }],
-});
-
 const budget = item("PARKED", "DIPO-447", {
   reason: "budget-exceeded",
   since: ago(31),
@@ -233,19 +225,12 @@ describe("12-states.txt: the empty Desk and the daemon states", () => {
     expectScreen(view.ui, "12-states.txt", "S6 Daemon stopped");
   });
 
-  it("offline, the view frozen in shade", async () => {
-    const { ui, session } = await openDesk([asking], [], { rows: 16 });
-    session.setState("reconnecting");
-    await ui.waitFor("offline since");
-    expectScreen(ui, "12-states.txt", "S8 Offline");
-  });
-
   it("recovering: the database is unavailable", async () => {
     const view = await mount({ columns: 112, rows: 16, now: "2026-10-14T09:12:00.000Z" });
     mounted.push(view.ui);
     await view.ui.waitFor("daemon live");
     view.session.active("software")?.options.onEvent(daemonState("recovering", 50));
-    await view.ui.waitFor("◌ daemon recovering");
+    await view.ui.waitFor("the daemon is recovering its offices…");
     const stream = view.session.active(STREAM);
     stream!.active = false;
     stream?.options.onEnded?.({
@@ -408,11 +393,17 @@ describe("15-budget-and-failed.txt: the state cards on the Desk", () => {
 
 describe("12-states.txt: the loading screen (DIPO-555)", () => {
   const display = { color: true, ascii: false };
-  const drawn = (kind: LoadingStep["kind"]) => {
-    const step: LoadingStep =
-      kind === "opening" ? { kind, office: "dipsaus-orchestrator" } : { kind };
-    const ui = render(<Loading display={display} body={{ step }} message={null} />, {
-      columns: 80,
+  const drawn = (kind: LoadingStep["kind"], columns = 80) => {
+    const steps: Record<LoadingStep["kind"], LoadingStep> = {
+      connecting: { kind: "connecting" },
+      starting: { kind: "starting" },
+      recovering: { kind: "recovering" },
+      lost: { kind: "lost" },
+      opening: { kind: "opening", office: "dipsaus-orchestrator" },
+      version: { kind: "version", daemon: "0.2.0", own: "0.1.0" },
+    };
+    const ui = render(<Loading display={display} body={{ step: steps[kind] }} message={null} />, {
+      columns,
       rows: 4,
     });
     mounted.push(ui);
@@ -426,6 +417,10 @@ describe("12-states.txt: the loading screen (DIPO-555)", () => {
     expectScreen(starting, "12-states.txt", "S8 Loading: starting the daemon");
     const recovering = drawn("recovering");
     expectScreen(recovering, "12-states.txt", "S8 Loading: the daemon is recovering");
+    const lost = drawn("lost");
+    expectScreen(lost, "12-states.txt", "S8 Loading: lost the daemon");
+    const version = drawn("version", 100);
+    expectScreen(version, "12-states.txt", "S8 Loading: the daemon runs another version");
     const opening = drawn("opening");
     expectScreen(opening, "12-states.txt", "S8 Loading: opening the office");
   });

@@ -62,7 +62,7 @@ const code = await runTui(process.argv.slice(2), {
     process.on(signal, handler);
     return () => process.off(signal, handler);
   },
-  clientInfo: { name: "pty-test", version: "0" },
+  clientInfo: { name: "pty-test", version: "0.1.0" },
 });
 watching = false;
 systemClock.clearTimeout(parentTimer);

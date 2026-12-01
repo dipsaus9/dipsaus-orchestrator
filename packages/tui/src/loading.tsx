@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { Colored } from "./colour";
 import type { ModeAction } from "./mode";
 import type { Display } from "./options";
-import { DAEMON_LOGS_COMMAND, databaseHeld } from "./states";
+import { DAEMON_LOGS_COMMAND, daemonScreen, databaseHeld } from "./states";
 import { glyphs } from "./views";
 
 /** What the loading screen waits on. */
@@ -20,6 +20,8 @@ export type LoadingStep =
   | { readonly kind: "connecting" }
   | { readonly kind: "starting" }
   | { readonly kind: "recovering" }
+  | { readonly kind: "lost" }
+  | { readonly kind: "version"; readonly daemon: string; readonly own: string }
   | { readonly kind: "opening"; readonly office: string };
 
 /** The step line, as it stands under `dipo · starting…`. */
@@ -31,6 +33,10 @@ export function stepText(step: LoadingStep, ellipsis: string): string {
       return `starting the daemon${ellipsis}`;
     case "recovering":
       return `the daemon is recovering its offices${ellipsis}`;
+    case "lost":
+      return `lost the daemon, reconnecting${ellipsis}`;
+    case "version":
+      return `the daemon now runs v${step.daemon}, this TUI is v${step.own}: quit and run dipo tui again`;
     default:
       return `opening ${step.office}${ellipsis}`;
   }
@@ -40,8 +46,12 @@ export function stepText(step: LoadingStep, ellipsis: string): string {
  * The step of a connected store: the daemon is starting or recovering, or it runs and the office is
  * opening, `office` being the name of the one chosen or about to be (null: none known yet).
  */
-export function connectedStep(state: OfficeStoreState, office: string | null): LoadingStep {
-  if (state.connection !== "open") return { kind: "connecting" };
+export function connectedStep(
+  state: OfficeStoreState,
+  office: string | null,
+  lost = false,
+): LoadingStep {
+  if (state.connection !== "open") return lost ? { kind: "lost" } : { kind: "connecting" };
   if (state.daemon === "running" && office !== null) return { kind: "opening", office };
   return { kind: "recovering" };
 }
@@ -144,12 +154,6 @@ export function Loading(props: {
 /** Errors a read of the office gets while the daemon recovers: the store reads again on its own. */
 const RETRIED_CODES: readonly string[] = ["engine.recovering", "database.unavailable"];
 
-/**
- * What the App waits on before its frame shows (DIPO-555): the connection open, the daemon
- * running, and the office open with its snapshot applied and its stream live; with no office
- * registered, or none that opens, the daemon running is enough and Offices opens. Once reached it
- * stays reached. A held database shows the loading screen whenever it is reported.
- */
 /** The office the loading screen opens, and whether it is open, or none was found. */
 type Chosen = OfficeId | "none" | null;
 
@@ -172,11 +176,20 @@ export interface Open {
   readonly office: OfficeId | null;
 }
 
+/**
+ * What the App waits on before its frame shows (DIPO-555): the connection open, the daemon
+ * running, and the office open with its snapshot applied and its stream live; with no office
+ * registered, or none that opens, the daemon running is enough and Offices opens. Once reached it
+ * is drawn again whenever it is lost (DIPO-556): a lost connection, a restart or another version
+ * of the daemon, except for a daemon that said it stops (S6). A held database shows the loading
+ * screen whenever it is reported.
+ */
 export function useLoading(
   store: OfficeStore,
   state: OfficeStoreState,
   open: Open | undefined,
   dispatch: (action: ModeAction) => void,
+  version?: string,
 ): { readonly loading: boolean; readonly body: LoadingBody } {
   const [chosen, setChosen] = useState<Chosen>(null);
   const [reached, setReached] = useState(false);
@@ -202,11 +215,37 @@ export function useLoading(
     if (there) setReached(true);
   }, [there]);
   const held = databaseHeld(state);
-  const name = (chosen !== null && chosen !== "none" ? chosen : target?.office) ?? null;
+  const name = (chosen !== null && chosen !== "none" ? chosen : target?.office) ?? state.office;
   const office = state.offices.find((entry) => entry.office === name)?.name ?? name;
+  const other = otherVersion(state, version);
   const body: LoadingBody =
-    held && state.database !== null
-      ? { database: state.database }
-      : { step: connectedStep(state, office) };
-  return { loading: held || !(there || reached), body };
+    other !== null && state.connection === "open"
+      ? { step: { kind: "version", ...other } }
+      : held && state.database !== null
+        ? { database: state.database }
+        : { step: connectedStep(state, office, reached) };
+  return {
+    loading: held || !(there || staysOut(state, reached)) || (other !== null && !stopped(state)),
+    body,
+  };
+}
+
+/** The daemon's version and the TUI's own, when the two differ (DIPO-556); null when they agree. */
+function otherVersion(state: OfficeStoreState, version: string | undefined) {
+  if (version === undefined || state.engine === null || state.engine === version) return null;
+  return { daemon: state.engine, own: version };
+}
+
+const stopped = (state: OfficeStoreState) => daemonScreen(state) !== null;
+
+/**
+ * True when the frame shows although the TUI is not ready: the stopped daemon keeps its own screen
+ * (S6); a daemon that starts to stop while connected shows its chip until the connection drops; a
+ * stream that ended for good shows its error in the header, since waiting for it would never end.
+ */
+function staysOut(state: OfficeStoreState, reached: boolean): boolean {
+  if (stopped(state)) return true;
+  if (state.connection !== "open") return false;
+  if (reached && state.daemon === "draining") return true;
+  return state.daemon === "running" && state.streamError !== null;
 }
