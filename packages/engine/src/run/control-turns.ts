@@ -150,6 +150,10 @@ export class AfterTurns {
               reason: decision.reason,
               detail: decision.detail,
               report,
+              ...(decision.question === undefined ? {} : { question: decision.question }),
+              ...(decision.intentDetail === undefined
+                ? {}
+                : { intentDetail: decision.intentDetail }),
               ...(capped === null ? {} : { capStep: `${capped.cap}: ${capped.detail}` }),
             },
             write,

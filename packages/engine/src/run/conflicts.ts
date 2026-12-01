@@ -508,25 +508,40 @@ function capPark(paths: readonly string[], failed: number, cap: number, capped =
   };
 }
 
+/** The paths `left` holds unresolved, sorted. */
+export function unresolvedPaths(left: Unresolved): string[] {
+  return [
+    ...new Set([...left.markers.keys(), ...left.unchanged.map((file) => file.path)]),
+  ].toSorted();
+}
+
 /**
- * A blocked report of the run's worker (0002): inside the caller's transaction, an open
- * hand-off fails; the park that replaces the blocked one when that failure reaches the cap, else
- * null (the blocked park goes ahead).
+ * A blocked report of the run's worker (0002, 0020): inside the caller's transaction, the open
+ * hand-off is judged on the branch tip, after the turn's parts. `unresolved` is what the tip leaves
+ * unresolved (`unresolvedPaths`): none resolves the hand-off, some fail it; null means the tip
+ * could not be judged and the hand-off fails. Returns the park that replaces the blocked one when
+ * a failure reaches the cap, naming the paths unresolved at the tip, else null (the blocked park
+ * goes ahead).
  */
 export function blockedHandOff(
   office: OfficeHandle,
   runId: RunId | string,
   at: number,
+  unresolved: readonly string[] | null,
   fallbackCap = CONFLICT_CAP_DEFAULT,
 ): ReturnType<typeof capPark> | null {
   const run = findRun(office, runId as RunId);
   if (run === null) return null;
   const state = handOffState(office, runId);
   if (!state.open) return null;
+  if (unresolved !== null && unresolved.length === 0) {
+    appendHandOff(office, runId, { kind: "resolved", n: state.current }, at);
+    return null;
+  }
   appendHandOff(office, runId, { kind: "failed", n: state.current, why: "blocked" }, at);
   const cap = conflictCapOf(office, run, fallbackCap);
   return state.failed + 1 >= cap
-    ? capPark(recordedConflictPaths(office, runId), state.failed + 1, cap)
+    ? capPark(unresolved ?? recordedConflictPaths(office, runId), state.failed + 1, cap)
     : null;
 }
 
@@ -575,6 +590,25 @@ export class StoryConflicts {
     this.#deps = deps;
   }
 
+  /** What the tip leaves unresolved of the story's conflicted merges; null when none was made or no git. */
+  async #left(office: OfficeHandle, run: StoredRun, tip: string): Promise<Unresolved | null> {
+    const git = this.#deps.git(office.officeId as OfficeId);
+    if (git === undefined) return null;
+    const merges = storyMerges(office, run.runId).filter((row) => row.conflicts.length > 0);
+    if (merges.length === 0) return null;
+    return git.run((session) => unresolvedAt(session, tip, merges));
+  }
+
+  /**
+   * The paths the branch tip `tip` leaves unresolved: the one check of done and of a blocked
+   * report (DIPO-566). Empty when nothing is, null when the tip cannot be judged.
+   */
+  async unresolvedAt(office: OfficeHandle, run: StoredRun, tip: string): Promise<string[] | null> {
+    if (this.#deps.git(office.officeId as OfficeId) === undefined) return null;
+    const left = await this.#left(office, run, tip);
+    return left === null ? [] : unresolvedPaths(left);
+  }
+
   /**
    * The check at done of a box run (see the file comment), in the run's held turn of parts after
    * the last part at `tip`, before its end is claimed. `capped`: the done turn crossed a run cap,
@@ -594,12 +628,9 @@ export class StoryConflicts {
     }
     // 1. What the tip has not resolved of dipo's conflicted merges into this branch, by this run
     // or one before it on the same branch (DIPO-291, DIPO-149).
-    const merges = storyMerges(office, run.runId).filter((row) => row.conflicts.length > 0);
-    if (merges.length > 0) {
-      const left = await git.run((session) => unresolvedAt(session, tip, merges));
-      if (left.markers.size > 0 || left.unchanged.length > 0) {
-        return { kind: "markers", text: markersLeftText(left.markers, left.unchanged) };
-      }
+    const left = await this.#left(office, run, tip);
+    if (left !== null && (left.markers.size > 0 || left.unchanged.length > 0)) {
+      return { kind: "markers", text: markersLeftText(left.markers, left.unchanged) };
     }
     this.#write(office, () => {
       const state = handOffState(office, run.runId);

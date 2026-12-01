@@ -320,12 +320,18 @@ if (process.env["DIPO_TEST_CI"] === "1") {
           conflicts: [{ path: "src/shared.ts", kind: "content" }],
         });
         const office = w.f.office;
-        expect(office.immediate(() => blockedHandOff(office, w.f.run, 1))).toBeNull();
+        expect(
+          office.immediate(() => blockedHandOff(office, w.f.run, 1, ["src/shared.ts"])),
+        ).toBeNull();
         await w.conflicts.recorded(w.part, conflicted);
-        expect(office.immediate(() => blockedHandOff(office, w.f.run, 1))).toBeNull();
+        expect(
+          office.immediate(() => blockedHandOff(office, w.f.run, 1, ["src/shared.ts"])),
+        ).toBeNull();
         expect(handOffState(office, w.f.run)).toMatchObject({ open: false, failed: 1 });
         await w.conflicts.recorded(w.part, conflicted);
-        expect(office.immediate(() => blockedHandOff(office, w.f.run, 2))).toMatchObject({
+        expect(
+          office.immediate(() => blockedHandOff(office, w.f.run, 2, ["src/shared.ts"])),
+        ).toMatchObject({
           reason: "conflict",
         });
         // Markers left at a done turn that crossed a cap are the report gate's too: verify and

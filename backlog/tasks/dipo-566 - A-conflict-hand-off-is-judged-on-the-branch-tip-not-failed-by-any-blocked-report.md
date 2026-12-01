@@ -3,10 +3,10 @@ id: DIPO-566
 title: >-
   A conflict hand-off is judged on the branch tip, not failed by any blocked
   report
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 16:05'
+updated_date: '2026-12-01 21:58'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -19,6 +19,18 @@ references:
   - packages/engine/test/run/conflicts.test.ts
   - docs/decisions/0020-park-and-resume.md
   - docs/decisions/0008-worker-adapter.md
+modified_files:
+  - docs/decisions/0008-worker-adapter.md
+  - docs/decisions/0020-park-and-resume.md
+  - packages/engine/src/run/blocked-park.ts
+  - packages/engine/src/run/conflicts.ts
+  - packages/engine/src/run/control-turns.ts
+  - packages/engine/src/run/control.ts
+  - packages/engine/src/run/outcome-exits.ts
+  - packages/engine/src/run/verify-commit.ts
+  - packages/engine/test/run/conflicts.ci.test.ts
+  - packages/engine/test/run/verify-in-box.test.ts
+  - packages/engine/test/run/wrap-up.test.ts
 priority: high
 type: feature
 ordinal: 523000
@@ -54,7 +66,22 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An open hand-off is judged on the branch tip after the turn's parts, for blocked and done reports alike
-- [ ] #2 A conflict resolved on the tip never fails its hand-off
-- [ ] #3 The cap park names only the paths still unresolved at the tip, and ADRs 0020 and 0008 describe the judged blocked report
+- [x] #1 An open hand-off is judged on the branch tip after the turn's parts, for blocked and done reports alike
+- [x] #2 A conflict resolved on the tip never fails its hand-off
+- [x] #3 The cap park names only the paths still unresolved at the tip, and ADRs 0020 and 0008 describe the judged blocked report
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 21:58 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 108,198 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
