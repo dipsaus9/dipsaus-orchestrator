@@ -1,7 +1,7 @@
 // What the TUI draws (0009, DIPO-443, DIPO-458): the header, the rooms, the mode that shows, the
 // ticker and the footer, all in the Frame, which says to widen the terminal instead when it is too
-// small. A stopped daemon or a database problem replaces the body with its screen; offline the
-// body stays, frozen in shade, with what happened under it.
+// small. A stopped daemon replaces the body with its screen; the loading screen (`loading.tsx`)
+// replaces the whole frame while the TUI is not ready.
 
 import type { OfficeStoreState } from "@dipsaus-orchestrator/client";
 import { type BackgroundItem, type Clock, RETRO_PERIODS } from "@dipsaus-orchestrator/contract";
