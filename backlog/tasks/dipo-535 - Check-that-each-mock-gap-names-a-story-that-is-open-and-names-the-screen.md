@@ -1,10 +1,10 @@
 ---
 id: DIPO-535
 title: Check that each mock gap names a story that is open and names the screen
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-11-30 10:28'
-updated_date: '2026-12-01 08:25'
+updated_date: '2026-12-01 08:47'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -42,6 +42,9 @@ unknowns:
   - q: "The maintainer's answer names owners DIPO-539, 540, 541, 542, 543 and 546, filed on main in PR #808, but this checkout has no task files for them and the merge dipo copied in changed none of them. Are those stories on main, so that dipo should merge main into this branch again, or is the owner list wrong?"
     status: "resolved"
     answer: "DIPO-539, 540, 541, 542, 543 and 546 are on main (base af8cc25). Merge main into this branch again and use them as owners. DIPO-541 is now Done: if any entry still names it, don't pick another owner yourself; park with the list of those entries."
+  - q: "The check fails on 21 KNOWN_GAPS entries in this box, and I need an owner for each. Do DIPO-540 and DIPO-543 exist on main? Their task files are not in this box, although your answer names them. Which open story should own each of the entries listed in the notes (DIPO-547, DIPO-548 and DIPO-549 are not named by you; DIPO-526 and DIPO-530 are Done)?"
+    status: "resolved"
+    answer: "DIPO-540 and DIPO-543 exist: backlog/tasks/dipo-540 and dipo-543 on your branch (543 is Done since #817). Merge main again and take main's side of KNOWN_GAPS. On main 13 entries remain and the check fails on 4: 09-palette, 10-test-overlay, 13-keys-overlay and 14-desk-proposals, owned by DIPO-530; re-own all four to DIPO-540, which names them. Do not ask about owners again: an entry that still fails after that goes in the PR body for me, and you hand the PR."
 test_plan:
   entries:
     - kind: "automated"
@@ -50,10 +53,6 @@ test_plan:
       check: "(unit) the guard over the real KNOWN_GAPS and backlog/tasks passes, with each entry the maintainer re-owned"
     - kind: "automated"
       check: "(unit) check-ready-gate fails a checkout whose KNOWN_GAPS entry names a Done or archived story, with the entry and the story"
-park:
-  reason: "ambiguous-spec"
-  from: "In Progress"
-  note: "The check fails on 21 KNOWN_GAPS entries in this box, and I need an owner for each. Do DIPO-540 and DIPO-543 exist on main? Their task files are not in this box, although your answer names them. Which open story should own each of the entries listed in the notes (DIPO-547, DIPO-548 and DIPO-549 are not named by you; DIPO-526 and DIPO-530 are Done)?"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -110,4 +109,6 @@ Parked 2026-12-01 08:25 UTC: ambiguous-spec
 - Review rounds: 0, failed 0 of 3
 - Budget used: 240,737 of 300,000 tokens; 82 of 90 turns; 8 of 45 minutes
 - Last good commit: 98aa784312af7baa1b9b8ed1710439b0a142aec0
+
+Resumed 2026-12-01 08:47 UTC; grants: budget +150,000 tokens, +45 turns, +23 minutes; note: DIPO-540 and DIPO-543 exist: backlog/tasks/dipo-540 and dipo-543 on your branch (543 is Done since #817). Merge main again and take main's side of KNOWN_GAPS. On main 13 entries remain and the check…
 <!-- SECTION:NOTES:END -->
