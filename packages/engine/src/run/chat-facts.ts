@@ -19,7 +19,7 @@ import { storedFeedbackOf } from "../records/open-feedback";
 import { outputTail, storyFilesOf } from "../records/verify-records";
 import { activeStoryViews } from "../views/story";
 import { activeWorkViews } from "../views/work";
-import { backgroundItems } from "./background";
+import { backgroundItems } from "../views/background";
 
 /** The most stream lines the Run room's facts hold (spec P3). */
 export const CHAT_STREAM_LINES = 200;

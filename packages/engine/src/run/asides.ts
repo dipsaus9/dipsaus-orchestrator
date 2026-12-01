@@ -10,7 +10,7 @@ import { AsideBlock, type RunId } from "@dipsaus-orchestrator/contract";
 import type { NewEntry } from "../changelog/log";
 import type { OfficeHandle } from "../db/office";
 import { holdIdea } from "../records/ideas";
-import { tellBackground } from "./background";
+import { tellBackground } from "../views/background";
 
 /** The info string of an aside block's fence. */
 export const ASIDE_FENCE = "dipo-aside";

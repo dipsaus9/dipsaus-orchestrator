@@ -24,7 +24,7 @@ import {
 } from "@dipsaus-orchestrator/contract";
 import type { z } from "zod";
 
-import { snapshotBackground } from "../run/background";
+import { snapshotBackground } from "../views/background";
 import { headCursor } from "../changelog/log";
 import type { FeatureModule, ReadContext } from "../commands/registry";
 import type { OfficeHandle } from "../db/office";
@@ -37,7 +37,7 @@ import { baseConflictOf } from "../run/conflicts";
 import { storedDoneReport } from "../run/done-report";
 import { storedMarker } from "../ingest/markers";
 import { findRun } from "../records/run-records";
-import { openTestViews } from "../run/test-records";
+import { openTestViews } from "../views/test-records";
 import { activeStoryViews, storyView } from "../views/story";
 import { activeWorkViews, workView } from "../views/work";
 

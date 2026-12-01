@@ -25,7 +25,7 @@ import { appendEntries, type NewEntry } from "../changelog/log";
 import { CommandError } from "../commands/errors";
 import type { OfficeHandle } from "../db/office";
 import { AUDITOR_ROLE } from "../records/caps";
-import { openTestViews } from "../run/test-records";
+import { openTestViews } from "./test-records";
 
 /** The event a change travels in. */
 export const BACKGROUND_EVENT = "background.changed";
@@ -130,6 +130,20 @@ export function finishStoryPr(
   const prs = boardOf(office).prs;
   const before = prs.get(pr.number);
   prs.set(pr.number, { ci: "passed", ...before, ...pr, merged: true, since: now });
+}
+
+/**
+ * The `background.changed` entries of a story PR dipo itself recorded as `state` (merged or
+ * closed): the board learns it, inside the caller's write, as the PR poll's own close does.
+ */
+export function finishedPrEntries(
+  office: OfficeHandle,
+  pr: Pick<StoryPrFact, "key" | "number" | "url">,
+  state: string,
+  at: number,
+): NewEntry[] {
+  finishStoryPr(office, pr, state, at);
+  return backgroundEntries(office, at);
 }
 
 /** Posts the chat's or the daemon's item; the same kind and ref replaces the earlier one. */

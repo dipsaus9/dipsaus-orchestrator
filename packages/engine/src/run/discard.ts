@@ -46,6 +46,7 @@ import type {
   FeatureRegistry,
 } from "../commands/registry";
 import type { OfficeHandle } from "../db/office";
+import { finishedPrEntries } from "../views/background";
 import type { OfficeGit } from "../git/office";
 import { closeQuestion, openQuestions } from "../run-state/questions";
 import { type CodeHost, CodeHostError } from "../platform/host";
@@ -449,7 +450,8 @@ export class StoryDiscard {
       );
     }
     ctx.commit((): NewEntry[] => {
-      setStoryPrState(office, pr.runId, { state: "closed", closedAt: ctx.clock.now() });
+      const at = ctx.clock.now();
+      setStoryPrState(office, pr.runId, { state: "closed", closedAt: at });
       return [
         {
           type: "story.pr",
@@ -461,6 +463,7 @@ export class StoryDiscard {
             pr: { number: pr.number, url: pr.url, state: "closed" },
           },
         },
+        ...finishedPrEntries(office, pr, "closed", at),
       ];
     });
     return pr.number;

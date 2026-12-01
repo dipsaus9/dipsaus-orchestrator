@@ -52,6 +52,7 @@ import type {
   ReadContext,
 } from "../commands/registry";
 import type { OfficeHandle } from "../db/office";
+import { finishedPrEntries } from "../views/background";
 import type { GitSession, OfficeGit } from "../git/office";
 import { type CodeHost, CodeHostError } from "../platform/host";
 import type { ProcessProbe, SignalProcess } from "../platform/process";
@@ -637,6 +638,7 @@ export class StoryPlanning {
             pr: { number: pr.number, url: pr.url, state: "closed" },
           },
         },
+        ...finishedPrEntries(office, pr, "closed", at),
       ];
     });
     return pr.number;

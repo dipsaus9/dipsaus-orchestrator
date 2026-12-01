@@ -344,5 +344,5 @@ export {
   TEST_GATE_KIND,
   testPassedFor,
   testViewOf,
-} from "./test-records";
-export type { StoredTest } from "./test-records";
+} from "../views/test-records";
+export type { StoredTest } from "../views/test-records";
