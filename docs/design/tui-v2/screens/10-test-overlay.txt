@@ -18,7 +18,7 @@
 [shade]           [/][acc]└────────────────────────────────────────────────────────────────────────────────────────┘[/]
 [shade]                                              │[/]
 [shade]                                              │[/]
- [acc]>[/] [dim]ask about Desk · DIPO-446[/]                                                                             [acc]`[/][dim] chat[/]
+ [acc]>[/] [dim]ask about Desk · DIPO-446[/]                                                                           [acc]tab[/][dim] chat[/]
 [dim]test DIPO-446: done[/]
 [faint]───────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
 [acc]↑↓[/] step   [acc]space[/] tick   [acc]y[/] pass   [acc]n[/] fail…                                                     [acc]esc[/][dim] back[/]   [acc]q q[/][dim] quit[/]

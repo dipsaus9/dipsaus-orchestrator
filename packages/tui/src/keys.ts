@@ -336,11 +336,11 @@ export function rowKeys(item: DeskItem): RowKeys {
 }
 
 /**
- * `Ask dipo first` (DIPO-529, P6): a QUESTION's own key, `` ` ``, which opens the dock with the
+ * `Ask dipo first` (DIPO-529, P6): Tab on a QUESTION, which opens the dock with the
  * question. It sends no command, so the key table has no entry for it; it stands after `a answer`.
  * The index in `bound` to insert it at, or -1 where the item is no question the maintainer can answer.
  */
-export const ASK_FIRST = { key: "`", label: "ask dipo", button: "Ask dipo first" } as const;
+export const ASK_FIRST = { key: "tab", label: "ask dipo", button: "Ask dipo first" } as const;
 export function askFirstAt(item: DeskItem, bound: readonly BoundAction[]): number {
   if (item.kind !== "QUESTION") return -1;
   const answer = bound.findIndex((entry) => entry.binding.id === "answer");
@@ -719,7 +719,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
   { id: "helpPalette", key: "⏎", label: "in the palette", views: ["help"], priority: 60 },
   { id: "paletteClose", key: "esc", label: "close", views: ["palette", "help"], priority: 90 },
   { id: "retroPeriod", key: "←→", label: "period", views: ["retro"], priority: 60 },
-  { id: "retroTable", key: "tab", label: "tier · type", views: ["retro"], priority: 40 },
+  { id: "retroTable", key: "t", label: "tier · type", views: ["retro"], priority: 40 },
   {
     id: "retroOpen",
     key: "⏎",
@@ -876,10 +876,10 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     priority: 90,
     side: "right",
   },
-  // The chat (DIPO-526): `` ` `` gives it the keyboard, `\` shows or hides it. The strip says so itself.
+  // The chat (DIPO-526): Tab gives it the keyboard, `\` shows or hides it. The strip says so itself.
   {
     id: "chat",
-    key: "`",
+    key: "tab",
     label: "ask",
     views: CHAT_VIEWS,
     when: (ctx) => ctx.chat !== null,
@@ -921,14 +921,6 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     views: ["dock"],
     when: (ctx) => ctx.chat?.placement === "panel",
     priority: 2,
-    side: "right",
-  },
-  {
-    id: "chatFullScreen",
-    key: "`",
-    label: "full screen",
-    views: ["dock"],
-    priority: 4,
     side: "right",
   },
   { id: "dockHelp", key: "?", label: "keys", views: ["dock"], priority: 32, side: "right" },

@@ -22,7 +22,7 @@ The mocks win over the code. Where a story finds the mock wrong, it changes the 
 
 ## Rules carried over
 - The TUI renders what the engine computes; the background list, its order and its `next` lines come from the engine.
-- Lowercase acts on the focused item. Capitals spend or destroy. Digits switch rooms. Symbols open tools (`` ` `` and `!` are new). There is no undo. No expected times.
+- Lowercase acts on the focused item. Capitals spend or destroy. Digits switch rooms. Symbols open tools (`!` is new; Tab gives the chat the keyboard). There is no undo. No expected times.
 - Never truncate something the maintainer has to judge.
 - Colour is never the only signal.
 

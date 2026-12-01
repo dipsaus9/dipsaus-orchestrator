@@ -24,7 +24,7 @@ Exactly as `tui-v2/spec.md`, "Reading the screen files": a caption `=== <title> 
 
 | File | Shows | Changes |
 |---|---|---|
-| `01-queue-with-dock.txt` | the strip grown to a dock after `` ` `` (too narrow for the panel), a command card | adds to `05-queue.txt` |
+| `01-queue-with-dock.txt` | the strip grown to a dock after Tab (too narrow for the panel), a command card | adds to `05-queue.txt` |
 | `02-chat-room.txt` | Chat full screen on `5` | changes `07-plan.txt` (head lines, context dividers, `/` commands) |
 | `03-floor-background.txt` | BACKGROUND group, header chip, chat line | changes `02-floor.txt` (BACKLOG row becomes a BACKGROUND row) |
 | `04-background-detail.txt` | ⏎ on a failed story PR: checks and log tail | new |
@@ -42,14 +42,14 @@ Exactly as `tui-v2/spec.md`, "Reading the screen files": a caption `=== <title> 
 - **P3 · Context instead of kind.** Every message carries the room and the focused item; code builds the facts for that place (Desk item; Queue gate, chain, lists; Run phase, health, criteria, stream tail, verify/CI output, findings, budget; reader story and rounds; Retro numbers; Roles roster; Background item and log tail). The kinds stay as record values. Retro's `d` and the Roles room's `c` keep their keys and open the dock with that context.
 - **P4 · Action cards.** Besides story and role proposals, an answer may carry `steer`, `answer`, `resume`, `ready` and `command` cards. `c` sends the maintainer's own command (`origin: "chat"`); the card shows `◌ …ing…`, then `✓` or `✗ … ^R` in place (`07-states.txt`). Drop and discard are only `command` cards (`c` copies the line) or `X`/`D` opening the existing prompts.
 - **P5 · BACKGROUND replaces BACKLOG on the Floor**, fed by a new engine list `OfficeSnapshot.background` (story PRs after the run, the backlog PR, open tests, the audit, the chat, the daemon's own work). Header chips `◌ N in background` / `✗ N failed in background`.
-- **P6 · Focus keys.** `` ` `` gives the chat the keyboard (and shows it if hidden); `esc` gives it back to the room. `\` shows or hides the chat (remembered per viewer). `!` goes to the next thing for you (the header shows `! N for you`), `'` back to where you were before the last jump or link. All are symbols and open tools, per the keymap rule; the room keeps every lowercase key.
-- **P7 · Visible is not focused; the chat is a toggle.** The chat is on by default and `\` toggles it; the setting is remembered. It never takes the keyboard by itself: while the room has it, the chat's input is dim (`> ` dim and `` ` to type``) and every key is the room's verb; with the keyboard the input is acc with a cursor and the footer shows the chat's keys.
+- **P6 · Focus keys.** `tab` gives the chat the keyboard (and shows it if hidden; below 100 columns it opens Chat full screen); `tab` or `esc` gives it back to the room. The backtick is no key: in a chat input it is text. Chat full screen opens with `5` from a room. `\` shows or hides the chat (remembered per viewer). `!` goes to the next thing for you (the header shows `! N for you`), `'` back to where you were before the last jump or link. All are symbols and open tools, per the keymap rule; the room keeps every lowercase key.
+- **P7 · Visible is not focused; the chat is a toggle.** The chat is on by default and `\` toggles it; the setting is remembered. It never takes the keyboard by itself: while the room has it, the chat's input is dim (`> ` dim and `tab to type`) and every key is the room's verb; with the keyboard the input is acc with a cursor and the footer shows the chat's keys.
   The panel is the right 56 columns and shows when the room keeps its own minimum width beside it; otherwise the strip shows. Minimum room widths: Desk, Floor, story reader and Roles 98; Run 96; Queue and Retro 112 (their mocks); so the panel needs 154, 152 or 168 columns. At about 180 columns every room has it.
   | Width | Chat on | Chat off |
   |---|---|---|
   | room minimum + 56 or more | the right 56 columns (`08-desk-chat-panel.txt`; with the keyboard `05-run-with-dock-wide.txt`) | the room has the full width; the chat line stays |
-  | 100 up to that | a strip of two rows above the ticker: the latest answer's first line and the input (`09-queue-chat-strip.txt`); `` ` `` grows it to the dock (`01-queue-with-dock.txt`) | the chat line only |
-  | below 100 | the chat line only; `` ` `` opens Chat full screen | the same |
+  | 100 up to that | a strip of two rows above the ticker: the latest answer's first line and the input (`09-queue-chat-strip.txt`); `tab` grows it to the dock (`01-queue-with-dock.txt`) | the chat line only |
+  | below 100 | the chat line only; `tab` opens Chat full screen | the same |
 - **P8 · The Queue gets two views,** `now` and `plan`, switched with `←→` (see Queue below).
 - **P9 · The Retro room is built to 06-retro.txt,** with `d` handing the numbers to the chat (see Retro below).
 
@@ -60,7 +60,7 @@ Exactly as `tui-v2/spec.md`, "Reading the screen files": a caption `=== <title> 
 - **Context line** (dock only, the first row under its rule): dim `in <room> · on <item> · <state>` and, at the right, `/general asks without it` or `/here adds <item>`.
 - **Keys**: `⏎` send, `shift-⏎` or `⌥⏎` new line (the Composer's rule), `↑` to the last card, `↑↓` over cards, `esc` to the input, then out of the dock; `tab` moves focus between the dock and the room. Slash commands: `/new`, `/end`, `/general`, `/here`, `/threads`. In the conversation `tab` cycles the links of the focused answer (Focus); the stories fold-out that `tab` opens in today's Plan view moves to `/threads`, which lists each thread with its filed stories (answer of 2026-11-28).
 - **Ask about this** (panel only): under the conversation, dim questions code builds from the focused item's kind (MERGE: what to test by hand, what merging unblocks, whether the advisory is worth a story). Nothing is sent until you pick one.
-- **Chat line** (the chat off, or below 100 columns; the row above the ticker): ` > ` acc and dim `ask about <room> · <item>`; at the right dim `` ` chat`` (key acc). While dipo answers: ` ● ` acc, `dipo is answering about …` fg, dim tokens and time, `` ` watch``. An unseen answer adds `◆ 1 new answer in Chat` before it.
+- **Chat line** (the chat off, or below 100 columns; the row above the ticker): ` > ` acc and dim `ask about <room> · <item>`; at the right dim `tab chat` (key acc). While dipo answers: ` ● ` acc, `dipo is answering about …` fg, dim tokens and time, `tab watch`. An unseen answer adds `◆ 1 new answer in Chat` before it.
 
 ## Queue: two views (P8)
 `←→` switches the Queue between two views, as Retro switches its period; `now  plan` sits at the right end of the rooms row (current one hi, underlined). `plan` replaces today's three-group view of `05-queue.txt` (answer of 2026-11-28): there is no third view. The Queue opens on `now`; the choice is remembered.

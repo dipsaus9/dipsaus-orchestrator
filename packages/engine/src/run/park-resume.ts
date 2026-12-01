@@ -134,6 +134,7 @@ import {
   withGrants,
 } from "./resume-caps";
 import { noteText } from "./resume";
+import { sentWrapUpCap } from "./wrap-up";
 import { type StartsPausedState, startsPausedRefusal } from "./starts-paused";
 import { resumeLine } from "../records/summary";
 
@@ -1342,11 +1343,13 @@ export class ParkResumes {
     const used = usedOf(office, run);
     const caps = runCaps(office, run, legacy);
     const fired = firedCap(caps, used);
-    const cap = fired === null ? "" : ` on its ${CAP_LABELS[fired.cap]} (${fired.detail})`;
+    // A wrap-up park (DIPO-567) has no cap fired yet: the cap its wrap-up was sent for names it.
+    const named = fired ?? sentWrapUpCap(office, run);
+    const cap = named === null ? "" : ` on its ${CAP_LABELS[named.cap]} (${named.detail})`;
     return new CommandError(
       RESUME_ERRORS.topUpRequired,
       `${story} parked as budget-exceeded${cap}. Resume with \`dipo resume ${story} --budget +${SUGGESTED_SHARE}% --note <why>\`.`,
-      { story, ...(fired === null ? {} : { cap: fired.cap }) },
+      { story, ...(named === null ? {} : { cap: named.cap }) },
     );
   }
 

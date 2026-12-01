@@ -303,8 +303,6 @@ export interface HomeArgs {
   readonly initialView?: ViewerRoom | null;
   /** Esc on a story that a jump or a link opened: back to where the maintainer was (DIPO-529). */
   readonly goBack: () => void;
-  /** `\`` on a QUESTION, or its `Ask dipo first` button: the chat takes the keyboard with it. */
-  readonly askChat: () => void;
 }
 
 /** The state, the keys and the footer facts of the home mode. */
@@ -1161,9 +1159,6 @@ export function useHome(args: HomeArgs) {
     ) {
       // A failed run starts again with a hint: the resume's note, empty (screens/15).
       act("resume", { ...deskTarget(deskItem, resume.cli, "resume"), prefill: "" });
-    } else if (input === "`" && deskItem?.kind === "QUESTION") {
-      // The button `Ask dipo first`: the chat takes the keyboard with this question.
-      args.askChat();
     } else if (input === "i") {
       // The maintainer's quick idea goes to the audit (0022, DIPO-454), whatever row is selected.
       act("idea", {});

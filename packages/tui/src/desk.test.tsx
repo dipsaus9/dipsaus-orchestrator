@@ -421,7 +421,7 @@ describe("key 1 shows the Desk", () => {
     const preview = previewSide(frame);
     expect(preview[0]).toBe("QUESTION · worker waiting 6m");
     expect(preview).toContain('"Is a 404 on an empty office ok?"');
-    expect(preview).toContain("⟦ a Answer… ⟧  ⟦ ` Ask dipo first ⟧");
+    expect(preview).toContain("⟦ a Answer… ⟧  ⟦ tab Ask dipo first ⟧");
     expect(preview).toContain('$ dipo answer qst_01J9ZK5Q8W3V4X6Y7Z8A9B0Q19 --text "<answer>"');
     expect(preview).toContain("The worker gets it on resume, and the run continues.");
   });

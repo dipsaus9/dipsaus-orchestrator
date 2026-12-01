@@ -18,7 +18,7 @@
 [shade]              setup ━━ build ━━ ● review ┄┄ test ┄┄ merge                                          loop 1 of 8 [/]
 [shade]              now reviewing · no output yet                                          budget ━━━━━━━━━━━━━━ 18% [/]
 [shade]              criteria 9/9 ✓ · opus                                                                            [/]
- [acc]>[/] [dim]ask about Floor · DIPO-21[/]                                                                             [acc]`[/][dim] chat[/]
+ [acc]>[/] [dim]ask about Floor · DIPO-21[/]                                                                           [acc]tab[/][dim] chat[/]
 [faint]───────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
 [acc]⏎[/] run   [acc]↑↓[/] choose   [acc]esc[/] close
 --- notes ---

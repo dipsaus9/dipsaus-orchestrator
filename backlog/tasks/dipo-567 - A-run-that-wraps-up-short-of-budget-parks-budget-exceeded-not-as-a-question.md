@@ -1,10 +1,10 @@
 ---
 id: DIPO-567
 title: 'A run that wraps up short of budget parks budget-exceeded, not as a question'
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 16:05'
+updated_date: '2026-12-01 20:08'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -19,6 +19,19 @@ references:
   - packages/engine/src/workers/claude-cli/result.ts
   - docs/decisions/0008-worker-adapter.md
   - docs/decisions/0014-worker-prompt-assembly.md
+modified_files:
+  - docs/decisions/0008-worker-adapter.md
+  - docs/decisions/0014-worker-prompt-assembly.md
+  - packages/engine/src/prompts/feedback/wrap-up.md
+  - packages/engine/src/run/blocked-park.ts
+  - packages/engine/src/run/control.ts
+  - packages/engine/src/run/outcome-exits.ts
+  - packages/engine/src/run/park-resume.ts
+  - packages/engine/src/run/wrap-up.ts
+  - packages/engine/src/workers/claude-cli/result.ts
+  - packages/engine/test/run/wrap-up.test.ts
+  - packages/engine/test/workers/recordings.test.ts
+  - packages/engine/test/workers/result.test.ts
 priority: high
 type: feature
 ordinal: 524000
@@ -57,7 +70,22 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 After a wrap-up sent since the cap was last re-armed, a blocked report without a question parks budget-exceeded naming the cap
-- [ ] #2 One engine builder decides every blocked report's park in a stated order; the adapter builds none
-- [ ] #3 The wrap-up asks for blocked with what is left, and ADRs 0014 and 0008 say so
+- [x] #1 After a wrap-up sent since the cap was last re-armed, a blocked report without a question parks budget-exceeded naming the cap
+- [x] #2 One engine builder decides every blocked report's park in a stated order; the adapter builds none
+- [x] #3 The wrap-up asks for blocked with what is left, and ADRs 0014 and 0008 say so
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 20:08 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 135,421 of 300,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->

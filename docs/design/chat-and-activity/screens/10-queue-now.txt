@@ -25,7 +25,7 @@
                                                               [faint]│[/]
                                                               [faint]│[/]
                                                               [faint]│[/]
- [acc]>[/] [dim]ask about Queue · DIPO-519[/]                                                                             [dim][acc]`[/] chat[/]
+ [acc]>[/] [dim]ask about Queue · DIPO-519[/]                                                                           [dim][acc]tab[/] chat[/]
 [dim]14:01 DIPO-521 Ready  ·  13:19 DIPO-519 Ready[/]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 [acc]↑↓[/] move   [acc]r[/] run now   [acc]p[/] park   [acc]X[/] drop   [acc]⏎[/] story   [acc]←→[/] view   [acc]c[/] copy id          [dim][acc]\[/] show chat   [acc]:[/] commands   [acc]?[/] keys[/]

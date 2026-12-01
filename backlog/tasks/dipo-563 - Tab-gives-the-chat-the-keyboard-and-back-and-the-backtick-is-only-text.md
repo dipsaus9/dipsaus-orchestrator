@@ -1,10 +1,10 @@
 ---
 id: DIPO-563
 title: 'Tab gives the chat the keyboard and back, and the backtick is only text'
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-01 15:06'
-updated_date: '2026-12-01 15:06'
+updated_date: '2026-12-01 20:08'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -32,6 +32,57 @@ references:
   - docs/design/chat-cli/screens
   - docs/design/tui-v2/screens
   - docs/decisions/0009-tui.md
+modified_files:
+  - docs/decisions/0009-tui.md
+  - docs/design/chat-and-activity/README.md
+  - docs/design/chat-and-activity/keymap-additions.json
+  - docs/design/chat-and-activity/migration.md
+  - docs/design/chat-and-activity/screens/01-queue-with-dock.txt
+  - docs/design/chat-and-activity/screens/03-floor-background.txt
+  - docs/design/chat-and-activity/screens/05-run-with-dock-wide.txt
+  - docs/design/chat-and-activity/screens/06-desk-jump-and-line.txt
+  - docs/design/chat-and-activity/screens/07-states.txt
+  - docs/design/chat-and-activity/screens/08-desk-chat-panel.txt
+  - docs/design/chat-and-activity/screens/09-queue-chat-strip.txt
+  - docs/design/chat-and-activity/screens/10-queue-now.txt
+  - docs/design/chat-and-activity/screens/11-queue-plan.txt
+  - docs/design/chat-and-activity/spec.md
+  - docs/design/chat-cli/screens/03-input-menus.txt
+  - docs/design/chat-cli/screens/05-panel.txt
+  - docs/design/chat-cli/spec.md
+  - docs/design/tui-v2/keymap.json
+  - docs/design/tui-v2/screens/01-desk.txt
+  - docs/design/tui-v2/screens/02-floor.txt
+  - docs/design/tui-v2/screens/03-run.txt
+  - docs/design/tui-v2/screens/04-story-reader.txt
+  - docs/design/tui-v2/screens/06-retro.txt
+  - docs/design/tui-v2/screens/09-palette.txt
+  - docs/design/tui-v2/screens/10-test-overlay.txt
+  - docs/design/tui-v2/screens/12-states.txt
+  - docs/design/tui-v2/screens/13-keys-overlay.txt
+  - docs/design/tui-v2/screens/14-desk-proposals.txt
+  - docs/design/tui-v2/screens/16-narrow.txt
+  - docs/design/tui-v2/screens/17-themes.txt
+  - packages/tui/src/app.tsx
+  - packages/tui/src/chat-cli.test.tsx
+  - packages/tui/src/chat-rows.ts
+  - packages/tui/src/chat-slash.test.tsx
+  - packages/tui/src/chat-slash.ts
+  - packages/tui/src/chat.test.tsx
+  - packages/tui/src/chat.tsx
+  - packages/tui/src/desk.test.tsx
+  - packages/tui/src/detail.test.tsx
+  - packages/tui/src/focus.test.tsx
+  - packages/tui/src/footer.test.ts
+  - packages/tui/src/home.tsx
+  - packages/tui/src/keys.ts
+  - packages/tui/src/overview.test.tsx
+  - packages/tui/src/palette.test.tsx
+  - packages/tui/src/planning.test.tsx
+  - packages/tui/src/planning.tsx
+  - packages/tui/src/queue.tsx
+  - packages/tui/src/retro.test.tsx
+  - packages/tui/src/retro.tsx
 type: enhancement
 ordinal: 520000
 ---
@@ -107,16 +158,48 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 In every room where the chat can show, Tab shows the chat if it is hidden and gives it the keyboard
-- [ ] #2 Below the strip width, Tab in a room opens Chat full screen
-- [ ] #3 With the panel or the dock holding the keyboard, Tab gives it back to the room
-- [ ] #4 Tab on a QUESTION desk item gives the chat the keyboard with that question, and the Ask dipo first button shows Tab
-- [ ] #5 The backtick does nothing in a room and is typed as text in every chat input, including an empty input in Chat full screen
-- [ ] #6 Room key 5 opens Chat full screen from a room; a second press of a focus key no longer does, and the dock footer offers no full-screen key
-- [ ] #7 In Chat full screen, 1-4 and 6 on an empty input still leave for the room, and Tab still steps the links
-- [ ] #8 In Retro, t switches the tier and type tables, and Tab gives the chat the keyboard
-- [ ] #9 Every footer, the strip input hint, the Queue blocker line and the keys overlay show Tab where they showed the backtick
-- [ ] #10 keymap.json and the keys registry agree, with no entry bound to the backtick
-- [ ] #11 Every changed mock passes expectScreen
-- [ ] #12 ADR 0009 Replaced records the backtick chat keys and what replaced them
+- [x] #1 In every room where the chat can show, Tab shows the chat if it is hidden and gives it the keyboard
+- [x] #2 Below the strip width, Tab in a room opens Chat full screen
+- [x] #3 With the panel or the dock holding the keyboard, Tab gives it back to the room
+- [x] #4 Tab on a QUESTION desk item gives the chat the keyboard with that question, and the Ask dipo first button shows Tab
+- [x] #5 The backtick does nothing in a room and is typed as text in every chat input, including an empty input in Chat full screen
+- [x] #6 Room key 5 opens Chat full screen from a room; a second press of a focus key no longer does, and the dock footer offers no full-screen key
+- [x] #7 In Chat full screen, 1-4 and 6 on an empty input still leave for the room, and Tab still steps the links
+- [x] #8 In Retro, t switches the tier and type tables, and Tab gives the chat the keyboard
+- [x] #9 Every footer, the strip input hint, the Queue blocker line and the keys overlay show Tab where they showed the backtick
+- [x] #10 keymap.json and the keys registry agree, with no entry bound to the backtick
+- [x] #11 Every changed mock passes expectScreen
+- [x] #12 ADR 0009 Replaced records the backtick chat keys and what replaced them
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-01 17:13 UTC: verify-failing
+- Detail: required checks were red on 2 pushed heads (the CI cap is 2). Required check ci-ok failed on the pushed head.
+- Run: run_01M8S2SVYX5SJ9S936FS1YVPGP
+- Criteria met: 12 of 12 (as the worker reported them)
+- Loops: 0 of 5; CI attempts: 2 of 2
+- Review rounds: 2, failed 0 of 3
+- Budget used: 198,917 of 800,000 tokens; 72 of 200 turns; 100 of 90 minutes
+- Last good commit: cd781ed19347470e66dbe18de89bfa85d508c4ef
+
+Resumed 2026-12-01 18:18 UTC; grants: +1 CI attempt; note: CI is green now; the red head was a macOS runner that never started. Nothing to fix.
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 20:08 UTC
+- Criteria met: 12 of 12 (as the worker reported them)
+- Loops: 0; CI attempts: 2 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 3, failed 0
+- Budget used: 223,235 of 800,000 tokens
+- Runs: 1; resumes: 1
+- Parks: 1
+  - 2026-12-01 17:14 UTC verify-failing: required checks were red on 2 pushed heads (the CI cap is 2). Required check ci-ok failed on the pushed head.
+- Grants: 1
+  - 2026-12-01 18:18 UTC +1 CI attempt
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->

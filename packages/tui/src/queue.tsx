@@ -797,7 +797,7 @@ function milestoneLines(milestone: Milestone, input: Omit<PreviewInput, "row">):
           ),
           { text: display.ascii ? "Enter" : "⏎", role: "acc" },
           ...wordsOf("on it, or", "dim"),
-          { text: "`", role: "acc" },
+          { text: "tab", role: "acc" },
           ...wordsOf("to ask about it.", "dim"),
         ],
         width,

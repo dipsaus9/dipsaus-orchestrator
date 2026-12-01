@@ -1,8 +1,8 @@
 === C7 The chat strip under the Queue (the Queue below 168 columns) · the keyboard in the room · 112 cols × 2 rows ===
  [acc]●[/] [fg]519 starts when a slot frees; 518 and 520 follow it in that order.[/]                                    [dim]⏎ more [/]
- [dim]>[/] [dim]` to ask about Queue · DIPO-519[/]                                                                       [dim]\ hide [/]
+ [dim]>[/] [dim]tab to ask about Queue · DIPO-519[/]                                                                     [dim]\ hide [/]
 --- notes ---
 The mock is the strip's two rows only: the room above is 11-queue-plan.txt, the ticker and the footer under them are the Queue's own. It was the whole Queue screen before the chat looked like the CLI's chat (DIPO-546); the strip and the chat line stay as they were.
 Where the panel does not fit (spec.md P7; the Queue needs 168 columns) the chat is a strip of two rows under a rule, above the ticker: the first line of the latest answer (` ● ` acc, fg, cut with `⏎ more` at the right) and the input (dim while the room has the keyboard). `\` hides it to nothing and shows it again; remembered.
-`` ` `` gives the chat the keyboard and grows the strip to the dock, which is the panel's form of chat-cli/05-panel.txt at the dock's width; `esc` shrinks it back to the strip and returns the keyboard. Below 100 columns there is no strip; `` ` `` opens Chat full screen.
+`tab` gives the chat the keyboard and grows the strip to the dock, which is the panel's form of chat-cli/05-panel.txt at the dock's width; `esc` shrinks it back to the strip and returns the keyboard. Below 100 columns there is no strip; `tab` opens Chat full screen.
 Cutting the latest answer's first line is allowed: the strip is a list-like preview, and the whole answer is one key away (tui-v2 principle 5: lists may cut, readers wrap).
