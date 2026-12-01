@@ -52,7 +52,7 @@ import {
   HOST_LOST_WHY,
   HOST_CONNECT_TIMEOUT_MS,
   HOST_LAUNCH_DEADLINE_MS,
-  HOST_NEVER_STARTED,
+  HOST_UNCLAIMED_WHY,
   hostLaunchDeadline,
   hostStoppedDetail,
   type NextSessionOutcome,
@@ -66,12 +66,16 @@ import {
   noteText,
 } from "../../src/run";
 import { findRun, insertRun, recordGrant, runIntents, runTotals } from "../../src/records";
+import { recordAgent } from "../../src/records/agents";
+import { failingHosts } from "./failing-hosts";
+import type { HostStarter } from "../../src/run/launch";
 import { activeSignals, markStuck, raiseSignal } from "../../src/records/signals";
 import { workView } from "../../src/views/work";
 import { promptPartsOf, promptTextsOf } from "../../src/prompts/parts";
 import {
   type LaunchedHost,
   launchWorkerHost,
+  PendingHostError,
   recordWorkerHost,
   workerHostsOf,
 } from "../../src/records/worker-hosts";
@@ -771,6 +775,8 @@ function realResumer(
       | "boxes"
       | "boxSync"
       | "catchUp"
+      | "control"
+      | "warn"
     >
   > = {},
   config: OfficeConfig = OFFICE_DEFAULTS,
@@ -1166,13 +1172,21 @@ describe("restart windows of DIPO-51's review", () => {
  * deadline.
  */
 function makePending(protocol: number = HOST_PROTOCOL_VERSION): void {
-  w.f.office.immediate(() =>
+  w.f.office.immediate(() => {
     w.f.office.run(
       `update worker_hosts set pending = 1, pid = 0, start_time_ms = 0, protocol_version = $protocol
         where office_id = $office_id and run_id = $run`,
       { run: w.f.run, protocol },
-    ),
-  );
+    );
+    // A pending row carries its session's agent (DIPO-564).
+    recordAgent(w.f.office, {
+      agentId: w.f.agent,
+      runId: w.f.run,
+      role: "developer",
+      model: "haiku",
+      startedAt: w.f.t.clock.now(),
+    });
+  });
 }
 
 function endRunByHand(): void {
@@ -1254,7 +1268,7 @@ describe("re-attach of hosts left pending and of ended runs (0005)", () => {
     expect(w.next).toEqual([]);
   });
 
-  it("keeps a pending row no live host answers for until its launch deadline: then the row goes and the story parks worker-failed (DIPO-386)", async () => {
+  it("keeps a pending row no live host answers for until its launch deadline: then the row goes and its exit is decided as a crash, one fresh session (DIPO-386, DIPO-564)", async () => {
     makePending();
     w.answers = false;
     writeFileSync(join(w.dir, LAUNCH_FILE), JSON.stringify({ run: w.f.run, agent: w.f.agent }));
@@ -1264,20 +1278,22 @@ describe("re-attach of hosts left pending and of ended runs (0005)", () => {
     expect(await settled(d.reattacher.reattach(w.f.office.officeId))).toEqual([]);
     expect(existsSync(join(w.dir, LAUNCH_FILE))).toBe(false);
     expect(workerHostsOf(w.f.office, w.f.run)).toHaveLength(1);
-    expect(parks()).toEqual([]);
-    await advanceUntil(() => parks().length > 0, 250);
-    // Parked at the launch deadline the host itself stops at, not before.
+    expect(w.next).toEqual([]);
+    await advanceUntil(() => w.next.length > 0, 250);
+    // Decided at the launch deadline the host itself stops at, not before.
     expect(w.f.t.clock.now()).toBeGreaterThanOrEqual(deadline);
     await d.control.idle();
     expect(workerHostsOf(w.f.office, w.f.run)).toEqual([]);
-    expect(parks()).toEqual([["worker-failed", HOST_NEVER_STARTED]]);
-    // Nothing to stop and no next session.
+    // 0008's crash row: the agent ends crashed and one fresh session with a handoff starts.
+    expect(agentRow()).toMatchObject({ end_reason: "crashed" });
+    expect(w.next.map((next) => next.why)).toEqual([`a crash (${HOST_UNCLAIMED_WHY})`]);
+    expect(parks()).toEqual([]);
+    // Nothing to stop.
     expect(w.sent).toEqual([]);
     expect(w.signals).toEqual([]);
-    expect(w.next).toEqual([]);
   });
 
-  it("parks a pending row found after its launch deadline at once, without asking its socket (DIPO-386)", async () => {
+  it("decides a pending row found after its launch deadline at once, without asking its socket (DIPO-386)", async () => {
     makePending();
     w.f.t.clock.advance(HOST_LAUNCH_DEADLINE_MS);
     let asked = 0;
@@ -1288,22 +1304,24 @@ describe("re-attach of hosts left pending and of ended runs (0005)", () => {
       },
     });
     expect(await d.reattacher.reattach(w.f.office.officeId)).toEqual([
-      { run: w.f.run, agent: w.f.agent, outcome: "neverStarted" },
+      { run: w.f.run, agent: w.f.agent, outcome: "unclaimed" },
     ]);
+    await d.control.idle();
     expect(asked).toBe(0);
     expect(w.signals).toEqual([]);
+    expect(w.next).toHaveLength(1);
   });
 
-  it("never takes a process that is not this run's host for a pending row: it parks at the deadline, with no signal", async () => {
+  it("never takes a process that is not this run's host for a pending row: it is decided at the deadline, with no signal", async () => {
     makePending();
     w.command = "/usr/bin/vim notes.txt";
     const d = daemon();
     expect(await settled(d.reattacher.reattach(w.f.office.officeId))).toEqual([]);
-    await advanceUntil(() => parks().length > 0, 250);
-    expect(parks()).toEqual([["worker-failed", HOST_NEVER_STARTED]]);
+    await advanceUntil(() => w.next.length > 0, 250);
+    expect(agentRow()).toMatchObject({ end_reason: "crashed" });
+    expect(parks()).toEqual([]);
     expect(w.signals).toEqual([]);
   });
-
   it("stops asking a pending row once its run ended meanwhile: the row goes, nothing is claimed or signalled (DIPO-386)", async () => {
     makePending();
     w.answers = false;
@@ -1552,19 +1570,23 @@ async function realPendingHost(
   return { host, deadline };
 }
 
-/** After the deadline: the row is gone, the story parked, and the host stopped itself. */
+/**
+ * After the deadline: the row is gone, the session decided as a crash (one fresh session), and the
+ * host stopped itself.
+ */
 async function stoppedItself(host: LaunchedHost, deadline: number, d: Daemon): Promise<void> {
   const parkedAt = await waitUntil(
-    "the park wait after the launch deadline",
+    "the crash wait after the launch deadline",
     deadline + REAL_HOST_PARK_GRACE_MS,
-    () => parks().length > 0,
+    () => w.next.length > 0,
   );
   expect(systemClock.now()).toBeGreaterThanOrEqual(deadline);
   await d.control.idle();
   expect(workerHostsOf(w.f.office, w.f.run)).toEqual([]);
-  expect(parks()).toEqual([["worker-failed", HOST_NEVER_STARTED]]);
+  expect(agentRow()).toMatchObject({ end_reason: "crashed" });
+  expect(parks()).toEqual([]);
   await waitUntil(
-    "the host exit wait after the park",
+    "the host exit wait after the crash",
     parkedAt + REAL_HOST_EXIT_GRACE_MS,
     async () => !(await running(host.pid)),
   );
@@ -1657,7 +1679,7 @@ describe("re-attach of real worker host processes left pending (DIPO-386)", () =
   });
 
   it(
-    "a real host that never binds where its row says exits by itself at its launch deadline; the story parks worker-failed, with no signal",
+    "a real host that never binds where its row says exits by itself at its launch deadline; its session is decided as a crash, with no signal",
     async () => {
       makePending();
       const { host, deadline } = await realPendingHost([process.execPath, CLI_MAIN]);
@@ -1672,7 +1694,7 @@ describe("re-attach of real worker host processes left pending (DIPO-386)", () =
         // The daemon asks the row's socket until the deadline: the recovery step parks the story, or
         // returns while the row still waits and the later ask parks it, by how the timers fall.
         const first = await d.reattacher.reattach(w.f.office.officeId);
-        expect(first.filter((done) => done.outcome !== "neverStarted")).toEqual([]);
+        expect(first.filter((done) => done.outcome !== "unclaimed")).toEqual([]);
         await stoppedItself(host, deadline, d);
       } finally {
         if (await running(host.pid)) process.kill(host.pid, "SIGKILL");
@@ -1722,6 +1744,174 @@ describe("re-attach of real worker host processes left pending (DIPO-386)", () =
     },
     REAL_HOST_TEST_MS,
   );
+});
+
+/** The daemon's host starter whose every start fails after its pending row (DIPO-564). */
+function failingHostsOf(d: Daemon): HostStarter {
+  return failingHosts(w.f.t.clock, join(w.dir, "rt"), () => d.reattacher);
+}
+
+/** Starts a session of the run through `hosts` as a caller does; the error it gets, if any. */
+async function startSession(starter: HostStarter, agent: string): Promise<unknown> {
+  return starter
+    .start(w.f.office, {
+      runId: w.f.run,
+      agentId: agent,
+      officeDir: join(w.dir, "git", "dipo"),
+      plan: { argv: ["/bin/true"], env: {}, cwd: "/", files: [], stdin: [] },
+      record: () =>
+        recordAgent(w.f.office, {
+          agentId: agent,
+          runId: w.f.run,
+          role: "developer",
+          model: "haiku",
+          startedAt: w.f.t.clock.now(),
+        }),
+    })
+    .then(
+      () => null,
+      (error: unknown) => error,
+    );
+}
+
+const claimReleased = (): boolean =>
+  w.f.office.get<{ released_at: number | null }>(
+    "select released_at from claims where office_id = $office_id and run_id = $run",
+    { run: w.f.run },
+  )?.released_at != null;
+
+describe("a host whose start probe failed in a running daemon (DIPO-564)", () => {
+  beforeEach(() => {
+    // The run's first session has not started yet: no host row, its agent recorded with the claim.
+    w.f.office.immediate(() => {
+      w.f.office.run("delete from worker_hosts where office_id = $office_id");
+      recordAgent(w.f.office, {
+        agentId: w.f.agent,
+        runId: w.f.run,
+        role: "developer",
+        model: "haiku",
+        startedAt: w.f.t.clock.now(),
+      });
+    });
+    w.answers = false;
+  });
+
+  it("a developer gets one fresh session at the launch deadline, then parks worker-failed; its claim is not released", async () => {
+    const d = daemon();
+    const starter = failingHostsOf(d);
+    const first = await startSession(starter, w.f.agent);
+    expect(first).toBeInstanceOf(PendingHostError);
+    // The pending row stays, with its agent, and nothing is decided before the deadline.
+    expect(hostRow()).toMatchObject({ agentId: w.f.agent, pending: true, pid: 0 });
+    expect(agentRow()).toEqual({ end_reason: null, ended_at: null });
+    const deadline = hostLaunchDeadline(hostRow().startedAt);
+    w.f.t.clock.advance(HOST_LAUNCH_DEADLINE_MS - 1_000);
+    await Bun.sleep(5);
+    expect(w.next).toEqual([]);
+    expect(parks()).toEqual([]);
+
+    // The next session's host fails the same way.
+    const second = "agt_01JZ0000000000000000000002";
+    const secondStart: { error: unknown } = { error: null };
+    w.onNext = () => {
+      void startSession(starter, second).then((error) => {
+        secondStart.error = error;
+      });
+    };
+    await advanceUntil(() => w.next.length > 0);
+    expect(w.f.t.clock.now()).toBeGreaterThanOrEqual(deadline);
+    await d.control.idle();
+    // 0008's crash row: the agent ends crashed and one fresh session with a handoff starts.
+    expect(agentRow()).toMatchObject({ end_reason: "crashed" });
+    expect(w.next.map((next) => next.why)).toEqual([`a crash (${HOST_UNCLAIMED_WHY})`]);
+    expect(parks()).toEqual([]);
+    for (let i = 0; i < 50 && secondStart.error === null; i += 1) await Bun.sleep(1);
+    expect(secondStart.error).toBeInstanceOf(PendingHostError);
+    expect(hostRow()).toMatchObject({ agentId: second, pending: true });
+
+    // At the second row's deadline the run's one resume after a crash is used: worker-failed.
+    await advanceUntil(() => parks().length > 0);
+    await d.control.idle();
+    expect(parks()).toEqual([
+      ["worker-failed", `${HOST_UNCLAIMED_WHY}; the run's one resume after a crash was used`],
+    ]);
+    expect(w.next).toHaveLength(1);
+    expect(workerHostsOf(w.f.office, w.f.run)).toEqual([]);
+    expect(claimReleased()).toBe(false);
+    expect(w.signals).toEqual([]);
+    expect(w.sent).toEqual([]);
+  });
+
+  it("re-attaches a host that answers for its row after all, and claims it once recorded: nothing is decided", async () => {
+    const d = daemon();
+    w.hostVersion = 3;
+    w.hostPid = 4343;
+    w.startTimeMs = w.f.t.clock.now();
+    const failed = startSession(failingHostsOf(d), w.f.agent);
+    // The host was slow, not gone: it binds its socket a moment later.
+    w.f.t.clock.advance(100);
+    w.answers = true;
+    expect(await settled(failed)).toBeInstanceOf(PendingHostError);
+    await advanceUntil(() => d.control.isTracked(w.f.run));
+    expect(hostRow()).toMatchObject({ pending: false, pid: 4343 });
+    expect(w.ops).toEqual([["claim", false]]);
+    expect(w.next).toEqual([]);
+    expect(parks()).toEqual([]);
+  });
+
+  it("a session run's row goes at the deadline and its agent ends exited; nothing is re-attached or decided as a crash", async () => {
+    w.f.office.immediate(() =>
+      w.f.office.run(
+        "update runs set kind = 'session', key = null, story_id = null, branch = null where office_id = $office_id",
+      ),
+    );
+    const d = daemon();
+    const error = await startSession(failingHostsOf(d), w.f.agent);
+    expect(error).toBeInstanceOf(PendingHostError);
+    const deadline = hostLaunchDeadline(hostRow().startedAt);
+    let done = false;
+    void (error as PendingHostError).settled.then(() => {
+      done = true;
+    });
+    w.answers = true;
+    await advanceUntil(() => done, 1_000);
+    expect(w.f.t.clock.now()).toBeGreaterThanOrEqual(deadline);
+    expect(workerHostsOf(w.f.office, w.f.run)).toEqual([]);
+    expect(agentRow()).toMatchObject({ end_reason: "exited" });
+    expect(w.ops).toEqual([]);
+    expect(w.next).toEqual([]);
+    expect(d.control.isTracked(w.f.run)).toBe(false);
+  });
+});
+
+describe("a next session whose host fails after its pending row (DIPO-564)", () => {
+  it("is started for its caller: nothing tracks or ingests it, its row and agent stay, and the warning names the story", async () => {
+    firstSession();
+    w.f.office.immediate(() =>
+      w.f.office.run("delete from worker_hosts where office_id = $office_id"),
+    );
+    const runDir = join(w.dir, "git", "dipo", "runs", w.f.run);
+    mkdirSync(runDir, { recursive: true });
+    copyFileSync(w.f.eventFile, join(runDir, "events.ndjson"));
+    const warned: Readonly<Record<string, unknown>>[] = [];
+    const tracked: string[] = [];
+    let ingested = 0;
+    const resumer = realResumer(failingHostsOf(daemon()), {
+      warn: (_message, fields) => warned.push(fields),
+      control: { track: (_office, run) => tracked.push(run.runId) },
+      ingest: { start: () => (ingested += 1) },
+    });
+    const outcome = await resumer.next(nextRequest());
+    expect(outcome.kind).toBe("started");
+    const agent = outcome.kind === "started" ? outcome.agent : "";
+    expect(hostRow()).toMatchObject({ agentId: agent, pending: true });
+    expect(agentRow(agent)).toEqual({ end_reason: null, ended_at: null });
+    expect(tracked).toEqual([]);
+    expect(ingested).toBe(0);
+    expect(warned).toEqual([
+      expect.objectContaining({ run: w.f.run, story: "DIPO-1", reason: expect.any(String) }),
+    ]);
+  });
 });
 
 describe("the next session's caps (DIPO-143)", () => {

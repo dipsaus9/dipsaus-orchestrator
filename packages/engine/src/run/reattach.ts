@@ -26,8 +26,12 @@
 // launch deadline (`hostLaunchDeadline` of the row, the value its `launch.json` carried) the row
 // stays and its socket is asked again, in the background, so a host that binds late is still
 // re-attached; a host no daemon claimed by then stops itself (DIPO-386). At the deadline the row
-// goes and the story parks `worker-failed`. After them, the open hosts of runs that have ended are
-// closed out when dead, or sent one verified SIGTERM and closed out once they exit.
+// goes and the session's exit is decided as a crash (0008): one fresh session with a handoff, then
+// `worker-failed`, for a developer and a reviewer alike. The running daemon settles a row it kept
+// for a start that failed after the row was written the same way (`settleStarted`, DIPO-564), and a
+// session run's such row ends its session as exited at the deadline. After them, the open hosts of
+// runs that have ended are closed out when dead, or sent one verified SIGTERM and closed out once
+// they exit.
 //
 // Exits ingested but not decided before the stop are `run-outcomes/redispatch`'s; runs whose host
 // has an ended agent are left to it.
@@ -107,16 +111,19 @@ export type ReattachOutcome =
   | "hostLost"
   /** The event file changed; the story parks `worker-failed`. */
   | "fileChanged"
-  /** Its only host was still pending and no live process matched it: parks. */
-  | "neverStarted"
+  /** Its pending row matched no live host by its launch deadline: its exit is decided as a crash. */
+  | "unclaimed"
   /** A living host of a run that has ended: one verified SIGTERM, closed out once it exits. */
   | "stopEnded"
   /** A dead host of a run that has ended: closed out. */
   | "closedOut";
 
-/** The park detail of a run whose pending worker host matched no live process (0005). */
-export const HOST_NEVER_STARTED =
-  "the daemon stopped while it was starting the worker host, and no live host matches its record; nothing ran";
+/**
+ * Why a session whose pending worker host matched no live host by its launch deadline ended: its
+ * exit is decided as a crash with this (0005, 0008, DIPO-564).
+ */
+export const HOST_UNCLAIMED_WHY =
+  "no daemon claimed its worker host by the host's launch deadline, so the worker stopped or never ran";
 
 /** The park detail of a run whose living host did not answer after a restart (0005). */
 export function hostStoppedDetail(pid: number, why: string, refused: string | null): string {
@@ -284,7 +291,7 @@ export class RunReattacher {
         if (settled === "matched") matched.add(row.run_id);
         if (settled === "waiting" || settled === "refused") {
           waiting.add(row.run_id);
-          this.#waitPending(office, host, settled);
+          void this.#waitPending(office, host, settled);
         }
         this.#deps.warn?.("a worker host was still pending at the restart", {
           run: row.run_id,
@@ -328,15 +335,45 @@ export class RunReattacher {
   }
 
   /**
-   * Asks a pending row's socket again, in the background, until its launch deadline (DIPO-386),
-   * then re-attaches the run whose host answered, or parks it as never started. A run that ended
-   * meanwhile gets no handshake: its row goes, and its unclaimed host stops itself.
+   * Settles a pending row this daemon kept for a start that failed after the row was written
+   * (DIPO-564), as a restart settles one (`#settlePending`): a host that answers for it is recorded
+   * and re-attached; otherwise at its launch deadline the row goes and the session's exit is decided
+   * as a crash. A session run's row is not asked, as re-attach follows no session: at its deadline
+   * the row goes and its agent ends `exited`, and the session's own follower ends the session.
+   * Resolves once the row is settled.
    */
-  #waitPending(office: OfficeHandle, host: WorkerHostRow, first: Settled): void {
+  async settleStarted(officeId: OfficeId, runId: string, agentId: string): Promise<void> {
+    const office = this.#deps.offices.get(officeId);
+    if (office === undefined) return;
+    const host = workerHostsOf(office, runId).find((h) => h.agentId === agentId && h.pending);
+    if (host === undefined) return;
+    try {
+      if (findRun(office, runId as RunId)?.kind !== "story") {
+        const { clock } = this.#deps;
+        await sleep(clock, Math.max(0, hostLaunchDeadline(host.startedAt) - clock.now()));
+        if (!this.#closed) this.#dropPending(office, host);
+        return;
+      }
+      await this.#waitPending(office, host, await this.#settleOne(office, host));
+    } catch (error) {
+      this.#deps.warn?.("settling a pending worker host failed", {
+        run: runId,
+        agent: agentId,
+        reason: messageOf(error),
+      });
+    }
+  }
+
+  /**
+   * Asks a pending row's socket again, in the background, until its launch deadline (DIPO-386),
+   * then re-attaches the run whose host answered, or decides its session as a crash. A run that
+   * ended meanwhile gets no handshake: its row goes, and its unclaimed host stops itself.
+   */
+  #waitPending(office: OfficeHandle, host: WorkerHostRow, first: Settled): Promise<void> {
     const key = `${host.runId} ${host.agentId}`;
-    if (this.#waiting.has(key)) return;
+    if (this.#waiting.has(key)) return Promise.resolve();
     this.#waiting.add(key);
-    void this.#askUntilDeadline(office, host, first)
+    return this.#askUntilDeadline(office, host, first)
       .catch((error: unknown) => {
         this.#deps.warn?.("asking a pending worker host again failed", {
           run: host.runId,
@@ -365,14 +402,18 @@ export class RunReattacher {
       if (host === undefined || !host.pending) return;
       const run = findRun(office, pending.runId as RunId);
       if (run === null || run.endedAt !== null) {
-        deletePendingHost(office, host.runId, host.agentId);
+        this.#dropPending(office, host);
         return;
       }
       settled = await this.#settleOne(office, host);
     }
     // A run that ended, or a daemon that stops, claims nothing: the host stops at its deadline.
     const run = findRun(office, pending.runId as RunId);
-    if (run === null || run.endedAt !== null || run.kind !== "story" || this.#closed) return;
+    if (this.#closed) return;
+    if (run === null || run.endedAt !== null || run.kind !== "story") {
+      if (settled === "unmatched") this.#dropPending(office, pending);
+      return;
+    }
     const outcome = await this.#reattachRun(
       office,
       run,
@@ -381,9 +422,30 @@ export class RunReattacher {
     this.#deps.warn?.("a pending worker host was settled at its launch deadline or before", {
       run: pending.runId,
       agent: pending.agentId,
+      ...(run.story === null ? {} : { story: run.story }),
       settled,
       outcome: outcome?.outcome ?? null,
     });
+  }
+
+  /**
+   * A pending row that goes with nothing to decide (its run ended, or it is a session's): the row
+   * goes, and its agent, recorded with it, ends `exited` with its usage final.
+   */
+  #dropPending(office: OfficeHandle, host: Pick<WorkerHostRow, "runId" | "agentId">): void {
+    deletePendingHost(office, host.runId, host.agentId);
+    const at = this.#deps.clock.now();
+    office.immediate(() =>
+      endAgent(office, {
+        runId: host.runId,
+        agentId: host.agentId,
+        at,
+        reason: "exited",
+        finalizeUsage: this.#agentRow(office, host.agentId)?.ended_at == null,
+        endHost: false,
+      }),
+    );
+    this.#deps.onChanged?.(office.officeId);
   }
 
   /**
@@ -515,23 +577,35 @@ export class RunReattacher {
   }
 
   /**
-   * A run whose only host was still pending and matched no live process: no worker runs. The story
-   * parks `worker-failed`, keeping its branch, as for a run lost while the daemon was down.
+   * A session whose pending row matched no live host by its launch deadline (0005, 0008,
+   * DIPO-564): no daemon claimed its host, so its worker stopped or never ran. The run is followed
+   * again, its agent (recorded with the row) ends with its usage final, and its exit goes to run
+   * control as a crash, so worker outcomes or the review rounds decide it by the crash rule
+   * (0008): one fresh session with a handoff, then `worker-failed`.
    */
-  async #neverStarted(
-    office: OfficeHandle,
-    run: StoredRun,
-    agentId: string,
-  ): Promise<ReattachedRun | null> {
-    const work = this.#workOf(office, run, agentId, null);
+  #unclaimed(office: OfficeHandle, run: StoredRun, agentId: string): ReattachedRun | null {
+    const deps = this.#deps;
+    const work = this.#workOf(office, run, agentId, this.#agentRow(office, agentId));
     if (work === null) return null;
-    const ending = this.#deps.control.interruptedEnding();
-    await this.#deps.control.park(office, run, work, {
-      ...ending,
-      ops: [],
-      detail: HOST_NEVER_STARTED,
+    const caps = runCaps(office, run);
+    deps.control.track(office.officeId, {
+      runId: run.runId,
+      work,
+      caps: deps.caps(office.officeId, run) ?? {
+        budgetTokens: caps.budgetTokens,
+        maxTurns: caps.maxTurns,
+        maxMinutes: caps.maxMinutes,
+      },
+      startedAt: capsStartedAt(run, workerHostsOf(office, run.runId)[0]?.startedAt),
     });
-    return { run: run.runId, agent: agentId, outcome: "neverStarted" };
+    const state = this.#endAgent(office, run.runId, agentId);
+    deps.control.onEnded(run.runId, agentId, {
+      exit: { code: null, signal: null },
+      state,
+      crash: HOST_UNCLAIMED_WHY,
+    });
+    deps.onChanged?.(office.officeId);
+    return { run: run.runId, agent: agentId, outcome: "unclaimed" };
   }
 
   async #reattachRun(
@@ -543,10 +617,12 @@ export class RunReattacher {
     // Followed by this daemon already, or an exit of it is being decided.
     if (deps.control.isTracked(run.runId) || deps.outcomes?.busy(run.runId) === true) return null;
     const hosts = workerHostsOf(office, run.runId);
-    const host = hosts.at(-1);
-    if (host === undefined) {
-      return unmatchedAgent === undefined ? null : this.#neverStarted(office, run, unmatchedAgent);
+    // Its pending row went with no live host for it by its launch deadline: the crash rule (0008).
+    if (unmatchedAgent !== undefined && hosts.every((h) => h.agentId !== unmatchedAgent)) {
+      return this.#unclaimed(office, run, unmatchedAgent);
     }
+    const host = hosts.at(-1);
+    if (host === undefined) return null;
     // A host stopped at an earlier pass parks its story once it exits.
     if (this.#exitTimers.has(`${run.runId} ${host.agentId}`)) return null;
     const agent = this.#agentRow(office, host.agentId);
@@ -626,6 +702,7 @@ export class RunReattacher {
       if (unclaimed !== null) {
         deps.warn?.("the worker host was not claimed; it stops its worker at its launch deadline", {
           run: run.runId,
+          story: work.story,
           reason: unclaimed,
         });
       }

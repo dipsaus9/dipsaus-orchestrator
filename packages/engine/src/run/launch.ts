@@ -12,7 +12,8 @@
 //    `run.planRefused` notice on the office that names the path and the character.
 // 2. `start` runs after the claim commit and the run row: it starts the worker host with the plan,
 //    starts ingestion of the host's events (DIPO-45) and records the `build` phase with
-//    `work.phase build`. A host that does not start ends the run as `start-failed`.
+//    `work.phase build`. A host that does not start before its pending row is written ends the run
+//    as `start-failed`; one that fails after it is settled at its launch deadline (DIPO-564).
 // 3. `preview` builds the same spec and plan for `work.preview` (the dry run), on `_base`, with
 //    placeholders for the run id and session, and writes nothing.
 //
@@ -61,8 +62,7 @@ import type { IngestAdapter, IngestTarget } from "../ingest/ingestor";
 import { officeDirectory } from "../office/marker";
 import { ensurePrivateDir } from "../platform/paths";
 import { type PromptPart, type PromptText, promptParts } from "../prompts/parts";
-import type { LaunchedHost } from "../records/worker-hosts";
-import { runDirectory } from "../records/worker-hosts";
+import { type LaunchedHost, PendingHostError, runDirectory } from "../records/worker-hosts";
 import type { StoryStore } from "../story-store/store";
 import type { PlainTask } from "../story-store/story";
 import { pauseMessage } from "./starts-paused";
@@ -568,8 +568,10 @@ export class RunLauncher {
 
   /**
    * Starts the worker host of a claimed run, starts ingesting its events and records the `build`
-   * phase. A host that does not start releases the claim (the branch is kept as released, so the
-   * next claim reuses it) and ends the run as `start-failed`.
+   * phase. A host that does not start before its pending row is written releases the claim (the
+   * branch is kept as released, so the next claim reuses it) and ends the run as `start-failed`.
+   * One that fails after it keeps its row, the claim and the box: the settlement at its launch
+   * deadline follows it or decides its session as a crash (DIPO-564).
    */
   async start(
     ctx: AsyncCommandContext,
@@ -583,7 +585,7 @@ export class RunLauncher {
   ): Promise<StartOutcome> {
     const { facts, prepared, claim, work } = run;
     const handle = ctx.office;
-    let host: LaunchedHost;
+    let host: LaunchedHost | null;
     try {
       host = await this.#deps.hosts.start(handle, {
         runId: facts.runId,
@@ -592,51 +594,36 @@ export class RunLauncher {
         plan: prepared.plan,
       });
     } catch (error) {
-      const reason = `the worker host did not start: ${messageOf(error)}`;
-      let released = `dipo kept the branch ${claim.branch} for the next run`;
-      try {
-        await this.#deps.release(facts.office, claim, START_FAILED_RELEASE);
-      } catch (releaseError) {
-        const why = messageOf(releaseError);
-        this.#deps.warn?.("releasing the claim after a failed host start failed", {
-          run: facts.runId,
-          story: claim.story,
-          reason: why,
-        });
-        released = `releasing its claim also failed (${why}), so the claim may still be there; check it`;
-      }
-      prepared.release();
-      ctx.commit((): NewEntry[] => [
-        {
-          type: "engine.notice",
-          key: claim.key,
-          delta: {
-            level: "error",
-            code: LAUNCH_NOTICES.startFailed,
-            text: `${claim.story} was claimed but not started: ${reason}. ${released}; the story stays Ready.`,
-          },
-        },
-      ]);
-      return { ok: false, reason };
+      if (!(error instanceof PendingHostError)) return this.#startFailed(ctx, run, error);
+      // Its pending row stays with its agent: the settlement at its launch deadline decides it
+      // (DIPO-564), and the claim and the box stay for it.
+      this.#deps.warn?.("the worker host did not start; it is settled at its launch deadline", {
+        run: facts.runId,
+        story: claim.story,
+        reason: error.message,
+      });
+      host = null;
     }
-    this.#deps.control?.track(facts.office, {
-      runId: facts.runId,
-      work,
-      caps: capsOf(facts.caps),
-      startedAt: ctx.clock.now(),
-    });
-    const adapter = this.#deps.worker.adapter(prepared.paths, facts.config);
-    this.#deps.ingest.start(handle, host, {
-      run: facts.runId,
-      agent: facts.agent,
-      role: work.role,
-      tier: work.tier,
-      budgetLimit: facts.caps.budgetTokens,
-      model: facts.caps.model,
-      work,
-      adapter: adapter as IngestAdapter,
-      initialState: this.#deps.worker.initialState(prepared.spec),
-    });
+    if (host !== null) {
+      this.#deps.control?.track(facts.office, {
+        runId: facts.runId,
+        work,
+        caps: capsOf(facts.caps),
+        startedAt: ctx.clock.now(),
+      });
+      const adapter = this.#deps.worker.adapter(prepared.paths, facts.config);
+      this.#deps.ingest.start(handle, host, {
+        run: facts.runId,
+        agent: facts.agent,
+        role: work.role,
+        tier: work.tier,
+        budgetLimit: facts.caps.budgetTokens,
+        model: facts.caps.model,
+        work,
+        adapter: adapter as IngestAdapter,
+        initialState: this.#deps.worker.initialState(prepared.spec),
+      });
+    }
     const at = ctx.clock.now();
     ctx.commit((): NewEntry[] => {
       const marker = markPhase(handle, facts.runId, "build", at);
@@ -651,6 +638,45 @@ export class RunLauncher {
       ]);
     });
     return { ok: true };
+  }
+
+  /**
+   * A host that did not start before its pending row was written: the claim is released (the
+   * branch kept as released, so the next claim reuses it), the box goes and the run ends as
+   * `start-failed`.
+   */
+  async #startFailed(
+    ctx: AsyncCommandContext,
+    run: { readonly facts: RunFacts; readonly prepared: PreparedRun; readonly claim: ClaimRecord },
+    error: unknown,
+  ): Promise<StartOutcome> {
+    const { facts, prepared, claim } = run;
+    const reason = `the worker host did not start: ${messageOf(error)}`;
+    let released = `dipo kept the branch ${claim.branch} for the next run`;
+    try {
+      await this.#deps.release(facts.office, claim, START_FAILED_RELEASE);
+    } catch (releaseError) {
+      const why = messageOf(releaseError);
+      this.#deps.warn?.("releasing the claim after a failed host start failed", {
+        run: facts.runId,
+        story: claim.story,
+        reason: why,
+      });
+      released = `releasing its claim also failed (${why}), so the claim may still be there; check it`;
+    }
+    prepared.release();
+    ctx.commit((): NewEntry[] => [
+      {
+        type: "engine.notice",
+        key: claim.key,
+        delta: {
+          level: "error",
+          code: LAUNCH_NOTICES.startFailed,
+          text: `${claim.story} was claimed but not started: ${reason}. ${released}; the story stays Ready.`,
+        },
+      },
+    ]);
+    return { ok: false, reason };
   }
 
   /**

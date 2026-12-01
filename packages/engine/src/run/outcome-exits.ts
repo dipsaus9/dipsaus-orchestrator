@@ -173,6 +173,11 @@ export class ExitOutcomes {
     agent: string,
     end: IngestedExit,
   ): Promise<void> {
+    // An exit dipo decided as a crash itself: a host no daemon claimed by its launch deadline.
+    if (end.crash !== undefined) {
+      await this.#crashed(office, run, view, agent, end.crash);
+      return;
+    }
     const result = this.#deps.worker.result(end.state, end.exit);
     const park = (ending: Omit<RunEnding, "ops"> & { readonly ops?: readonly HostOp[] }) =>
       this.#s.park(office, run, view.work, { ops: [], ...ending });

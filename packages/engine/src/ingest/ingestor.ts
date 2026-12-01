@@ -169,6 +169,11 @@ export interface IngestedExit {
   readonly exit: ExitRecord;
   /** The parser state after the exit line. */
   readonly state: ParseState;
+  /**
+   * Set when dipo decides the exit as a crash itself, with this why, as no worker wrote one: a
+   * host no daemon claimed by its launch deadline (DIPO-564, 0008). The worker's result is not read.
+   */
+  readonly crash?: string;
 }
 
 /** The exit record of an `exit` host line; unknown fields read as null. */

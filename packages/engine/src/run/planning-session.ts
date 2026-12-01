@@ -214,7 +214,7 @@ import type { RunEnd } from "../records/lifecycle";
 import { currentProfileId, endRun, insertRun, recordConfigSnapshot } from "../records/run-records";
 import { activeSignals } from "../records/signals";
 import { contextSize, readUsage } from "../records/usage";
-import type { LaunchedHost } from "../records/worker-hosts";
+import { type LaunchedHost, PendingHostError } from "../records/worker-hosts";
 import { draftOrigins } from "../records/ideas";
 import { isProvisionalId, resolveStoryRef, type StoryIdentity } from "../records/story-keys";
 import { PlanningRefusedError } from "../story-store/errors";
@@ -255,7 +255,7 @@ import {
   storyFieldsOf,
 } from "./planning-proposals";
 import { openStoriesOfRole } from "../records/role-stories";
-import { claimHost, connectWhenBound } from "./hosts";
+import { claimHost, connectWhenBound, unclaimedSessionWhy } from "./hosts";
 import { type CardFacts, cardRefusalMessage, cardView, readCards } from "./chat-cards";
 import { openQuestionViews } from "../run-state/questions";
 import { type HostStarter, runLaunchPaths } from "./launch";
@@ -3117,7 +3117,23 @@ export class PlanningSessions {
         record: () => this.#record(open, spec, systemFile, config),
       });
     } catch (error) {
-      throw new Error(`its host did not start: ${messageOf(error)}`, { cause: error });
+      if (!(error instanceof PendingHostError)) {
+        throw new Error(`its host did not start: ${messageOf(error)}`, { cause: error });
+      }
+      // Its pending row stays with its agent: at its launch deadline the settlement ends the agent
+      // `exited`, and the session ends as exited with it (DIPO-564).
+      deps.warn?.("a planning session's host did not start; it is settled at its launch deadline", {
+        run,
+        reason: error.message,
+      });
+      open.state = "working";
+      this.#append(open, () => [this.#updated(open)]);
+      void error.settled.then(() => {
+        if (open.settled) return;
+        open.ending ??= { reason: "exited", detail: unclaimedSessionWhy(error) };
+        return this.#finish(open, null);
+      });
+      return;
     }
     open.state = "working";
     this.#follow(open, spec, paths, config, host);

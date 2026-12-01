@@ -10,7 +10,10 @@ import { HOST_LAUNCH_DEADLINE_MS } from "../../src/run/hosts";
 import type { OfficeHandle } from "../../src/db/office";
 import { EXIT_FILE } from "../../src/host/protocol";
 import type { DetachedSpawnOptions, ProcessInfo, ProcessProbe } from "../../src/platform/process";
+import { recordAgent } from "../../src/records/agents";
 import {
+  HostStartError,
+  PendingHostError,
   recordPendingHost,
   recordPendingPid,
   recordWorkerHost,
@@ -120,17 +123,70 @@ describe("the pending host row (AC #3)", () => {
     });
   });
 
-  it("is removed when the host does not start", async () => {
-    await expect(
-      startWorkerHost(
-        office,
-        t.clock,
-        launchOptions(() => {
-          throw new Error("EAGAIN");
-        }),
-      ),
-    ).rejects.toThrow("EAGAIN");
-    expect(workerHostsOf(office, RUN)).toEqual([]);
+  it("is kept, with the agent recorded in its transaction, when the spawn or the start probe fails after it (DIPO-564)", async () => {
+    const record = () =>
+      recordAgent(office, {
+        agentId: AGENT,
+        runId: RUN,
+        role: "reviewer",
+        model: "opus",
+        startedAt: t.clock.now(),
+      });
+    let agentAtSpawn = false;
+    const spawnFails = startWorkerHost(
+      office,
+      t.clock,
+      launchOptions(() => {
+        agentAtSpawn = agentOf(AGENT) !== null;
+        throw new Error("EAGAIN");
+      }),
+      { processedOffset: 64, record },
+    );
+    const error = await spawnFails.catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(PendingHostError);
+    expect((error as PendingHostError).message).toBe("EAGAIN");
+    expect((error as PendingHostError).host).toMatchObject({ runId: RUN, agentId: AGENT });
+    expect(agentAtSpawn).toBe(true);
+    expect(workerHostsOf(office, RUN)).toEqual([
+      expect.objectContaining({ pending: true, pid: 0, processedOffset: 64 }),
+    ]);
+    expect(agentOf(AGENT)).toEqual({ role: "reviewer", ended_at: null });
+
+    // Its `settled` resolves at the launch deadline, when no reattacher took the row.
+    let settled = false;
+    void (error as PendingHostError).settled.then(() => {
+      settled = true;
+    });
+    t.clock.advance(HOST_LAUNCH_DEADLINE_MS - 1);
+    await Bun.sleep(0);
+    expect(settled).toBe(false);
+    t.clock.advance(1);
+    await Bun.sleep(0);
+    expect(settled).toBe(true);
+
+    // A start probe that finds no process keeps the row the same way.
+    office.immediate(() => office.run("delete from worker_hosts where office_id = $office_id"));
+    const probeFails = await startWorkerHost(office, t.clock, {
+      ...launchOptions(() => ({ pid: 5150 })),
+      probe: probeOf(null),
+    }).catch((caught: unknown) => caught);
+    expect(probeFails).toBeInstanceOf(PendingHostError);
+    expect((probeFails as PendingHostError).message).toContain("exited at once");
+    expect(workerHostsOf(office, RUN)).toEqual([expect.objectContaining({ pending: true })]);
+  });
+
+  it("is never written for a start that fails before it: the error is the caller's, as it failed (DIPO-564)", async () => {
+    let agentRecorded = false;
+    const error = await startWorkerHost(
+      office,
+      t.clock,
+      { ...launchOptions(() => ({ pid: 5150 })), runId: "not-a-run" },
+      { record: () => (agentRecorded = true) },
+    ).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(HostStartError);
+    expect(error).not.toBeInstanceOf(PendingHostError);
+    expect(workerHostsOf(office, "not-a-run")).toEqual([]);
+    expect(agentRecorded).toBe(false);
   });
 });
 
@@ -256,3 +312,10 @@ describe("signalVerifiedHost (0005)", () => {
     expect(await signalVerifiedHost(recorded(), same(), () => false)).toContain("refused");
   });
 });
+
+function agentOf(agent: string): { role: string; ended_at: number | null } | null {
+  return office.get<{ role: string; ended_at: number | null }>(
+    "select role, ended_at from agents where office_id = $office_id and agent_id = $agent",
+    { agent },
+  );
+}

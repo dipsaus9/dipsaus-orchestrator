@@ -6,7 +6,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -19,7 +19,7 @@ import {
   type StoryKey,
 } from "@dipsaus-orchestrator/contract";
 
-import { HOST_LAUNCH_DEADLINE_MS } from "../../src/run/hosts";
+import { HOST_LAUNCH_DEADLINE_MS, systemHostStarter } from "../../src/run/hosts";
 import type { PlainTask } from "../../src/story-store/story";
 import { cursorAt } from "../../src/changelog/log";
 import { replay } from "../../src/changelog/replay";
@@ -49,7 +49,7 @@ import {
 } from "../../src/run";
 import { findRun, runSteps } from "../../src/records";
 import { shortTempDir } from "../../src/run/temp-dirs";
-import { recordWorkerHost, type LaunchedHost } from "../../src/records/worker-hosts";
+import { recordWorkerHost, type LaunchedHost, workerHostsOf } from "../../src/records/worker-hosts";
 import { addStory } from "../../src/records/story-keys";
 import {
   claudeCliAdapter,
@@ -173,6 +173,10 @@ interface World {
   /** The main checkout; the run directories sit in its `.git/dipo/runs`. */
   repoDir: string;
   hostFails: boolean;
+  /** The host starter in place of the stub when set: the daemon's own (DIPO-564). */
+  realHosts: HostStarter | null;
+  /** The fields of every warning. */
+  readonly warned: Readonly<Record<string, unknown>>[];
   /** Called as a host starts, with its run (DIPO-93). */
   onHostStart: ((runId: string) => void) | null;
   releaseFails: boolean;
@@ -251,6 +255,8 @@ beforeEach(async () => {
     checks: { ok: true } as LaunchCheckOutcome,
     repoDir: join(dir, "repo"),
     hostFails: false,
+    realHosts: null,
+    warned: [] as Readonly<Record<string, unknown>>[],
     onHostStart: null,
     releaseFails: false,
     warnings: [] as string[],
@@ -297,6 +303,7 @@ beforeEach(async () => {
   };
   const hosts: HostStarter = {
     start: async (handle, started) => {
+      if (w.realHosts !== null) return w.realHosts.start(handle, started);
       if (w.hostFails) throw new Error("spawn failed: no such file");
       w.onHostStart?.(started.runId);
       w.hosts.push({ ...started });
@@ -337,7 +344,10 @@ beforeEach(async () => {
       );
     },
     workspace: (_git, at) => memoryWorkspace("commit" in at ? "" : at.checkout),
-    warn: (message, fields) => w.warnings.push(`${message}: ${String(fields["reason"])}`),
+    warn: (message, fields) => {
+      w.warnings.push(`${message}: ${String(fields["reason"])}`);
+      w.warned.push(fields);
+    },
     // Box workers (DIPO-271), scripted, while the test gives them.
     get boxes(): RunBoxes {
       return (w.withBoxes ? boxes : undefined) as RunBoxes;
@@ -1301,5 +1311,64 @@ describe("work.preview, the dry run", () => {
     const result = resultOf<PreviewResult>(await preview());
     expect(result.launch).toBeNull();
     expect(result.problem).toContain('"["');
+  });
+});
+
+/** The daemon's host starter, whose spawn starts nothing and whose probe finds nothing. */
+const systemHosts = (runtimeDir: string): HostStarter =>
+  systemHostStarter({
+    clock: world.t.clock,
+    runtimeDir,
+    dipoCommand: ["/opt/dipo"],
+    env: {},
+    probe: async () => null,
+    spawnDetached: () => ({ pid: 999_999 }),
+  });
+
+describe("a host start that fails before or after its pending row (DIPO-564)", () => {
+  it("before the row: its caller decides it, and launch.ts releases the claim", async () => {
+    story("TASK-1", "Ready");
+    // The hosts directory cannot be made, so the start fails before its row is written.
+    const blocked = join(world.dir, "not-a-folder");
+    writeFileSync(blocked, "");
+    world.realHosts = systemHosts(join(blocked, "runtime"));
+    const result = resultOf<RunResult>(await run());
+    startedThenFailed(result);
+    expect(world.released.map((r) => r.reason)).toEqual([START_FAILED_RELEASE]);
+    const runId = world.released[0]?.claim.runId as RunId;
+    expect(workerHostsOf(world.office, runId)).toEqual([]);
+    expect(findRun(world.office, runId)).toMatchObject({ ending: "dropped" });
+    const notice = entries().find((e) => e.delta["code"] === LAUNCH_NOTICES.startFailed);
+    expect(String(notice?.delta["text"])).toContain("TASK-1 was claimed but not started");
+  });
+
+  it("after the row: its caller decides nothing; the claim, the box, the row and its agent stay, and the warning names the story", async () => {
+    world.withBoxes = true;
+    story("TASK-1", "Ready");
+    world.realHosts = systemHosts(join(world.dir, "runtime"));
+    const result = resultOf<RunResult>(await run());
+    expect(result.started.map((s) => s.story)).toEqual(["TASK-1"]);
+    const runId = result.started[0]?.run as RunId;
+    expect(world.released).toEqual([]);
+    expect(findRun(world.office, runId)).toMatchObject({ endedAt: null, ending: null });
+    const [row] = workerHostsOf(world.office, runId);
+    expect(row).toMatchObject({ pending: true, pid: 0 });
+    expect(
+      world.office.get<{ ended_at: number | null }>(
+        "select ended_at from agents where office_id = $office_id and agent_id = $agent",
+        { agent: row?.agentId ?? "" },
+      ),
+    ).toEqual({ ended_at: null });
+    // Nothing follows it until the settlement at its launch deadline.
+    expect(world.ingested).toEqual([]);
+    expect(world.boxCalls.filter((call) => call.startsWith("discard"))).toEqual([]);
+    expect(entries().filter((e) => e.delta["code"] === LAUNCH_NOTICES.startFailed)).toEqual([]);
+    expect(world.warned).toContainEqual(
+      expect.objectContaining({
+        run: runId,
+        story: "TASK-1",
+        reason: expect.stringContaining("exited at once"),
+      }),
+    );
   });
 });

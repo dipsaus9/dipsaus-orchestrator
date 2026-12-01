@@ -69,7 +69,13 @@ import { PlanError, type Caps, type ParseState, type WorkerReport } from "../wor
 import { branchTip } from "../git/write";
 import { findClaim } from "../worktree/records";
 import { recordAgent } from "../records/agents";
-import { hostAlive, setProcessedOffset, workerHostsOf } from "../records/worker-hosts";
+import {
+  hostAlive,
+  type LaunchedHost,
+  PendingHostError,
+  setProcessedOffset,
+  workerHostsOf,
+} from "../records/worker-hosts";
 
 import { runBudgetFacts } from "../records/budget-line";
 import { runCaps, runTotals } from "../records/caps";
@@ -169,6 +175,8 @@ export interface RunResumerDeps {
     starting?(run: string): () => void;
   };
   readonly onChanged?: (office: OfficeId) => void;
+  /** Logs what the resumer could not do (the daemon's logger); nothing by default. */
+  readonly warn?: (message: string, fields: Readonly<Record<string, unknown>>) => void;
   /**
    * Liveness of the run's earlier hosts (DIPO-57, 0005): no new host starts while one
    * of them still runs. Without it nothing is checked.
@@ -544,7 +552,7 @@ export class RunResumer implements NextSession {
         { at },
       );
     };
-    let host;
+    let host: LaunchedHost | null;
     try {
       host = await deps.hosts.start(office, {
         runId: run.runId,
@@ -558,7 +566,17 @@ export class RunResumer implements NextSession {
         },
       });
     } catch (error) {
-      return { kind: "failed", reason: `the worker host did not start: ${messageOf(error)}` };
+      if (!(error instanceof PendingHostError)) {
+        return { kind: "failed", reason: `the worker host did not start: ${messageOf(error)}` };
+      }
+      // Its pending row stays with the new agent: the settlement at its launch deadline follows it
+      // or decides the session as a crash (DIPO-564).
+      deps.warn?.("the worker host did not start; it is settled at its launch deadline", {
+        run: run.runId,
+        story: run.story,
+        reason: error.message,
+      });
+      host = null;
     }
     if (!recorded) {
       // A host starter that does not take the extras: the same writes, after the start.
@@ -567,24 +585,26 @@ export class RunResumer implements NextSession {
         recordSession();
       });
     }
-    deps.control.track(request.office, {
-      runId: run.runId,
-      work,
-      caps: request.caps,
-      startedAt: request.startedAt,
-    });
-    deps.ingest.start(office, host, {
-      run: run.runId,
-      agent,
-      role: run.role,
-      tier: run.tier ?? "",
-      // The usage share counts against the start budget plus its grants (DIPO-143).
-      budgetLimit: runCaps(office, run).budgetTokens,
-      model: tier.model,
-      work,
-      adapter: adapter as IngestAdapter,
-      initialState: deps.worker.initialState(spec, previous.state),
-    });
+    if (host !== null) {
+      deps.control.track(request.office, {
+        runId: run.runId,
+        work,
+        caps: request.caps,
+        startedAt: request.startedAt,
+      });
+      deps.ingest.start(office, host, {
+        run: run.runId,
+        agent,
+        role: run.role,
+        tier: run.tier ?? "",
+        // The usage share counts against the start budget plus its grants (DIPO-143).
+        budgetLimit: runCaps(office, run).budgetTokens,
+        model: tier.model,
+        work,
+        adapter: adapter as IngestAdapter,
+        initialState: deps.worker.initialState(spec, previous.state),
+      });
+    }
     const story = run.story ?? run.runId;
     const started = `${story}: dipo started a new session with a handoff after ${request.why}.`;
     const text =
