@@ -580,8 +580,8 @@ export class RunReattacher {
    * A session whose pending row matched no live host by its launch deadline (0005, 0008,
    * DIPO-564): no daemon claimed its host, so its worker stopped or never ran. The run is followed
    * again, its agent (recorded with the row) ends with its usage final, and its exit goes to run
-   * control as a crash, so worker outcomes or the review rounds decide it by 0008's crash row: one
-   * fresh session with a handoff, then `worker-failed`.
+   * control as a crash, so worker outcomes or the review rounds decide it by the crash rule
+   * (0008): one fresh session with a handoff, then `worker-failed`.
    */
   #unclaimed(office: OfficeHandle, run: StoredRun, agentId: string): ReattachedRun | null {
     const deps = this.#deps;
@@ -617,7 +617,7 @@ export class RunReattacher {
     // Followed by this daemon already, or an exit of it is being decided.
     if (deps.control.isTracked(run.runId) || deps.outcomes?.busy(run.runId) === true) return null;
     const hosts = workerHostsOf(office, run.runId);
-    // Its pending row went with no live host for it by its launch deadline: 0008's crash row.
+    // Its pending row went with no live host for it by its launch deadline: the crash rule (0008).
     if (unmatchedAgent !== undefined && hosts.every((h) => h.agentId !== unmatchedAgent)) {
       return this.#unclaimed(office, run, unmatchedAgent);
     }
