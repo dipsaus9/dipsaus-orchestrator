@@ -43,6 +43,7 @@ import {
   type ClaudeLaunchContext,
 } from "./plan";
 import { readInstalledPlugins, type PluginFiles } from "./plugins";
+import { CHAT_MODEL_CHOICES } from "./models";
 import { probe } from "./probe";
 import { REPORT_JSON_SCHEMAS } from "./report-schema";
 import { result } from "./result";
@@ -260,6 +261,7 @@ export function claudeWorkerPort(deps: ClaudeWorkerPortDeps): WorkerPort {
   return {
     id: CLAUDE_CLI_ADAPTER_ID,
     reportSchema: REPORT_JSON_SCHEMAS,
+    chatModels: CHAT_MODEL_CHOICES,
     adapter: (paths) =>
       claudeCliAdapter(claudeLaunchContext(deps, paths), deps, {
         boxWorker: deps.boxes?.isBoxRun(paths.runDir) === true,

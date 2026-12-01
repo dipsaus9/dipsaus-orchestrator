@@ -43,6 +43,7 @@ import {
 } from "./actions";
 import { useBatchedState } from "./batch";
 import { chatKey, type ChatView, useChat } from "./chat";
+import type { ReadContext, ReadThreads } from "./chat-commands";
 import { chatContext, chatPlace, type ChatPlace } from "./chat-context";
 import { useFocus } from "./focus";
 import {
@@ -222,6 +223,10 @@ export interface TuiActions {
   readRoles: ReadRoles;
   /** `chat.history`: the maintainer's earlier messages, for Up in the chat (DIPO-546). */
   readHistory: ReadHistory;
+  /** `chat.context`: what the thread knows, for `/context` (DIPO-547). */
+  readContext: ReadContext;
+  /** `chat.threads`: the open threads, for `/resume` (DIPO-547). */
+  readThreads: ReadThreads;
   /** A fresh request id for a new action; a retry reuses the old one. */
   newRequestId(): RequestId;
   /** Puts text on the clipboard (`c`, DIPO-458). */

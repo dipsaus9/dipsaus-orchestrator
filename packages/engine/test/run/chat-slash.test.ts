@@ -53,6 +53,8 @@ describe("/model and /effort (DIPO-547)", () => {
       expect(flag(w.plans[0]?.argv ?? [], "--model")).toBe(OFFICE_DEFAULTS.chat.model);
       expect(viewOf(w)?.defaults).toEqual(OFFICE_DEFAULTS.chat);
       expect(viewOf(w)?.chosen).toBeUndefined();
+      // The models `/model` offers are the adapter's.
+      expect(viewOf(w)?.models?.map((model) => model.value)).toEqual(["opus", "sonnet", "haiku"]);
 
       const set = w.sessions.settings(commandContext(w), { model: PLANNING_MODEL, effort: "low" });
       expect(set.result).toEqual({ thread, model: PLANNING_MODEL, effort: "low" });

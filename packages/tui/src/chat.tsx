@@ -312,5 +312,5 @@ export function chatKey(options: {
   }
   if (free && pickKey(chat, planning, place.questions, key)) return;
   if (chat.pick !== null) chat.setPick(null);
-  planning.onKey(input, key);
+  planning.onKey(input, key, false);
 }

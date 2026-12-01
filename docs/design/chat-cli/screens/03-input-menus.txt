@@ -43,7 +43,7 @@
 [subtle]  ↑↓ earlier messages · esc clear[/]
 --- notes ---
 The lists open under the input, as in the CLI: the focused row in suggest, the others fg, a subtle hint row last. Typing narrows them; tab completes; esc closes the list and keeps what was typed.
-The commands are this list and no other. `/new` and `/end` are dipo's (0024, DIPO-523, DIPO-497) and keep their behaviour; `/general`, `/here` and `/threads` of 02-chat-room.txt fold into `/context` (drop or add the item) and `/resume` (the thread list).
+The commands are this list and no other; the list narrows by prefix, and appears only while the input holds `/` and letters. The narrowed list has no hint row. `/new` and `/end` are dipo's (0024, DIPO-523, DIPO-497) and keep their behaviour; `/general`, `/here` and `/threads` of 02-chat-room.txt fold into `/context` (drop or add the item) and `/resume` (the thread list).
 @ lists paths of the read-only base copy the session reads (the box's checkout), matched on any part of the path; the chosen path goes into the message as `@path`, and the engine adds the file's text to the message within the 0014 budget, as the CLI does.
 ↑ on an empty input, or on the first line, recalls this office's earlier messages, newest first, across threads and restarts.
 On an empty input, `` ` `` and the room digits leave Chat; with text in the input they are text. Esc no longer leaves (it interrupts and rewinds here, as in the CLI). In the panel and dock, esc still gives the keys back to the room when nothing runs (DIPO-526).

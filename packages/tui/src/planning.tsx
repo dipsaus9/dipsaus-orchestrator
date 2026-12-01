@@ -49,6 +49,8 @@ import type { TuiActions } from "./app";
 import { type ActivityState, applyActivity, NO_ACTIVITY } from "./chat-activity";
 import { type ChatCards, useChatCards } from "./chat-card-state";
 import { dropTarget, sendLine } from "./chat-cards";
+import { type Slash, useSlash } from "./chat-commands";
+import { menuSpans, pickerSpans, localRows, shortcutSpans } from "./chat-menus";
 import { askSpans, answerSeconds, inputSpans, rewindSpans, workingSpans } from "./chat-talk";
 import { type ChatArea, inChatArea } from "./chat-layout";
 import type { Role } from "./colour";
@@ -161,6 +163,8 @@ export interface Planning {
   readonly answering: boolean;
   /** The card or proposal that asks now, in the place of the input (DIPO-546). */
   readonly asking: Asking | null;
+  /** The slash commands: the list, the pickers, the shortcuts and the output of a command (DIPO-547). */
+  readonly slash: Slash;
   /** The rewind picker, in the place of the input, or null (DIPO-549). */
   readonly rewinding: RewindPicker | null;
   /** The input holds an earlier message that Up recalled (DIPO-546). */
@@ -196,7 +200,8 @@ export interface Planning {
   discuss(text: string): void;
   /** Sends `text` as a message of the chat, from the place the context names. */
   ask(text: string): void;
-  onKey(input: string, key: Key): void;
+  /** `full` is the full-screen chat, the one place the list and the pickers draw. */
+  onKey(input: string, key: Key, full?: boolean): void;
 }
 
 /** What the chat last drew and where, written by the draw and read by PgUp, PgDn and the wheel. */
@@ -426,9 +431,6 @@ export function stayedRefined(view: PlanningView): StayedRefined[] {
     }),
   );
 }
-
-/** The text that asks to end the session; it is typed in the input, with no key of its own. */
-const END_COMMAND = "/end";
 
 /** What the cursor of an ask can be on. */
 const CHOICES = 3;
@@ -921,6 +923,17 @@ function leavesChat(
   return !on.asking && /^[1-46]$/.test(input);
 }
 
+/** Sends `text` to the chat from the place the context names; `then` runs once it was taken. */
+function chatMessage(args: PlanningArgs, send: Send, forget: () => void) {
+  return (text: string, then: () => void) => {
+    if (args.refusedOffline()) return;
+    send("message", "chat.message", { text, context: args.context() }, () => {
+      forget();
+      then();
+    });
+  };
+}
+
 /** The planning view's state; always mounted, so an open draft survives a visit to another mode. */
 export function usePlanning(args: PlanningArgs): Planning {
   const { state } = args;
@@ -949,30 +962,27 @@ export function usePlanning(args: PlanningArgs): Planning {
   const endKey = useEnd(args, send, sending !== null, ending, setEnding);
   const answering = view?.state === "working";
 
-  /** Sends `text` to the chat from the place the context names; the draft goes when it is the draft. */
-  const message = (text: string, then: () => void) => {
-    if (args.refusedOffline()) return;
-    send("message", "chat.message", { text, context: args.context() }, () => {
-      history.forget();
-      then();
-    });
-  };
+  const message = chatMessage(args, send, history.forget);
 
-  const submit = () => {
-    const text = draft.trim();
-    if (sending !== null) return;
-    if (cards.editing !== null) return cards.saveEdit();
-    if (text === "") return args.setMessage("write a message first");
-    if (view !== null && text === END_COMMAND) return askEnd(setDraft, setEnding);
-    message(text, () => setDraft(""));
-  };
+  const slash = useSlash(args, {
+    draft,
+    setDraft,
+    view,
+    message,
+    editing: cards.editing !== null,
+    saveEdit: cards.saveEdit,
+    busy: sending !== null,
+    askEnd: () => askEnd(setDraft, setEnding),
+  });
+  useEffect(() => slash.clear(), [session, office]);
 
-  const onKey = (input: string, key: Key) => {
+  const onKey = (input: string, key: Key, full = true) => {
     if (ending !== null) return endKey(input, key);
     if (rewinding.key(key)) return;
     if (scrolled.page(key)) return;
     if (questions.onKey(input, key)) return;
     if (cards.onKey(input, key)) return;
+    if (cards.editing === null && slash.key(input, key, full)) return;
     if (key.tab) {
       if (view === null) return;
       if (linked.links.length > 0) linked.step();
@@ -984,7 +994,7 @@ export function usePlanning(args: PlanningArgs): Planning {
     if (linked.key(event.kind)) return;
     if (event.kind === "cancel") {
       escape(args, { answering, draft, setDraft, history, rewinding });
-    } else if (event.kind === "send") submit();
+    } else if (event.kind === "send") slash.submit(undefined, full);
     else if (event.kind === "edit") {
       linked.clear();
       history.leave();
@@ -1001,6 +1011,7 @@ export function usePlanning(args: PlanningArgs): Planning {
     activity,
     answering,
     asking: state.planning === null || questions.dialog !== null ? null : cards.asking,
+    slash,
     rewinding: rewinding.picker,
     recalling: history.recalling,
     chatCards: chat,
@@ -1014,7 +1025,7 @@ export function usePlanning(args: PlanningArgs): Planning {
     leaveKey: (input) =>
       leavesChat(input, {
         empty: draft === "",
-        stepping: ending !== null || questions.dialog !== null,
+        stepping: ending !== null || questions.dialog !== null || slash.picker !== null,
         asking: cards.asking !== null || cards.editing !== null,
       }),
     discuss: setDraft,
@@ -1430,6 +1441,55 @@ function footRows(on: {
     : [[{ text: ` editing proposal ${editing}:` }], ...input.slice(0, -1)];
 }
 
+/** The input of the full screen between its rules, with the `/` list or the shortcuts under it (DIPO-547). */
+function fullInput(props: PlanningModeProps, width: number, form: boolean): Span[][] {
+  const { planning, display } = props;
+  const { slash } = planning;
+  const beneath =
+    slash.menu !== null
+      ? menuSpans(slash.menu, display.ascii)
+      : slash.shortcuts
+        ? shortcutSpans()
+        : undefined;
+  return inputSpans({
+    draft: planning.draft,
+    width,
+    rows: form ? FORM_ROWS : FULL_INPUT_ROWS,
+    focused: true,
+    recalling: planning.recalling,
+    ascii: display.ascii,
+    idle: "",
+    panel: false,
+    chip: props.chip,
+    ...(beneath === undefined ? {} : { below: beneath }),
+  });
+}
+
+/** The rows under the conversation: what was filed, a command's output, what asks and the stories fold-out. */
+function underRows(props: PlanningModeProps, width: number, asking: readonly Span[][]): Span[][] {
+  const { planning, display, columns } = props;
+  const { view } = planning;
+  const { ascii } = display;
+  const filed = [
+    ...(view === null ? [] : filingRows(view, props.lane, width, display)),
+    ...cardLines(planning, ascii, 1),
+  ];
+  const extra: Span[][] =
+    view === null || !planning.rail
+      ? []
+      : railRows(view, columns, display).map((row): Span[] => [
+          { text: ` ${row.text}`, ...(row.role === undefined ? {} : { role: row.role }) },
+        ]);
+  const { local } = planning.slash;
+  const output = local === null ? [] : localRows(local, { width, ascii, now: props.now });
+  return [
+    ...(filed.length === 0 ? [] : [[], ...filed]),
+    ...(output.length === 0 ? [] : [[], ...output]),
+    ...(asking.length === 0 ? [] : [[], ...asking]),
+    ...extra,
+  ];
+}
+
 /**
  * The chat's full-screen body (chat-cli 01 and 02): the thread line, the conversation as the CLI
  * draws its chat, and at the foot the input between two rules with its hint row; what asks, the
@@ -1457,17 +1517,9 @@ export function PlanningMode(props: PlanningModeProps) {
   const asking =
     view === null ? [] : askSpans({ planning, width, ascii, proposalLines: proposalWords });
   const editing = planning.editing;
-  const input = inputSpans({
-    draft: planning.draft,
-    width,
-    rows: editing === null ? FULL_INPUT_ROWS : FORM_ROWS,
-    focused: true,
-    recalling: planning.recalling,
-    ascii,
-    idle: "",
-    panel: false,
-    chip: props.chip,
-  });
+  const { slash } = planning;
+  const input = fullInput(props, width, editing !== null);
+  const chosen = slash.picker === null ? null : pickerSpans(slash.picker, width, ascii);
   const rewind =
     planning.rewinding === null
       ? null
@@ -1477,27 +1529,13 @@ export function PlanningMode(props: PlanningModeProps) {
           ascii,
           time: (at) => clockTime(Date.parse(at)),
         });
-  const foot = rewind ?? footRows({ step, dialog, asking, editing, input });
+  const foot = rewind ?? chosen ?? footRows({ step, dialog, asking, editing, input });
   const hints: Span[][] =
     props.hint === "" || (step === null && dialog === null && planning.editing === null)
       ? []
       : [[{ text: `  ${props.hint}`, role: "subtle" }]];
-  const filed = [
-    ...(view === null ? [] : filingRows(view, props.lane, width, display)),
-    ...cardLines(planning, ascii, 1),
-  ];
-  const extra: Span[][] =
-    view === null || !planning.rail
-      ? []
-      : railRows(view, columns, display).map((row): Span[] => [
-          { text: ` ${row.text}`, ...(row.role === undefined ? {} : { role: row.role }) },
-        ]);
-  const below = [
-    ...(filed.length === 0 ? [] : [[], ...filed]),
-    ...(asking.length === 0 ? [] : [[], ...asking]),
-    ...extra,
-  ];
-  const room = Math.max(0, props.height - head.length - foot.length - hints.length - below.length);
+  const under = underRows(props, width, asking);
+  const room = Math.max(0, props.height - head.length - foot.length - hints.length - under.length);
   const rows =
     view === null
       ? []
@@ -1506,12 +1544,12 @@ export function PlanningMode(props: PlanningModeProps) {
         );
   const filler = Math.max(
     0,
-    props.height - head.length - rows.length - below.length - foot.length - hints.length,
+    props.height - head.length - rows.length - under.length - foot.length - hints.length,
   );
   const all = [
     ...head,
     ...rows,
-    ...below,
+    ...under,
     ...Array.from({ length: filler }, (): Span[] => []),
     ...foot,
     ...hints,

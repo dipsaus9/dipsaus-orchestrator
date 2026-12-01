@@ -198,6 +198,8 @@ export function inputSpans(options: {
   readonly panel: boolean;
   /** What shows at the right of the hint row. */
   readonly chip?: string;
+  /** Rows in the place of the hint row: the `/` list or the shortcuts (DIPO-547). */
+  readonly below?: readonly (readonly Span[])[];
 }): Span[][] {
   const { draft, width, rows, focused, recalling, ascii } = options;
   const lines: Span[][] = [rule(width, ascii)];
@@ -220,6 +222,7 @@ export function inputSpans(options: {
     ]);
   });
   if (!options.panel) lines.push(rule(width, ascii));
+  if (options.below !== undefined) return [...lines, ...options.below.map((row) => [...row])];
   const hint = recalling ? "  ↑↓ earlier messages · esc clear" : "  ? for shortcuts";
   lines.push(
     options.chip === undefined || recalling

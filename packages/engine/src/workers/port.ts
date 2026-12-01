@@ -2,6 +2,8 @@
 // launch checks, the parser state ingestion starts from and the report schema. The daemon supplies the Claude CLI one
 // (`claude-cli/adapter.ts`); tests supply fakes. Nothing here names a CLI.
 
+import type { ModelChoice } from "@dipsaus-orchestrator/contract";
+
 import type { BoxSession } from "../box/workers";
 import type { OfficeConfig } from "../config";
 import type { AdapterPause } from "../run/starts-paused";
@@ -58,6 +60,8 @@ export interface WorkerPort {
    * writes in its answers (DIPO-450).
    */
   readonly reportSchema: Readonly<Record<SchemaKind, JsonSchema>>;
+  /** The models a chat thread can be set to (DIPO-547). */
+  readonly chatModels?: readonly ModelChoice[];
   /** The adapter for one run, its `plan` bound to the run's launch context (0008). */
   adapter(paths: RunLaunchPaths, config: OfficeConfig): WorkerAdapter;
   /**

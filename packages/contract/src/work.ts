@@ -965,6 +965,14 @@ export type PlanningMessageView = z.infer<typeof PlanningMessageView>;
 export const PlanningQueuedMessage = z.object({ text: z.string(), at: Timestamp });
 export type PlanningQueuedMessage = z.infer<typeof PlanningQueuedMessage>;
 
+// One model the chat can be set to: the alias the worker takes, its name and a few words (DIPO-547).
+export const ModelChoice = z.object({
+  value: z.string(),
+  label: z.string(),
+  about: z.string().optional(),
+});
+export type ModelChoice = z.infer<typeof ModelChoice>;
+
 // The view of a planning session, derived by the engine. `usage` is the session's spend so far, as
 // the model proxy counted it; `turns` the answers it finished; `health` is `quiet` or `stuck`
 // only while it works on an answer, never while it waits for the maintainer. `proposals` are the
@@ -989,6 +997,8 @@ export const PlanningView = z.object({
   // next answer, and what the office's `chat` block says when they chose nothing.
   chosen: z.object({ model: z.string().optional(), effort: z.string().optional() }).optional(),
   defaults: z.object({ model: z.string(), effort: z.string() }).optional(),
+  // The models `/model` offers, from the worker adapter (DIPO-547).
+  models: z.array(ModelChoice).optional(),
   state: PlanningState,
   health: Health.optional(),
   turns: Count,

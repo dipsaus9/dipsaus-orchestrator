@@ -164,7 +164,7 @@ import type { BoxSession, BoxWorkers } from "../box/workers";
 import { appendEntries, type NewEntry } from "../changelog/log";
 import { CommandError } from "../commands/errors";
 import type { AsyncCommandContext, CommandOutcome, FeatureModule } from "../commands/registry";
-import type { OfficeConfig } from "../config";
+import { OFFICE_DEFAULTS, type OfficeConfig } from "../config";
 import { configHash } from "../config/merge";
 import type { OfficeHandle } from "../db/office";
 import type { OfficeGit } from "../git/office";
@@ -1203,8 +1203,7 @@ export class PlanningSessions {
     const model =
       mine?.model ??
       settingsOf(entries).model ??
-      this.#deps.offices.config(office)?.chat.model ??
-      "opus";
+      (this.#deps.offices.config(office) ?? OFFICE_DEFAULTS).chat.model;
     const sent = lastFactsOf(entries);
     return {
       thread: RunId.parse(thread),
@@ -3482,7 +3481,7 @@ export class PlanningSessions {
   }
 
   /** The view's `chosen` and `defaults`: what the thread chose, and what the office starts it with. */
-  #chosenField(open: Open): Pick<PlanningView, "chosen" | "defaults"> {
+  #chosenField(open: Open): Pick<PlanningView, "chosen" | "defaults" | "models"> {
     const config = this.#deps.offices.config(open.office);
     const chosen = settingsOf(readPlanningRecord(open.handle, open.session));
     return {
@@ -3490,6 +3489,7 @@ export class PlanningSessions {
       ...(config === undefined
         ? {}
         : { defaults: { model: config.chat.model, effort: config.chat.effort } }),
+      models: [...(this.#deps.worker.chatModels ?? [])],
     };
   }
 

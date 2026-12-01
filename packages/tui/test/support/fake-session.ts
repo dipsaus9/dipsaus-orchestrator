@@ -144,6 +144,10 @@ export class FakeSession implements TuiSession {
   history: string[] = [];
   /** The entries `chat.history` answers instead of `history`, with their numbers and times (DIPO-549). */
   historyRows: Record<string, unknown>[] | null = null;
+  /** What `chat.context` answers (DIPO-547); null answers with an error. */
+  context: unknown = null;
+  /** What `chat.threads` answers (DIPO-547). */
+  threads: unknown[] = [];
   /** What `office.retro` answers, by its args when a function; null answers with an error (DIPO-453). */
   retro: unknown = null;
   /** What `story.diff` answers, by story key (DIPO-462). */
@@ -273,6 +277,12 @@ export class FakeSession implements TuiSession {
         },
       };
     }
+    if (definition.name === "chat.context") {
+      return this.context === null
+        ? { ok: false, error: { code: "planning.notOpen", message: "no thread", retryable: false } }
+        : { ok: true, result: this.context };
+    }
+    if (definition.name === "chat.threads") return { ok: true, result: { threads: this.threads } };
     if (definition.name === "office.roles") {
       return this.roles === null
         ? { ok: false, error: { code: "capability.missing", message: "none", retryable: false } }

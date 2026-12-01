@@ -1702,6 +1702,24 @@
               },
               "required": ["model", "effort"]
             },
+            "models": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "about": {
+                    "type": "string"
+                  }
+                },
+                "required": ["value", "label"]
+              }
+            },
             "state": {
               "anyOf": [
                 {
@@ -3629,6 +3647,24 @@
                 }
               },
               "required": ["model", "effort"]
+            },
+            "models": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "about": {
+                    "type": "string"
+                  }
+                },
+                "required": ["value", "label"]
+              }
             },
             "state": {
               "anyOf": [
