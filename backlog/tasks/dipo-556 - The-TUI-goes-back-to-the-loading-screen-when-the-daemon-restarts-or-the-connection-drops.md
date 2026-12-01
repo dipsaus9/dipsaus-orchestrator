@@ -3,10 +3,10 @@ id: DIPO-556
 title: >-
   The TUI goes back to the loading screen when the daemon restarts or the
   connection drops
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 12:36'
-updated_date: '2026-12-01 20:23'
+updated_date: '2026-12-01 21:41'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -134,11 +134,11 @@ Resumed 2026-12-01 15:52 UTC; grants: none; note: the worker failed its start ch
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-12-01 20:07 UTC
+Closed 2026-12-01 21:41 UTC
 - Criteria met: 9 of 9 (as the worker reported them)
-- Loops: 1; CI attempts: 5 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 6, failed 0
-- Budget used: 281,281 of 800,000 tokens
+- Loops: 2; CI attempts: 5 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 7, failed 0
+- Budget used: 310,508 of 800,000 tokens
 - Runs: 1; resumes: 1
 - Parks: 1
   - 2026-12-01 13:46 UTC worker-failed: the worker failed its start checks: model claude-opus-5-5 is not the planned sonnet
