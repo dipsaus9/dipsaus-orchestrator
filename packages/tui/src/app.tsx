@@ -381,6 +381,7 @@ function useRooms(options: {
     ...shared,
     ...planningArgs(clock, dispatch, acts),
     viewer,
+    drawsDialog: mode.kind === "planning",
     openLink: options.openLink,
     context: () => context.current(),
   });
@@ -538,6 +539,20 @@ function planningKey(
   }
 }
 
+/** ctrl-q with a question waiting in the panel or the dock opens Chat full screen, where it is drawn (DIPO-557). */
+function waitingKey(
+  planning: Planning,
+  mode: Mode,
+  input: string,
+  key: Key,
+  fullScreen: () => void,
+): boolean {
+  if (!key.ctrl || input !== "q" || planning.waiting === null || mode.kind === "planning")
+    return false;
+  fullScreen();
+  return true;
+}
+
 export function App(props: AppProps) {
   const { store, clock, display, actions } = props;
   const state = useBatchedState(store, clock);
@@ -610,6 +625,7 @@ export function App(props: AppProps) {
     if (state.notice !== null) store.dismissNotice();
     // An open action prompt or a steer takes every key (`actions.ts`).
     if (acts.key(input, key) || home.onSteerKey(input, key)) return;
+    if (waitingKey(planning, mode, input, key, fullScreen)) return;
     acts.setMessage(null);
     modeKey(input, key);
   };
