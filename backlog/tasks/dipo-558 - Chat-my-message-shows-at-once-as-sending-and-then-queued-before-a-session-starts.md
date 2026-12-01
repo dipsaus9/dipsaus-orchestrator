@@ -3,10 +3,10 @@ id: DIPO-558
 title: >-
   Chat: my message shows at once, as sending and then queued, before a session
   starts
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 13:07'
-updated_date: '2026-12-01 16:13'
+updated_date: '2026-12-01 16:16'
 labels:
   - 'tier:M'
   - 'role:developer'
