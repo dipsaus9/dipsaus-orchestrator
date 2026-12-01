@@ -1496,6 +1496,86 @@
       },
       "required": ["interrupted", "returned"]
     },
+    "chat.settings.args": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "type": "string",
+          "pattern": "^run_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "effort": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "chat.settings.result": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "type": "string",
+          "pattern": "^run_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        },
+        "model": {
+          "type": "string"
+        },
+        "effort": {
+          "type": "string"
+        }
+      },
+      "required": ["thread", "model", "effort"]
+    },
+    "chat.compact.args": {
+      "type": "object",
+      "properties": {}
+    },
+    "chat.compact.result": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "type": "string",
+          "pattern": "^run_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        },
+        "run": {
+          "type": "string",
+          "pattern": "^run_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        },
+        "messages": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["thread", "run", "messages"]
+    },
+    "chat.resume.args": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "type": "string",
+          "pattern": "^run_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        }
+      },
+      "required": ["thread"]
+    },
+    "chat.resume.result": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "type": "string",
+          "pattern": "^run_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        },
+        "run": {
+          "type": "string",
+          "pattern": "^run_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        }
+      },
+      "required": ["thread", "run"]
+    },
     "planning.start.args": {
       "type": "object",
       "properties": {
@@ -1570,6 +1650,29 @@
             },
             "effort": {
               "type": "string"
+            },
+            "chosen": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string"
+                },
+                "effort": {
+                  "type": "string"
+                }
+              }
+            },
+            "defaults": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string"
+                },
+                "effort": {
+                  "type": "string"
+                }
+              },
+              "required": ["model", "effort"]
             },
             "state": {
               "anyOf": [
@@ -1672,7 +1775,9 @@
                     "daemon-stopped",
                     "context-full",
                     "switched",
-                    "interrupted"
+                    "interrupted",
+                    "settings",
+                    "compact"
                   ]
                 },
                 {
@@ -1719,7 +1824,9 @@
                           "daemon-stopped",
                           "context-full",
                           "switched",
-                          "interrupted"
+                          "interrupted",
+                          "settings",
+                          "compact"
                         ]
                       },
                       {
@@ -3470,6 +3577,29 @@
             "effort": {
               "type": "string"
             },
+            "chosen": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string"
+                },
+                "effort": {
+                  "type": "string"
+                }
+              }
+            },
+            "defaults": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string"
+                },
+                "effort": {
+                  "type": "string"
+                }
+              },
+              "required": ["model", "effort"]
+            },
             "state": {
               "anyOf": [
                 {
@@ -3571,7 +3701,9 @@
                     "daemon-stopped",
                     "context-full",
                     "switched",
-                    "interrupted"
+                    "interrupted",
+                    "settings",
+                    "compact"
                   ]
                 },
                 {
@@ -3618,7 +3750,9 @@
                           "daemon-stopped",
                           "context-full",
                           "switched",
-                          "interrupted"
+                          "interrupted",
+                          "settings",
+                          "compact"
                         ]
                       },
                       {
@@ -5434,7 +5568,9 @@
                 "daemon-stopped",
                 "context-full",
                 "switched",
-                "interrupted"
+                "interrupted",
+                "settings",
+                "compact"
               ]
             },
             {

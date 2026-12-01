@@ -53,6 +53,8 @@ const KEY_PATHS = [
   "scan.effort",
   "scan.budgetTokens",
   "scan.maxMinutes",
+  "chat.model",
+  "chat.effort",
   "planning.model",
   "planning.effort",
   "planning.maxTurns",

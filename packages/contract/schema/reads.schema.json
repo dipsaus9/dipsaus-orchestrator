@@ -1225,6 +1225,29 @@
             "effort": {
               "type": "string"
             },
+            "chosen": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string"
+                },
+                "effort": {
+                  "type": "string"
+                }
+              }
+            },
+            "defaults": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string"
+                },
+                "effort": {
+                  "type": "string"
+                }
+              },
+              "required": ["model", "effort"]
+            },
             "state": {
               "anyOf": [
                 {
@@ -1326,7 +1349,9 @@
                     "daemon-stopped",
                     "context-full",
                     "switched",
-                    "interrupted"
+                    "interrupted",
+                    "settings",
+                    "compact"
                   ]
                 },
                 {
@@ -1373,7 +1398,9 @@
                           "daemon-stopped",
                           "context-full",
                           "switched",
-                          "interrupted"
+                          "interrupted",
+                          "settings",
+                          "compact"
                         ]
                       },
                       {
@@ -6332,6 +6359,146 @@
         }
       },
       "required": ["messages"]
+    },
+    "chat.threads.args": {
+      "type": "object",
+      "properties": {
+        "office": {
+          "type": "string",
+          "pattern": "^off_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        }
+      },
+      "required": ["office"]
+    },
+    "chat.threads.result": {
+      "type": "object",
+      "properties": {
+        "threads": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "thread": {
+                "type": "string",
+                "pattern": "^run_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+              },
+              "title": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "messages": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "lastAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "current": {
+                "type": "boolean"
+              }
+            },
+            "required": ["thread", "title", "kind", "messages", "lastAt", "current"]
+          }
+        }
+      },
+      "required": ["threads"]
+    },
+    "chat.context.args": {
+      "type": "object",
+      "properties": {
+        "office": {
+          "type": "string",
+          "pattern": "^off_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        },
+        "thread": {
+          "type": "string",
+          "pattern": "^run_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        }
+      },
+      "required": ["office"]
+    },
+    "chat.context.result": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "type": "string",
+          "pattern": "^run_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        },
+        "model": {
+          "type": "string"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "parts": {
+          "type": "object",
+          "properties": {
+            "instructions": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "facts": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "messages": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["instructions", "facts", "messages"]
+        },
+        "facts": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "block": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                }
+              },
+              "required": ["block", "message", "at"]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "base": {
+          "type": ["string", "null"]
+        }
+      },
+      "required": ["thread", "model", "tokens", "limit", "parts", "facts", "base"]
     },
     "office.profile.args": {
       "type": "object",

@@ -508,6 +508,49 @@ export const chatInterrupt = defineCommand({
   irreversible: false,
 });
 
+// `/model` and `/effort` (DIPO-547): the model and the effort of a thread, stored with it and used
+// from its next answer, which starts a fresh model session when they changed. `thread` defaults
+// to the thread messages go to. A key left out stays; the result holds what the thread uses now.
+// Errors: `chat.threadUnknown`, `planning.notOpen` (no thread is open).
+export const chatSettings = defineCommand({
+  name: "chat.settings",
+  level: "office",
+  args: z.object({
+    thread: RunId.optional(),
+    model: z.string().trim().min(1).optional(),
+    effort: z.string().trim().min(1).optional(),
+  }),
+  result: z.object({ thread: RunId, model: z.string(), effort: z.string() }),
+  confirm: false,
+  irreversible: false,
+});
+
+// `/compact` (DIPO-547): the thread's model session ends and a fresh one continues it from the
+// thread's record, as the 0024 handover does when the context is full. The reply comes once the
+// fresh session started; `messages` is how many of the maintainer's messages the thread had.
+// `planning.open` while an answer runs (interrupt it first), `planning.notOpen` without a model
+// session.
+export const chatCompact = defineCommand({
+  name: "chat.compact",
+  level: "office",
+  args: z.object({}),
+  result: z.object({ thread: RunId, run: RunId, messages: Count }),
+  confirm: false,
+  irreversible: false,
+});
+
+// `/resume` (DIPO-547): the thread `thread` continues in a fresh model session from its record, the
+// one that waits ends first. The reply comes once it started. `chat.threadUnknown` for a thread
+// that is not open, `planning.open` while an answer of another thread runs.
+export const chatResume = defineCommand({
+  name: "chat.resume",
+  level: "office",
+  args: z.object({ thread: RunId }),
+  result: z.object({ thread: RunId, run: RunId }),
+  confirm: false,
+  irreversible: false,
+});
+
 // The maintainer's planning session (DIPO-447, 0008), a thread of the chat: `planning.start` is
 // `/new` with a kind and a goal (DIPO-523), an alias for one release. The thread runs in a read-only
 // box of its own and holds no run slot. The model session of another thread ends first (`switched`),
@@ -1342,6 +1385,45 @@ export const chatHistory = defineRead({
   }),
 });
 
+// The open threads of the office chat for `/resume` (DIPO-547), newest first; `current` is the
+// one whose model session runs.
+export const chatThreads = defineRead({
+  name: "chat.threads",
+  args: z.object({ office: OfficeId }),
+  result: z.object({
+    threads: z.array(
+      z.object({
+        thread: RunId,
+        title: z.string(),
+        kind: z.string(),
+        messages: Count,
+        lastAt: Timestamp,
+        current: z.boolean(),
+      }),
+    ),
+  }),
+});
+
+// What a thread knows, for `/context` (DIPO-547): the context the model session holds now and its
+// parts as code estimates them, the `<context>` block of the last message that carried one exactly
+// as sent, and the base copy the session reads. `thread` defaults to the thread messages go to.
+export const chatContext = defineRead({
+  name: "chat.context",
+  args: z.object({ office: OfficeId, thread: RunId.optional() }),
+  result: z.object({
+    thread: RunId,
+    model: z.string(),
+    // The tokens of the model session's context now; null before its first answer.
+    tokens: Count.nullable(),
+    limit: Count,
+    // The estimate of what the context holds: instructions and tools, facts, messages and answers.
+    parts: z.object({ instructions: Count, facts: Count, messages: Count }),
+    facts: z.object({ block: z.string(), message: z.string(), at: Timestamp }).nullable(),
+    // The commit of the base copy the session reads; null before it started.
+    base: z.string().nullable(),
+  }),
+});
+
 // What retro counts per tier and type (0022, DIPO-453): park reasons with counts, the rounds and
 // loops, what the runs cost and how long a story took from Ready to merged. The engine computes
 // every number from its database with no model call.
@@ -1921,6 +2003,9 @@ export const officeCommands = [
   testRecord,
   chatMessage,
   chatInterrupt,
+  chatSettings,
+  chatCompact,
+  chatResume,
   planningStart,
   planningMessage,
   planningContinue,
@@ -1950,6 +2035,8 @@ export const officeReads = [
   officeRetro,
   officeRoles,
   chatHistory,
+  chatThreads,
+  chatContext,
 ] as const;
 
 export const officeEvents = [

@@ -86,6 +86,13 @@
 // - `planning.start`, `planning.continue`, `planning.message` and `planning.end` stay one release
 //   as aliases: `/new` with a kind and a goal, the newest open thread continued, a message to the
 //   running thread, and `/end`.
+// - The slash commands the engine answers (DIPO-547): `chat.settings` keeps a thread's own model and
+//   effort in its record (the office's `chat` block is the default), and the thread's next message
+//   ends the model session that runs with other ones (`settings`) so a fresh one continues it;
+//   `chat.compact` ends it as `compact` and a fresh one continues from the record at once;
+//   `chat.resume` and `chat.threads` switch between the open threads; `chat.context` returns the
+//   `<context>` block of the last message that carried one, exactly as sent (kept as a `facts`
+//   entry), and the context's parts as code estimates them.
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -94,8 +101,13 @@ import {
   AgentId,
   type ChatActivity,
   type ChatContext,
+  chatCompact,
+  chatContext,
   chatHistory,
   chatInterrupt,
+  chatResume,
+  chatSettings,
+  chatThreads,
   chatMessage,
   type Clock,
   ideaOriginWords,
@@ -166,8 +178,11 @@ import { recordAgent } from "../records/agents";
 import {
   addPlanningEntry,
   CLOSING_REASONS,
+  lastFactsOf,
+  settingsOf,
   closeThread,
   type OpenThread,
+  type PlanningEntry,
   openThreads,
   type NewPlanningEntry,
   type FiledStory,
@@ -253,6 +268,26 @@ type ChatResult = z.input<typeof chatMessage.result>;
 type InterruptArgs = z.output<typeof chatInterrupt.args>;
 type InterruptResult = z.input<typeof chatInterrupt.result>;
 type ChatHistoryMessage = z.input<typeof chatHistory.result>["messages"][number];
+type SettingsArgs = z.output<typeof chatSettings.args>;
+type SettingsResult = z.input<typeof chatSettings.result>;
+type CompactResult = z.input<typeof chatCompact.result>;
+type ResumeArgs = z.output<typeof chatResume.args>;
+type ResumeResult = z.input<typeof chatResume.result>;
+type ThreadsResult = z.input<typeof chatThreads.result>;
+type ContextArgs = Pick<z.output<typeof chatContext.args>, "thread">;
+type ContextResult = z.input<typeof chatContext.result>;
+
+/** The context window the `/context` view counts against, in tokens. */
+export const CHAT_CONTEXT_WINDOW = 200_000;
+
+/** What a character is worth in tokens, for the parts of `/context` that code estimates. */
+const CHARS_PER_TOKEN = 4;
+
+/**
+ * The reasons after which the thread's model session is replaced by a fresh one by itself: a full
+ * context and `/compact`. Any other leaves the thread open until a message continues it.
+ */
+const CONTINUING: readonly PlanningEndReason[] = ["context-full", "compact"];
 
 /** The session's system file in its run directory. */
 export const PLANNING_SYSTEM_FILE = "system-planning.md";
@@ -617,6 +652,8 @@ interface Open {
   filedSeen: string | null;
   /** The base commit dipo first saw each story on the base at, by story id (DIPO-480). */
   readonly mergedSince: Map<string, string>;
+  /** The commit of the base copy the model session reads (DIPO-547); null before its box was made. */
+  baseCommit: string | null;
 }
 
 /**
@@ -626,6 +663,8 @@ interface Open {
 interface Held {
   readonly thread: RunId;
   readonly opens?: { readonly kind: PlanningKind };
+  /** A `/resume`: it carries no text, only the thread that is to continue (DIPO-547). */
+  readonly resume?: true;
   readonly text: string;
   /** The place it was written from (DIPO-524); none for an alias, which keeps the place. */
   readonly context?: ChatContext;
@@ -782,6 +821,8 @@ export class PlanningSessions {
   readonly #starting = new Map<OfficeId, RunId>();
   /** The messages each office's chat holds, in the order they came (DIPO-523). */
   readonly #held = new Map<OfficeId, Held[]>();
+  /** The `/compact` that waits for each office's fresh model session to start (DIPO-547). */
+  readonly #compacting = new Map<OfficeId, PromiseWithResolvers<void>>();
   /** The offices whose next message opens a thread: a bare `/new` was sent. */
   readonly #fresh = new Set<OfficeId>();
   /** The offices whose chat asks `/general`: the focused item is dropped until `/here` (DIPO-524). */
@@ -826,6 +867,32 @@ export class PlanningSessions {
             if (ctx.office === undefined) throw new Error("chat.history runs with its office");
             return { messages: this.history(ctx.office, args.limit ?? HISTORY_DEFAULT) };
           },
+        });
+        registry.addRead({
+          definition: chatThreads,
+          handle: (ctx) => {
+            if (ctx.office === undefined) throw new Error("chat.threads runs with its office");
+            return this.threads(ctx.office);
+          },
+        });
+        registry.addRead({
+          definition: chatContext,
+          handle: (ctx, args) => {
+            if (ctx.office === undefined) throw new Error("chat.context runs with its office");
+            return this.contextOf(ctx.office, args);
+          },
+        });
+        registry.addAsyncOfficeCommand({
+          definition: chatSettings,
+          handle: (ctx, args) => Promise.resolve(this.settings(ctx, args)),
+        });
+        registry.addAsyncOfficeCommand({
+          definition: chatCompact,
+          handle: (ctx) => this.compact(ctx),
+        });
+        registry.addAsyncOfficeCommand({
+          definition: chatResume,
+          handle: (ctx, args) => this.resume(ctx, args),
         });
         registry.addAsyncOfficeCommand({
           definition: planningStart,
@@ -971,6 +1038,195 @@ export class PlanningSessions {
       result: { interrupted: true, thread: open.session, returned: list.map((item) => item.text) },
       changed: true,
     };
+  }
+
+  /**
+   * `chat.settings` (DIPO-547): the model and effort of a thread, kept in its record. The model
+   * session that waits keeps them until the thread's next message, which ends it and continues the
+   * thread in a fresh one (`#pumpTo`).
+   */
+  settings(ctx: AsyncCommandContext, args: SettingsArgs): CommandOutcome<SettingsResult> {
+    const office = ctx.office.officeId as OfficeId;
+    const handle = ctx.office;
+    const config = this.#deps.offices.config(office);
+    if (config === undefined) {
+      throw new CommandError("planning.startFailed", `Office ${office} is not loaded.`);
+    }
+    const thread =
+      args.thread === undefined
+        ? this.#current(office, handle, { fresh: false })
+        : this.#openThread(office, handle, args.thread);
+    if (thread === null || handle.deferred(() => readPlanningRecord(handle, thread)).length === 0) {
+      throw notOpen("write a message first: a thread keeps its own model and effort");
+    }
+    const at = this.#deps.clock.now();
+    handle.immediate(() => {
+      for (const [key, value] of [
+        ["model", args.model],
+        ["effort", args.effort],
+      ] as const) {
+        if (value !== undefined) {
+          addPlanningEntry(handle, thread, { kind: "settings", subject: key, text: value, at });
+        }
+      }
+    });
+    const open = this.#open.get(office);
+    if (open !== undefined && open.session === thread && !open.settled) {
+      this.#append(open, () => [this.#updated(open)]);
+    }
+    const chosen = handle.deferred(() => settingsOf(readPlanningRecord(handle, thread)));
+    return {
+      result: {
+        thread,
+        model: chosen.model ?? config.chat.model,
+        effort: chosen.effort ?? config.chat.effort,
+      },
+      changed: true,
+    };
+  }
+
+  /**
+   * `chat.compact` (DIPO-547): the 0024 handover on command. The model session that waits ends
+   * and a fresh one continues the thread from its record; the reply comes once it started.
+   */
+  async compact(ctx: AsyncCommandContext): Promise<CommandOutcome<CompactResult>> {
+    const office = ctx.office.officeId as OfficeId;
+    const handle = ctx.office;
+    const open = this.#open.get(office);
+    if (open === undefined || open.settled || open.ending !== null) {
+      throw notOpen("write a message first: there is nothing to compact");
+    }
+    if (open.state !== "waiting") {
+      throw new CommandError(
+        "planning.open",
+        "An answer is in progress: interrupt it first, then compact the thread.",
+        { run: open.run },
+      );
+    }
+    const messages =
+      1 +
+      handle
+        .deferred(() => readPlanningRecord(handle, open.session))
+        .filter((entry) => entry.kind === "message").length;
+    const released = Promise.withResolvers<void>();
+    this.#compacting.set(office, released);
+    try {
+      await this.#stop(open, { reason: "compact" });
+      await released.promise;
+    } finally {
+      this.#compacting.delete(office);
+    }
+    const view = this.view(office);
+    if (view === null || view.session !== open.session) {
+      throw new CommandError(
+        "planning.startFailed",
+        "The thread did not continue in a fresh model session.",
+        { thread: open.session },
+      );
+    }
+    return { result: { thread: open.session, run: view.run, messages }, changed: true };
+  }
+
+  /**
+   * `chat.resume` (DIPO-547): `thread` continues in a fresh model session from its record; the
+   * model session of another thread that waits ends first.
+   */
+  async resume(ctx: AsyncCommandContext, args: ResumeArgs): Promise<CommandOutcome<ResumeResult>> {
+    const office = ctx.office.officeId as OfficeId;
+    const handle = ctx.office;
+    const thread = this.#openThread(office, handle, args.thread);
+    const open = this.#open.get(office);
+    const live = open !== undefined && !open.settled && open.ending === null;
+    if (live && open.session === thread) {
+      return { result: { thread, run: open.run }, changed: false };
+    }
+    if ((live && open.state !== "waiting") || this.#starting.has(office)) {
+      throw new CommandError(
+        "planning.open",
+        "An answer is in progress: interrupt it first, then resume another thread.",
+      );
+    }
+    const held = this.#hold(office, { thread, text: "", resume: true });
+    await this.#post(office, held);
+    await held.done.promise;
+    const view = this.view(office);
+    if (view === null || view.session !== thread) throw threadUnknown(thread);
+    return { result: { thread, run: view.run }, changed: true };
+  }
+
+  /** `chat.threads`: the open threads, newest first (DIPO-547). */
+  threads(handle: OfficeHandle): ThreadsResult {
+    const open = this.#open.get(handle.officeId as OfficeId);
+    return {
+      threads: handle
+        .deferred(() => openThreads(handle))
+        .map((thread) => ({
+          thread: RunId.parse(thread.session),
+          title: threadTitle(thread.goal),
+          kind: thread.kind,
+          messages:
+            1 +
+            handle
+              .deferred(() => readPlanningRecord(handle, thread.session))
+              .filter((entry) => entry.kind === "message").length,
+          lastAt: iso(thread.lastAt),
+          current: open !== undefined && !open.settled && open.session === thread.session,
+        })),
+    };
+  }
+
+  /**
+   * `chat.context` (DIPO-547): what the thread's model session holds. The total is the stream's
+   * own count; its parts are code's estimate, a character being a quarter of a token: the facts
+   * sent, the messages and the answers, and what is left is dipo's instructions and tools.
+   */
+  contextOf(handle: OfficeHandle, args: ContextArgs): ContextResult {
+    const office = handle.officeId as OfficeId;
+    const open = this.#open.get(office);
+    const live = open !== undefined && !open.settled ? open : undefined;
+    const thread = this.#contextThread(handle, args, live);
+    const entries = handle.deferred(() => readPlanningRecord(handle, thread));
+    if (entries.length === 0) throw threadUnknown(thread);
+    const mine = live?.session === thread ? live : undefined;
+    const model =
+      mine?.model ??
+      settingsOf(entries).model ??
+      this.#deps.offices.config(office)?.chat.model ??
+      "opus";
+    const sent = lastFactsOf(entries);
+    return {
+      thread: RunId.parse(thread),
+      model,
+      tokens: mine?.contextTokens ?? null,
+      limit: CHAT_CONTEXT_WINDOW,
+      parts: this.#contextParts(mine, entries),
+      facts: sent === null ? null : { block: sent.block, message: sent.message, at: iso(sent.at) },
+      base: mine?.baseCommit ?? null,
+    };
+  }
+
+  /** The thread `/context` is about: the one named, the one that runs, or the newest open one. */
+  #contextThread(handle: OfficeHandle, args: ContextArgs, live: Open | undefined): RunId {
+    const found =
+      args.thread ?? live?.session ?? handle.deferred(() => openThreads(handle))[0]?.session;
+    if (found === undefined) throw notOpen("write a message first");
+    return RunId.parse(found);
+  }
+
+  /** The parts of the context `/context` shows: code's estimate, from the thread's record. */
+  #contextParts(
+    mine: Open | undefined,
+    entries: readonly PlanningEntry[],
+  ): { instructions: number; facts: number; messages: number } {
+    const tokens = mine?.contextTokens ?? null;
+    if (mine === undefined || tokens === null) return { instructions: 0, facts: 0, messages: 0 };
+    const chars = (kind: string) =>
+      entries
+        .filter((entry) => entry.kind === kind && entry.run === mine.run)
+        .reduce((sum, entry) => sum + entry.text.length, 0);
+    const facts = Math.ceil(chars("facts") / CHARS_PER_TOKEN);
+    const messages = Math.ceil(chars("message") / CHARS_PER_TOKEN) + this.#outputSpent(mine);
+    return { instructions: Math.max(0, tokens - facts - messages), facts, messages };
   }
 
   /** `chat.history`: the office's earlier maintainer messages, newest first (DIPO-545). */
@@ -1146,7 +1402,10 @@ export class PlanningSessions {
   // ---- the chat's threads (DIPO-523) -----------------------------------------------------------
 
   /** Holds `item` for the office's chat; `#post` or a turn end sends it. */
-  #hold(office: OfficeId, item: Pick<Held, "thread" | "opens" | "text" | "context">): Held {
+  #hold(
+    office: OfficeId,
+    item: Pick<Held, "thread" | "opens" | "resume" | "text" | "context">,
+  ): Held {
     const done = Promise.withResolvers<void>();
     // A failure is read from `state` and `error`; a caller that waits reads it from `done`.
     done.promise.catch(() => undefined);
@@ -1264,13 +1523,24 @@ export class PlanningSessions {
       await this.#stop(open, { reason: "switched" });
       return;
     }
+    // A message under settings that changed since this model session started continues the thread in
+    // a fresh one, which the held messages open (DIPO-547).
+    if (!first.resume && this.#settingsChanged(open)) {
+      await this.#stop(open, { reason: "settings" });
+      return;
+    }
     const batch = this.#take(open.office, open.session);
+    const texts = batch.filter((item) => !item.resume);
+    if (texts.length === 0) {
+      this.#settle(batch, "sent");
+      return;
+    }
     await this.#settleWhen(batch, "sent", () =>
       this.#deliver(
         open,
-        batch.map((item) => item.text),
-        batch.map((item) => item.at),
-        batch.map((item) => item.context),
+        texts.map((item) => item.text),
+        texts.map((item) => item.at),
+        texts.map((item) => item.context),
       ),
     );
   }
@@ -1292,7 +1562,7 @@ export class PlanningSessions {
     const placed = batch.findLast((item) => item.context !== undefined)?.context;
     const run = RunId.parse(this.#deps.ids.next("run"));
     handle.immediate(() => {
-      for (const item of batch) {
+      for (const item of batch.filter((held) => !held.resume)) {
         addPlanningEntry(handle, session, {
           kind: "message",
           run,
@@ -1312,6 +1582,19 @@ export class PlanningSessions {
         continued: { previous: RunId.parse(previous), reason },
         ...(placed === undefined ? {} : { context: placed }),
       }),
+    );
+  }
+
+  /** True when the thread's chosen model or effort is not the one the model session runs with. */
+  #settingsChanged(open: Open): boolean {
+    const config = this.#deps.offices.config(open.office);
+    if (config === undefined) return false;
+    const chosen = open.handle.deferred(() =>
+      settingsOf(readPlanningRecord(open.handle, open.session)),
+    );
+    return (
+      (chosen.model ?? config.chat.model) !== open.model ||
+      (chosen.effort ?? config.chat.effort) !== open.effort
     );
   }
 
@@ -1531,6 +1814,7 @@ export class PlanningSessions {
     for (const [index, text] of texts.entries()) {
       this.#recordMessage(open, text, ats[index], contexts[index]);
     }
+    this.#recordFacts(open, facts?.block ?? null, texts.at(-1) ?? "");
     // The view lists the message the moment it was kept (DIPO-490).
     this.#append(open, () => [this.#updated(open)]);
     if (filing !== null) open.filedSeen = filing.signature;
@@ -1544,7 +1828,10 @@ export class PlanningSessions {
    * role proposals, or the others) is not the one the model session got last. Null when the place
    * is the one the model session got the facts of, or has no facts.
    */
-  #placeFacts(open: Open, context: ChatContext): { readonly text: string } | null {
+  #placeFacts(
+    open: Open,
+    context: ChatContext,
+  ): { readonly text: string; readonly block: string | null } | null {
     const roles = takesRoleProposals(context);
     const facts =
       open.factsKey === contextKey(context)
@@ -1555,7 +1842,29 @@ export class PlanningSessions {
         ? null
         : `<proposal_schema>\nFrom here ${roles ? "only role, role-edit and role-remove proposals are taken" : "story proposals are taken, and no role proposal"}. Each proposal is one \`\`\`${PLANNING_PROPOSAL_FENCE} block holding one JSON object that passes this JSON Schema:\n${JSON.stringify(proposalSchemaFor(context, this.#deps.worker.reportSchema.planning))}\n</proposal_schema>`;
     const parts = [facts, schema].filter((part): part is string => part !== null);
-    return parts.length === 0 ? null : { text: parts.join("\n\n") };
+    return parts.length === 0 ? null : { text: parts.join("\n\n"), block: facts };
+  }
+
+  /** Keeps the `<context>` block a message carried, exactly as sent, for `/context` (DIPO-547). */
+  #recordFacts(open: Open, block: string | null, message: string): void {
+    if (block === null) return;
+    const { handle } = open;
+    try {
+      handle.immediate(() =>
+        addPlanningEntry(handle, open.session, {
+          kind: "facts",
+          run: open.run,
+          subject: message,
+          text: block,
+          at: this.#deps.clock.now(),
+        }),
+      );
+    } catch (error) {
+      this.#deps.warn?.("recording the facts of a chat message failed", {
+        run: open.run,
+        reason: messageOf(error),
+      });
+    }
   }
 
   /** What the facts of a place read besides the office's rows. */
@@ -2412,8 +2721,11 @@ export class PlanningSessions {
     }
     const run = args.run ?? RunId.parse(deps.ids.next("run"));
     const agent = AgentId.parse(deps.ids.next("agt"));
-    const settings = config.planning;
     const startedAt = deps.clock.now();
+    const chosen =
+      args.session === null
+        ? {}
+        : handle.deferred(() => settingsOf(readPlanningRecord(handle, args.session as string)));
     const open: Open = {
       office,
       handle,
@@ -2426,8 +2738,8 @@ export class PlanningSessions {
       factsKey: null,
       rolesSchema: args.kind === "roles",
       goal: args.goal,
-      model: settings.model,
-      effort: settings.effort,
+      model: chosen.model ?? config.chat.model,
+      effort: chosen.effort ?? config.chat.effort,
       startedAt,
       state: "starting",
       turns: 0,
@@ -2451,6 +2763,7 @@ export class PlanningSessions {
       notes: [],
       filedSeen: null,
       mergedSince: new Map(),
+      baseCommit: null,
     };
     this.#recordStart(open, config);
     this.#open.set(office, open);
@@ -2485,7 +2798,7 @@ export class PlanningSessions {
         story: null,
         tier: null,
         role: PLANNER_ROLE,
-        model: settings.model,
+        model: open.model,
         startSha: null,
         branch: null,
         budgetUnit: "tokens",
@@ -2593,14 +2906,15 @@ export class PlanningSessions {
       open.rolesSchema = takesRoleProposals(open.context);
     }
     const taskMessage = placed === null ? firstMessage : `${firstMessage}\n\n${placed.text}`;
+    this.#recordFacts(open, placed?.block ?? null, open.goal);
     const systemFile = renderSystemFile("planning-box", ROLE_TEMPLATES.planner);
     const spec: WorkerSpec = {
       run,
       agent,
       kind: "planning",
       workdir: paths.runDir,
-      model: settings.model,
-      effort: settings.effort,
+      model: open.model,
+      effort: open.effort,
       // Only the turns of one answer: no token or minute cap holds a planning session (DIPO-447).
       caps: { budgetTokens: 0, maxTurns: settings.maxTurns, maxMinutes: 0 },
       systemFile: join(paths.runDir, PLANNING_SYSTEM_FILE),
@@ -2626,6 +2940,7 @@ export class PlanningSessions {
     const preferences = await (deps.planningFile ?? defaultPlanningFile)(git, commit).catch(
       () => null,
     );
+    open.baseCommit = commit;
     const { spec, systemFile } = this.#spec(open, config, paths, commit, preferences);
     try {
       ensurePrivateDir(paths.runDir);
@@ -2692,14 +3007,13 @@ export class PlanningSessions {
   #record(open: Open, spec: WorkerSpec, systemFile: string, config: OfficeConfig): void {
     const deps = this.#deps;
     const { handle, run, agent } = open;
-    const settings = config.planning;
     const { taskMessage } = spec;
     recordAgent(handle, {
       agentId: agent,
       runId: run,
       role: PLANNER_ROLE,
-      model: settings.model,
-      effort: settings.effort,
+      model: open.model,
+      effort: open.effort,
       sessionId: spec.session.id,
       startedAt: deps.clock.now(),
     });
@@ -2915,6 +3229,8 @@ export class PlanningSessions {
     const done =
       ending.reason === "maintainer" ||
       ending.reason === "context-full" ||
+      ending.reason === "compact" ||
+      ending.reason === "settings" ||
       ending.reason === "switched" ||
       ending.reason === "interrupted" ||
       ending.reason === "idle" ||
@@ -2928,7 +3244,7 @@ export class PlanningSessions {
    * session, and the office stays taken meanwhile.
    */
   async #release(open: Open, reason: PlanningEndReason): Promise<void> {
-    const continuing = reason === "context-full";
+    const continuing = CONTINUING.includes(reason);
     if (continuing) this.#starting.set(open.office, open.session);
     if (this.#open.get(open.office) === open) this.#open.delete(open.office);
     this.#deps.onChanged?.(open.office);
@@ -2948,6 +3264,7 @@ export class PlanningSessions {
       });
     } finally {
       if (continuing) this.#starting.delete(open.office);
+      this.#compacting.get(open.office)?.resolve();
       // What the chat holds goes on: to the fresh model session, or to the thread it waits for.
       void this.#pump(open.office);
     }
@@ -3093,6 +3410,18 @@ export class PlanningSessions {
     return { sessions, messages };
   }
 
+  /** The view's `chosen` and `defaults`: what the thread chose, and what the office starts it with. */
+  #chosenField(open: Open): Pick<PlanningView, "chosen" | "defaults"> {
+    const config = this.#deps.offices.config(open.office);
+    const chosen = settingsOf(readPlanningRecord(open.handle, open.session));
+    return {
+      ...(chosen.model === undefined && chosen.effort === undefined ? {} : { chosen }),
+      ...(config === undefined
+        ? {}
+        : { defaults: { model: config.chat.model, effort: config.chat.effort } }),
+    };
+  }
+
   /** The thread's number among the office's open threads, oldest first, or null. */
   #threadPlace(open: Open): { n: number; of: number } | null {
     const numbered = open.handle
@@ -3131,6 +3460,7 @@ export class PlanningSessions {
       title: threadTitle(open.goal),
       model: open.model,
       effort: open.effort,
+      ...this.#chosenField(open),
       state: open.state,
       // Quiet or stuck only while it works on an answer, never while it waits (DIPO-447).
       ...(open.state === "working"

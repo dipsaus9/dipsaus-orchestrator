@@ -1839,6 +1839,29 @@
             "effort": {
               "type": "string"
             },
+            "chosen": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string"
+                },
+                "effort": {
+                  "type": "string"
+                }
+              }
+            },
+            "defaults": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string"
+                },
+                "effort": {
+                  "type": "string"
+                }
+              },
+              "required": ["model", "effort"]
+            },
             "state": {
               "anyOf": [
                 {
@@ -1940,7 +1963,9 @@
                     "daemon-stopped",
                     "context-full",
                     "switched",
-                    "interrupted"
+                    "interrupted",
+                    "settings",
+                    "compact"
                   ]
                 },
                 {
@@ -1987,7 +2012,9 @@
                           "daemon-stopped",
                           "context-full",
                           "switched",
-                          "interrupted"
+                          "interrupted",
+                          "settings",
+                          "compact"
                         ]
                       },
                       {

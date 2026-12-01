@@ -344,6 +344,18 @@ const officeCommandFixtures: Record<string, { args: unknown; result: unknown }> 
     args: { thread: ids.run },
     result: { interrupted: true, thread: ids.run, returned: ["Then the docs."] },
   },
+  "chat.settings": {
+    args: { thread: ids.run, model: "sonnet", effort: "low" },
+    result: { thread: ids.run, model: "sonnet", effort: "low" },
+  },
+  "chat.compact": {
+    args: {},
+    result: { thread: ids.run, run: ids.run, messages: 14 },
+  },
+  "chat.resume": {
+    args: { thread: ids.run },
+    result: { thread: ids.run, run: ids.run },
+  },
   "planning.start": {
     args: { kind: "refine", goal: "Sharpen the criteria of the M3 drafts" },
     result: { run: ids.run, view: { ...planningView, state: "working", turns: 0 } },
@@ -690,6 +702,37 @@ const officeReadFixtures: Record<string, { args: unknown; result: unknown }> = {
           context: { room: "desk", item: "DIPO-15" },
         },
       ],
+    },
+  },
+  "chat.threads": {
+    args: { office: ids.office },
+    result: {
+      threads: [
+        {
+          thread: ids.run,
+          title: "Unblock the skills-and-plugins decision",
+          kind: "plan",
+          messages: 3,
+          lastAt: "2026-11-30T10:14:00.000Z",
+          current: true,
+        },
+      ],
+    },
+  },
+  "chat.context": {
+    args: { office: ids.office, thread: ids.run },
+    result: {
+      thread: ids.run,
+      model: "opus",
+      tokens: 61_000,
+      limit: 200_000,
+      parts: { instructions: 9_100, facts: 3_400, messages: 48_500 },
+      facts: {
+        block: '<context room="queue" item="DIPO-116">\nfacts\n</context>',
+        message: "Can we fix 116 already?",
+        at: "2026-11-30T10:12:00.000Z",
+      },
+      base: "65c5122d",
     },
   },
   "office.roles": {

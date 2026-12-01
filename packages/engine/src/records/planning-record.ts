@@ -22,7 +22,9 @@ export type PlanningEntryKind =
   | "started"
   | "ended"
   | "message"
-  | "answer";
+  | "answer"
+  | "settings"
+  | "facts";
 
 /** One entry as stored. */
 export interface PlanningEntry {
@@ -94,6 +96,38 @@ export function addPlanningEntry(
     },
   );
   return seq;
+}
+
+/** What the maintainer chose for a thread with `/model` and `/effort` (DIPO-547); a key never chosen is absent. */
+export interface ThreadSettings {
+  readonly model?: string;
+  readonly effort?: string;
+}
+
+/** Pure: the settings the entries hold; the newest entry of each key wins. */
+export function settingsOf(entries: readonly PlanningEntry[]): ThreadSettings {
+  const latest = (key: string) =>
+    entries.findLast((entry) => entry.kind === "settings" && entry.subject === key)?.text;
+  const model = latest("model");
+  const effort = latest("effort");
+  return { ...(model === undefined ? {} : { model }), ...(effort === undefined ? {} : { effort }) };
+}
+
+/** The `<context>` block a message of the thread carried, exactly as sent, with its message (DIPO-547). */
+export interface SentFacts {
+  /** The text of the block (the facts of the place, and the proposal schema when it changed). */
+  readonly block: string;
+  /** The maintainer's text it went with, and when. */
+  readonly message: string;
+  readonly at: number;
+}
+
+/** Pure: the newest block the entries hold; null before the thread sent any. */
+export function lastFactsOf(entries: readonly PlanningEntry[]): SentFacts | null {
+  const found = entries.findLast((entry) => entry.kind === "facts");
+  return found === undefined
+    ? null
+    : { block: found.text, message: found.subject ?? "", at: found.at };
 }
 
 /** The record of `session`, in order. */

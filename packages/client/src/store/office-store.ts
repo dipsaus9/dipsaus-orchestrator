@@ -45,6 +45,7 @@ import {
   laneProgress,
   type LaneProgress,
   BACKGROUND_STATES,
+  PLANNING_KEEPS_VIEW,
   planningEnded,
   planningOutput,
   planningContinued,
@@ -983,7 +984,7 @@ export class OfficeStore {
         const data = planningEnded.data.safeParse(event.data);
         if (data.success && this.#state.planning?.run === data.data.run) {
           // A full context continues in a fresh model session: the view stays until it starts (DIPO-490).
-          if (data.data.reason === "context-full") {
+          if (PLANNING_KEEPS_VIEW.includes(data.data.reason)) {
             this.#update({ planning: data.data.view, planningContinuing: true });
           } else this.#update({ planning: null, planningContinuing: false });
         }

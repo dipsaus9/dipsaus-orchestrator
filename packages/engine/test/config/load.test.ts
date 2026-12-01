@@ -47,6 +47,33 @@ function errors(result: OfficeConfigResult): readonly ConfigError[] {
   return result.errors;
 }
 
+describe("chat.model and chat.effort (DIPO-547)", () => {
+  it("default to opus and high", () => {
+    const config = ok(resolveOfficeConfig({ office: "version: 16\n" })).config;
+    expect(config.chat).toEqual({ model: "opus", effort: "high" });
+  });
+
+  it("read planning.model and planning.effort as their alias", () => {
+    const config = ok(
+      resolveOfficeConfig({ office: "version: 16\nplanning: { model: sonnet, effort: low }\n" }),
+    ).config;
+    expect(config.chat).toEqual({ model: "sonnet", effort: "low" });
+    expect(config.planning).toEqual(OFFICE_DEFAULTS.planning);
+  });
+
+  it("let the new key win over the alias, key by key, and a flag win over the file", () => {
+    const office =
+      "version: 16\nchat: { model: haiku }\nplanning: { model: sonnet, effort: low }\n";
+    expect(ok(resolveOfficeConfig({ office })).config.chat).toEqual({
+      model: "haiku",
+      effort: "low",
+    });
+    expect(
+      ok(resolveOfficeConfig({ office, flags: { planning: { model: "opus" } } })).config.chat.model,
+    ).toBe("opus");
+  });
+});
+
 describe("version 16", () => {
   it("is the version this binary knows", () => {
     expect(OFFICE_CONFIG_VERSION).toBe(16);
@@ -72,6 +99,7 @@ describe("version 16", () => {
       "nextUp",
       "box",
       "scan",
+      "chat",
       "planning",
       "audit",
       "story",

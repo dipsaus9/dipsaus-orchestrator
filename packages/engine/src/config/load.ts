@@ -19,7 +19,7 @@ import {
 import type { z } from "zod";
 
 import { parseYamlDocument } from "../platform/yaml";
-import { valueKeyPaths } from "./keys";
+import { isMapping, valueKeyPaths } from "./keys";
 import { configHash, mergeLayer } from "./merge";
 import {
   LOCAL_ALLOWED_KEYS,
@@ -215,6 +215,29 @@ function withoutVersion(value: Record<string, unknown>): Record<string, unknown>
   return rest;
 }
 
+/**
+ * `planning.model` and `planning.effort` are the former names of `chat.model` and `chat.effort`
+ * (DIPO-547). A layer that sets the old key and not the new one is read as if it set the new one,
+ * so each layer keeps its place in the merge; the old keys are dropped from it. Removed after one
+ * release.
+ */
+export function aliasChat(layer: Record<string, unknown>): Record<string, unknown> {
+  const planning = layer.planning;
+  if (!isMapping(planning)) return layer;
+  const { model, effort, ...rest } = planning;
+  if (model === undefined && effort === undefined) return layer;
+  const chat = isMapping(layer.chat) ? layer.chat : {};
+  return {
+    ...layer,
+    planning: rest,
+    chat: {
+      ...(model === undefined ? {} : { model }),
+      ...(effort === undefined ? {} : { effort }),
+      ...chat,
+    },
+  };
+}
+
 /** Validates and merges configuration sources. Pure; never throws for bad input. */
 export function resolveOfficeConfig(sources: OfficeConfigSources): OfficeConfigResult {
   const errors: ConfigError[] = [];
@@ -231,7 +254,7 @@ export function resolveOfficeConfig(sources: OfficeConfigSources): OfficeConfigR
       const checked = checkedFile(OFFICE_FILE, OfficeFileSchema, { ...read, value: rest });
       if (checked.ok) {
         warnings.push(...checked.warnings);
-        layers.push(checked.value);
+        layers.push(aliasChat(checked.value));
       } else {
         errors.push(...checked.errors);
       }
@@ -257,7 +280,7 @@ export function resolveOfficeConfig(sources: OfficeConfigSources): OfficeConfigR
 
   if (sources.flags !== undefined) {
     const checked = validate(FLAGS_SOURCE, OfficeOverridesSchema, sources.flags);
-    if (checked.ok) layers.push(checked.value);
+    if (checked.ok) layers.push(aliasChat(checked.value));
     else errors.push(...checked.errors);
   }
 
