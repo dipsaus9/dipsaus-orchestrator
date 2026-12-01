@@ -1,10 +1,10 @@
 ---
 id: DIPO-562
 title: 'Chat: select text by dragging while the chat has the keyboard'
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-01 13:27'
-updated_date: '2026-12-01 13:33'
+updated_date: '2026-12-01 20:08'
 labels:
   - 'tier:M'
   - 'role:developer'
