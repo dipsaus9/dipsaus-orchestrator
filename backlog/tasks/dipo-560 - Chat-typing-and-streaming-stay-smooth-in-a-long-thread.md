@@ -1,10 +1,10 @@
 ---
 id: DIPO-560
 title: 'Chat: typing and streaming stay smooth in a long thread'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 13:07'
-updated_date: '2026-12-01 17:18'
+updated_date: '2026-12-01 17:20'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -17,6 +17,16 @@ references:
   - packages/tui/src/chat-rows.ts
   - packages/tui/src/planning.tsx
   - packages/tui/src/batch.ts
+  - packages/tui/src/viewer.ts
+modified_files:
+  - packages/tui/src/batch.test.ts
+  - packages/tui/src/batch.ts
+  - packages/tui/src/chat.test.tsx
+  - packages/tui/src/planning.test.tsx
+  - packages/tui/src/planning.tsx
+  - packages/tui/src/transcript.test.ts
+  - packages/tui/src/transcript.ts
+  - packages/tui/src/viewer.test.ts
   - packages/tui/src/viewer.ts
 priority: high
 type: feature
@@ -59,3 +69,18 @@ test_plan:
 - [x] #3 The draft is saved 250 ms after the last key and on exit
 - [x] #4 The chat draws exactly as before
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 17:20 UTC
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 1
+- Budget used: 120,690 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
