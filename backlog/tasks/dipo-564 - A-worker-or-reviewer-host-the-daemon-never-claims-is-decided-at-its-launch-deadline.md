@@ -3,10 +3,10 @@ id: DIPO-564
 title: >-
   A worker or reviewer host the daemon never claims is decided at its launch
   deadline
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 17:23'
+updated_date: '2026-12-01 18:16'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -26,6 +26,33 @@ references:
   - packages/engine/src/host/main.ts
   - packages/engine/test/run/reattach.test.ts
   - docs/decisions/0008-worker-adapter.md
+modified_files:
+  - docs/decisions/0008-worker-adapter.md
+  - packages/engine/src/create/compose.ts
+  - packages/engine/src/ingest/ingestor.ts
+  - packages/engine/src/records/worker-hosts.ts
+  - packages/engine/src/run/audit-session.ts
+  - packages/engine/src/run/hosts.ts
+  - packages/engine/src/run/index.ts
+  - packages/engine/src/run/launch.ts
+  - packages/engine/src/run/outcome-exits.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/engine/src/run/reattach.ts
+  - packages/engine/src/run/resume.ts
+  - packages/engine/src/run/review-launch.ts
+  - packages/engine/src/run/reviews.ts
+  - packages/engine/src/run/session-run.ts
+  - packages/engine/test/host/pending-hosts.test.ts
+  - packages/engine/test/run/audit-session.test.ts
+  - packages/engine/test/run/claimed-host.ci.test.ts
+  - packages/engine/test/run/failing-hosts.ts
+  - packages/engine/test/run/planning-session.test.ts
+  - packages/engine/test/run/planning-world.ts
+  - packages/engine/test/run/reattach.test.ts
+  - packages/engine/test/run/review-launch.test.ts
+  - packages/engine/test/run/reviews.test.ts
+  - packages/engine/test/run/session-run.test.ts
+  - packages/engine/test/run/start.test.ts
 priority: high
 type: feature
 ordinal: 521000
@@ -71,3 +98,18 @@ test_plan:
 - [x] #3 No caller of hosts.start decides a start that failed after its row was written; a start that failed before it is still its caller's; every such warning names the story
 - [x] #4 ADR 0008's launch-deadline paragraph is rewritten
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 18:16 UTC
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 471,477 of 2,000,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
