@@ -50,6 +50,14 @@ import { type ActivityState, applyActivity, NO_ACTIVITY } from "./chat-activity"
 import { type ChatCards, useChatCards } from "./chat-card-state";
 import { dropTarget, sendLine } from "./chat-cards";
 import { askSpans, answerSeconds, inputSpans, rewindSpans, workingSpans } from "./chat-talk";
+import {
+  MENTION_ROWS,
+  type MentionMenu,
+  completeMention,
+  mentionMatches,
+  mentionQuery,
+  mentionedPaths,
+} from "./mentions";
 import { type ChatArea, inChatArea } from "./chat-layout";
 import type { Role } from "./colour";
 import { composerKey } from "./composer";
@@ -163,6 +171,8 @@ export interface Planning {
   readonly asking: Asking | null;
   /** The rewind picker, in the place of the input, or null (DIPO-549). */
   readonly rewinding: RewindPicker | null;
+  /** The `@` menu under the input, or null while the draft names no file (DIPO-548). */
+  readonly mention: MentionMenu | null;
   /** The input holds an earlier message that Up recalled (DIPO-546). */
   readonly recalling: boolean;
   /** The chat's action cards and what became of the ones sent (DIPO-525). */
@@ -732,6 +742,62 @@ function useLinks(
 }
 
 /**
+ * Sends `text` to the chat from the place the context names, with the `@` paths it names (DIPO-548);
+ * the draft goes when it is the draft.
+ */
+function sendChat(
+  args: PlanningArgs,
+  send: Send,
+  forget: () => void,
+  text: string,
+  then: () => void,
+): void {
+  if (args.refusedOffline()) return;
+  const mentions = mentionedPaths(text);
+  const paths = mentions.length === 0 ? {} : { mentions };
+  send("message", "chat.message", { text, context: args.context(), ...paths }, () => {
+    forget();
+    then();
+  });
+}
+
+/**
+ * The `@` menu (DIPO-548): open while the draft ends with an `@` word that matches a path of the
+ * base copy. Up and Down move its cursor, Tab completes the cursor's path, and Esc closes it until
+ * the draft changes.
+ */
+function useMention(files: readonly string[], draft: string, setDraft: (draft: string) => void) {
+  const [closed, setClosed] = useState<string | null>(null);
+  const [cursor, setCursor] = useState({ query: "", focus: 0 });
+  const query = mentionQuery(draft);
+  const rows =
+    query === null || closed === draft ? [] : mentionMatches(files, query).slice(0, MENTION_ROWS);
+  const focus = cursor.query === query ? Math.min(cursor.focus, rows.length - 1) : 0;
+  const menu: MentionMenu | null = rows.length === 0 ? null : { rows, focus };
+  return {
+    menu,
+    /** A key for the menu; true when it took it. */
+    key(key: Key): boolean {
+      if (menu === null || query === null) return false;
+      if (key.upArrow || key.downArrow) {
+        const step = key.upArrow ? -1 : 1;
+        setCursor({ query, focus: (focus + step + rows.length) % rows.length });
+        return true;
+      }
+      if (key.tab) {
+        setDraft(completeMention(draft, rows[focus] ?? ""));
+        return true;
+      }
+      if (key.escape) {
+        setClosed(draft);
+        return true;
+      }
+      return false;
+    },
+  };
+}
+
+/**
  * The maintainer's earlier messages for Up (DIPO-546): `chat.history` is read on the first Up and
  * again after a message was sent; Up goes back one message, Down forward, and past the newest the
  * draft that was there comes back. Typing leaves the recall; Esc clears the input.
@@ -936,6 +1002,7 @@ export function usePlanning(args: PlanningArgs): Planning {
   const linked = useLinks(transcript, session, office, args.openLink);
   const scrolled = useScroll(session, office);
   const history = useHistory(args, draft, setDraft);
+  const mention = useMention(view?.files ?? [], draft, setDraft);
   const rewinding = useRewind(args, session, setDraft, history.forget);
   useResets(session, office, setEnding);
   const send: Send = (which, command, commandArgs, done) =>
@@ -949,14 +1016,8 @@ export function usePlanning(args: PlanningArgs): Planning {
   const endKey = useEnd(args, send, sending !== null, ending, setEnding);
   const answering = view?.state === "working";
 
-  /** Sends `text` to the chat from the place the context names; the draft goes when it is the draft. */
-  const message = (text: string, then: () => void) => {
-    if (args.refusedOffline()) return;
-    send("message", "chat.message", { text, context: args.context() }, () => {
-      history.forget();
-      then();
-    });
-  };
+  const message = (text: string, then: () => void) =>
+    sendChat(args, send, history.forget, text, then);
 
   const submit = () => {
     const text = draft.trim();
@@ -972,7 +1033,7 @@ export function usePlanning(args: PlanningArgs): Planning {
     if (rewinding.key(key)) return;
     if (scrolled.page(key)) return;
     if (questions.onKey(input, key)) return;
-    if (cards.onKey(input, key)) return;
+    if (cards.onKey(input, key) || mention.key(key)) return;
     if (key.tab) {
       if (view === null) return;
       if (linked.links.length > 0) linked.step();
@@ -1003,6 +1064,7 @@ export function usePlanning(args: PlanningArgs): Planning {
     asking: state.planning === null || questions.dialog !== null ? null : cards.asking,
     rewinding: rewinding.picker,
     recalling: history.recalling,
+    mention: mention.menu,
     chatCards: chat,
     editing: cards.editing,
     rail,
@@ -1467,6 +1529,7 @@ export function PlanningMode(props: PlanningModeProps) {
     idle: "",
     panel: false,
     chip: props.chip,
+    menu: planning.mention ?? undefined,
   });
   const rewind =
     planning.rewinding === null

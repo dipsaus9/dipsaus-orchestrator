@@ -98,6 +98,7 @@ export function chatRows(input: ChatRowsInput): Span[][] {
           ascii,
           idle: "` to type here",
           panel: true,
+          menu: planning.mention ?? undefined,
         });
   const below = [...filed, ...asking, ...(asks.length === 0 ? [] : [BLANK, ...asks])];
   const fixed = head.length + below.length + foot.length;

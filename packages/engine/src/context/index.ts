@@ -21,6 +21,7 @@ export {
   sizeClassOf,
   sizeClassOfWorkspace,
 } from "./size";
+export { mentionedFiles } from "./mentions";
 export { isSecretPath } from "./secrets";
 export {
   formatCount,

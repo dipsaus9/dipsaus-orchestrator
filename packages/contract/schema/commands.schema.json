@@ -1397,6 +1397,13 @@
             }
           },
           "required": ["room"]
+        },
+        "mentions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       },
       "required": ["text", "context"]
@@ -3404,6 +3411,12 @@
                 },
                 "required": ["text", "at"]
               }
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           },
           "required": ["run", "kind", "goal", "model", "state", "turns", "usage", "startedAt"]
@@ -5304,6 +5317,12 @@
                   }
                 },
                 "required": ["text", "at"]
+              }
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string"
               }
             }
           },
