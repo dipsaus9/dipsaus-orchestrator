@@ -66,7 +66,7 @@ async function restart(
   if (office === undefined) throw new Error("the office stream is not followed");
   office.active = false;
   office.options.onEnded?.(RECOVERING);
-  await ui.waitFor("catching up");
+  await ui.waitFor("opening dipsaus-orchestrator…");
   session.active("software")?.options.onEvent({
     cursor: { stream: "software", seq: 50 },
     at: "2026-10-14T10:05:00.000Z",

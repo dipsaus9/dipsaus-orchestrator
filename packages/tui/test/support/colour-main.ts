@@ -24,15 +24,22 @@ const running = runTui(process.argv.slice(2), {
   currentOffice: async () => OFFICES.dipsaus,
   resolvePath: (path) => path,
   onSignal: () => () => undefined,
-  clientInfo: { name: "colour-test", version: "0" },
+  clientInfo: { name: "colour-test", version: "0.1.0" },
 });
 
 await terminal.waitFor("daemon live", 5_000);
 for (const key of ["enter", "escape", "3", "1", "2", ":", "escape", "O", "escape", "q"]) {
   await terminal.press(key);
 }
+session.active("software")?.options.onEvent({
+  cursor: { stream: "software", seq: 51 },
+  at: "2026-10-14T10:05:00.000Z",
+  type: "daemon.state",
+  data: { from: "running", to: "draining" },
+} as never);
+await terminal.waitFor("daemon stopping", 5_000);
 session.setState("reconnecting");
-await terminal.waitFor("offline since", 5_000);
+await terminal.waitFor("daemon stopped", 5_000);
 await terminal.press("q");
 const code = await running;
 process.stdout.write(JSON.stringify(terminal.raw()));

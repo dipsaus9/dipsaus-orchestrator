@@ -103,6 +103,7 @@ import {
   streamDriftDetail,
 } from "../records/caps";
 import { type BlockedPark, blockedParkOf } from "./blocked-park";
+import { handOffState } from "./conflicts";
 import { capDetail, capEnding, reviewCapEnding, RunEndings } from "./control-endings";
 import { ReconcileStops } from "./control-reconcile";
 import {
@@ -455,8 +456,14 @@ export class RunControl implements RunEnder {
           });
           return;
         }
-        // A blocked report parks at once (0020), as the one builder decides (DIPO-567).
+        // A blocked report parks at once (0020), as the one builder decides (DIPO-567); with a
+        // conflict hand-off open it goes through the turn queue first, which judges the hand-off on
+        // the branch tip after the turn's parts (DIPO-566).
         if (report?.status === "blocked") {
+          if (this.#handOffOpen(tracked)) {
+            this.#turns.queue(tracked, report);
+            return;
+          }
           this.#endings.begin(tracked, {
             intent: "park",
             ops: [{ closeStdin: true }],
@@ -594,6 +601,17 @@ export class RunControl implements RunEnder {
     return { stopped, deciding: all.length - stopped, running: running().length };
   }
 
+  /** True when the run has a conflict hand-off open and a finisher judges it (DIPO-566). */
+  #handOffOpen(tracked: Tracked): boolean {
+    const office = this.#deps.offices.get(tracked.office);
+    if (office === undefined || this.#deps.finisher === undefined) return false;
+    try {
+      return handOffState(office, tracked.runId).open;
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * The park of a blocked report (DIPO-567, `blocked-park.ts`). Without a readable office the
    * report parks `ambiguous-spec` on its summary, with no hand-off or wrap-up to read.
@@ -602,7 +620,7 @@ export class RunControl implements RunEnder {
     const office = this.#deps.offices.get(tracked.office);
     if (office === undefined) return { reason: "ambiguous-spec", detail: report.summary };
     try {
-      return blockedParkOf(office, tracked.runId, report, this.#deps.clock.now());
+      return blockedParkOf(office, tracked.runId, report, this.#deps.clock.now(), null);
     } catch (error) {
       this.#deps.warn?.("recording a failed conflict hand-off failed", {
         run: tracked.runId,
