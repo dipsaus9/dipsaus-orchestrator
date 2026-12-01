@@ -250,7 +250,7 @@ describe("connection and daemon states", () => {
     expect(session.commands).toEqual([]);
   });
 
-  it("shows the database problem's body while the daemon is held in recovering, with l and c", async () => {
+  it("shows the database problem on the loading screen while the daemon is held in recovering, with l and c", async () => {
     const { ui, session, copied, daemonRequests } = await open();
     await ui.waitFor("daemon live");
     session.active("software")?.options.onEvent(daemonState("recovering", 50));
@@ -267,7 +267,7 @@ describe("connection and daemon states", () => {
     const frame = await ui.waitFor("Database unavailable");
     const lines = frame.split("\n").map((line) => line.trimEnd());
     const at = lines.findIndex((line) => line.includes("Database unavailable"));
-    expect(lines.slice(at, at + 11)).toEqual([
+    expect(lines.slice(at, at + 10)).toEqual([
       "  ! Database unavailable",
       "",
       "    reason  migration",
@@ -278,8 +278,10 @@ describe("connection and daemon states", () => {
       "",
       "    l open daemon log   c copy the backup path",
       "    $ dipo daemon logs",
-      lines[at + 10] ?? "",
     ]);
+    // The loading screen stands alone: no header, rooms or footer around it (DIPO-555).
+    expect(lines[0]).toBe(" dipo · starting…");
+    expect(frame).not.toContain("daemon recovering");
     expect(frame).not.toContain("▌ ● DIPO-21");
     await ui.press("l");
     await ui.press("c");

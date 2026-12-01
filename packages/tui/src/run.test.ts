@@ -3,11 +3,16 @@
 
 import { describe, expect, it } from "bun:test";
 
+import type { Event } from "@dipsaus-orchestrator/contract";
+
+import { osc52 } from "./colour";
 import { NO_TTY_MESSAGE, runTui, type TuiDeps, type TuiSession } from "./run";
-import { FakeSession, OFFICES } from "../test/support/fake-session";
+import { FakeSession, goldenHello, OFFICES } from "../test/support/fake-session";
 import { fakeTerminal, type FakeTerminal, stripAnsi } from "../test/support/harness";
 import { TestClock } from "../test/support/setup";
 
+/** The Desk's header: the loading screen says `opening dipsaus-orchestrator…` but has no header. */
+const DESK = "dipo / dipsaus-orchestrator";
 const ENTER_ALT = "\u001b[?1049h";
 const LEAVE_ALT = "\u001b[?1049l";
 
@@ -63,7 +68,7 @@ describe("runTui", () => {
   it("opens the office of the current directory and quits on q twice, restoring the terminal", async () => {
     const { terminal, session, deps, waitScreen } = setup();
     const running = runTui([], deps);
-    await waitScreen("dipsaus-orchestrator");
+    await waitScreen(DESK);
     await terminal.press("q");
     await terminal.press("q");
     expect(await running).toBe(0);
@@ -77,7 +82,7 @@ describe("runTui", () => {
   it("restores the terminal on SIGTERM", async () => {
     const { terminal, session, signals, deps, waitScreen } = setup();
     const running = runTui([], deps);
-    await waitScreen("dipsaus-orchestrator");
+    await waitScreen(DESK);
     signals.get("SIGTERM")?.();
     expect(await running).toBe(143);
     expect(terminal.raw()).toContain(LEAVE_ALT);
@@ -89,7 +94,7 @@ describe("runTui", () => {
   it("restores the terminal on Ctrl+C", async () => {
     const { terminal, deps, waitScreen } = setup();
     const running = runTui([], deps);
-    await waitScreen("dipsaus-orchestrator");
+    await waitScreen(DESK);
     await terminal.press("ctrl-c");
     expect(await running).toBe(0);
     expect(terminal.raw()).toContain(LEAVE_ALT);
@@ -99,7 +104,7 @@ describe("runTui", () => {
   it("--inline stays out of the alternate screen", async () => {
     const { terminal, deps, waitScreen } = setup();
     const running = runTui(["--inline", "--ascii"], deps);
-    await waitScreen("dipsaus-orchestrator");
+    await waitScreen(DESK);
     await terminal.press("ctrl-c");
     expect(await running).toBe(0);
     expect(terminal.raw()).not.toContain(ENTER_ALT);
@@ -169,7 +174,7 @@ describe("runTui mouse reporting (DIPO-515)", () => {
   it("turns SGR press and wheel reporting on at start and off after q twice", async () => {
     const { terminal, deps, waitScreen } = setup();
     const running = runTui([], deps);
-    await waitScreen("dipsaus-orchestrator");
+    await waitScreen(DESK);
     expect(terminal.raw()).toContain(ON);
     expect(terminal.raw()).not.toContain(OFF);
     await terminal.press("q");
@@ -181,13 +186,13 @@ describe("runTui mouse reporting (DIPO-515)", () => {
   it("turns it off on Ctrl+C and on SIGTERM", async () => {
     const first = setup();
     const ctrlC = runTui([], first.deps);
-    await first.waitScreen("dipsaus-orchestrator");
+    await first.waitScreen(DESK);
     await first.terminal.press("ctrl-c");
     await ctrlC;
     expect(first.terminal.raw()).toContain(OFF);
     const second = setup();
     const term = runTui([], second.deps);
-    await second.waitScreen("dipsaus-orchestrator");
+    await second.waitScreen(DESK);
     second.signals.get("SIGTERM")?.();
     await term;
     expect(second.terminal.raw()).toContain(OFF);
@@ -203,7 +208,7 @@ describe("runTui mouse reporting (DIPO-515)", () => {
         return () => exits.delete(handler);
       },
     });
-    await waitScreen("dipsaus-orchestrator");
+    await waitScreen(DESK);
     expect(exits.size).toBe(1);
     for (const handler of exits) handler();
     expect(terminal.raw()).toContain(OFF);
@@ -221,7 +226,7 @@ describe("runTui mouse reporting (DIPO-515)", () => {
         suspended += 1;
       },
     });
-    await waitScreen("dipsaus-orchestrator");
+    await waitScreen(DESK);
     const count = (text: string) => terminal.raw().split(text).length - 1;
     expect(count(ON)).toBe(1);
     signals.get("SIGTSTP")?.();
@@ -240,7 +245,7 @@ describe("runTui mouse reporting (DIPO-515)", () => {
     for (const flag of ["--no-mouse", "--inline"]) {
       const { terminal, signals, deps, waitScreen } = setup();
       const running = runTui([flag], deps);
-      await waitScreen("dipsaus-orchestrator");
+      await waitScreen(DESK);
       expect(signals.has("SIGTSTP")).toBe(false);
       await terminal.press("ctrl-c");
       await running;
@@ -250,3 +255,242 @@ describe("runTui mouse reporting (DIPO-515)", () => {
     }
   });
 });
+
+// The loading screen (DIPO-555): one screen that names its step until the daemon runs and the office
+// is open; it is the only thing drawn until then.
+
+const NO_OFFICE = "No office selected";
+const SNAPSHOT = "office.snapshot";
+
+/** A software stream event of the daemon, with a cursor past what the fixture sent. */
+function softwareEvent(seq: number, type: string, data: unknown): Event {
+  return {
+    cursor: { stream: "software", seq },
+    at: "2026-10-14T10:05:00.000Z",
+    type,
+    data,
+  } as unknown as Event;
+}
+
+/** The session holds back its answers to `office.snapshot` until `release`. */
+function holdSnapshot(session: FakeSession) {
+  const gate = Promise.withResolvers<void>();
+  const read = session.read;
+  session.read = (async (definition: { name: string }, args: unknown) => {
+    if (definition.name === SNAPSHOT) await gate.promise;
+    return read(definition as never, args as never);
+  }) as unknown as TuiSession["read"];
+  return { release: () => gate.resolve() };
+}
+
+/** The session holds back the `caughtUp` of office streams until `release`. */
+function holdLive(session: FakeSession) {
+  const held: (() => void)[] = [];
+  const subscribe = session.subscribe;
+  session.subscribe = ((stream: string, options: Parameters<typeof subscribe>[1]) =>
+    stream === "software"
+      ? subscribe(stream as never, options)
+      : subscribe(stream as never, {
+          ...options,
+          onCaughtUp: (cursor) => held.push(() => options.onCaughtUp?.(cursor)),
+        })) as typeof subscribe;
+  return { release: () => held.splice(0).forEach((caught) => caught()) };
+}
+
+/** The software stream sends no replay, so the offices are only the ones `engine.hello` lists. */
+function quietSoftware(session: FakeSession) {
+  const subscribe = session.subscribe;
+  session.subscribe = ((stream: string, options: Parameters<typeof subscribe>[1]) =>
+    subscribe(
+      stream as never,
+      stream === "software" ? { ...options, onEvent: () => {} } : options,
+    )) as typeof subscribe;
+}
+
+/** A daemon held for its database: it lists an office, and every read of it is refused. */
+function holdDatabase(session: FakeSession) {
+  session.hello = { ...goldenHello, daemon: "recovering" };
+  const read = session.read;
+  session.read = (async (definition: { name: string }, args: unknown) =>
+    definition.name === SNAPSHOT
+      ? {
+          ok: false,
+          error: {
+            code: "database.unavailable",
+            message: "the state database is unavailable",
+            retryable: false,
+            details: { reason: "migration 0004 failed", backup: "/s/dipo.db.bak" },
+          },
+        }
+      : read(definition as never, args as never)) as unknown as TuiSession["read"];
+}
+
+describe("runTui loading screen (DIPO-555)", () => {
+  it("waits for a recovering daemon with no office, then opens the current folder's office with no key", async () => {
+    const { terminal, session, deps, waitScreen } = setup();
+    session.hello = { ...goldenHello, daemon: "recovering", offices: [] };
+    const running = runTui([], deps);
+    await waitScreen("the daemon is recovering its offices…");
+    await Bun.sleep(30);
+    // The fixture's software stream registers two other offices; none is opened while it recovers.
+    expect(session.reads.map((read) => read.name)).not.toContain(SNAPSHOT);
+    const software = session.active("software");
+    software?.options.onEvent(
+      softwareEvent(51, "office.registered", {
+        office: OFFICES.dipsaus,
+        path: "/work/dipsaus-orchestrator",
+        name: "dipsaus-orchestrator",
+      }),
+    );
+    software?.options.onEvent(
+      softwareEvent(52, "daemon.state", { from: "recovering", to: "running" }),
+    );
+    await waitScreen(DESK);
+    const opened = session.reads.filter((read) => read.name === SNAPSHOT);
+    expect(opened.map((read) => read.args)).toEqual([{ office: OFFICES.dipsaus }]);
+    expect(stripAnsi(terminal.raw())).not.toContain(NO_OFFICE);
+    await terminal.press("ctrl-c");
+    await running;
+  });
+
+  it("names the office while its snapshot is read and draws the Desk only after its stream is live", async () => {
+    const { terminal, session, deps, waitScreen } = setup();
+    const snapshot = holdSnapshot(session);
+    const live = holdLive(session);
+    const running = runTui([], deps);
+    await waitScreen("opening dipsaus-orchestrator…");
+    expect(stripAnsi(terminal.raw())).not.toContain(DESK);
+    snapshot.release();
+    await waitFor(() => session.active(`office:${OFFICES.dipsaus}`) !== undefined);
+    await Bun.sleep(30);
+    expect(stripAnsi(terminal.raw())).not.toContain(DESK);
+    live.release();
+    await waitScreen(DESK);
+    expect(stripAnsi(terminal.raw())).not.toContain(NO_OFFICE);
+    await terminal.press("ctrl-c");
+    await running;
+  });
+
+  it("says it starts the daemon when the connect does", async () => {
+    const connecting = Promise.withResolvers<TuiSession>();
+    const { terminal, deps, waitScreen } = setup({
+      connect: (onStarting) => {
+        onStarting?.();
+        return connecting.promise;
+      },
+    });
+    const running = runTui([], deps);
+    await waitScreen("starting the daemon…");
+    connecting.reject(new Error("gone"));
+    expect(await running).toBe(1);
+    expect(terminal.raw()).toContain(LEAVE_ALT);
+  });
+
+  it("opens Offices when the daemon runs and no office is registered", async () => {
+    const { terminal, session, deps, waitScreen } = setup();
+    session.hello = { ...goldenHello, offices: [] };
+    quietSoftware(session);
+    const running = runTui([], deps);
+    await waitScreen("Offices");
+    expect(stripAnsi(terminal.raw())).not.toContain(NO_OFFICE);
+    expect(session.reads.map((read) => read.name)).not.toContain(SNAPSHOT);
+    await terminal.press("ctrl-c");
+    await running;
+  });
+
+  it("shows the database lines for a held daemon, where only l, c and quit work", async () => {
+    const { terminal, session, deps, waitScreen } = setup();
+    holdDatabase(session);
+    const requests: string[] = [];
+    const running = runTui([], {
+      ...deps,
+      openLog: async () => {
+        requests.push("log");
+        return null;
+      },
+      restartDaemon: async () => {
+        requests.push("restart");
+        return null;
+      },
+    });
+    await waitScreen("Database unavailable");
+    const text = stripAnsi(terminal.raw());
+    for (const line of [
+      "reason  migration 0004 failed",
+      "backup  /s/dipo.db.bak",
+      "Stories and code are safe: they live in git.",
+      "l open daemon log   c copy the backup path",
+      "$ dipo daemon logs",
+    ]) {
+      expect(text).toContain(line);
+    }
+    expect(text).not.toContain(DESK);
+    await terminal.press("l");
+    expect(requests).toEqual(["log"]);
+    await terminal.press("c");
+    await waitScreen("copied /s/dipo.db.bak");
+    expect(terminal.raw()).toContain(osc52("/s/dipo.db.bak"));
+    for (const key of ["r", "1", "3", "O", "enter"]) await terminal.press(key);
+    expect(requests).toEqual(["log"]);
+    expect(stripAnsi(terminal.raw())).not.toContain(DESK);
+    await terminal.press("q");
+    await terminal.press("q");
+    expect(await running).toBe(0);
+  });
+
+  /** Each step of the loading screen, set up and waited for. */
+  const STEPS: Record<string, (t: ReturnType<typeof setup>) => Partial<TuiDeps>> = {
+    starting: () => {
+      const connecting = Promise.withResolvers<TuiSession>();
+      return {
+        connect: (onStarting) => {
+          onStarting?.();
+          return connecting.promise;
+        },
+      };
+    },
+    recovering: (t) => {
+      t.session.hello = { ...goldenHello, daemon: "recovering", offices: [] };
+      return {};
+    },
+    opening: (t) => {
+      holdSnapshot(t.session);
+      return {};
+    },
+    database: (t) => {
+      holdDatabase(t.session);
+      return {};
+    },
+  };
+  const WAITS: Record<string, string> = {
+    starting: "starting the daemon…",
+    recovering: "the daemon is recovering its offices…",
+    opening: "opening dipsaus-orchestrator…",
+    database: "Database unavailable",
+  };
+
+  for (const step of Object.keys(STEPS)) {
+    it(`quits on q twice and on Ctrl-C at the ${step} step`, async () => {
+      for (const quit of ["q", "ctrl-c"]) {
+        const t = setup();
+        const running = runTui([], { ...t.deps, ...STEPS[step]!(t) });
+        await t.waitScreen(WAITS[step]!);
+        await t.terminal.press("q");
+        if (quit === "q") {
+          await t.waitScreen("press q again to quit");
+          await t.terminal.press("q");
+        } else await t.terminal.press("ctrl-c");
+        expect(await running).toBe(0);
+        expect(t.terminal.raw()).toContain(LEAVE_ALT);
+      }
+    });
+  }
+});
+
+async function waitFor(done: () => boolean): Promise<void> {
+  const limit = performance.now() + 1_000;
+  while (!done()) {
+    if (performance.now() > limit) throw new Error("condition not met");
+    await Bun.sleep(5);
+  }
+}

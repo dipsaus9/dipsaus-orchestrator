@@ -8,7 +8,7 @@ import { describe, expect, it } from "bun:test";
 import type { OfficeEntry, OfficeStoreState } from "@dipsaus-orchestrator/client";
 import type { BackgroundItem, OfficeId, OfficeSummary } from "@dipsaus-orchestrator/contract";
 
-import { daemonScreen, daemonScreenKeys } from "./states";
+import { daemonScreen, daemonScreenKeys, databaseHeld } from "./states";
 import { daemonChip, fitHeader, headerLine, headerText, officeCells, roomsText } from "./views";
 
 const NOW = new Date(2026, 10, 8, 10, 42).getTime();
@@ -189,31 +189,37 @@ describe("the daemon chip", () => {
   });
 });
 
-function keys(screen: "stopped" | "database", backup: boolean): string[] {
-  return daemonScreenKeys(screen, backup).map((hint) => `${hint.key} ${hint.label}`);
-}
-
 describe("the daemon screens", () => {
-  it("replaces the body when the daemon stopped or its database is unavailable, never for a plain reconcile", () => {
+  it("replaces the body when the daemon stopped, never for a plain reconcile", () => {
     expect(daemonScreen(state())).toBeNull();
     expect(daemonScreen(state({ daemon: "recovering" }))).toBeNull();
     expect(daemonScreen(state({ connection: "reconnecting", offlineSince: NOW }))).toBeNull();
     expect(
       daemonScreen(state({ connection: "closed", offlineSince: NOW, daemon: "draining" })),
     ).toBe("stopped");
-    expect(daemonScreen(state({ daemon: "recovering", database: { reason: "migration" } }))).toBe(
-      "database",
-    );
+    expect(
+      daemonScreen(state({ daemon: "recovering", database: { reason: "migration" } })),
+    ).toBeNull();
   });
 
-  it("gives each screen only its own keys", () => {
-    expect(keys("stopped", false)).toEqual(["r restart daemon", "l open its log", "q q quit"]);
-    expect(keys("database", true)).toEqual([
-      "l open daemon log",
-      "c copy the backup path",
+  it("holds the loading screen for a database problem while the connection is open", () => {
+    expect(databaseHeld(state())).toBe(false);
+    expect(databaseHeld(state({ daemon: "recovering", database: { reason: "migration" } }))).toBe(
+      true,
+    );
+    expect(
+      databaseHeld(
+        state({ connection: "reconnecting", offlineSince: NOW, database: { reason: "migration" } }),
+      ),
+    ).toBe(false);
+  });
+
+  it("gives the stopped screen only its own keys", () => {
+    expect(daemonScreenKeys().map((hint) => `${hint.key} ${hint.label}`)).toEqual([
+      "r restart daemon",
+      "l open its log",
       "q q quit",
     ]);
-    expect(keys("database", false)).toEqual(["l open daemon log", "q q quit"]);
   });
 });
 
