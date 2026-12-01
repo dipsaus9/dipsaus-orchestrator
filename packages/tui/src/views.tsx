@@ -467,12 +467,18 @@ export function roomCounts(
   };
 }
 
-/** The rooms band as plain text: `1 Desk 6    2 Floor 2    3 Queue 1·4    4 Retro`. */
-export function roomsText(state: OfficeStoreState, ascii: boolean): string {
-  const counts = roomCounts(state, ascii);
+/** Below this many cells a screen is narrow (spec.md, Widths): one pane, shorter group names, a tighter rooms band. */
+export const NARROW_COLUMNS = 99;
+
+/** The gap between two rooms: 4 spaces, 3 on a narrow screen. */
+const roomGap = (narrow: boolean) => (narrow ? "   " : "    ");
+
+/** The rooms band as plain text: `1 Desk 6    2 Floor 2    3 Queue 1·4    4 Retro`; a narrow band has no Queue counts. */
+export function roomsText(state: OfficeStoreState, ascii: boolean, narrow = false): string {
+  const counts = { ...roomCounts(state, ascii), ...(narrow ? { queue: "" } : {}) };
   return ROOMS.map(
     ({ room, key, name }) => `${key} ${name}${counts[room] === "" ? "" : ` ${counts[room]}`}`,
-  ).join("    ");
+  ).join(roomGap(narrow));
 }
 
 /** The rooms band: the current room hi and underlined, the others dim; the Desk count in acc. */
@@ -489,11 +495,12 @@ export function Rooms(props: {
   readonly switcher?: { readonly items: readonly string[]; readonly current: string };
 }) {
   const { state, display, current, switcher: switching } = props;
-  const counts = roomCounts(state, display.ascii);
+  const narrow = (props.width ?? NARROW_COLUMNS) < NARROW_COLUMNS;
+  const counts = { ...roomCounts(state, display.ascii), ...(narrow ? { queue: "" } : {}) };
   const switcher = switching === undefined ? "" : switching.items.join("  ");
   const gap = Math.max(
     1,
-    (props.width ?? 0) - roomsText(state, display.ascii).length - switcher.length,
+    (props.width ?? 0) - roomsText(state, display.ascii, narrow).length - switcher.length,
   );
   return (
     <Text wrap="truncate-end">
@@ -502,7 +509,7 @@ export function Rooms(props: {
         const here = room === current;
         return (
           <Text key={room}>
-            {i === 0 ? "" : "    "}
+            {i === 0 ? "" : roomGap(narrow)}
             <Colored display={display} role={here ? "hi" : "dim"} underline={here}>
               {`${key} ${name}${count === "" ? "" : " "}`}
               {count === "" ? null : (
