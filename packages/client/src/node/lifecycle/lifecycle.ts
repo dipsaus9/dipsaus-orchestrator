@@ -654,9 +654,13 @@ export async function connectRunning(deps: LifecycleDeps): Promise<DaemonSession
 /**
  * Connects for a client command that needs the daemon, and starts it first when none runs and
  * `daemon.autostart` is not false (0005). The configuration is read before the start,
- * and its errors are thrown instead of starting a daemon that would exit 78.
+ * and its errors are thrown instead of starting a daemon that would exit 78. `onStarting` is called
+ * just before the daemon is started, for a client that names the step (DIPO-555).
  */
-export async function connectOrStart(deps: LifecycleDeps): Promise<ConnectedDaemon> {
+export async function connectOrStart(
+  deps: LifecycleDeps,
+  onStarting?: () => void,
+): Promise<ConnectedDaemon> {
   try {
     return { session: await deps.connect(), started: null };
   } catch (error) {
@@ -666,6 +670,7 @@ export async function connectOrStart(deps: LifecycleDeps): Promise<ConnectedDaem
   const config = readSoftwareConfig(state);
   if (!config.ok) throw new SoftwareConfigError(config.errors);
   if (!config.config.daemon.autostart) throw new AutostartOffError(softwareConfigPath(state));
+  onStarting?.();
   const result = await startDaemon(deps);
   if (result.kind !== "started" && result.kind !== "already running") {
     throw new DaemonStartError(result);

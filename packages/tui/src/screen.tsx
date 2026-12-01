@@ -31,7 +31,6 @@ import { type Roles, RolesMode } from "./roles";
 import type { Display } from "./options";
 import {
   DaemonStoppedBody,
-  DatabaseBody,
   daemonScreen,
   daemonScreenKeys,
   OFFLINE_LINES,
@@ -155,7 +154,7 @@ function levelOf(state: OfficeStoreState, home: Home): HeaderLevel | null {
 function screenKeys(props: ScreenProps, columns: number): Hint[] {
   const { mode, state, display, home, acts, planning, chat } = props;
   const screen = daemonScreen(state);
-  if (screen !== null) return daemonScreenKeys(screen, state.database?.backup !== undefined);
+  if (screen !== null) return daemonScreenKeys();
   return footerKeys(mode, home.footerView, state, isOffline(state), home.run, columns - 1, {
     chat:
       chat.room === null
@@ -203,7 +202,6 @@ function StateBody(props: {
   const { state, display } = props;
   const screen = daemonScreen(state);
   if (screen === "stopped") return <DaemonStoppedBody state={state} display={display} />;
-  if (screen === "database") return <DatabaseBody state={state} display={display} />;
   if (!isOffline(state)) return props.children;
   return (
     <>

@@ -14,7 +14,9 @@ import {
 
 import { goldenSnapshots, OFFICES } from "../test/support/fake-session";
 import { expectScreen, frameCells } from "../test/support/mock-screens";
+import { render } from "../test/support/harness";
 import { mount } from "../test/support/setup";
+import { Loading, type LoadingStep } from "./loading";
 import { DESK_LIST_COLUMNS } from "./desk";
 
 const mounted: { unmount(): Promise<void> }[] = [];
@@ -256,7 +258,7 @@ describe("12-states.txt: the empty Desk and the daemon states", () => {
       },
     } as never);
     await view.ui.waitFor("Database unavailable");
-    expectScreen(view.ui, "12-states.txt", "S8 Recovering");
+    expectScreen(view.ui, "12-states.txt", "S8 Loading: database unavailable");
   });
 });
 
@@ -401,5 +403,30 @@ describe("15-budget-and-failed.txt: the state cards on the Desk", () => {
       headingRow(view.ui.frame()),
       PANE,
     );
+  });
+});
+
+describe("12-states.txt: the loading screen (DIPO-555)", () => {
+  const display = { color: true, ascii: false };
+  const drawn = (kind: LoadingStep["kind"]) => {
+    const step: LoadingStep =
+      kind === "opening" ? { kind, office: "dipsaus-orchestrator" } : { kind };
+    const ui = render(<Loading display={display} body={{ step }} message={null} />, {
+      columns: 80,
+      rows: 4,
+    });
+    mounted.push(ui);
+    return ui;
+  };
+
+  it("names each step under the first line", () => {
+    const connecting = drawn("connecting");
+    expectScreen(connecting, "12-states.txt", "S8 Loading: connecting to the daemon");
+    const starting = drawn("starting");
+    expectScreen(starting, "12-states.txt", "S8 Loading: starting the daemon");
+    const recovering = drawn("recovering");
+    expectScreen(recovering, "12-states.txt", "S8 Loading: the daemon is recovering");
+    const opening = drawn("opening");
+    expectScreen(opening, "12-states.txt", "S8 Loading: opening the office");
   });
 });
