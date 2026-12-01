@@ -3,10 +3,10 @@ id: DIPO-544
 title: >-
   Decide in ADR 0025 how the chat reads dipo's live state through read-only dipo
   tools
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-12-01 08:45'
+updated_date: '2026-12-01 08:49'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -56,8 +56,8 @@ unknowns: []
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 docs/decisions/0025-chat-dipo-tools.md exists with status proposed and answers each question, each with the options weighed and one recommended
-- [ ] #2 0025 names what makes a write through the tools impossible and the probe that shows it
-- [ ] #3 0025 has a Probes section with the steps and expected result of each probe
-- [ ] #4 0025 lists the lines of 0024, 0008 and 0023 the decision would change, and none of those files changes in this story
+- [x] #1 docs/decisions/0025-chat-dipo-tools.md exists with status proposed and answers each question, each with the options weighed and one recommended
+- [x] #2 0025 names what makes a write through the tools impossible and the probe that shows it
+- [x] #3 0025 has a Probes section with the steps and expected result of each probe
+- [x] #4 0025 lists the lines of 0024, 0008 and 0023 the decision would change, and none of those files changes in this story
 <!-- AC:END -->
