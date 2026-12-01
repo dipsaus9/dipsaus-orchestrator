@@ -11,8 +11,10 @@ import { withTempDir } from "@dipsaus-orchestrator/testkit";
 import { CommandError } from "../../src/commands/errors";
 import {
   addPlanningEntry,
+  blockSubject,
   continuableSession,
-  openQuestions,
+  freeQuestion,
+  openBlocks,
   planningRecordText,
   readPlanningRecord,
 } from "../../src/records/planning-record";
@@ -116,7 +118,11 @@ describe("the record of a planning session (DIPO-448)", () => {
         ["answer", null, "Answer 1."],
         ["choice", "Which tier?", "M"],
         ["story", "DIPO-501", "filed"],
-        ["question", null, "Who owns the retro table?"],
+        [
+          "question",
+          blockSubject([freeQuestion("Who owns the retro table?")]),
+          "Who owns the retro table?",
+        ],
         ["story", "DIPO-501", "edited"],
       ]);
       expect(entries.map((entry) => entry.seq)).toEqual([1, 2, 3, 4, 5, 6, 7]);
@@ -127,7 +133,7 @@ describe("the record of a planning session (DIPO-448)", () => {
         subject: "Who owns the retro table?",
         text: "The engine",
       });
-      expect(openQuestions(readPlanningRecord(w.office, run))).toEqual([]);
+      expect(openBlocks(readPlanningRecord(w.office, run))).toEqual([]);
     }));
 
   it("keeps each maintainer message and the last answer of each model session, with time, run and output offset", () =>
@@ -170,7 +176,11 @@ describe("the record of a planning session (DIPO-448)", () => {
           ? `Questions.\n\n\`\`\`dipo-questions\n${JSON.stringify({ questions: [block] })}\n\`\`\``
           : `Answer ${n}.`;
       const { run } = await started(w);
-      await w.sessions.answer(commandContext(w), { block: 1, answers: [{ option: 0 }] });
+      await w.sessions.answer(commandContext(w), {
+        thread: RunId.parse(run),
+        block: w.sessions.view(officeOf(w))?.questions?.[0]?.id ?? "",
+        answers: [{ option: 0 }],
+      });
       const message = readPlanningRecord(w.office, run).findLast((e) => e.kind === "message");
       expect(message).toMatchObject({ run, outputOffset: expect.any(Number) });
       expect(message?.text).toContain("Cover archived stories?");
@@ -332,9 +342,10 @@ describe("the record of a planning session (DIPO-448)", () => {
         text: "Where were we?",
         context: { room: "desk" },
       });
-      expect(next.result).toEqual({ thread: session, outcome: "sent" });
+      expect(next.result).toMatchObject({ thread: session, outcome: "queued" });
       const view = w.sessions.view(officeOf(w));
       expect(view).toMatchObject({ session, title: "Plan the retro stories", kind: "plan" });
+      await until(() => w.plans.length === 1);
       const text = firstMessage(w, 0);
       expect(text).toContain("- Which tier?: M");
       expect(text).toContain("This continues the planning session");
@@ -414,4 +425,139 @@ describe("the record of a planning session (DIPO-448)", () => {
       const refused = await w.sessions.continue(commandContext(w)).catch((error: unknown) => error);
       expect((refused as CommandError).error.code).toBe("planning.open");
     }));
+});
+
+const ASKED = {
+  header: "Scope",
+  question: "Should the export cover archived stories?",
+  purpose: "It decides the columns.",
+  options: [
+    { label: "No", description: "Active only.", recommended: true },
+    { label: "Yes", description: "All of them." },
+  ],
+};
+const asking = JSON.stringify({ questions: [ASKED] });
+const ask = `Questions.\n\n\`\`\`dipo-questions\n${asking}\n\`\`\``;
+const viewOf = (w: PlanningWorld) => w.sessions.view(officeOf(w));
+const entry = (seq: number, kind: "question" | "choice", text: string, extra = {}) => ({
+  seq,
+  kind,
+  run: null,
+  subject: null,
+  proposal: null,
+  outputOffset: null,
+  text,
+  at: seq * 1_000,
+  ...extra,
+});
+
+describe("question blocks across the thread's model sessions (DIPO-559)", () => {
+  it("keeps an unanswered block, with its id, across a context-full handover, lists it once in the fresh first message and lets it be answered", () =>
+    withWorld(async (w) => {
+      w.answerText = (n) => (n === 1 ? ask : `Answer ${n}.`);
+      w.answerUsage = (n) => (n === 1 ? messageOf(100_000) : undefined);
+      const { run } = await started(w);
+      await until(() => {
+        w.t.clock.advance(1_000);
+        return w.plans.length === 2;
+      });
+      await until(() => viewOf(w)?.state === "waiting" && viewOf(w)?.run !== run);
+      const view = viewOf(w);
+      expect(view?.questions).toHaveLength(1);
+      const id = view?.questions?.[0]?.id ?? "";
+      expect(id).toMatch(/^q\d+$/);
+      const text = firstMessage(w, 1);
+      expect(text.split(`\n- ${ASKED.question}`)).toHaveLength(2);
+      expect(text).toContain(`Open questions:\n- ${ASKED.question}`);
+
+      const outcome = await w.sessions.answer(commandContext(w), {
+        thread: RunId.parse(run),
+        block: id,
+        answers: [{ option: 1 }],
+      });
+      expect(outcome.result.block).toBe(id);
+      // The view without the block went out at once.
+      const updates = planningEvents(w, "planning.updated");
+      const last = updates.at(-1)?.delta as { view: PlanningView };
+      expect(last.view.questions).toBeUndefined();
+      expect(viewOf(w)?.questions).toBeUndefined();
+      const again = await w.sessions
+        .answer(commandContext(w), {
+          thread: RunId.parse(run),
+          block: id,
+          answers: [{ option: 1 }],
+        })
+        .catch((error: unknown) => error);
+      expect((again as CommandError).error.code).toBe("planning.questionsUnknown");
+    }));
+
+  it("keeps an unanswered block across a daemon restart, and refuses a block of another thread", () =>
+    withWorld(async (w) => {
+      w.answerText = (n) => (n === 1 ? ask : `Answer ${n}.`);
+      const { run } = await started(w);
+      const id = viewOf(w)?.questions?.[0]?.id ?? "";
+      await w.sessions.stopAll();
+      await w.sessions.continue(commandContext(w));
+      expect(viewOf(w)?.questions?.map((block) => block.id)).toEqual([id]);
+      expect(firstMessage(w, 1)).toContain(`Open questions:\n- ${ASKED.question}`);
+      const other = await w.sessions
+        .answer(commandContext(w), {
+          thread: RunId.parse("run_01J9ZK5Q8W3V4X6Y7Z8A9B0C1F"),
+          block: id,
+          answers: [{ option: 0 }],
+        })
+        .catch((error: unknown) => error);
+      expect((other as CommandError).error.code).toBe("planning.questionsUnknown");
+      await w.sessions.answer(commandContext(w), {
+        thread: RunId.parse(run),
+        block: id,
+        answers: [{ option: 0 }],
+      });
+      expect(viewOf(w)?.questions).toBeUndefined();
+    }));
+
+  it("writes planning.record's question kind as a block of one free question, and reads an old text-only entry as an open block", () =>
+    withWorld(async (w) => {
+      const { run } = await started(w);
+      w.sessions.recordCommand(commandContext(w), { kind: "question", text: "Who owns it?" });
+      const [block] = viewOf(w)?.questions ?? [];
+      expect(block?.id).toMatch(/^q\d+$/);
+      expect(block?.questions).toMatchObject([{ question: "Who owns it?", options: [] }]);
+      const record = readPlanningRecord(w.office, run);
+      expect(openBlocks(record).map((open) => open.id)).toEqual([block?.id ?? ""]);
+
+      // An entry from before blocks has no stored questions: a block of its text, closed by a choice with it.
+      const old = [entry(1, "question", "Old one?"), entry(2, "question", "Old two?")];
+      expect(openBlocks(old).map((open) => [open.id, open.questions[0]?.question])).toEqual([
+        ["q1", "Old one?"],
+        ["q2", "Old two?"],
+      ]);
+      const closed = [...old, entry(3, "choice", "Yes", { subject: "Old one?" })];
+      expect(openBlocks(closed).map((open) => open.id)).toEqual(["q2"]);
+      // A choice before the question does not close it.
+      expect(
+        openBlocks(
+          [entry(1, "choice", "Yes", { subject: "Old one?" }), old[0]!].map((e, i) => ({
+            ...e,
+            seq: i + 1,
+          })),
+        ).map((open) => open.id),
+      ).toEqual(["q2"]);
+    }));
+
+  it("drops the blocks asked after a rewind's point", () => {
+    const rewound = (seq: number, from: number) => ({
+      ...entry(seq, "choice", "x"),
+      kind: "rewound" as const,
+      subject: String(from),
+    });
+    const entries = [
+      { ...entry(1, "choice", "hi"), kind: "message" as const },
+      entry(2, "question", "Kept?"),
+      { ...entry(3, "choice", "again"), kind: "message" as const },
+      entry(4, "question", "Dropped?"),
+      rewound(5, 3),
+    ];
+    expect(openBlocks(entries).map((open) => open.id)).toEqual(["q2"]);
+  });
 });

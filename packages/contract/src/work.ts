@@ -875,22 +875,29 @@ export const PlanningQuestionOption = z.strictObject({
 });
 export type PlanningQuestionOption = z.infer<typeof PlanningQuestionOption>;
 
-export const PlanningQuestion = z
-  .strictObject({
-    header: OneLine(1, questionCaps.header).describe("a short header"),
-    question: OneLine(1, questionCaps.question).describe("the question, standing on its own"),
-    purpose: OneLine(1, questionCaps.purpose).describe("why the question is asked"),
-    options: z.array(PlanningQuestionOption).min(2).max(4),
-  })
-  .superRefine((question, ctx) => {
-    if (question.options.filter((option) => option.recommended === true).length > 1) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["options"],
-        message: "at most one option is recommended",
-      });
-    }
-  });
+const PlanningQuestionBase = z.strictObject({
+  header: OneLine(1, questionCaps.header).describe("a short header"),
+  question: OneLine(1, questionCaps.question).describe("the question, standing on its own"),
+  purpose: OneLine(1, questionCaps.purpose).describe("why the question is asked"),
+  options: z.array(PlanningQuestionOption).min(2).max(4),
+});
+
+// A question as the record keeps it and a view shows it (DIPO-559): the same, but with no options
+// when it is a free question, such as one `planning.record` writes.
+export const PlanningStoredQuestion = PlanningQuestionBase.extend({
+  options: z.array(PlanningQuestionOption).max(4),
+});
+export type PlanningStoredQuestion = z.infer<typeof PlanningStoredQuestion>;
+
+export const PlanningQuestion = PlanningQuestionBase.superRefine((question, ctx) => {
+  if (question.options.filter((option) => option.recommended === true).length > 1) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["options"],
+      message: "at most one option is recommended",
+    });
+  }
+});
 export type PlanningQuestion = z.infer<typeof PlanningQuestion>;
 
 export const PlanningQuestions = z.strictObject({
@@ -898,11 +905,12 @@ export const PlanningQuestions = z.strictObject({
 });
 export type PlanningQuestions = z.infer<typeof PlanningQuestions>;
 
-// A block of questions waiting for the maintainer's answers, numbered in the session. It leaves the
-// view once `planning.answer` answered it.
+// A block of questions waiting for the maintainer's answers, named by an id unique in its thread. It
+// is stored whole in the thread's record, so it stays across every restart of the thread's model
+// session, and it leaves the view at once when `planning.answer` answers it (DIPO-559).
 export const PlanningQuestionBlock = z.object({
-  n: z.int().positive(),
-  questions: z.array(PlanningQuestion),
+  id: z.string().min(1),
+  questions: z.array(PlanningStoredQuestion),
   at: Timestamp,
 });
 export type PlanningQuestionBlock = z.infer<typeof PlanningQuestionBlock>;
@@ -947,6 +955,8 @@ export type PlanningModelSession = z.infer<typeof PlanningModelSession>;
 // A message the maintainer sent in a planning session, from its record (DIPO-490): the model
 // session it went to and the end of that run's stored output when it was sent.
 export const PlanningMessageView = z.object({
+  // The id `chat.message` replied with (DIPO-558); none for a message from before it.
+  id: z.string().min(1).optional(),
   run: RunId,
   text: z.string(),
   outputOffset: Count,
@@ -957,8 +967,16 @@ export const PlanningMessageView = z.object({
 export type PlanningMessageView = z.infer<typeof PlanningMessageView>;
 
 // A message the chat holds while the office's one model session answers or starts (DIPO-523,
-// 0024), shown as `queued · sends when the answer ends`; it goes with the next turn.
-export const PlanningQueuedMessage = z.object({ text: z.string(), at: Timestamp });
+// 0024), shown as `queued · sends when the answer ends`; it goes with the next turn. `id` is the
+// one `chat.message` replied with, which the delivered message in `messages` keeps (DIPO-558).
+// `failed` is the reason its model session did not start: the message stays here, marked, and no
+// later first message lists it.
+export const PlanningQueuedMessage = z.object({
+  id: z.string().min(1),
+  text: z.string(),
+  at: Timestamp,
+  failed: z.string().min(1).optional(),
+});
 export type PlanningQueuedMessage = z.infer<typeof PlanningQueuedMessage>;
 
 // What a thread was set to with `/model` and `/effort` (DIPO-547): its own choices; a key left

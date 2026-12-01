@@ -11,6 +11,7 @@ import { goldenSnapshots, OFFICES } from "../test/support/fake-session";
 import { mount } from "../test/support/setup";
 import { NO_ACTIVITY } from "./chat-activity";
 import { conversationRows, type Planning } from "./planning";
+import { clearKeptRows, wrapped } from "./transcript";
 
 const mounted: { unmount(): Promise<void> }[] = [];
 const STREAM = `office:${OFFICES.dipsaus}`;
@@ -106,6 +107,23 @@ const proposal = (n: number, title: string, tier: "S" | "M") => ({
   },
   state: "open",
   at: "2026-10-14T10:04:00.000Z",
+});
+
+/** A block of one question, as the engine's view lists it (DIPO-559). */
+const questionBlock = (id: string, question: string) => ({
+  id,
+  at: "2026-10-14T10:04:00.000Z",
+  questions: [
+    {
+      header: "Scope",
+      question,
+      purpose: "It decides the columns.",
+      options: [
+        { label: "No", description: "Only active stories.", recommended: true },
+        { label: "Yes", description: "Archived stories too." },
+      ],
+    },
+  ],
 });
 
 function officeEvent(seq: number, type: string, data: unknown): Event {
@@ -503,7 +521,7 @@ describe("the planning view", () => {
 
   it("shows a question block as a dialog, picks options and a free answer with keys, and sends the answers as one command (DIPO-455)", async () => {
     const block = {
-      n: 1,
+      id: "q1",
       at: "2026-10-14T10:04:00.000Z",
       questions: [
         {
@@ -572,7 +590,7 @@ describe("the planning view", () => {
 
     session.commandReply = (name) =>
       name === "planning.answer"
-        ? { ok: true, result: { run: RUN, block: 1, delivered: "next-turn" }, changed: true }
+        ? { ok: true, result: { run: RUN, block: "q1", delivered: "next-turn" }, changed: true }
         : undefined;
     await ui.press("enter");
     for (let i = 0; i < 100 && !session.commands.some((c) => c.name === "planning.answer"); i++) {
@@ -580,8 +598,60 @@ describe("the planning view", () => {
     }
     const sent = session.commands.filter((c) => c.name === "planning.answer");
     expect(sent).toHaveLength(1);
-    expect(sent[0]?.args).toEqual({ block: 1, answers: [{ option: 0 }, { option: 1 }] });
+    expect(sent[0]?.args).toEqual({
+      thread: RUN,
+      block: "q1",
+      answers: [{ option: 0 }, { option: 1 }],
+    });
     expect(session.commands.some((c) => c.name === "chat.message")).toBe(false);
+  });
+
+  it("keys its dialog and its dismissed blocks by thread and block id (DIPO-559)", async () => {
+    const other = "run_01J9ZK5Q8W3V4X6Y7Z8A9B0P02" as RunId;
+    const snapshots = new Map([
+      [
+        OFFICES.dipsaus,
+        {
+          ...golden(),
+          planning: planningView({ session: RUN, questions: [questionBlock("q1", "First?")] }),
+        },
+      ],
+    ]);
+    const { ui, session } = await open({ columns: 140, rows: 34, snapshots });
+    await ui.press("5");
+    await ui.waitFor("First?");
+    // Esc hides the block on this screen only; the engine's view still lists it.
+    await ui.press("escape");
+    await waitUntil(() => !ui.frame().includes("question 1 of 1"));
+    const push = (seq: number, view: PlanningView) =>
+      session
+        .active(STREAM)
+        ?.options.onEvent(officeEvent(seq, "planning.updated", { run: view.run, view }));
+    // The same id of another thread is another block: its dialog opens.
+    push(
+      20,
+      planningView({ run: other, session: other, questions: [questionBlock("q1", "Elsewhere?")] }),
+    );
+    await ui.waitFor("Elsewhere?");
+    // A new block of the thread opens a fresh dialog, with its first question.
+    push(
+      21,
+      planningView({ session: other, run: other, questions: [questionBlock("q4", "Newer?")] }),
+    );
+    const fresh = await ui.waitFor("Newer?");
+    expect(fresh).toContain("question 1 of 1");
+    // Back in the first thread, its dismissed block stays dismissed and a block answered leaves.
+    push(22, planningView({ session: RUN, questions: [questionBlock("q1", "First?")] }));
+    await Bun.sleep(50);
+    expect(ui.frame()).not.toContain("First?");
+    push(
+      23,
+      planningView({
+        session: RUN,
+        questions: [questionBlock("q1", "First?"), questionBlock("q5", "Second?")],
+      }),
+    );
+    await ui.waitFor("Second?");
   });
 
   it("asks to end on /end then Enter; y ends the session and lists each story that stayed Refined (DIPO-497)", async () => {
@@ -1031,5 +1101,131 @@ describe("conversationRows with a scroll position (DIPO-536)", () => {
     expect(texts(conversationRows(planning(14, null), 40, display, 4)).join("")).toContain(
       "line 14",
     );
+  });
+});
+
+const sent = (session: { commands: { name: string }[] }) =>
+  session.commands.filter((c) => c.name === "chat.message");
+const count = (frame: string, text: string) => frame.split(text).length - 1;
+const waitUntil = async (done: () => boolean) => {
+  for (let i = 0; i < 200 && !done(); i++) await Bun.sleep(5);
+  expect(done()).toBe(true);
+};
+
+describe("a message on its way (DIPO-558)", () => {
+  it("clears the input and draws the message as sending at once, then queued, then as a you line, matched by its id", async () => {
+    const { ui, session } = await open();
+    await ui.press("5");
+    await ui.waitFor("no thread yet");
+    const reply = Promise.withResolvers<unknown>();
+    session.commandReply = (name) => (name === "chat.message" ? reply.promise : undefined);
+    await ui.press("Alpha message");
+    await ui.press("enter");
+    const frame = await ui.waitFor("sending…");
+    // The text shows once, as the message: the input no longer holds it.
+    expect(count(frame, "Alpha message")).toBe(1);
+    expect(frame).toContain("> Alpha message");
+
+    reply.resolve({
+      ok: true,
+      result: { thread: RUN, message: "msg_1", outcome: "opened" },
+      changed: true,
+    });
+    await ui.waitFor("queued · sends when the answer ends");
+    const stream = session.active(STREAM);
+    stream?.options.onEvent(
+      officeEvent(8, "planning.updated", {
+        run: RUN,
+        view: planningView({
+          state: "working",
+          queued: [{ id: "msg_1", text: "Alpha message", at: AT_MESSAGE }],
+        }),
+      }),
+    );
+    await Bun.sleep(50);
+    expect(ui.frame()).toContain("queued · sends when the answer ends");
+
+    stream?.options.onEvent(
+      officeEvent(9, "planning.updated", {
+        run: RUN,
+        view: planningView({
+          messages: [
+            { id: "msg_1", run: RUN, text: "Alpha message", outputOffset: 0, at: AT_MESSAGE },
+          ],
+        }),
+      }),
+    );
+    await waitUntil(() => !ui.frame().includes("queued · sends"));
+    const done = ui.frame();
+    expect(done).not.toContain("queued · sends");
+    expect(done).not.toContain("sending…");
+    expect(count(done, "Alpha message")).toBe(1);
+  });
+
+  it("sends a second Enter behind the first, and shows a failed message with its reason that Up recalls", async () => {
+    const { ui, session } = await open();
+    await ui.press("5");
+    await ui.waitFor("no thread yet");
+    const reply = Promise.withResolvers<unknown>();
+    let first = true;
+    session.commandReply = (name) => {
+      if (name !== "chat.message") return undefined;
+      if (!first) return { ok: true, result: { thread: RUN, message: "msg_2", outcome: "queued" } };
+      first = false;
+      return reply.promise;
+    };
+    await ui.press("Alpha message");
+    await ui.press("enter");
+    await ui.waitFor("sending…");
+    await ui.press("Beta message");
+    await ui.press("enter");
+    const both = await ui.waitFor("> Beta message");
+    expect(both).toContain("> Alpha message");
+    // The second goes only once the first was replied to: the engine holds them in this order.
+    expect(sent(session)).toHaveLength(1);
+    reply.resolve({
+      ok: true,
+      result: { thread: RUN, message: "msg_1", outcome: "opened" },
+      changed: true,
+    });
+    await waitUntil(() => sent(session).length === 2);
+    expect(
+      sent(session).map((c) => (c as unknown as { args: { text: string } }).args.text),
+    ).toEqual(["Alpha message", "Beta message"]);
+
+    // Its session did not start: the message shows failed with the reason, and Up recalls its text.
+    const stream = session.active(STREAM);
+    stream?.options.onEvent(
+      officeEvent(8, "planning.updated", {
+        run: RUN,
+        view: planningView({
+          state: "starting",
+          queued: [
+            {
+              id: "msg_1",
+              text: "Alpha message",
+              at: AT_MESSAGE,
+              failed: "its box could not be made",
+            },
+          ],
+        }),
+      }),
+    );
+    const failed = await ui.waitFor("failed: its box could not be made");
+    expect(count(failed, "Alpha message")).toBe(1);
+    await ui.press("up");
+    await waitUntil(() => count(ui.frame(), "Alpha message") === 2);
+  });
+});
+
+describe("the dock's rows (DIPO-560)", () => {
+  it("wraps the transcript once for the size and the rows of one render", () => {
+    clearKeptRows();
+    const state = planning(40, null);
+    const before = wrapped.parts;
+    const size = conversationRows(state, 40, display, 10_000, { short: true });
+    const rows = conversationRows(state, 40, display, 6, { short: true, draw: true });
+    expect(wrapped.parts - before).toBe(1);
+    expect(rows).toEqual(size.slice(-6));
   });
 });

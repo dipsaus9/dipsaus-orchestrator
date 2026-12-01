@@ -115,7 +115,7 @@ export const planningView = {
   refusals: [{ at: "2026-11-06T09:02:00.000Z", problems: ["tier: expected one of S, M or L"] }],
   questions: [
     {
-      n: 1,
+      id: "q3",
       questions: [
         {
           header: "Scope",
@@ -377,8 +377,8 @@ const officeCommandFixtures: Record<string, { args: unknown; result: unknown }> 
     result: { run: ids.run, recorded: true },
   },
   "planning.answer": {
-    args: { block: 1, answers: [{ option: 0 }, { free: "Only the daemon." }] },
-    result: { run: ids.run, block: 1, delivered: "next-turn" },
+    args: { thread: ids.run, block: "q3", answers: [{ option: 0 }, { free: "Only the daemon." }] },
+    result: { run: ids.run, block: "q3", delivered: "next-turn" },
   },
   "planning.end": {
     args: {},

@@ -31,12 +31,78 @@ const CLOSE = /^\s*```\s*$/;
  */
 export type TranscriptPart =
   | { readonly kind: "model"; readonly text: string }
-  | { readonly kind: "you"; readonly text: string }
+  | { readonly kind: "you"; readonly text: string; readonly pending?: PendingMessage }
   | { readonly kind: "note"; readonly text: string }
   | { readonly kind: "place"; readonly text: string };
 
+/**
+ * A message of the maintainer the engine's view does not list yet (DIPO-558): drawn as a you line
+ * with its state under it, `sending` until the engine holds it, `queued` while it waits for its
+ * session, or `failed` with the reason.
+ */
+export interface PendingMessage {
+  readonly state: "sending" | "queued" | "failed";
+  readonly reason?: string;
+}
+
 /** A transcript as parts; plain text is the model's. */
 export type Transcript = string | readonly TranscriptPart[];
+
+/** What `conversationParts` keeps between calls: each run's output as bytes and the text decoded from it. */
+export class ConversationCache {
+  readonly #runs = new Map<
+    string,
+    {
+      text: string;
+      bytes: Uint8Array;
+      length: number;
+      ranges: Map<number, { to: number; text: string }>;
+    }
+  >();
+  /** The bytes encoded and decoded so far, for tests. */
+  encoded = 0;
+  decoded = 0;
+
+  /** The run's output as bytes; only what was added to the text since the last call is encoded. */
+  bytes(run: string, text: string): Uint8Array {
+    let entry = this.#runs.get(run);
+    if (entry !== undefined && entry.text === text) return entry.bytes.subarray(0, entry.length);
+    if (entry === undefined || !text.startsWith(entry.text)) {
+      entry = { text: "", bytes: new Uint8Array(0), length: 0, ranges: new Map() };
+      this.#runs.set(run, entry);
+    }
+    const added = new TextEncoder().encode(text.slice(entry.text.length));
+    this.encoded += added.length;
+    if (entry.length + added.length > entry.bytes.length) {
+      const grown = new Uint8Array(Math.max(entry.length + added.length, entry.bytes.length * 2));
+      grown.set(entry.bytes.subarray(0, entry.length));
+      entry.bytes = grown;
+    }
+    entry.bytes.set(added, entry.length);
+    entry.length += added.length;
+    entry.text = text;
+    return entry.bytes.subarray(0, entry.length);
+  }
+
+  /** The text of bytes `from` to `to` of the run's output; only bytes past the last call's end are decoded. */
+  range(run: string, from: number, to: number): string {
+    const entry = this.#runs.get(run);
+    if (entry === undefined) return "";
+    const kept = entry.ranges.get(from);
+    if (kept?.to === to) return kept.text;
+    const decoder = new TextDecoder();
+    let text: string;
+    if (kept !== undefined && kept.to < to) {
+      this.decoded += to - kept.to;
+      text = kept.text + decoder.decode(entry.bytes.subarray(kept.to, to));
+    } else {
+      this.decoded += to - from;
+      text = decoder.decode(entry.bytes.subarray(from, to));
+    }
+    entry.ranges.set(from, { to, text });
+    return text;
+  }
+}
 
 /**
  * Pure: the planning session's whole conversation as parts (DIPO-490): each model session's stored
@@ -45,11 +111,17 @@ export type Transcript = string | readonly TranscriptPart[];
  * the one before ended.
  */
 export function conversationParts(
-  view: PlanningView,
+  view: PlanningView | null,
   outputs: Readonly<Record<string, string>>,
+  pending: readonly { readonly text: string; readonly pending?: PendingMessage }[] = [],
+  cache: ConversationCache = new ConversationCache(),
 ): TranscriptPart[] {
-  const runs = view.sessions ?? [{ run: view.run, startedAt: view.startedAt }];
-  const parts: TranscriptPart[] = [];
+  // A pending message without a state is the first message of the thread the view shows.
+  const parts: TranscriptPart[] = pending
+    .filter((message) => message.pending === undefined)
+    .map((message) => ({ kind: "you", text: message.text }));
+  const runs =
+    view === null ? [] : (view.sessions ?? [{ run: view.run, startedAt: view.startedAt }]);
   let lastPlace = "";
   runs.forEach((model, i) => {
     const before = runs[i - 1];
@@ -60,23 +132,29 @@ export function conversationParts(
         text: `continued in a fresh model session at ${clockTime(Date.parse(model.startedAt))}${why}`,
       });
     }
-    const bytes = new TextEncoder().encode(outputs[model.run] ?? "");
-    const decoder = new TextDecoder();
+    const bytes = cache.bytes(model.run, outputs[model.run] ?? "");
     let at = 0;
-    const messages = (view.messages ?? [])
+    const messages = (view?.messages ?? [])
       .filter((message) => message.run === model.run)
       .toSorted((a, b) => a.outputOffset - b.outputOffset);
     for (const message of messages) {
       const to = Math.min(Math.max(at, message.outputOffset), bytes.length);
-      if (to > at) parts.push({ kind: "model", text: decoder.decode(bytes.subarray(at, to)) });
+      if (to > at) parts.push({ kind: "model", text: cache.range(model.run, at, to) });
       at = to;
       const place = placeText(message.context);
       if (place !== lastPlace) parts.push({ kind: "place", text: place });
       lastPlace = place;
       parts.push({ kind: "you", text: message.text });
     }
-    if (bytes.length > at) parts.push({ kind: "model", text: decoder.decode(bytes.subarray(at)) });
+    if (bytes.length > at) {
+      parts.push({ kind: "model", text: cache.range(model.run, at, bytes.length) });
+    }
   });
+  for (const message of pending) {
+    if (message.pending !== undefined) {
+      parts.push({ kind: "you", text: message.text, pending: message.pending });
+    }
+  }
   return parts;
 }
 
@@ -248,8 +326,13 @@ function toolRows(view: ToolView, width: number, options: TranscriptOptions): Tr
  * The rows of a message the maintainer sent (DIPO-491, DIPO-546): `>` in subtle and the text, each
  * line on the shade background; the lines after the first sit under the text.
  */
-function youRows(text: string, width: number): TranscriptRow[] {
-  return splitLines(text)
+function youRows(
+  text: string,
+  width: number,
+  pending: PendingMessage | undefined,
+  options: TranscriptOptions,
+): TranscriptRow[] {
+  const rows = splitLines(text)
     .flatMap((line, at) =>
       wrapSpans([{ text: line }], width, { prefix: [{ text: at === 0 ? "> " : "  " }] }),
     )
@@ -263,6 +346,20 @@ function youRows(text: string, width: number): TranscriptRow[] {
           : [{ ...span, shade: true }],
       ),
     }));
+  if (pending === undefined) return rows;
+  const words =
+    pending.state === "sending"
+      ? `sending${options.ellipsis}`
+      : pending.state === "queued"
+        ? `queued ${options.dot} sends when the answer ends`
+        : `failed: ${pending.reason ?? "it was not sent"}`;
+  return [
+    ...rows,
+    ...wrapSpans(
+      [{ text: `  ${words}`, role: pending.state === "failed" ? "danger" : "subtle" }],
+      width,
+    ).map((spans) => ({ spans })),
+  ];
 }
 
 /** The links of the latest answer, in reading order: what `tab` moves over (DIPO-529). */
@@ -279,15 +376,111 @@ export function latestLinks(transcript: Transcript): Link[] {
   return found;
 }
 
-/** The tool entries of the stored output of every model part, in order. */
-function storedTools(parts: readonly TranscriptPart[], dot: string) {
-  return parts.flatMap((part) =>
+type ToolEntry = Extract<StreamEntry, { kind: "tool" }>;
+
+/** The tool entries of the stored output of each part, in order; none for a part that is not the model's. */
+function storedTools(parts: readonly TranscriptPart[], dot: string): ToolEntry[][] {
+  return parts.map((part) =>
     part.kind !== "model"
       ? []
       : streamEntries(visibleLines(part.text).filter(isFoldLine), dot).filter(
-          (entry): entry is Extract<StreamEntry, { kind: "tool" }> => entry.kind === "tool",
+          (entry): entry is ToolEntry => entry.kind === "tool",
         ),
   );
+}
+
+type Block = { readonly rows: readonly TranscriptRow[]; readonly model: boolean };
+
+/**
+ * The blocks of each part, kept by everything they depend on (the part's text, the width, the
+ * options that shape the rows and, for an answer, the tool calls it shows and the link in focus), so
+ * a render wraps only the parts that changed.
+ */
+const BLOCKS = new Map<string, readonly Block[]>();
+const BLOCKS_MAX = 4000;
+
+/** How many parts were wrapped since the start, for tests. */
+export const wrapped = { parts: 0 };
+
+/** Forgets every kept part, for tests. */
+export const clearKeptRows = (): void => BLOCKS.clear();
+
+function cached(key: string, make: () => Block[]): readonly Block[] {
+  const found = BLOCKS.get(key);
+  if (found !== undefined) return found;
+  wrapped.parts += 1;
+  const made = make();
+  if (BLOCKS.size >= BLOCKS_MAX) {
+    for (const old of [...BLOCKS.keys()].slice(0, BLOCKS_MAX / 2)) BLOCKS.delete(old);
+  }
+  BLOCKS.set(key, made);
+  return made;
+}
+
+/** The blocks of an answer: its text and the tool calls `views` hold, in the order the text has them. */
+function modelBlocks(
+  part: TranscriptPart,
+  width: number,
+  options: TranscriptOptions,
+  focus: number | null,
+  views: readonly ToolView[],
+): Block[] {
+  const blocks: Block[] = [];
+  const links = { found: [] as Link[], focus };
+  let tool = 0;
+  for (const group of groups(visibleLines(part.text))) {
+    if (!group.fold) {
+      const rows = textRows(group.lines, width, options, links);
+      if (rows.length > 0) blocks.push({ rows, model: true });
+      continue;
+    }
+    for (const entry of streamEntries(group.lines, options.dot)) {
+      if (entry.kind !== "tool") continue;
+      const view = views[tool++];
+      if (view === undefined) continue;
+      blocks.push({ rows: toolRows(view, width, options), model: true });
+    }
+  }
+  return blocks;
+}
+
+/** The blocks of a message, a divider or a note, cached by what they depend on. */
+function plainBlocks(
+  part: Exclude<TranscriptPart, { kind: "model" }>,
+  width: number,
+  options: TranscriptOptions,
+  shape: readonly (string | number)[],
+): readonly Block[] {
+  if (part.kind === "you") {
+    const key = JSON.stringify(["you", part.text, part.pending ?? null, shape]);
+    return cached(key, () => [
+      { rows: youRows(part.text, width, part.pending, options), model: false },
+    ]);
+  }
+  if (part.kind === "place") {
+    if (part.text === "" || options.places === false) return [];
+    return cached(JSON.stringify(["place", part.text, shape]), () => [
+      {
+        rows: [
+          {
+            spans: [
+              {
+                text: ` ${options.rule}${options.rule} ${part.text} ${options.rule}${options.rule}`,
+                role: "subtle",
+              },
+            ],
+          },
+        ],
+        model: false,
+      },
+    ]);
+  }
+  return cached(JSON.stringify(["note", part.text, shape]), () => [
+    {
+      rows: wrapSpans([{ text: part.text, role: "subtle" }], width).map((spans) => ({ spans })),
+      model: false,
+    },
+  ]);
 }
 
 /**
@@ -305,14 +498,20 @@ export function transcriptRows(
 ): TranscriptRow[] {
   const parts = partsOf(transcript);
   const tools = options.tools ?? [];
-  const stored = storedTools(parts, options.dot);
+  const entries = storedTools(parts, options.dot);
+  const total = entries.reduce((sum, own) => sum + own.length, 0);
   // The events are the thread's last calls: those before the TUI opened have no event.
-  const first = Math.max(0, stored.length - tools.length);
+  const first = Math.max(0, total - tools.length);
   const latest = parts.findLastIndex((part) => part.kind === "model");
   const blocks: { rows: TranscriptRow[]; model: boolean }[] = [];
+  const add = (found: readonly Block[]) => {
+    // Copies: an interruption adds a row to the last block, and the cached rows stay as they were.
+    for (const one of found) blocks.push({ rows: [...one.rows], model: one.model });
+  };
   const block = (rows: TranscriptRow[], model = false) => {
     if (rows.length > 0) blocks.push({ rows, model });
   };
+  const shape = [width, options.dot, options.ellipsis, options.rule, options.tool, options.result];
   let tool = 0;
   let said = 0;
   const interrupt = () => {
@@ -327,44 +526,27 @@ export function transcriptRows(
     }
   };
   for (const [at, part] of parts.entries()) {
-    if (part.kind === "you") {
-      interrupt();
-      said += 1;
-      block(youRows(part.text, width));
-    } else if (part.kind === "place") {
-      if (part.text === "" || options.places === false) continue;
-      block([
-        {
-          spans: [
-            {
-              text: ` ${options.rule}${options.rule} ${part.text} ${options.rule}${options.rule}`,
-              role: "subtle",
-            },
-          ],
-        },
-      ]);
-    } else if (part.kind === "note") {
-      block(wrapSpans([{ text: part.text, role: "subtle" }], width).map((spans) => ({ spans })));
-    } else {
-      const links = { found: [] as Link[], focus: at === latest ? (options.link ?? null) : null };
-      for (const group of groups(visibleLines(part.text))) {
-        if (!group.fold) {
-          block(textRows(group.lines, width, options, links), true);
-          continue;
-        }
-        for (const entry of streamEntries(group.lines, options.dot)) {
-          if (entry.kind !== "tool") continue;
-          const index = tool++;
-          const made = index < first ? undefined : tools[index - first];
-          const running = options.working === true && index === stored.length - 1;
-          block(toolRows(toolView(entry, made, running), width, options), true);
-        }
+    if (part.kind !== "model") {
+      if (part.kind === "you") {
+        interrupt();
+        if (part.pending === undefined) said += 1;
       }
+      add(plainBlocks(part, width, options, shape));
+    } else {
+      const own = entries[at] ?? [];
+      const views = own.map((entry) => {
+        const index = tool++;
+        const made = index < first ? undefined : tools[index - first];
+        return toolView(entry, made, options.working === true && index === total - 1);
+      });
+      const focus = at === latest ? (options.link ?? null) : null;
+      const key = JSON.stringify(["model", part.text, shape, focus, views]);
+      add(cached(key, () => modelBlocks(part, width, options, focus, views)));
     }
   }
   interrupt();
   // The calls the events told of before their lines came: they close the conversation.
-  for (const call of tools.slice(Math.max(0, stored.length - first))) {
+  for (const call of tools.slice(Math.max(0, total - first))) {
     block(
       toolRows(
         {

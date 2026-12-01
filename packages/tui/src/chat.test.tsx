@@ -547,8 +547,9 @@ describe("the keyboard of the chat (DIPO-526)", () => {
     await first.ui.press("\\");
     await first.ui.waitFor("show chat");
     expect(viewer.load().chat).toBe(false);
-    expect(Object.values(viewer.load().drafts)).toEqual(["hi"]);
     await first.ui.unmount();
+    // The draft is written when the TUI closes (DIPO-560).
+    expect(Object.values(viewer.load().drafts)).toEqual(["hi"]);
     // The room is kept too (focus.test.tsx); this test opens the Floor, as its helper expects.
     viewer.save({ ...viewer.load(), room: null });
     const second = await openDesk({ viewer });
@@ -960,7 +961,7 @@ describe("the Desk of screens/01-desk.txt (DIPO-539)", () => {
 });
 
 const BLOCK557 = {
-  n: 1,
+  id: "q1",
   at: "2026-11-28T12:00:00.000Z",
   questions: [
     {
@@ -1022,7 +1023,7 @@ describe("a question block outside Chat full screen (DIPO-557)", () => {
     for (let i = 0; i < 100 && !session.commands.some((c) => c.name === "planning.answer"); i++)
       await Bun.sleep(5);
     expect(session.commands.find((c) => c.name === "planning.answer")?.args).toMatchObject({
-      block: 1,
+      block: "q1",
       answers: [{ option: 0 }],
     });
   });

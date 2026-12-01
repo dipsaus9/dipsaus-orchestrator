@@ -2,17 +2,27 @@
 // hidden blocks, the question view, wrapping at the column width and markdown in the roles of
 // roles.json.
 
-import { describe, expect, it } from "bun:test";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { PlanningQuestionBlock } from "@dipsaus-orchestrator/contract";
+import type { PlanningQuestionBlock, PlanningView } from "@dipsaus-orchestrator/contract";
 
 import { markdownRows, wrapSpans } from "./markdown";
 import type { Display } from "./options";
 import { dialogRows, freshDialog, type DialogState } from "./question-dialog";
 import { spansText } from "./spans";
-import { cutMiddle, transcriptRows, visibleLines, type TranscriptOptions } from "./transcript";
+import {
+  clearKeptRows,
+  ConversationCache,
+  conversationParts,
+  cutMiddle,
+  transcriptRows,
+  visibleLines,
+  wrapped,
+  type TranscriptOptions,
+  type TranscriptPart,
+} from "./transcript";
 
 const ROLES_JSON = join(
   import.meta.dir,
@@ -226,7 +236,7 @@ describe("the planning conversation", () => {
   });
 
   const block: PlanningQuestionBlock = {
-    n: 1,
+    id: "q1",
     at: "2026-10-14T10:04:00.000Z",
     questions: [
       {
@@ -392,5 +402,76 @@ describe("who wrote a line (DIPO-490, DIPO-491)", () => {
       options({ tool: "*" }),
     );
     expect(text(rows)).toEqual(["", "* Answer.", "", "> hi"]);
+  });
+});
+
+const thread = (count: number): TranscriptPart[] =>
+  Array.from({ length: count }, (_, i): TranscriptPart[] => [
+    { kind: "you", text: `kept question ${i} of the thread` },
+    { kind: "model", text: `kept answer ${i} with some **words** to wrap` },
+  ]).flat();
+const wraps = (run: () => void): number => {
+  const before = wrapped.parts;
+  run();
+  return wrapped.parts - before;
+};
+
+describe("the wrapped rows are kept per part (DIPO-560)", () => {
+  beforeEach(clearKeptRows);
+
+  it("wraps no part again after a keystroke, and wraps again for another width or option", () => {
+    const parts = thread(500);
+    const first = wraps(() => transcriptRows(parts, 40, options()));
+    expect(first).toBe(1000);
+    // A keystroke renders again with parts that are equal but new objects.
+    const again = parts.map((part) => ({ ...part }));
+    expect(wraps(() => transcriptRows(again, 40, options()))).toBe(0);
+    expect(wraps(() => transcriptRows(again, 30, options()))).toBe(1000);
+    expect(wraps(() => transcriptRows(again, 40, options({ dot: "-", tool: ">" })))).toBe(1000);
+  });
+
+  it("draws the same rows from the cache as the first time", () => {
+    const parts = thread(3);
+    const one = text(transcriptRows(parts, 20, options()));
+    expect(text(transcriptRows(parts, 20, options()))).toEqual(one);
+  });
+
+  it("re-wraps only the streaming part, and an interruption does not change the kept rows", () => {
+    const parts = thread(50);
+    transcriptRows(parts, 40, options());
+    const streaming = [
+      ...parts.slice(0, -1),
+      { kind: "model" as const, text: "kept answer 49 and more" },
+    ];
+    expect(wraps(() => transcriptRows(streaming, 40, options()))).toBe(1);
+    const interrupted = options({ interrupted: "stop", interrupts: [1] });
+    transcriptRows(streaming, 40, interrupted);
+    expect(text(transcriptRows(streaming, 40, options()))).not.toContain("  ⎿  stop");
+  });
+});
+
+describe("conversationParts decodes only new output (DIPO-560)", () => {
+  const view = {
+    run: "r1",
+    startedAt: "2026-12-01T10:00:00Z",
+    messages: [{ run: "r1", outputOffset: 6, text: "hi" }],
+  } as unknown as PlanningView;
+
+  it("encodes and decodes the bytes added since the last call", () => {
+    const cache = new ConversationCache();
+    const head = `first ${"é".repeat(500)}\n`;
+    const one = conversationParts(view, { r1: head }, [], cache);
+    const bytes = new TextEncoder().encode(head).length;
+    expect(cache.encoded).toBe(bytes);
+    expect(cache.decoded).toBe(bytes);
+    const more = conversationParts(view, { r1: `${head}next\n` }, [], cache);
+    expect(cache.encoded).toBe(bytes + 5);
+    expect(cache.decoded).toBe(bytes + 5);
+    expect(more.map((part) => part.text)).toEqual([
+      ...one.map((part) => part.text).slice(0, -1),
+      `${one.at(-1)?.text}next\n`,
+    ]);
+    conversationParts(view, { r1: `${head}next\n` }, [], cache);
+    expect(cache.decoded).toBe(bytes + 5);
   });
 });

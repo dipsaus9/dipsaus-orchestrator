@@ -18,7 +18,7 @@ export interface Clock {
 }
 
 /** Prefixes of engine-made ids (0005). */
-export type IdPrefix = "off" | "sto" | "run" | "agt" | "gat" | "qst" | "tst";
+export type IdPrefix = "off" | "sto" | "run" | "agt" | "gat" | "qst" | "tst" | "msg";
 
 /** The only way engine code makes ids (0017). */
 export interface IdSource {

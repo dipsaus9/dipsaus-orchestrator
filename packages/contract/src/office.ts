@@ -447,12 +447,13 @@ export type ChatRoom = z.infer<typeof ChatRoom>;
 export const ChatContext = z.object({ room: ChatRoom, item: z.string().min(1).optional() });
 export type ChatContext = z.infer<typeof ChatContext>;
 
-// What the chat did with a message: `sent` it to the thread's model session as its next turn,
-// `queued` it until the answer in progress ends or the model session starts, `opened` a thread
-// titled by it, `new` (a bare `/new`: the next message opens a thread) or `closed` the thread
-// (`/end`) or `noted` (a bare `/general` or `/here`: the place of the next messages is set, and the
-// result's `context` is the one they go with).
-export const KNOWN_CHAT_OUTCOMES = ["sent", "queued", "opened", "new", "closed", "noted"] as const;
+// What the chat did with a message, as it replies once the message is held (DIPO-558): `queued` it
+// until its thread's model session takes it (reading its `@` paths, starting or continuing the
+// session and sending run after the reply), `opened` means the message will open a thread, which
+// happens after the reply, `new` (a bare `/new`: the next message opens a thread) or `closed` the
+// thread (`/end`) or `noted` (a bare `/general` or `/here`: the place of the next messages is set,
+// and the result's `context` is the one they go with). `sent` is no longer a result.
+export const KNOWN_CHAT_OUTCOMES = ["queued", "opened", "new", "closed", "noted"] as const;
 export const ChatOutcome = openEnum(KNOWN_CHAT_OUTCOMES);
 export type ChatOutcome = z.infer<typeof ChatOutcome>;
 
@@ -468,10 +469,13 @@ export type StayedRefined = z.infer<typeof StayedRefined>;
 // item from this and the next messages and `/here` brings it back (DIPO-524); a thread idle
 // `planning.idleHours` closes by itself. Each message stores its `context` (room and optional item);
 // code builds the facts of that place and sends them with the message when the place changed
-// (DIPO-524). One model session answers per office: a message sent
-// while it answers, starts or goes to another thread waits as `queued` and is sent when the
-// answer ends. Errors: `chat.threadUnknown` (`thread` names no open thread), `planning.notOpen`
-// (`/end` with no open thread) and `planning.startFailed`.
+// (DIPO-524). The reply comes as soon as the message is held, with its `message` id (DIPO-558).
+// One model session answers per office: a message sent while it answers, starts or goes to another
+// thread waits and is sent when the answer ends, in the order held. A message whose model session
+// does not start stays in its thread's view `queued` with a `failed` reason, and no later first
+// message lists it. Errors: `chat.threadUnknown` (`thread` names no open thread) and
+// `planning.notOpen` (`/end` with no open thread); `planning.startFailed` arrives as a failed
+// message, not as an error.
 export const chatMessage = defineCommand({
   name: "chat.message",
   level: "office",
@@ -484,6 +488,8 @@ export const chatMessage = defineCommand({
   }),
   result: z.object({
     thread: RunId.optional(),
+    // The id of the held message; the same id marks it in the thread's `queued` and `messages`.
+    message: z.string().min(1).optional(),
     outcome: ChatOutcome,
     refined: z.array(StayedRefined).optional(),
     context: ChatContext.optional(),
@@ -623,16 +629,19 @@ export const planningMessage = defineCommand({
   irreversible: false,
 });
 
-// The maintainer's answers to one block of questions of the open planning session (DIPO-455,
-// 0022), one per question: an option (its index) or a free text. The answers go to the session as
-// one message, and each is stored as a choice in the session's record (DIPO-448).
-// Errors: `planning.notOpen`, `planning.questionsUnknown` (no such block, or it was answered) and
-// `planning.answerInvalid` (a question unanswered, an option out of range).
+// The maintainer's answers to one block of questions of a planning thread (DIPO-455, 0022), one per
+// question: an option (its index) or a free text. The block is named by its thread (the view's
+// `session`) and its id, unique in the thread. The answers go to the session as one message, each
+// is stored as a choice in the thread's record that closes the block (DIPO-448), and a
+// `planning.updated` view without the block follows at once (DIPO-559).
+// Errors: `planning.notOpen`, `planning.questionsUnknown` (no such thread or block, or the block
+// was answered) and `planning.answerInvalid` (a question unanswered, an option out of range).
 export const planningAnswer = defineCommand({
   name: "planning.answer",
   level: "office",
   args: z.object({
-    block: z.int().positive(),
+    thread: RunId,
+    block: z.string().min(1),
     answers: z
       .array(
         z.union([
@@ -643,7 +652,7 @@ export const planningAnswer = defineCommand({
       .min(1)
       .max(4),
   }),
-  result: z.object({ run: RunId, block: z.int().positive(), delivered: z.literal("next-turn") }),
+  result: z.object({ run: RunId, block: z.string().min(1), delivered: z.literal("next-turn") }),
   confirm: false,
   irreversible: false,
 });
@@ -651,7 +660,8 @@ export const planningAnswer = defineCommand({
 // The maintainer confirms a decision of the open planning session, and code stores it in the
 // session's record (DIPO-448, 0007): a `choice` (`subject` the question, `text` the answer), a
 // `story` filed or edited (`subject` the story id, `text` `filed` or `edited`) or an open
-// `question` (`text`). `planning.notOpen` without a session.
+// `question` (`text`), written as a block of one free question with an id (DIPO-559).
+// `planning.notOpen` without a session.
 export const planningRecord = defineCommand({
   name: "planning.record",
   level: "office",
