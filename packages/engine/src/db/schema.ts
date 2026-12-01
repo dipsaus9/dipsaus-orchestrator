@@ -22,11 +22,8 @@ import { storyMilestone } from "./migrations/0017-story-milestone";
 import { storyPickup } from "./migrations/0018-story-pickup";
 import { dismissedRejectedIdeas } from "./migrations/0019-dismissed-rejected-ideas";
 import { planningRewound } from "./migrations/0020-planning-rewound";
-<<<<<<< 99ebeec5d93b3ffbf4ebf293acdd9916618abfd7
-import { criteriaCi } from "./migrations/0021-criteria-ci";
-=======
 import { runBoxView } from "./migrations/0021-run-box-view";
->>>>>>> 935b7c1228f2de740f9f1c97e9c5d8a390771fba
+import { criteriaCi } from "./migrations/0022-criteria-ci";
 
 /**
  * Software-wide tables (0007). Every other table is office-scoped and has `office_id` as the first
@@ -55,9 +52,6 @@ export const MIGRATIONS: readonly Migration[] = [
   storyPickup,
   dismissedRejectedIdeas,
   planningRewound,
-<<<<<<< 99ebeec5d93b3ffbf4ebf293acdd9916618abfd7
-  criteriaCi,
-=======
   runBoxView,
->>>>>>> 935b7c1228f2de740f9f1c97e9c5d8a390771fba
+  criteriaCi,
 ];
