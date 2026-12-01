@@ -3,10 +3,10 @@ id: DIPO-559
 title: >-
   Chat: question blocks keep their id across session restarts and clients learn
   when one closes
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 13:07'
-updated_date: '2026-12-01 17:28'
+updated_date: '2026-12-01 17:30'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -87,11 +87,11 @@ test_plan:
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-12-01 17:09 UTC
+Closed 2026-12-01 17:30 UTC
 - Criteria met: 5 of 5 (as the worker reported them)
-- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 1, failed 0
-- Budget used: 149,907 of 800,000 tokens
+- Loops: 0; CI attempts: 1 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 0
+- Budget used: 177,982 of 800,000 tokens
 - Runs: 1; resumes: 0
 - Parks: none
 - Grants: none
