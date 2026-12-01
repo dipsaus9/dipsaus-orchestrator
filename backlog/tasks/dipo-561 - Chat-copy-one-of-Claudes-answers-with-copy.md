@@ -1,10 +1,10 @@
 ---
 id: DIPO-561
 title: 'Chat: copy one of Claude''s answers with /copy'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 13:23'
-updated_date: '2026-12-01 18:17'
+updated_date: '2026-12-01 18:25'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -64,8 +64,8 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 /copy puts the last answer's visible text on the clipboard, /copy N the Nth from the end, with tool lines, thinking and hidden blocks left out
-- [ ] #2 Invalid N, no answer and a streaming answer each give a clear note; the note is the slash commands' local note
-- [ ] #3 The shared copy action uses pbcopy and falls back to OSC 52, says which, and serves the card and id copies too
-- [ ] #4 /copy is in the slash list, /help, the chat-cli spec and the redrawn 03 and 04 mocks
+- [x] #1 /copy puts the last answer's visible text on the clipboard, /copy N the Nth from the end, with tool lines, thinking and hidden blocks left out
+- [x] #2 Invalid N, no answer and a streaming answer each give a clear note; the note is the slash commands' local note
+- [x] #3 The shared copy action uses pbcopy and falls back to OSC 52, says which, and serves the card and id copies too
+- [x] #4 /copy is in the slash list, /help, the chat-cli spec and the redrawn 03 and 04 mocks
 <!-- AC:END -->
