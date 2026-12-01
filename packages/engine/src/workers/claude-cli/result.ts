@@ -154,11 +154,8 @@ function decide(state: ClaudeParseState, exit: ExitRecord): Decision {
       ? { outcome: "done", report }
       : { ...crashed(`done report but ${exitText(exit)}`), report };
   }
-  return {
-    outcome: "blocked",
-    report,
-    park: { reason: "ambiguous-spec", detail: report.question ?? report.summary },
-  };
+  // A blocked report has no park here: the engine's builder decides it (DIPO-567).
+  return { outcome: "blocked", report };
 }
 
 /**

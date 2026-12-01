@@ -30,12 +30,12 @@ const EXPECTED: Readonly<Record<string, Expectation>> = {
   interrupt: ["crashed", "worker-failed"],
   "max-turns": ["capped", "budget-exceeded"],
   "model-switch": ["done", null],
-  "pause-now": ["blocked", "ambiguous-spec"],
+  "pause-now": ["blocked", null],
   // The captured report holds a permission field the report schema does not have, so it is
   // invalid: one correction turn, then worker-failed (as report-invalid; DIPO-342).
   "permission-denied": ["blocked", "worker-failed"],
   // The worker reports the fixture question after the denied wait.
-  "permission-wait": ["blocked", "ambiguous-spec"],
+  "permission-wait": ["blocked", null],
   "plan-limit-429": ["plan-limit", null],
   "plan-limit-rejected": ["plan-limit", null],
   "prompt-too-long": ["capped", "budget-exceeded"],
@@ -69,10 +69,10 @@ const EXPECTED: Readonly<Record<string, Expectation>> = {
   "success-tools-subagent": ["done", null],
   terminated: ["crashed", "worker-failed"],
   // DIPO-164: the third call is refused and the worker reports blocked.
-  web: ["blocked", "ambiguous-spec"],
+  web: ["blocked", null],
   // DIPO-164: derived from the first turn of success-tools-subagent, whose report says blocked.
-  "web-calls": ["blocked", "ambiguous-spec"],
-  "worker-park-ambiguous": ["blocked", "ambiguous-spec"],
+  "web-calls": ["blocked", null],
+  "worker-park-ambiguous": ["blocked", null],
 };
 
 /** The recovery step proposed before the park, where 0008 asks for one. */
@@ -95,8 +95,15 @@ const AWAITING_CAPTURE = new Set([
   "safety-pointer-write",
 ]);
 
-/** Scenarios whose park in `meta.expected` the engine decides from its own caps, not the adapter. */
-const ENGINE_DECIDED = new Set(["budget-engine-cap"]);
+/** Scenarios whose park in `meta.expected` the engine decides, not the adapter: its caps, and a blocked report's builder (DIPO-567). */
+const ENGINE_DECIDED = new Set([
+  "budget-engine-cap",
+  "pause-now",
+  "permission-wait",
+  "web",
+  "web-calls",
+  "worker-park-ambiguous",
+]);
 
 const OUTCOMES: readonly WorkerOutcome[] = [
   "done",

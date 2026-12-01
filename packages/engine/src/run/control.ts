@@ -18,7 +18,8 @@
 //   turn in it takes the capped done path, else the cap fires.
 //   A reviewer session (0002) counts its own tokens, turns and minutes against the reviewer's own
 //   caps, never the story's budget; any of them reached parks `worker-failed`. Its valid report goes to worker outcomes after the backstop (`onReview`).
-// - Reports. A turn whose report is `blocked` parks the story `ambiguous-spec` with the question
+// - Reports. A turn whose report is `blocked` parks the story as `blocked-park.ts` decides (DIPO-567:
+//   a wrap-up's `budget-exceeded`, else `ambiguous-spec` with the question
 //   (a box worker has every permission, so no report names a denied call, DIPO-342). The engine
 //   records a `park` intent and closes the worker's stdin; worktree, branch and session are kept.
 //   The park is at once, whichever client is connected (0001, 0020), and asks the report's
@@ -101,7 +102,7 @@ import {
   type StreamDriftFacts,
   streamDriftDetail,
 } from "../records/caps";
-import { blockedHandOff } from "./conflicts";
+import { type BlockedPark, blockedParkOf } from "./blocked-park";
 import { capDetail, capEnding, reviewCapEnding, RunEndings } from "./control-endings";
 import { ReconcileStops } from "./control-reconcile";
 import {
@@ -133,13 +134,7 @@ import {
 import { Interventions } from "./intervene";
 import { sendWrapUps } from "./wrap-up";
 import { outcomeOfIntent, resolveIntent } from "../records/intents";
-import {
-  INTENT_TAGS,
-  initRejectedEnding,
-  type RunAct,
-  type RunEnder,
-  startRefusedAct,
-} from "./outcome-types";
+import { initRejectedEnding, type RunAct, type RunEnder, startRefusedAct } from "./outcome-types";
 import type { RunEnd } from "../records/lifecycle";
 import { type ParkOutcome } from "./park";
 import { findRun, type StoredRun } from "../records/run-records";
@@ -452,32 +447,12 @@ export class RunControl implements RunEnder {
           });
           return;
         }
-        // A blocked report parks at once (0020).
+        // A blocked report parks at once (0020), as the one builder decides (DIPO-567).
         if (report?.status === "blocked") {
-          // A blocked report during a conflict hand-off fails it (0002, DIPO-149); the
-          // failure that reaches the conflict cap parks `conflict` instead.
-          const handOff = this.#blockedHandOff(tracked);
-          if (handOff !== null) {
-            this.#endings.begin(tracked, {
-              intent: "park",
-              ops: [{ closeStdin: true }],
-              ...handOff,
-            });
-            return;
-          }
           this.#endings.begin(tracked, {
             intent: "park",
             ops: [{ closeStdin: true }],
-            reason: "ambiguous-spec",
-            detail: report.question ?? report.summary,
-            // The park asks the question (DIPO-159), and its intent keeps the question, so a restart
-            // before the park is written still parks with it (DIPO-430).
-            ...(report.question !== undefined
-              ? {
-                  question: report.question,
-                  intentDetail: `${INTENT_TAGS.question} ${report.question}`,
-                }
-              : {}),
+            ...this.#blockedPark(tracked, report),
           });
           return;
         }
@@ -612,20 +587,22 @@ export class RunControl implements RunEnder {
   }
 
   /**
-   * A blocked report while a conflict hand-off is open (DIPO-149): the hand-off fails, and the park
-   * that replaces the blocked one when that failure reaches the run's conflict cap, else null.
+   * The park of a blocked report (DIPO-567, `blocked-park.ts`). Without a readable office the
+   * report parks `ambiguous-spec` on its summary, with no hand-off or wrap-up to read.
    */
-  #blockedHandOff(tracked: Tracked): ReturnType<typeof blockedHandOff> {
+  #blockedPark(tracked: Tracked, report: WorkerReport): BlockedPark {
     const office = this.#deps.offices.get(tracked.office);
-    if (office === undefined) return null;
+    if (office === undefined) return { reason: "ambiguous-spec", detail: report.summary };
     try {
-      return office.immediate(() => blockedHandOff(office, tracked.runId, this.#deps.clock.now()));
+      return blockedParkOf(office, tracked.runId, report, this.#deps.clock.now());
     } catch (error) {
       this.#deps.warn?.("recording a failed conflict hand-off failed", {
         run: tracked.runId,
         reason: messageOf(error),
       });
-      return null;
+      return report.question === undefined
+        ? { reason: "ambiguous-spec", detail: report.summary }
+        : { reason: "ambiguous-spec", detail: report.question, question: report.question };
     }
   }
 

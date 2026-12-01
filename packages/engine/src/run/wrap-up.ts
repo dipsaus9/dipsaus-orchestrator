@@ -46,6 +46,12 @@ const KEY_NAMES: Record<CapName, string> = {
   maxMinutes: "minutes",
 };
 
+const CAP_LABELS: Record<CapName, string> = {
+  budgetTokens: "token budget",
+  maxTurns: "turn cap",
+  maxMinutes: "time cap",
+};
+
 function facts(
   cap: CapName,
   caps: Caps,
@@ -60,11 +66,9 @@ function facts(
         ? totals.turns
         : Math.floor(totals.elapsedMs / 60_000);
   const unit = cap === "budgetTokens" ? "tokens" : cap === "maxTurns" ? "turns" : "minutes";
-  const label =
-    cap === "budgetTokens" ? "token budget" : cap === "maxTurns" ? "turn cap" : "time cap";
   const exact = cap === "maxMinutes" ? totals.elapsedMs / 60_000 : value;
   return {
-    label,
+    label: CAP_LABELS[cap],
     used: `${count(value)} of ${count(limit)} ${unit}`,
     left: `${count(Math.max(0, limit - value))} ${unit}`,
     reached: exact >= limit * WRAP_UP_SHARE,
@@ -109,6 +113,23 @@ function capState(stored: Stored, cap: CapName): { sends: number; rearms: number
     }
   }
   return { sends, rearms, armed };
+}
+
+/**
+ * The cap of the first wrap-up sent since that cap was last re-armed, as the park of a blocked
+ * report names it (DIPO-567); null when no wrap-up is waiting on a top-up.
+ */
+export function sentWrapUpCap(
+  office: OfficeHandle,
+  run: StoredRun,
+): { readonly cap: CapName; readonly detail: string } | null {
+  const stored = storedWrapUps(office, run);
+  const cap = CAP_ORDER.find((name) => !capState(stored, name).armed);
+  if (cap === undefined) return null;
+  return {
+    cap,
+    detail: `wrap-up sent at 80% of the ${CAP_LABELS[cap]}: the worker reported blocked with what is left`,
+  };
 }
 
 /**
