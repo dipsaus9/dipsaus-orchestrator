@@ -251,7 +251,7 @@ describe("connection and daemon states", () => {
   it("keeps the text typed in the chat across the loading screen (DIPO-556)", async () => {
     const { ui, session } = await open();
     await ui.waitFor("daemon live");
-    await ui.press("`");
+    await ui.press("tab");
     await ui.press("half a thought");
     await ui.waitFor("half a thought");
     session.setState("reconnecting");
