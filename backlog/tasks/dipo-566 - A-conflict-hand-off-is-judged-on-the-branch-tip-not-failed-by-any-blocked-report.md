@@ -3,10 +3,10 @@ id: DIPO-566
 title: >-
   A conflict hand-off is judged on the branch tip, not failed by any blocked
   report
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 21:41'
+updated_date: '2026-12-01 21:47'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -54,7 +54,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An open hand-off is judged on the branch tip after the turn's parts, for blocked and done reports alike
-- [ ] #2 A conflict resolved on the tip never fails its hand-off
-- [ ] #3 The cap park names only the paths still unresolved at the tip, and ADRs 0020 and 0008 describe the judged blocked report
+- [x] #1 An open hand-off is judged on the branch tip after the turn's parts, for blocked and done reports alike
+- [x] #2 A conflict resolved on the tip never fails its hand-off
+- [x] #3 The cap park names only the paths still unresolved at the tip, and ADRs 0020 and 0008 describe the judged blocked report
 <!-- AC:END -->
