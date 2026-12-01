@@ -260,3 +260,14 @@ describe("the kind section of a story run's system file (DIPO-504)", () => {
     }
   });
 });
+
+// DIPO-568: a question the maintainer's answer settled is not asked again, and `question` holds a question.
+describe("no question the answers settle (DIPO-568)", () => {
+  it("forbids asking what the answers section settles and a question field with no question", () => {
+    const text = renderSystemFile("implement-box", DEVELOPER_SEED);
+    expect(text).toContain("Never ask what the `<answers>` section settles.");
+    expect(text).toContain(
+      "It holds a question and nothing else: leave it out when you have none.",
+    );
+  });
+});

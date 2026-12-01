@@ -22,6 +22,8 @@
 //   a wrap-up's `budget-exceeded`, else `ambiguous-spec` with the question
 //   (a box worker has every permission, so no report names a denied call, DIPO-342). The engine
 //   records a `park` intent and closes the worker's stdin; worktree, branch and session are kept.
+//   The first question after an answer resume gets one feedback turn instead (DIPO-568,
+//   `blocked-park.ts`).
 //   The park is at once, whichever client is connected (0001, 0020), and asks the report's
 //   question itself (`ParkRequest.question`, DIPO-159). A blocked report during an
 //   open conflict hand-off fails it (DIPO-149, `conflicts.ts`); the failure that reaches the run's
@@ -102,7 +104,7 @@ import {
   type StreamDriftFacts,
   streamDriftDetail,
 } from "../records/caps";
-import { type BlockedPark, blockedParkOf } from "./blocked-park";
+import { type BlockedPark, type BlockedReminder, blockedStepOf } from "./blocked-park";
 import { capDetail, capEnding, reviewCapEnding, RunEndings } from "./control-endings";
 import { ReconcileStops } from "./control-reconcile";
 import {
@@ -449,11 +451,18 @@ export class RunControl implements RunEnder {
         }
         // A blocked report parks at once (0020), as the one builder decides (DIPO-567).
         if (report?.status === "blocked") {
-          this.#endings.begin(tracked, {
-            intent: "park",
-            ops: [{ closeStdin: true }],
-            ...this.#blockedPark(tracked, report),
-          });
+          const step = this.#blockedPark(tracked, report);
+          if ("remind" in step) {
+            // The first question after an answer resume gets one feedback turn (DIPO-568).
+            void this.tellWorker(
+              tracked.runId,
+              step.remind.text,
+              "answer-reminder",
+              step.remind.key,
+            );
+            return;
+          }
+          this.#endings.begin(tracked, { intent: "park", ops: [{ closeStdin: true }], ...step });
           return;
         }
         // The backstop, and verify and commit at `done` (DIPO-49), after the pass, in turn order;
@@ -590,11 +599,11 @@ export class RunControl implements RunEnder {
    * The park of a blocked report (DIPO-567, `blocked-park.ts`). Without a readable office the
    * report parks `ambiguous-spec` on its summary, with no hand-off or wrap-up to read.
    */
-  #blockedPark(tracked: Tracked, report: WorkerReport): BlockedPark {
+  #blockedPark(tracked: Tracked, report: WorkerReport): BlockedPark | BlockedReminder {
     const office = this.#deps.offices.get(tracked.office);
     if (office === undefined) return { reason: "ambiguous-spec", detail: report.summary };
     try {
-      return blockedParkOf(office, tracked.runId, report, this.#deps.clock.now());
+      return blockedStepOf(office, tracked.runId, report, this.#deps.clock.now());
     } catch (error) {
       this.#deps.warn?.("recording a failed conflict hand-off failed", {
         run: tracked.runId,
@@ -890,14 +899,23 @@ export class RunControl implements RunEnder {
    * (`feedback.ts`; DIPO-277: another story changes the same files, or dipo merged the new base
    * into the story), tagged `source`. False when the run is not live here.
    */
-  async tellWorker(runId: string, text: string, source: FeedbackSource): Promise<boolean> {
+  async tellWorker(
+    runId: string,
+    text: string,
+    source: FeedbackSource,
+    key?: string,
+  ): Promise<boolean> {
     const tracked = this.#tracked.get(runId);
     if (tracked === undefined || tracked.ending !== null) return false;
     const office = this.#deps.offices.get(tracked.office);
     const run = office === undefined ? null : findRun(office, runId as RunId);
     if (office === undefined || run === null) return false;
-    const error = await sendFeedback(office, run.runId, { source, text }, { sender: this.#deps })
-      .done;
+    const error = await sendFeedback(
+      office,
+      run.runId,
+      { source, text, ...(key === undefined ? {} : { key }) },
+      { sender: this.#deps },
+    ).done;
     if (error !== null) {
       this.#endings.writer(office, tracked.office)(() => [notSentNotice(run, source, error)]);
     }

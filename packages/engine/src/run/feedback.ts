@@ -89,7 +89,9 @@ export type FeedbackSource =
   /** A maintainer steer (0020). */
   | "steer"
   /** The run reached 80% of a cap (DIPO-534): code-built, not the maintainer's words. */
-  | "wrap-up";
+  | "wrap-up"
+  /** A blocked report's question the run's answer resume settles (DIPO-568): code-built. */
+  | "answer-reminder";
 
 /** One message for the developer session. */
 export interface Feedback {

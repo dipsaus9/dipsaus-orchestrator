@@ -58,7 +58,7 @@ A resume of a story whose reviewer was the one that stopped (a reviewer cap or a
 ## 4. Questions
 
 - A worker that needs a decision reports `blocked` with a question. dipo stores it as a question on the run and emits `question.asked`.
-- **Now:** the story parks `ambiguous-spec` at once. The orchestrating Claude session that builds dipo, or the maintainer, answers with `dipo answer <question> --text <answer>`, which resumes the story.
+- **Now:** the story parks `ambiguous-spec` at once, except that the first question in the session after an answer resume gets one feedback turn quoting the resolved question and answer (once per resume, stored); a second blocked report parks. The orchestrating Claude session that builds dipo, or the maintainer, answers with `dipo answer <question> --text <answer>`, which resumes the story.
 - **Later** (0003): while the maintainer has declared themselves online, the worker waits a fixed time on stdin for the answer before it parks. Presence is a fact the maintainer sets, never the presence of a TUI.
 - **An answer is a story fact.** dipo writes it into the story as a resolved unknown, in the resume commit, so every later session sees it (0014).
 - An answer always goes through `--text`, so an answer that happens to read "allow" is never taken as a decision.
@@ -123,6 +123,7 @@ Within a group, items that block the most other stories come first, then the old
 
 ## Replaced
 
+- A blocked report with a question parked at once, also right after the maintainer's answer (2026-10-24). Replaced by one reminder of the answer before the first such report parks (2026-12-01, DIPO-568), because a worker asked again what the answer had settled.
 - Parks with 11 reasons and 28 causes, and a resume matrix of about 25 rows. Replaced by 8 reasons, a text detail and one resume table (2026-10-24).
 - `on-hold`, `pause` and `stop` as separate mechanisms with their own resume paths, plus an `on-hold` label. Replaced by `dipo park` with reason `by-maintainer` (2026-10-24).
 - The plan-limit hold and the adapter hold. Replaced by the office's starts paused, with the reasons plan limit and adapter (2026-10-24).
