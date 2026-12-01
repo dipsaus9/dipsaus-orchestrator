@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-01 09:50'
-updated_date: '2026-12-01 09:54'
+updated_date: '2026-12-01 09:55'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -33,7 +33,7 @@ Why (2026-12-01, maintainer): DIPO-535 parked six times in one run and spent abo
 
 Change: after a merge is copied into the box (a catch-up, or the merge of a moved base before a resumed or fix round session through packages/engine/src/run/base-merges.ts and copyPending), the box's story folders equal the merge's, except the story's own task file. dipo writes the difference between the story folders the box holds now and the merge's (added, changed and removed files, `backlog/config.yml` included), not only this merge's own change, so a box made before this ships also catches up with the task files earlier merges brought. The story's own task file stays as the box holds it: dipo's task-file commits, and a change main makes to this story's task file, never reach the box.
 
-- The view. The story folders of the part view come from a commit the run stores: the last merge copied into the box, set when that copy commits in the box, and the start commit until then. It is stored on the run like `startSha`, so a daemon restart reads the same view, and a merge dipo made but has not copied yet (copyPending) does not count until it is copied. Every place that takes the story folders from the start commit uses it: readView and readViewAt and changedSinceStart in packages/engine/src/box/parts.ts, and deliveredCode in packages/engine/src/box/lifetime.ts, so a rebuilt box holds the same story folders.
+- The view. The story folders of the part view come from a commit the run stores: the last merge copied into the box, set when that copy commits in the box, and the start commit until then. It is stored on the run like `startSha` (a new run column, with its state database migration), so a daemon restart reads the same view, and a merge dipo made but has not copied yet (copyPending) does not count until it is copied. Every place that takes the story folders from the start commit uses it: readView and readViewAt and changedSinceStart in packages/engine/src/box/parts.ts, and deliveredCode in packages/engine/src/box/lifetime.ts, so a rebuilt box holds the same story folders.
 - The guard stays. The worker still cannot write the story folders: the protected-file check of a part (protectedKind in packages/engine/src/story-store/protected.ts) is unchanged, and a symlink the merge writes into a story folder still refuses the catch-up.
 - The texts. caughtUpText in packages/engine/src/run/base-merges.ts (`The merge changed no file outside the story folders`) and the catch-up notice name the story-folder files the box got, with their goldens.
 - One mechanism per goal: the rule that leaves the story folders out of a catch-up is replaced, not kept beside the new one.

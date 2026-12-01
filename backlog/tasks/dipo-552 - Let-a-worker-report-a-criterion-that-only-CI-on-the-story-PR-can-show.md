@@ -4,7 +4,7 @@ title: Let a worker report a criterion that only CI on the story PR can show
 status: Refined
 assignee: []
 created_date: '2026-12-01 09:50'
-updated_date: '2026-12-01 09:54'
+updated_date: '2026-12-01 09:55'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -17,8 +17,10 @@ references:
   - packages/engine/src/run/report-data.ts
   - packages/engine/src/run/verify-commit.ts
   - packages/engine/src/merge/close-out.ts
+  - packages/engine/src/merge/story-git.ts
   - packages/engine/src/prompts/contract/implement-box.md
   - packages/engine/src/prompts/contract/review-box.md
+  - packages/engine/src/prompts/review.ts
   - packages/engine/src/prompts/handoff.ts
   - packages/engine/src/records/criteria.ts
   - packages/engine/src/records/summary.ts
@@ -42,10 +44,10 @@ Change:
 
 - The worker report. Each criterion carries a status of met, unmet or ci instead of the met boolean, and a test-plan entry may be ci next to done, not-done and manual. ci means only CI on the story PR can show it; its evidence names the CI-only test (*.ci.test.ts) or the CI job. The contract says a report is done when every criterion is met or ci, and testPlanGaps counts a ci entry as no gap.
 - Counting. dipo counts ci apart wherever it counts criteria met: packages/engine/src/records/criteria.ts, packages/engine/src/records/summary.ts, the park and close notes, the resume handoff (packages/engine/src/prompts/handoff.ts) and the TUI's criteria (packages/engine/src/views/work.ts), for example `4 of 5 met, 1 shown by CI`. The type WorkerReportCriterion (packages/engine/src/workers/types.ts) follows.
-- Ticking. At In Review dipo ticks the met criteria in the task file as today (packages/engine/src/run/verify-commit.ts); the ci criteria are ticked at close-out (packages/engine/src/merge/close-out.ts), since a merged story passed its required checks.
-- The review. The reviewer keeps its statuses met, unmet and maintainer. It marks a ci criterion met when the CI-only test or job it names exists and checks the criterion, and unmet, a blocking finding, when it names none or checks something else (packages/engine/src/prompts/contract/review-box.md).
+- Ticking. At In Review dipo ticks the met criteria in the task file as today (packages/engine/src/run/verify-commit.ts). The ci criterion numbers are stored per run beside the reported met ones (packages/engine/src/records/criteria.ts) and handed to the close-out (closeOutFields in packages/engine/src/merge/close-out.ts, called from packages/engine/src/merge/story-git.ts), which ticks them: the close-out head merges only on green required checks, and the stored numbers survive a daemon restart.
+- The review. The review task message (packages/engine/src/prompts/review.ts) also carries each criterion's reported status and evidence from the worker's report, next to the test-plan statuses and deviations it carries today. The reviewer keeps its statuses met, unmet and maintainer. It marks a ci criterion met when the CI-only test or job its evidence names exists in the diff or the tree and checks the criterion, and unmet, a blocking finding, when it names none or checks something else (packages/engine/src/prompts/contract/review-box.md).
 - Old reports. Reports stored before the change still read: met true is met, met false is unmet.
-- The ADRs. 0008 (the report's criteria), 0014 (each criterion met or not) and 0002 (dipo ticks the met criteria) are rewritten to say what runs; their Replaced lists get one line each.
+- The ADRs. 0008 (the report's criteria), 0014 (each criterion met or not) and 0002 (dipo ticks the met criteria; of the worker's report the reviewer gets only the test-plan statuses and the deviations) are rewritten to say what runs; their Replaced lists get one line each.
 - One mechanism per goal: the met boolean is replaced, not kept beside the status.
 
 ```dipo
@@ -58,7 +60,9 @@ test_plan:
     - kind: "automated"
       check: "(unit) the park and close notes, the resume handoff and the TUI's criteria count ci apart from met"
     - kind: "automated"
-      check: "(unit) a ci criterion is not ticked at In Review and is ticked at close-out"
+      check: "(unit) a ci criterion is not ticked at In Review and is ticked at close-out, also after a daemon restart between the two"
+    - kind: "automated"
+      check: "(unit) the review task message carries each criterion's reported status and evidence"
     - kind: "automated"
       check: "(unit) a stored report with the met boolean reads as met or unmet"
     - kind: "automated"
@@ -72,8 +76,8 @@ test_plan:
 <!-- AC:BEGIN -->
 - [ ] #1 Each criterion in the worker report is met, unmet or ci, a test-plan entry may be ci, and a report is done when every criterion is met or ci
 - [ ] #2 Park and close notes, the resume handoff and the TUI count ci criteria apart from met ones
-- [ ] #3 A ci criterion is ticked in the task file at close-out, not at In Review
-- [ ] #4 The reviewer marks a ci criterion met when its named CI test or job checks it, and blocks one that names none
+- [ ] #3 A ci criterion is ticked in the task file at close-out, not at In Review, from numbers stored on the run
+- [ ] #4 The review task message carries each criterion's reported status and evidence, and the reviewer marks a ci criterion met when the CI test or job it names checks it, and blocks one that names none
 - [ ] #5 Reports stored with the met boolean still read as met or unmet
-- [ ] #6 ADRs 0008, 0014 and 0002 describe the ci status and when it is ticked
+- [ ] #6 ADRs 0008, 0014 and 0002 describe the ci status, when it is ticked and what the reviewer gets of the worker's report
 <!-- AC:END -->
