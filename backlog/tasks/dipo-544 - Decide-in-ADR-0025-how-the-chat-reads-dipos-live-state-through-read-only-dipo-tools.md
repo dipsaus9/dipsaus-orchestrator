@@ -3,10 +3,10 @@ id: DIPO-544
 title: >-
   Decide in ADR 0025 how the chat reads dipo's live state through read-only dipo
   tools
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-11-30 20:05'
+updated_date: '2026-12-01 08:20'
 labels:
   - 'tier:M'
   - 'role:developer'
