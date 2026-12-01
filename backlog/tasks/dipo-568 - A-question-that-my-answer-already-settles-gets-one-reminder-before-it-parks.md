@@ -4,12 +4,13 @@ title: A question that my answer already settles gets one reminder before it par
 status: Refined
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 15:14'
+updated_date: '2026-12-01 15:38'
 labels:
   - 'tier:M'
   - 'role:developer'
 milestone: m-1
-dependencies: []
+dependencies:
+  - DIPO-567
 references:
   - packages/engine/src/run/control.ts
   - packages/engine/src/run/park-resume.ts
@@ -17,6 +18,7 @@ references:
   - packages/engine/src/prompts/task/answers.md
   - packages/engine/src/workers/claude-cli/report-schema.ts
   - docs/decisions/0020-park-and-resume.md
+  - docs/decisions/0008-worker-adapter.md
 priority: high
 type: feature
 ordinal: 525000
@@ -31,9 +33,9 @@ Why (2026-12-01, maintainer): DIPO-535 parked twice right after my resume notes:
 
 Change:
 
-- When this run's resume added a resolved unknown to the story, the first blocked report with a question in that session gets one code-built feedback turn instead of a park: it quotes the resolved question and answer and says `If this settles your question, go on; else ask only what it leaves open; with no question, leave question out.` A second blocked report parks as today. The feedback is sent once per resume and is stored, so a daemon restart does not send it twice.
+- When this run's resume added a resolved unknown to the story, the first blocked report with a question in that session gets one code-built feedback turn instead of a park, decided in the one builder of DIPO-567: it quotes the resolved question and answer and says `If this settles your question, go on; else ask only what it leaves open; with no question, leave question out.` A second blocked report parks as today. The feedback is sent once per resume and stored, so a daemon restart does not send it twice.
 - The contract gains two lines: never ask what <answers> settles, and question holds only a question, left out otherwise.
-- ADR 0020 says a blocked report parks at once; its body is rewritten for this one exception and its Replaced list gets one line.
+- ADR 0020 (a blocked report parks at once) and ADR 0008's session-end row (blocked with a question parks ambiguous-spec) are rewritten for this one exception, each with one Replaced line.
 
 ```dipo
 branch: "DIPO-568/answered-question-reminder"
@@ -58,5 +60,5 @@ test_plan:
 - [ ] #1 After an answer resume, the first blocked report with a question gets one feedback turn quoting the answer; a second one parks
 - [ ] #2 The feedback is sent once per resume and not again after a daemon restart
 - [ ] #3 The contract forbids asking what the answers settle and a question field that holds no question
-- [ ] #4 ADR 0020 describes the exception
+- [ ] #4 ADRs 0020 and 0008 describe the exception
 <!-- AC:END -->

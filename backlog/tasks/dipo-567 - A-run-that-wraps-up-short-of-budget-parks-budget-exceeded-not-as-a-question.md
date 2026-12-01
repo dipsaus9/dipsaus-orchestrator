@@ -4,7 +4,7 @@ title: 'A run that wraps up short of budget parks budget-exceeded, not as a ques
 status: Refined
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 15:14'
+updated_date: '2026-12-01 15:38'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -14,7 +14,11 @@ references:
   - packages/engine/src/prompts/feedback/wrap-up.md
   - packages/engine/src/run/wrap-up.ts
   - packages/engine/src/run/control.ts
+  - packages/engine/src/run/outcome-exits.ts
+  - packages/engine/src/run/park-resume.ts
   - packages/engine/src/workers/claude-cli/result.ts
+  - docs/decisions/0008-worker-adapter.md
+  - docs/decisions/0014-worker-prompt-assembly.md
 priority: high
 type: feature
 ordinal: 524000
@@ -29,8 +33,9 @@ Why (2026-12-01, maintainer): DIPO-540 parked ambiguous-spec with a progress rep
 
 Change:
 
-- The wrap-up asks: push what passes with dipo-part, then report blocked without a question, listing what is left in summary. A blocked report without a question in a run that holds a sent wrap-up parks budget-exceeded with the summary as its detail; that park already resumes with --budget.
-- One function builds the park of a blocked report, used by control.ts and result.ts. Opening a PR with criteria left on a follow-up story is out of scope: it changes 0002's verdict rule.
+- The wrap-up asks: push what passes with dipo-part, then report blocked without a question, listing what is left in summary. ADR 0014's wrap-up line and ADR 0008's session-end row for a blocked report are rewritten to say so, each with one Replaced line.
+- One builder decides the park of a blocked report, in the engine (packages/engine/src/run or run-state, where control.ts and outcome-exits.ts both import it). The Claude CLI adapter returns a blocked report without a park (packages/engine/src/workers/claude-cli/result.ts), so the adapter's own park is removed, not kept beside it. The builder's order is: an open conflict hand-off judged on the tip (DIPO-566), then the reminder of a settled answer (DIPO-568), then budget-exceeded when a wrap-up was sent since its cap was last re-armed and the report has no question, then ambiguous-spec with the question, else the reason in summary.
+- A budget-exceeded park built this way names the wrap-up's cap in its detail, so the top-up refusal and the Desk name the cap (packages/engine/src/run/park-resume.ts uses firedCap, which has not fired at 80%). After a --budget top-up re-arms the cap (rearm in packages/engine/src/run/wrap-up.ts), a later blocked report without a question parks as before. Opening a PR with criteria left on a follow-up story is out of scope: it changes 0002's verdict rule.
 
 ```dipo
 branch: "DIPO-567/wrap-up-parks-budget"
@@ -40,17 +45,19 @@ test_plan:
     - kind: "automated"
       check: "(unit) the wrap-up text asks for blocked with what is left and never done with unmet criteria"
     - kind: "automated"
-      check: "(unit) a blocked report without a question after a wrap-up parks budget-exceeded with the summary"
+      check: "(unit) a blocked report without a question after a wrap-up parks budget-exceeded naming the wrap-up's cap"
     - kind: "automated"
-      check: "(unit) a blocked report without a question and no wrap-up parks as before, and one with a question after a wrap-up parks ambiguous-spec"
+      check: "(unit) after a --budget top-up re-armed the cap, a blocked report without a question parks as before"
     - kind: "automated"
-      check: "(unit) control and result build the same park from the same blocked report"
+      check: "(unit) a blocked report with a question after a wrap-up parks ambiguous-spec with the question"
+    - kind: "automated"
+      check: "(unit) the adapter returns a blocked report without a park, and every path that parked a blocked report uses the one builder"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 After a wrap-up, a blocked report without a question parks budget-exceeded with what is left
-- [ ] #2 The wrap-up text asks for blocked with what is left
-- [ ] #3 One function builds the park of a blocked report for control.ts and result.ts
+- [ ] #1 After a wrap-up sent since the cap was last re-armed, a blocked report without a question parks budget-exceeded naming the cap
+- [ ] #2 One engine builder decides every blocked report's park in a stated order; the adapter builds none
+- [ ] #3 The wrap-up asks for blocked with what is left, and ADRs 0014 and 0008 say so
 <!-- AC:END -->

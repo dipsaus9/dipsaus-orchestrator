@@ -4,7 +4,7 @@ title: A CI job cancelled by a newer push never counts as a failed CI attempt
 status: Refined
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 15:22'
+updated_date: '2026-12-01 15:38'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -29,8 +29,8 @@ Why (2026-12-01, maintainer): On DIPO-535's PR the smoke job of an older head wa
 
 Change:
 
-- In #readRed a failed check whose bucket is cancel is class infra without reading its log, so a red head whose failures are all cancellations, including a job cancelled before it got a runner (no runner, no steps), goes through the existing rerun path (DIPO-465) and counts no attempt, still capped by CI_RERUNS_PER_HEAD; this replaces the code class for cancelled jobs.
-- #red reads the PR head again before it appends a ci step; a red for a head that is no longer the tip counts nothing, and an empty host head is not on head.
+- In #readRed a failed check whose bucket is cancel is class infra without reading its log, so a red head whose failures are all cancellations, including a job cancelled before it got a runner (no runner, no steps) and a job stopped by its timeout-minutes, goes through the existing rerun path (DIPO-465) and counts no attempt, still capped by CI_RERUNS_PER_HEAD; a hanging test thus reruns up to that cap, then counts. A cancel the maintainer made by hand reruns too, which is intended: a story PR is dipo's. This replaces the code class for cancelled jobs.
+- #red reads the PR head again before it appends a ci step; a red for a head that is no longer the tip counts nothing. An empty host head is not on head: the watch stays pending and reads again on its next poll.
 
 ```dipo
 branch: "DIPO-569/ci-cancel-not-red"
@@ -42,17 +42,17 @@ test_plan:
     - kind: "automated"
       check: "(unit) a job cancelled with no runner and no steps reruns and counts no CI attempt"
     - kind: "automated"
-      check: "(unit) a red read for a head that is no longer the PR tip appends no ci step, and an empty host head reads no checks as on head"
+      check: "(unit) a red read for a head that is no longer the PR tip appends no ci step"
     - kind: "automated"
-      check: "(unit) a head cancelled more often than CI_RERUNS_PER_HEAD turns red and counts one attempt"
+      check: "(unit) an empty host head reads no checks as on head, and the watch stays pending without hanging"
     - kind: "automated"
-      check: "(unit) a real failure next to a cancelled job is still the code's"
+      check: "(unit) a head cancelled more often than CI_RERUNS_PER_HEAD turns red and counts one attempt, and a real failure next to a cancelled job is still the code's"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A red head whose failures are all cancellations is rerun and counts no CI attempt, within the rerun cap
-- [ ] #2 A red read for a head that is no longer the PR tip counts nothing
+- [ ] #1 A red head whose failures are all cancellations, also without a runner or by timeout, is rerun and counts no CI attempt, within the rerun cap
+- [ ] #2 A red read for a head that is no longer the PR tip counts nothing, and an empty host head is not on head
 - [ ] #3 A real failure beside a cancelled job still counts
 <!-- AC:END -->

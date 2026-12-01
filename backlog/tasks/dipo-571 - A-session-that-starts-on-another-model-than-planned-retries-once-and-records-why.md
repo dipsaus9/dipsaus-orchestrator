@@ -6,17 +6,21 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 15:14'
+updated_date: '2026-12-01 15:38'
 labels:
   - 'tier:S'
   - 'role:developer'
 milestone: m-1
-dependencies: []
+dependencies:
+  - DIPO-567
 references:
   - packages/engine/src/workers/claude-cli/interpret.ts
   - packages/engine/src/workers/claude-cli/box-plan.ts
   - packages/engine/src/workers/claude-cli/adapter.ts
   - packages/engine/src/workers/claude-cli/result.ts
+  - packages/engine/src/run/control.ts
+  - packages/engine/src/run/outcome-exits.ts
+  - docs/decisions/0008-worker-adapter.md
 priority: high
 type: feature
 ordinal: 528000
@@ -31,8 +35,8 @@ Why (2026-12-01, maintainer): Two tier M runs, DIPO-544 and DIPO-547, had a sess
 
 Change:
 
-- A model mismatch at init (before any model turn) restarts the session once instead of parking; a second mismatch in the run parks worker-failed with a plain cause line: the Claude Code version, the planned and the started model, and that it was retried once.
-- Each rejected init records its evidence on the run: the init line as received (model, version, any limit fields), the argv model, the model key of the box user's settings file and the model environment variables, the last rate-limit and retry lines, and the accepted models carried in. A model switch accepted in one session still holds in the next after a daemon restart.
+- The adapter's init rejection carries a kind next to its reason (model, api-key, tools; packages/engine/src/workers/claude-cli/interpret.ts), and the engine (packages/engine/src/run/control.ts #initRejected, packages/engine/src/run/outcome-exits.ts) restarts the session once only for a model mismatch at init, before any model turn. An api-key rejection keeps pausing starts in every office (0008) and a foreign-tools rejection parks at once, as today. A second model mismatch in the run parks worker-failed with a plain cause line: the Claude Code version, the planned and the started model, and that it was retried once. ADR 0008's session-end table gets a row for the retry.
+- Each rejected init records its evidence as a run step of kind init-rejected, stored as opaque text the adapter gathers (the Claude specifics stay in the adapter): the init line as received (model, version, any limit fields), the argv model, the model key of the box user's settings file and the model environment variables, the last rate-limit and retry lines, and the accepted models carried in. resume.ts and reattach.ts already pass the previous parse state; a test checks that an accepted switch still holds after a daemon restart, as a check, not a suspected cause.
 - If the evidence of the next occurrence does not show the cause, a spike follows.
 
 ```dipo
@@ -41,11 +45,13 @@ unknowns: []
 test_plan:
   entries:
     - kind: "automated"
-      check: "(unit) a mismatched init restarts the session once without a park"
+      check: "(unit) a model mismatch at init restarts the session once without a park"
     - kind: "automated"
       check: "(unit) a second mismatch parks worker-failed naming the version, the planned and the started model"
     - kind: "automated"
-      check: "(unit) a rejected init records the init model, the argv model, the version, the settings and environment model and the carried accepted models"
+      check: "(unit) an api-key and a foreign-tools rejection do not retry"
+    - kind: "automated"
+      check: "(unit) a rejected init records an init-rejected step with the init model, the argv model, the version, the settings and environment model and the carried accepted models"
     - kind: "automated"
       check: "(unit) a switch accepted in session 1 survives a daemon restart before session 2"
 ```
@@ -53,7 +59,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A model mismatch at init retries the session once; a second one parks worker-failed with the cause
-- [ ] #2 Every rejected init records the evidence needed to find the cause
-- [ ] #3 An accepted model switch survives a daemon restart
+- [ ] #1 A model mismatch at init retries the session once; a second one parks worker-failed with the cause; other init rejections do not retry
+- [ ] #2 Every rejected init records an init-rejected step with the evidence
+- [ ] #3 An accepted model switch survives a daemon restart, and ADR 0008 has the retry row
 <!-- AC:END -->
