@@ -85,7 +85,8 @@ import {
 } from "./modes";
 import type { Display } from "./options";
 import { Screen } from "./screen";
-import { daemonScreen } from "./states";
+import { Loading, type Open, useLoading } from "./loading";
+import { daemonScreen, databaseHeld } from "./states";
 import { glyphs, isOffline } from "./views";
 import type { DiffOutcome } from "./story-card";
 
@@ -253,6 +254,12 @@ export interface AppProps {
   readonly onQuit: () => void;
   /** Start in the switcher, for example when no office could be chosen. */
   readonly startInSwitcher?: boolean;
+  /**
+   * Opens the office itself once the daemon runs and the store knows its offices (DIPO-555): the
+   * one named, else the first registered, else the switcher. Without it the store has an office
+   * open, or the App starts in the switcher.
+   */
+  readonly open?: Open;
   /** Bytes an output pane keeps while it follows the tail; `OUTPUT_TAIL_BYTES` by default. */
   readonly outputTailBytes?: number;
 }
@@ -292,10 +299,11 @@ function useAppActions(
 
 /**
  * The keys of a daemon screen (`states.tsx`): `r` restarts a stopped daemon, `l` opens its log,
- * `c` copies the backup path; only these and quit work there.
+ * `c` copies the backup path; only these and quit work there. The loading screen has only quit, and
+ * with the database held the log and the backup path (DIPO-555).
  */
 function onDaemonScreenKey(
-  screen: "stopped" | "database",
+  screen: "stopped" | "database" | "loading",
   input: string,
   ctx: {
     readonly actions: TuiActions;
@@ -309,7 +317,7 @@ function onDaemonScreenKey(
   if (screen === "stopped" && input === "r") {
     setMessage(`starting the daemon${ctx.ellipsis}`);
     void actions.restartDaemon().then(report("daemon started; reconnecting"));
-  } else if (input === "l") {
+  } else if (input === "l" && screen !== "loading") {
     void actions.openLog().then(report("opened the daemon log"));
   } else if (screen === "database" && input === "c" && state.database?.backup !== undefined) {
     actions.copy(state.database.backup);
@@ -381,6 +389,7 @@ function useRooms(options: {
     ...shared,
     ...planningArgs(clock, dispatch, acts),
     viewer,
+    drawsDialog: mode.kind === "planning",
     openLink: options.openLink,
     context: () => context.current(),
   });
@@ -538,6 +547,20 @@ function planningKey(
   }
 }
 
+/** ctrl-q with a question waiting in the panel or the dock opens Chat full screen, where it is drawn (DIPO-557). */
+function waitingKey(
+  planning: Planning,
+  mode: Mode,
+  input: string,
+  key: Key,
+  fullScreen: () => void,
+): boolean {
+  if (!key.ctrl || input !== "q" || planning.waiting === null || mode.kind === "planning")
+    return false;
+  fullScreen();
+  return true;
+}
+
 export function App(props: AppProps) {
   const { store, clock, display, actions } = props;
   const state = useBatchedState(store, clock);
@@ -549,6 +572,7 @@ export function App(props: AppProps) {
   const [message, setMessage] = useState<string | null>(null);
   const onQuitKey = useQuitKey(clock, props.onQuit, setMessage);
   const { ellipsis } = glyphs(display.ascii);
+  const { loading, body } = useLoading(store, state, props.open, dispatch);
   const { acts, act, refusedOffline } = useAppActions(store, actions, state, ellipsis, setMessage);
   const shared = { store, actions, state, setMessage, refusedOffline };
   const {
@@ -565,7 +589,7 @@ export function App(props: AppProps) {
     fullScreen,
     focus,
   } = useOffice({ shared, mode, dispatch, acts, act, clock, display, ellipsis, viewer });
-  useDeskMouse(state, mode.kind === "home" && acts.flow === null, home, planning);
+  useDeskMouse(state, mode.kind === "home" && acts.flow === null && !loading, home, planning);
   const modeKeys: ModeKeys = {
     ...shared,
     ellipsis,
@@ -574,14 +598,12 @@ export function App(props: AppProps) {
     sendPrivacy: home.sendPrivacy,
   };
   const overlays = useOverlays({ state, home, dispatch, setMessage });
-
   /** Picks the handler of the mode, once no prompt or screen took the key. */
   const modeKey = (input: string, key: Key) => {
     if (mode.kind === "path") onPathKey(mode, input, key, modeKeys);
     else if (mode.kind === "confirm-privacy") onConfirmPrivacyKey(mode, input, modeKeys);
-    else if (planning.keysIn(mode.kind)) {
-      planningKey({ planning, dispatch, home }, input, key);
-    } else if (chat.focused && room !== null)
+    else if (planning.keysIn(mode.kind)) planningKey({ planning, dispatch, home }, input, key);
+    else if (chat.focused && room !== null)
       chatKey({ chat, planning, place, input, key, fullScreen });
     else if (overlays.onKey(mode, input, key)) return;
     else if (onQuitKey(input)) return;
@@ -601,24 +623,26 @@ export function App(props: AppProps) {
   /** Picks the handler of the key. */
   const handleKey = (input: string, key: Key) => {
     if (key.ctrl && input === "c") return props.onQuit();
-    if (screen !== null) {
+    const barred = loading ? (databaseHeld(state) ? "database" : "loading") : screen;
+    if (barred !== null) {
       if (!onQuitKey(input))
-        onDaemonScreenKey(screen, input, { actions, state, ellipsis, setMessage });
+        onDaemonScreenKey(barred, input, { actions, state, ellipsis, setMessage });
       return;
     }
     home.clearRefusal();
     if (state.notice !== null) store.dismissNotice();
     // An open action prompt or a steer takes every key (`actions.ts`).
     if (acts.key(input, key) || home.onSteerKey(input, key)) return;
+    if (waitingKey(planning, mode, input, key, fullScreen)) return;
     acts.setMessage(null);
     modeKey(input, key);
   };
 
-  useKeys(
-    typesText(mode, chat.focused && room !== null) || acts.typing || home.steering.draft !== null,
-    handleKey,
-  );
+  const typing =
+    typesText(mode, chat.focused && room !== null) || acts.typing || home.steering.draft !== null;
+  useKeys(!loading && typing, handleKey);
 
+  if (loading) return <Loading display={display} body={body} message={message} />;
   return (
     <Screen
       mode={mode}

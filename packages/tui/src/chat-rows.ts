@@ -59,6 +59,18 @@ function askRows(input: ChatRowsInput): Span[][] {
   ];
 }
 
+/**
+ * The line above the input while a question block waits (DIPO-557): the panel and the dock do not
+ * draw the dialog, so ctrl-q opens Chat full screen with it.
+ */
+function waitingRow(input: ChatRowsInput): Span[] | null {
+  const { planning, display } = input;
+  if (planning.waiting === null) return null;
+  const { dot } = glyphs(display.ascii);
+  const count = planning.waiting === 1 ? "1 question" : `${planning.waiting} questions`;
+  return [{ text: ` ? dipo asks ${count} ${dot} ctrl-q answer`, role: "subtle" }];
+}
+
 /** The context line: where the chat is written from, subtle, with what `/general` does in the dock. */
 function contextRow(input: ChatRowsInput): Span[] {
   const { place, display, width, dock } = input;
@@ -87,8 +99,10 @@ export function chatRows(input: ChatRowsInput): Span[][] {
     ...cardLines(planning, ascii, 0),
   ];
   const asks = asking.length > 0 ? [] : askRows(input);
-  const foot =
-    asking.length > 0
+  const waiting = waitingRow(input);
+  const foot = [
+    ...(waiting === null ? [] : [waiting]),
+    ...(asking.length > 0
       ? []
       : planning.choosing !== null
         ? pickerSpans(planning.choosing, width, ascii)
@@ -103,7 +117,8 @@ export function chatRows(input: ChatRowsInput): Span[][] {
             panel: true,
             menu: planning.menu ?? undefined,
             shortcuts: planning.shortcuts,
-          });
+          })),
+  ];
   const local =
     planning.local === null
       ? []

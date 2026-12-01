@@ -35,9 +35,21 @@
  [acc]>[/] [dim]ask about Desk · DIPO-450's question[/]                                                                  [acc]`[/][dim] chat[/]
 [faint]───────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
 [acc]↑↓[/] move   [acc]⏎[/] read   [acc]q q[/] quit   [err]actions off while offline[/]
-=== S8 Recovering: database unavailable · ux-spec mock 26 · 112 cols × 12 rows ===
-[acc]**dipo**[/][dim] / [/]dipsaus-orchestrator   [acc]+1[/][dim] elsewhere · [/][acc]O[/]                      [acc]![/] 2 for you    [acc]◌ daemon recovering[/][dim]    09:12[/]
-[faint]───────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+=== S8 Loading: connecting to the daemon · 80 cols × 2 rows ===
+ dipo · starting…
+[dim] connecting to the daemon…[/]
+=== S8 Loading: starting the daemon · 80 cols × 2 rows ===
+ dipo · starting…
+[dim] starting the daemon…[/]
+=== S8 Loading: the daemon is recovering its offices · 80 cols × 2 rows ===
+ dipo · starting…
+[dim] the daemon is recovering its offices…[/]
+=== S8 Loading: opening the office · 80 cols × 2 rows ===
+ dipo · starting…
+[dim] opening dipsaus-orchestrator…[/]
+=== S8 Loading: database unavailable · 112 cols × 12 rows ===
+ dipo · starting…
+
   [acc]![/] [hi]Database unavailable[/]
 
 [dim]    reason  [/]migration 0004 failed: disk full

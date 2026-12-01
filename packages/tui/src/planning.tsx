@@ -142,6 +142,8 @@ export interface PlanningArgs {
   readonly viewer: ViewerStore;
   /** The clock the cards' result lines read the time from (DIPO-525). */
   readonly clock: Clock;
+  /** True in Chat full screen, the one surface that draws a question dialog (DIPO-557). */
+  readonly drawsDialog: boolean;
   /** Opens the existing drop or discard prompt for a story, leaving the view (DIPO-525). */
   readonly startPrompt: (action: "drop" | "discard", story: string) => boolean;
   /** Enter on a link of the latest answer: opens it at its level (DIPO-529). */
@@ -219,8 +221,12 @@ export interface Planning {
   /** The links of the latest answer, and the one `tab` is on, or null (DIPO-529). */
   readonly links: readonly Link[];
   readonly link: number | null;
-  /** The block of questions the maintainer answers now, and the dialog's state (DIPO-455). */
+  /** The block of questions the maintainer answers now, and the dialog's state (DIPO-455), on the
+   * surface that draws it only: Chat full screen (DIPO-557). Null elsewhere, so no other surface
+   * takes a key for it. */
   readonly dialog: { readonly block: PlanningQuestionBlock; readonly state: DialogState } | null;
+  /** The questions of the open block on any surface, for the line that says so; null without one. */
+  readonly waiting: number | null;
   /** Whether this view takes the keys in the mode `mode`: the full-screen chat. */
   keysIn(mode: string): boolean;
   /** True when `input` leaves the full-screen chat for its room: `` ` `` and the room digits, on an empty input. */
@@ -603,14 +609,19 @@ function useCardDeck(args: PlanningArgs, input: CardInput, dialogOpen: () => boo
 /**
  * The dialog of the oldest unanswered question block (DIPO-455): its state is the maintainer's
  * choices so far, kept until the block is answered or left with Esc. Its keys come before the
- * input's; a key the dialog does not own goes on to the rest of the view.
+ * input's; a key the dialog does not own goes on to the rest of the view. The dialog is open only
+ * where it is drawn (DIPO-557): elsewhere the block only counts as `waiting`.
  */
 function useQuestions(
   args: PlanningArgs,
   send: Send,
   sending: boolean,
   editing: number | null,
-): { dialog: Planning["dialog"]; onKey(input: string, key: Key): boolean } {
+): {
+  dialog: Planning["dialog"];
+  waiting: number | null;
+  onKey(input: string, key: Key): boolean;
+} {
   const blocks = args.state.planning?.questions ?? [];
   const [left, setLeft] = useState<number[]>([]);
   const block = blocks.find((candidate) => !left.includes(candidate.n)) ?? null;
@@ -622,9 +633,10 @@ function useQuestions(
     setState(block === null ? null : freshDialog(block));
   }, [number]);
 
-  const open = block !== null && state !== null && editing === null;
+  const waiting = block !== null && state !== null && editing === null;
+  const open = waiting && args.drawsDialog;
   const onKey = (input: string, key: Key): boolean => {
-    if (!open) return false;
+    if (!open || block === null || state === null) return false;
     const step = dialogKey(block, state, input, key);
     if (step === null) return false;
     setState(step.state);
@@ -642,7 +654,11 @@ function useQuestions(
     }
     return true;
   };
-  return { dialog: open ? { block, state } : null, onKey };
+  return {
+    dialog: open && block !== null && state !== null ? { block, state } : null,
+    waiting: waiting && block !== null ? block.questions.length : null,
+    onKey,
+  };
 }
 
 /** A new office or session closes the end prompt of the old one. */
@@ -1297,6 +1313,7 @@ export function usePlanning(args: PlanningArgs): Planning {
     link: linked.link,
     ...scrolled.state,
     dialog: questions.dialog,
+    waiting: questions.waiting,
     keysIn: (mode) => mode === "planning",
     leaveKey: (input) =>
       leavesChat(input, {
