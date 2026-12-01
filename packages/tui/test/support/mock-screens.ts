@@ -202,7 +202,7 @@ function readRow(line: string, paints: Paints): Cell[] {
         else if ((code >= 30 && code <= 37) || (code >= 90 && code <= 97)) fg = String(code);
         else if (code === 39) fg = undefined;
         else if (code === 38 && params[at + 1] === 5) {
-          fg = `38;5;${params[at + 2]}`;
+          fg = String(params[at + 2]);
           at += 2;
         } else if (code === 49) background = undefined;
         else if (code === 48 && params[at + 1] === 5) {
@@ -309,39 +309,6 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
   },
   "14-desk-proposals.txt#S1 Desk: what needs you (Since band, SETUP, PROPOSALS, PROPOSED STORY preview, +2 elsewhere) · ux-spec mock 1":
     { story: "DIPO-530" },
-<<<<<<< 29d65dcf89116826b1a575448b1879792bdbeca4
-  "16-narrow.txt#S6 At 80 × 24: single pane, no preview, no ticker, no Since line · ux-spec mock 20":
-    { story: "DIPO-530" },
-  "17-themes.txt#S10 Truecolor, light (Classical on paper) · ux-spec mock 28": {
-    story: "DIPO-530",
-  },
-  "17-themes.txt#S10 16 colours, light · ux-spec mock 29": { story: "DIPO-530" },
-  "17-themes.txt#S10 16 colours, dark · ux-spec mock 30": { story: "DIPO-530" },
-  "17-themes.txt#S10 NO_COLOR · ux-spec mock 31": { story: "DIPO-530" },
-=======
-  // The Queue's own rows (DIPO-532), the answer's fold line, which 07-plan draws on two rows (DIPO-521), and the draft beside a focused card, which the keys do not allow.
-  "01-queue-with-dock.txt#C1 Queue with the chat docked (too narrow for the panel, after `) · a command card in focus":
-    {
-      story: "DIPO-532",
-      // The Queue above the dock is the old waiting and refined groups of 05-queue.txt; the room draws the milestones' plan view (10-queue-now.txt, 11-queue-plan.txt, DIPO-532), so its rows are held there.
-      cells: [
-        "1:31-103",
-        "2",
-        ...rowsOf(4, 13),
-        "16:2-55",
-        "17:2-55",
-        "18:2-2",
-        "19:2-54",
-        "27:4-40",
-      ],
-    },
-  "02-chat-room.txt#C2 Chat, full screen (5): one conversation in threads, led by context · changes 07-plan.txt":
-    {
-      story: "DIPO-523",
-      // The header (DIPO-530), the first answer's fold line, which the mock sets beside its dot, and the filed lines, which the mock sets inside the answer and a line for an edit (DIPO-521, DIPO-525); the thread's head, the second answer, and the card are held; the input's `>` stays plain while a card has the focus, as in 07-plan.txt.
-      cells: ["1", ...rowsOf(12, 23), "28:2-2"],
-    },
->>>>>>> 0f972a75c136c7e0eed40effee0278affb40e714
   "03-floor-background.txt#C3 Floor: the BACKGROUND group, the header chip and the chat line (chat hidden with \\)":
     { story: "DIPO-526", cells: ["2", "27", "30"] },
   "04-background-detail.txt#C3 Floor › a background item: a story PR's checks (chat hidden with \\)":
