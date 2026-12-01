@@ -3,10 +3,10 @@ id: DIPO-559
 title: >-
   Chat: question blocks keep their id across session restarts and clients learn
   when one closes
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 13:07'
-updated_date: '2026-12-01 17:26'
+updated_date: '2026-12-01 17:28'
 labels:
   - 'tier:M'
   - 'role:developer'
