@@ -1,10 +1,10 @@
 ---
 id: DIPO-561
 title: 'Chat: copy one of Claude''s answers with /copy'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 13:23'
-updated_date: '2026-12-01 18:25'
+updated_date: '2026-12-01 18:26'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -24,6 +24,27 @@ references:
   - docs/design/chat-cli/spec.md
   - docs/design/chat-cli/screens/03-input-menus.txt
   - docs/design/chat-cli/screens/04-pickers.txt
+modified_files:
+  - docs/design/chat-cli/screens/03-input-menus.txt
+  - docs/design/chat-cli/screens/04-pickers.txt
+  - docs/design/chat-cli/spec.md
+  - packages/cli/src/tui-command.ts
+  - packages/tui/src/app.tsx
+  - packages/tui/src/chat-card-state.ts
+  - packages/tui/src/chat-cards.ts
+  - packages/tui/src/chat-slash-state.ts
+  - packages/tui/src/chat-slash.test.tsx
+  - packages/tui/src/chat-slash.ts
+  - packages/tui/src/clipboard.test.ts
+  - packages/tui/src/clipboard.ts
+  - packages/tui/src/focus.ts
+  - packages/tui/src/home.tsx
+  - packages/tui/src/planning.tsx
+  - packages/tui/src/run.test.ts
+  - packages/tui/src/run.tsx
+  - packages/tui/src/transcript.test.ts
+  - packages/tui/src/transcript.ts
+  - packages/tui/test/support/setup.tsx
 priority: high
 type: feature
 ordinal: 518000
@@ -69,3 +90,18 @@ test_plan:
 - [x] #3 The shared copy action uses pbcopy and falls back to OSC 52, says which, and serves the card and id copies too
 - [x] #4 /copy is in the slash list, /help, the chat-cli spec and the redrawn 03 and 04 mocks
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 18:26 UTC
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 1; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 116,776 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
