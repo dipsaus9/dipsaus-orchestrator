@@ -3411,6 +3411,12 @@
                 },
                 "required": ["text", "at"]
               }
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           },
           "required": ["run", "kind", "goal", "model", "state", "turns", "usage", "startedAt"]
@@ -5311,6 +5317,12 @@
                   }
                 },
                 "required": ["text", "at"]
+              }
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string"
               }
             }
           },

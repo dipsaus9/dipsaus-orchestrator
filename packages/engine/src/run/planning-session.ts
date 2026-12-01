@@ -590,6 +590,8 @@ interface Open {
   readonly model: string;
   readonly effort: string;
   readonly startedAt: number;
+  /** The base copy's tracked paths, read at the start for the chat's `@` menu (DIPO-548). */
+  readonly files: readonly string[];
   state: PlanningState;
   turns: number;
   lastOutputAt: number | null;
@@ -905,6 +907,16 @@ export class PlanningSessions {
     const commit = await (this.#deps.baseCommit ?? defaultBaseCommit)(git);
     const ws = commitWorkspace({ git, commit });
     return mentionedFiles(ws, paths, INPUTS_BUDGETS[await sizeClassOfWorkspace(ws)]);
+  }
+
+  /** The base copy's tracked paths for the `@` menu (DIPO-548); none when they cannot be read. */
+  async #baseFiles(git: OfficeGit): Promise<readonly string[]> {
+    try {
+      const commit = await (this.#deps.baseCommit ?? defaultBaseCommit)(git);
+      return await commitWorkspace({ git, commit }).trackedFiles();
+    } catch {
+      return [];
+    }
   }
 
   /** `chat.message`: see the file comment. */
@@ -2504,6 +2516,7 @@ export class PlanningSessions {
     const agent = AgentId.parse(deps.ids.next("agt"));
     const settings = config.planning;
     const startedAt = deps.clock.now();
+    const files = await this.#baseFiles(git);
     const open: Open = {
       office,
       handle,
@@ -2519,6 +2532,7 @@ export class PlanningSessions {
       model: settings.model,
       effort: settings.effort,
       startedAt,
+      files,
       state: "starting",
       turns: 0,
       lastOutputAt: null,
@@ -3261,6 +3275,7 @@ export class PlanningSessions {
               .map((block) => ({ n: block.n, questions: [...block.questions], at: iso(block.at) })),
           }),
       ...queuedField(queued),
+      files: [...open.files],
     };
   }
 }

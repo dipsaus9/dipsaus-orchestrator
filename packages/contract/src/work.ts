@@ -1000,6 +1000,8 @@ export const PlanningView = z.object({
   questions: z.array(PlanningQuestionBlock).optional(),
   // The maintainer's messages to this thread that wait until its answer ends (DIPO-523).
   queued: z.array(PlanningQueuedMessage).optional(),
+  // The base copy's tracked paths, for the chat's `@` menu (DIPO-548); empty while they are not read.
+  files: z.array(z.string()).optional(),
 });
 export type PlanningView = z.infer<typeof PlanningView>;
 
