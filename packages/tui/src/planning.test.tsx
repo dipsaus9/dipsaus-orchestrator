@@ -11,6 +11,7 @@ import { goldenSnapshots, OFFICES } from "../test/support/fake-session";
 import { mount } from "../test/support/setup";
 import { NO_ACTIVITY } from "./chat-activity";
 import { conversationRows, type Planning } from "./planning";
+import { clearKeptRows, wrapped } from "./transcript";
 
 const mounted: { unmount(): Promise<void> }[] = [];
 const STREAM = `office:${OFFICES.dipsaus}`;
@@ -1145,5 +1146,17 @@ describe("a message on its way (DIPO-558)", () => {
     expect(count(failed, "Alpha message")).toBe(1);
     await ui.press("up");
     await waitUntil(() => count(ui.frame(), "Alpha message") === 2);
+  });
+});
+
+describe("the dock's rows (DIPO-560)", () => {
+  it("wraps the transcript once for the size and the rows of one render", () => {
+    clearKeptRows();
+    const state = planning(40, null);
+    const before = wrapped.parts;
+    const size = conversationRows(state, 40, display, 10_000, { short: true });
+    const rows = conversationRows(state, 40, display, 6, { short: true, draw: true });
+    expect(wrapped.parts - before).toBe(1);
+    expect(rows).toEqual(size.slice(-6));
   });
 });
