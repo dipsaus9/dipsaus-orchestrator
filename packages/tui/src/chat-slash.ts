@@ -27,6 +27,7 @@ export const SLASH_COMMANDS: readonly SlashEntry[] = [
   { name: "resume", text: "Open another thread of this office" },
   { name: "compact", text: "Summarise this thread into a fresh session" },
   { name: "cost", text: "Show this thread's spend and duration" },
+  { name: "copy", text: "Copy the last answer, or /copy N for the Nth from the end" },
   { name: "new", text: "Start a planning thread with a kind and a goal" },
   { name: "end", text: "Close this thread (lists the stories that stayed Refined)" },
   { name: "help", text: "Show the commands and shortcuts" },

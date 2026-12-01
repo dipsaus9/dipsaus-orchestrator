@@ -1282,8 +1282,9 @@ export function usePlanning(args: PlanningArgs): Planning {
   const message = (text: string, then: () => void) =>
     sendChat(args, outbox, history.forget, text, then);
   const slash = useSlash(args, view, draft, setDraft, {
-    message: (text, then) => message(text, then),
+    message,
     askEnd: () => askEnd(setDraft, setEnding),
+    parts: transcript,
   });
 
   const keys: KeyParts = {

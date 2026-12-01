@@ -56,7 +56,7 @@ The values are read from the CLI's own dark and light themes as the maintainer's
 - **Esc twice rewinds** (full screen): a picker of the thread's own messages. Picking one starts a fresh model session from the thread up to before it, by the 0024 handover, and puts that message in the input. Confirmed commands stay done.
 - **↑ recalls** earlier messages of this office, across threads and restarts.
 - **Cards ask** as the CLI asks before a tool: 1 Yes (sends, origin `chat`), 2 Copy (DIPO-537), 3 No (esc: declined, cursor in the input). Capitals keep their asks-first step.
-- **Slash commands:** `/model`, `/effort`, `/context` (with `general` and `here`), `/clear`, `/resume`, `/compact`, `/cost`, `/new`, `/end` and `/help`. `/general`, `/here` and `/threads` fold into `/context` and `/resume`.
+- **Slash commands:** `/model`, `/effort`, `/context` (with `general` and `here`), `/clear`, `/resume`, `/compact`, `/cost`, `/copy` (the last answer, or the Nth from the end, to the clipboard), `/new`, `/end` and `/help`. `/general`, `/here` and `/threads` fold into `/context` and `/resume`.
 - **`@` mentions** list the base copy's files. The engine adds the chosen file to the message within the 0014 budget.
 - **Settings.** `/model` and `/effort` are stored per thread and used from the thread's next answer, which starts a fresh model session when they changed. The office defaults move from `planning.model` and `planning.effort` to `chat.model` and `chat.effort`, with the old keys kept as an alias for one release. This is a new office key, so the pinned binary is rebuilt right after the merge.
 - **Keys.** `docs/design/tui-v2/keymap.json` gains esc (interrupt), esc twice (rewind), ↑ (recall), `?` (shortcuts) and the empty-input rule for `` ` `` and the digits; the `?` overlay reads it. The old Chat footer's `↑ cards` gives way to the cards' numbered choices; `tab links` (DIPO-529) stays: tab moves between the links of an answer while no list is open.
@@ -82,7 +82,7 @@ Left out on purpose: `!` shell mode, permission modes and `#` memory (the chat r
 | S | Spike: ADR 0025, read-only dipo tools for the chat (which tools, how the read-only box reaches them over the proxy route, limits, probes as 0023) | M | — |
 | A | Engine: `chat.activity`, `chat.interrupt`, `chat.history` | M | — |
 | B | TUI: 01, 02 and 05 to their mocks; chat roles; esc interrupts; ↑ history; the keymap | M | A |
-| C | Slash commands, `/model`, `/effort`, `/context`, `/cost`, `/clear`, `/resume`, `/compact`, `/help`; `chat.settings`; 03 and 04 | M | B |
+| C | Slash commands, `/model`, `/effort`, `/context`, `/cost`, `/clear`, `/resume`, `/compact`, `/copy`, `/help`; `chat.settings`; 03 and 04 | M | B |
 | D | `@` file mentions | S | B |
 | E | Esc twice rewinds (`chat.rewind`) | M | B |
 | F | Build the read-only dipo tools of 0025: written after 0025 is accepted (CLAUDE.md) | M | S |

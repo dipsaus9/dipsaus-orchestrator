@@ -3,6 +3,7 @@
 // session, so a card of another thread never shows another's result. Sending is the maintainer's
 // choice: `send` is called by 1 and nothing else calls it.
 
+import type { CopyResult } from "./clipboard";
 import type { OfficeStoreState } from "@dipsaus-orchestrator/client";
 import type { ChatCardView, Clock } from "@dipsaus-orchestrator/contract";
 import { useEffect, useState } from "react";
@@ -25,7 +26,7 @@ export interface ChatCardArgs {
   readonly actions: {
     readonly sendCommand: (request: CommandRequest) => Promise<CommandOutcome>;
     readonly newRequestId: () => CommandRequest["requestId"];
-    readonly copy: (text: string) => void;
+    readonly copy: (text: string) => Promise<CopyResult>;
   };
   readonly clock: Clock;
   /** Opens the existing drop or discard prompt for a story; false when it cannot start. */

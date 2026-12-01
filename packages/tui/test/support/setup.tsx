@@ -216,8 +216,9 @@ export async function mount(options: MountOptions = {}) {
       requests += 1;
       return `01J9ZK5Q8W3V4X6Y7Z8A9B0R${String(requests).padStart(2, "0")}` as RequestId;
     },
-    copy: (text) => {
+    copy: async (text) => {
       copied.push(text);
+      return "copied";
     },
     restartDaemon: async () => {
       daemonRequests.push("restart");

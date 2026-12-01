@@ -1,4 +1,4 @@
-=== K3 Slash commands: / opens the list under the input · 112 cols × 14 rows ===
+=== K3 Slash commands: / opens the list under the input · 112 cols × 15 rows ===
 [subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
 [subtle]>[/] /_
 [subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
@@ -9,17 +9,19 @@
   /resume                Open another thread of this office
   /compact               Summarise this thread into a fresh session
   /cost                  Show this thread's spend and duration
+  /copy                  Copy the last answer, or /copy N for the Nth from the end
   /new                   Start a planning thread with a kind and a goal
   /end                   Close this thread (lists the stories that stayed Refined)
   /help                  Show the commands and shortcuts
 [subtle]  ↑↓ more · tab complete · ⏎ run[/]
-=== K3 Slash commands narrowed by typing · 112 cols × 6 rows ===
+=== K3 Slash commands narrowed by typing · 112 cols × 7 rows ===
 [subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
 [subtle]>[/] /co_
 [subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
 [suggest]  /context               Show what this thread knows: the facts dipo sent and the context used[/]
   /compact               Summarise this thread into a fresh session
   /cost                  Show this thread's spend and duration
+  /copy                  Copy the last answer, or /copy N for the Nth from the end
 === K3 @ file mentions: @ lists the files of the base copy · 112 cols × 8 rows ===
 [subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
 [subtle]>[/] Why does @packages/engine/src/run/res_
@@ -44,7 +46,7 @@
 --- notes ---
 The lists open under the input, as in the CLI: the focused row in suggest, the others fg, a subtle hint row last. Typing narrows them; tab completes; esc closes the list and keeps what was typed.
 The hint row `↑↓ more · tab complete · ⏎ run` shows with the whole list only; a narrowed list ends with its last command. ⏎ runs the focused command; a command typed in full runs as typed. `/general` and `/here`, which the dock's context line still names, go to the engine as text as before.
-The commands are this list and no other. `/new` and `/end` are dipo's (0024, DIPO-523, DIPO-497) and keep their behaviour; `/general`, `/here` and `/threads` of 02-chat-room.txt fold into `/context` (drop or add the item) and `/resume` (the thread list).
+The commands are this list and no other (`/copy` copies an answer's visible text, 04-pickers.txt). `/new` and `/end` are dipo's (0024, DIPO-523, DIPO-497) and keep their behaviour; `/general`, `/here` and `/threads` of 02-chat-room.txt fold into `/context` (drop or add the item) and `/resume` (the thread list).
 @ lists paths of the read-only base copy the session reads (the box's checkout), matched as the palette matches (fuzzyMatch: the query's characters in order, the tightest match first), a path that starts with the typed text ranked first; the chosen path goes into the message as `@path`, and the engine adds the file's text to the message within the 0014 budget, as the CLI does.
 ↑ on an empty input, or on the first line, recalls this office's earlier messages, newest first, across threads and restarts.
 On an empty input, `` ` `` and the room digits leave Chat; with text in the input they are text. Esc no longer leaves (it interrupts and rewinds here, as in the CLI). In the panel and dock, esc still gives the keys back to the room when nothing runs (DIPO-526).

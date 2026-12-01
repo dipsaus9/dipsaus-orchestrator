@@ -121,6 +121,13 @@ export function systemTui(
         const opened = Bun.spawn(["open", log], { stdout: "ignore", stderr: "ignore" });
         return (await opened.exited) === 0 ? null : `could not open ${log}`;
       },
+      // Copies go to the Mac's clipboard (0004); over ssh the TUI writes OSC 52 instead.
+      pbcopy: async (text) => {
+        const copier = Bun.spawn(["pbcopy"], { stdin: "pipe", stdout: "ignore", stderr: "ignore" });
+        copier.stdin.write(text);
+        await copier.stdin.end();
+        return (await copier.exited) === 0;
+      },
       // `o` on a Desk item opens its PR (DIPO-459); only an https URL goes to `open`.
       openUrl: async (url) => {
         if (!/^https:\/\/[^\s]+$/.test(url)) return `not an https URL: ${url}`;

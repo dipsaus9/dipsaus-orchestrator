@@ -21,7 +21,9 @@ import {
   slashQuery,
   type SlashCall,
 } from "./chat-slash";
+import { copyVerb } from "./clipboard";
 import type { PlanningArgs } from "./planning";
+import { type TranscriptPart, answerTexts } from "./transcript";
 import { clockTime } from "./views";
 
 /** What a command of the chat is given to run with. */
@@ -30,6 +32,8 @@ export interface SlashRun {
   readonly message: (text: string, then: () => void) => void;
   /** `/end`: the end question asks. */
   readonly askEnd: () => void;
+  /** The conversation `/copy` takes its answers from. */
+  readonly parts: readonly TranscriptPart[];
 }
 
 /** What each command works with: the view, the place to say what it did, and the commands it sends. */
@@ -172,6 +176,39 @@ function cost(env: Env): void {
   });
 }
 
+/** `/copy [N]`: the Nth answer from the end goes to the clipboard, and the note says how. */
+function copy(env: Env, call: SlashCall): void {
+  const answers = answerTexts(env.on.parts);
+  const command = call.rest === "" ? "/copy" : `/copy ${call.rest}`;
+  if (answers.length === 0) {
+    return note(env, command, "This thread has no answer to copy yet.", true);
+  }
+  const n = call.rest === "" ? 1 : /^\d+$/.test(call.rest) ? Number(call.rest) : 0;
+  if (n < 1) {
+    return note(
+      env,
+      command,
+      "Give the number of an answer from the end: /copy 1 is the last.",
+      true,
+    );
+  }
+  const text = answers[answers.length - n];
+  if (text === undefined) {
+    const count = answers.length === 1 ? "1 answer" : `${answers.length} answers`;
+    return note(env, command, `This thread has ${count}: /copy ${n} is past them.`, true);
+  }
+  const which = n === 1 ? "the last answer" : `answer ${n} from the end`;
+  void env.args.actions
+    .copy(text)
+    .then((result) =>
+      note(
+        env,
+        command,
+        `${copyVerb(result)} ${which} · ${text.length.toLocaleString("en-US")} characters`,
+      ),
+    );
+}
+
 /** Runs a command of the list; `typed` is what the maintainer wrote, for `/new`. */
 function runCall(env: Env, call: SlashCall, typed: string): void {
   env.setLocal(null);
@@ -183,6 +220,8 @@ function runCall(env: Env, call: SlashCall, typed: string): void {
       return context(env, call);
     case "cost":
       return cost(env);
+    case "copy":
+      return copy(env, call);
     case "help":
       return env.setLocal({ kind: "help", command: "/help" });
     case "resume":
