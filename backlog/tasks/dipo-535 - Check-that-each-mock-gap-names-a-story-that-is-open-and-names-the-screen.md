@@ -1,10 +1,10 @@
 ---
 id: DIPO-535
 title: Check that each mock gap names a story that is open and names the screen
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-11-30 10:28'
-updated_date: '2026-12-01 09:40'
+updated_date: '2026-12-01 09:42'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -65,6 +65,10 @@ test_plan:
       check: "(unit) the guard over the real KNOWN_GAPS and backlog/tasks passes, with each entry the maintainer re-owned"
     - kind: "automated"
       check: "(unit) check-ready-gate fails a checkout whose KNOWN_GAPS entry names a Done or archived story, with the entry and the story"
+park:
+  reason: "ambiguous-spec"
+  from: "In Progress"
+  note: "The darwin-arm64 smoke job failed with no logged output on the pushed head. Can you open the job log (run 46616161079, job 142533775887) or re-run it on the current head, and say whether it fails again? This box cannot build or run dist/dipo for darwin-arm64."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -178,4 +182,13 @@ Parked 2026-12-01 09:20 UTC: ambiguous-spec
 - Last good commit: 5ca2d8b971e324b0eb1ca31a81bc1036ad3ffccb
 
 Resumed 2026-12-01 09:21 UTC; grants: none; note: Report status done. Mark criterion 4 met, with the CI-only real-data test file as its evidence: CI on the PR runs it against the full backlog, and dipo's merge waits for that CI. Do not ask about cri…
+
+Parked 2026-12-01 09:42 UTC: ambiguous-spec
+- Detail: The darwin-arm64 smoke job failed with no logged output on the pushed head. Can you open the job log (run 46616161079, job 142533775887) or re-run it on the current head, and say whether it fails aga…
+- Run: run_01M8PDXSR41VHTNCE64BBR8574
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 1 of 3; CI attempts: 1 of 2
+- Review rounds: 1, failed 0 of 3
+- Budget used: 461,063 of 600,000 tokens; 161 of 180 turns; 20 of 91 minutes
+- Last good commit: 08326aa821016c8872b9c7760d8ed99d5099b61c
 <!-- SECTION:NOTES:END -->
