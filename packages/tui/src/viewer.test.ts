@@ -4,7 +4,7 @@ import { describe, expect, it } from "bun:test";
 
 import type { Clock, TimerHandle } from "@dipsaus-orchestrator/contract";
 
-import { DEFAULT_VIEWER, DRAFT_SAVE_MS, DraftSaver, memoryViewerStore } from "./viewer";
+import { DEFAULT_VIEWER, DraftSaver, memoryViewerStore } from "./viewer";
 
 class StepClock implements Clock {
   #now = 0;
@@ -45,7 +45,10 @@ describe("DraftSaver", () => {
       clock.advance(100);
     }
     expect(writes).toBe(0);
-    clock.advance(DRAFT_SAVE_MS - 100);
+    // The last key was 100 ms ago: nothing at 249 ms, the write at 250 ms.
+    clock.advance(149);
+    expect(writes).toBe(0);
+    clock.advance(1);
     expect(writes).toBe(1);
     expect(viewer.load().drafts).toEqual({ office: "hello" });
   });
