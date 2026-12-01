@@ -40,6 +40,24 @@ export function classicalEnv(env: Readonly<Record<string, string | undefined>>):
   return env.DIPO_TUI_THEME === "classical";
 }
 
+/** The `TERM` values of terminals that show 16 colours. */
+const SIXTEEN_COLOUR_TERMS = [
+  "linux",
+  "ansi",
+  "vt100",
+  "vt220",
+  "xterm",
+  "xterm-color",
+  "screen",
+  "rxvt",
+];
+
+/** True when the terminal says it has 16 colours: such a `TERM` and no `COLORTERM`. */
+export function ansi16Env(env: Readonly<Record<string, string | undefined>>): boolean {
+  if (env.COLORTERM !== undefined && env.COLORTERM !== "") return false;
+  return SIXTEEN_COLOUR_TERMS.includes(env.TERM ?? "");
+}
+
 /** A whole OSC 11 reply: the colour, then BEL or ST. */
 const ESC = String.fromCharCode(27);
 const BEL = String.fromCharCode(7);

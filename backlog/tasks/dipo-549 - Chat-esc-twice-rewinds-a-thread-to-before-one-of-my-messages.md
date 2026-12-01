@@ -1,10 +1,10 @@
 ---
 id: DIPO-549
 title: 'Chat: esc twice rewinds a thread to before one of my messages'
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-11-30 17:54'
+updated_date: '2026-12-01 08:28'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -16,6 +16,27 @@ references:
   - docs/design/chat-cli/screens/04-pickers.txt
   - docs/decisions/0024-office-chat.md
   - packages/engine/src/run/planning-session.ts
+modified_files:
+  - docs/design/chat-cli/screens/04-pickers.txt
+  - packages/contract/schema/commands.schema.json
+  - packages/contract/schema/events.schema.json
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/schema/work.schema.json
+  - packages/contract/src/office.ts
+  - packages/contract/src/work.test.ts
+  - packages/contract/src/work.ts
+  - packages/contract/test/fixtures.ts
+  - packages/engine/src/db/migrations/0020-planning-rewound.ts
+  - packages/engine/src/db/schema.ts
+  - packages/engine/src/records/planning-record.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/engine/test/db/migrations.test.ts
+  - packages/engine/test/run/chat-rewind.test.ts
+  - packages/tui/src/chat-cli.test.tsx
+  - packages/tui/src/chat-talk.ts
+  - packages/tui/src/planning.tsx
+  - packages/tui/test/support/fake-session.ts
+  - packages/tui/test/support/mock-screens.ts
 priority: high
 type: feature
 ordinal: 507000
@@ -46,7 +67,22 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Esc twice opens the rewind picker as 04-pickers.txt shows
-- [ ] #2 chat.rewind continues the thread in a fresh session from before the chosen message, with that message in the input
-- [ ] #3 Confirmed commands stay done and the record keeps the rewound answers
+- [x] #1 Esc twice opens the rewind picker as 04-pickers.txt shows
+- [x] #2 chat.rewind continues the thread in a fresh session from before the chosen message, with that message in the input
+- [x] #3 Confirmed commands stay done and the record keeps the rewound answers
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 08:28 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 189,027 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->

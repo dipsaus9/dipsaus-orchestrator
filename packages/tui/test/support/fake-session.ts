@@ -140,6 +140,10 @@ export class FakeSession implements TuiSession {
   digest: unknown = null;
   /** What `office.roles` answers; null answers with an error (DIPO-473). */
   roles: unknown = null;
+  /** The texts `chat.history` answers, newest first (DIPO-546). */
+  history: string[] = [];
+  /** The entries `chat.history` answers instead of `history`, with their numbers and times (DIPO-549). */
+  historyRows: Record<string, unknown>[] | null = null;
   /** What `office.retro` answers, by its args when a function; null answers with an error (DIPO-453). */
   retro: unknown = null;
   /** What `story.diff` answers, by story key (DIPO-462). */
@@ -249,6 +253,25 @@ export class FakeSession implements TuiSession {
     if (definition.name === "story.losses") {
       const losses = this.losses.get(args.story ?? "") ?? { commits: [] };
       return { ok: true, result: { story: args.story, key: args.story, ...losses } };
+    }
+    if (definition.name === "chat.history") {
+      const at = "2026-10-14T10:00:00.000Z";
+      const thread = "run_01J9ZK5Q8W3V4X6Y7Z8A9B0P01";
+      return {
+        ok: true,
+        result: {
+          messages:
+            this.historyRows ??
+            this.history.map((text, i) => ({
+              text,
+              at,
+              thread,
+              seq: i + 2,
+              kind: "message",
+              rewound: false,
+            })),
+        },
+      };
     }
     if (definition.name === "office.roles") {
       return this.roles === null

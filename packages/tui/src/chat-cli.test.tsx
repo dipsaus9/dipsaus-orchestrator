@@ -1,0 +1,652 @@
+// The chat as the CLI's chat (DIPO-546, chat-cli): tool lines and the working line from
+// `chat.activity`, Esc that stops an answer, Up that recalls, cards that ask as numbered choices,
+// and the screens of `docs/design/chat-cli/screens/` cell for cell.
+
+import { afterEach, describe, expect, it } from "bun:test";
+
+import {
+  type ChatCardView,
+  DeskItem,
+  type Event,
+  type OfficeSnapshot,
+  type PlanningView,
+  type RunId,
+} from "@dipsaus-orchestrator/contract";
+
+import { goldenSnapshots, OFFICES } from "../test/support/fake-session";
+import { expectScreen } from "../test/support/mock-screens";
+import { mount } from "../test/support/setup";
+
+const mounted: { unmount(): Promise<void> }[] = [];
+const STREAM = `office:${OFFICES.dipsaus}`;
+const RUN = "run_01J9ZK5Q8W3V4X6Y7Z8A9B0P01" as RunId;
+/** 10:14 on 2026-11-30 in the local time zone, the clock of 01-chat-working.txt. */
+const NOON = new Date(2026, 10, 30, 10, 14).getTime();
+
+afterEach(async () => {
+  for (const ui of mounted.splice(0)) await ui.unmount();
+});
+
+const ago = (seconds: number) => new Date(NOON - seconds * 1000).toISOString();
+
+function officeEvent(seq: number, type: string, data: unknown): Event {
+  return { cursor: { stream: STREAM, seq }, at: ago(0), type, data } as Event;
+}
+
+const activity = (seq: number, body: unknown) =>
+  officeEvent(seq, "chat.activity", { run: RUN, thread: RUN, activity: body });
+
+/** The Queue's ten words, as `01-chat-working.txt` reads them. */
+const FIRST = "I'll check the story and what the Ready gate says about it first.\n";
+const READ_116 =
+  "backlog/tasks/dipo-116 - Decide-how-the-engine-gives-a-worker-the-skills-and-plugins-its-st….md";
+const READ_519 =
+  "backlog/tasks/dipo-519 - Write-proposed-decision-0023-on-granting-skills-and-plugins.md";
+const WORKING_OUTPUT = [
+  FIRST,
+  `[tool] Read ${READ_116}\n`,
+  "[tool] Grep backlog DIPO-116\n",
+  `[tool] Read ${READ_519}\n`,
+  "[tool] Read docs/decisions/0023-skills-and-plugins.md\n",
+].join("");
+
+function planningView(patch: Partial<PlanningView> = {}): PlanningView {
+  return {
+    run: RUN,
+    kind: "plan",
+    goal: "Unblock the skills-and-plugins decision",
+    title: "Unblock the skills-and-plugins decision",
+    thread: { n: 2, of: 3 },
+    model: "claude-opus-5-5",
+    effort: "high",
+    state: "working",
+    turns: 1,
+    usage: {
+      inputTokens: 56_000,
+      outputTokens: 15_000,
+      cacheCreateTokens: 92_000,
+      cacheReadTokens: 1_700_000,
+      turns: 1,
+      elapsedMs: 5_000,
+      estimatedCost: 0.84,
+    },
+    startedAt: ago(900),
+    ...patch,
+  } as PlanningView;
+}
+
+function snapshot(planning: PlanningView): OfficeSnapshot {
+  const base = goldenSnapshots.get(OFFICES.dipsaus)!;
+  return { ...base, planning } as OfficeSnapshot;
+}
+
+/** Chat full screen at 113 columns, the width of the mocks, with two things in the background. */
+async function openChat(planning: PlanningView, output: string, at = NOON, rows = 30) {
+  const view = await mount({
+    columns: 113,
+    rows,
+    now: at,
+    snapshots: new Map([[OFFICES.dipsaus, snapshot(planning)]]),
+    output: new Map([[`${RUN}:worker`, output]]),
+  });
+  mounted.push(view.ui);
+  await view.ui.waitFor("daemon live");
+  const software = view.session.active("software");
+  software?.options.onEvent({
+    cursor: { stream: "software", seq: 99 },
+    at: ago(0),
+    type: "office.summary",
+    data: {
+      office: OFFICES.dipsaus,
+      name: "dipsaus-orchestrator",
+      path: "/work/dipsaus",
+      running: 1,
+      parked: 0,
+      waitingOnMaintainer: 0,
+      ready: 1,
+    },
+  } as Event);
+  const office = view.session.active(STREAM);
+  for (const [seq, ref, state] of [
+    [50, "#698", "running"],
+    [51, "#702", "waiting"],
+  ] as const) {
+    office?.options.onEvent(
+      officeEvent(seq, "background.changed", {
+        item: { kind: "pr", ref, subject: `PR ${ref}`, state, since: ago(60) },
+        line: `${ref} ${state}`,
+      }),
+    );
+  }
+  await view.ui.waitFor("2 in background");
+  await view.ui.press("5");
+  return view;
+}
+
+describe("the chat's full screen draws 01-chat-working.txt", () => {
+  it("shows the tool lines, the working line and the input between its rules, cell for cell", async () => {
+    const planning = planningView({
+      messages: [
+        {
+          run: RUN,
+          text: "Can we fix 116 already?",
+          outputOffset: 0,
+          at: ago(15),
+          context: { room: "queue", item: "DIPO-116" },
+        },
+      ],
+    });
+    const { ui, session } = await openChat(planning, WORKING_OUTPUT);
+    await ui.waitFor("Read(docs/decisions/0023");
+    const office = session.active(STREAM);
+    const calls = [
+      ["toolu_1", "Read", "Read 92 lines"],
+      ["toolu_2", "Grep", "Found 4 files"],
+      ["toolu_3", "Read", "Read 61 lines"],
+    ] as const;
+    let seq = 60;
+    for (const [id, tool, summary] of calls) {
+      office?.options.onEvent(activity(seq++, { kind: "tool-start", id, tool }));
+      office?.options.onEvent(activity(seq++, { kind: "tool-end", id, tool, summary, ok: true }));
+    }
+    office?.options.onEvent(activity(seq++, { kind: "tool-start", id: "toolu_4", tool: "Read" }));
+    office?.options.onEvent(
+      activity(seq++, { kind: "progress", outputTokens: 9_900, elapsedMs: 15_000 }),
+    );
+    await ui.waitFor("↑ 9.9k tokens");
+    await Bun.sleep(150);
+    expectScreen(ui, "01-chat-working.txt");
+  });
+});
+
+/** The command card of 02-chat-card.txt: drop DIPO-116, which nothing needs any more. */
+const DROP_CARD: ChatCardView = {
+  n: 1,
+  card: {
+    kind: "command",
+    line: "dipo drop DIPO-116",
+    effect: "Archives DIPO-116 and releases its claim. It has no branch or PR, so nothing is lost.",
+  },
+  target: "dipo drop DIPO-116",
+  consequence: "",
+  at: ago(30),
+};
+
+const CARD_OUTPUT = [
+  "[tool] Grep backlog DIPO-519\n",
+  "DIPO-519 merged at 10:11. DIPO-518 waits on it and starts by itself once a slot frees. One thing is\n",
+  "left: DIPO-116 will never run, because its work moved to 519 and 518.\n",
+].join("");
+
+/** The chat of 02-chat-card.txt at 10:16, with the drop card asking. */
+async function openAsking(cards: readonly ChatCardView[] = [DROP_CARD]) {
+  const planning = planningView({
+    state: "waiting",
+    usage: { ...planningView().usage, estimatedCost: 0.91 },
+    messages: [
+      {
+        run: RUN,
+        text: "How about now?",
+        outputOffset: 0,
+        at: ago(60),
+        context: { room: "floor", item: "DIPO-519" },
+      },
+    ],
+    cards: [...cards],
+  });
+  const view = await openChat(planning, CARD_OUTPUT, new Date(2026, 10, 30, 10, 16).getTime());
+  const office = view.session.active(STREAM);
+  office?.options.onEvent(activity(60, { kind: "tool-start", id: "toolu_1", tool: "Grep" }));
+  office?.options.onEvent(
+    activity(61, {
+      kind: "tool-end",
+      id: "toolu_1",
+      tool: "Grep",
+      summary: "Found 3 files",
+      ok: true,
+    }),
+  );
+  await view.ui.waitFor("Do you want to");
+  await Bun.sleep(150);
+  return view;
+}
+
+describe("a card asks as 02-chat-card.txt draws it", () => {
+  it("shows the command card with its numbered choices in the place of the input, cell for cell", async () => {
+    const { ui } = await openAsking();
+    expectScreen(ui, "02-chat-card.txt");
+  });
+});
+
+const Q512 = "qst_01J9ZK5Q8W3V4X6Y7Z8A9B0Q12";
+
+const question512 = DeskItem.parse({
+  kind: "QUESTION",
+  story: "DIPO-512",
+  key: "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C12",
+  question: Q512,
+  detail: "Should acquire delete a stale pid file?",
+  since: ago(180),
+  blocks: [],
+  actions: [{ command: "work.answer", cli: `dipo answer ${Q512} --text "<answer>"` }],
+});
+
+const PANEL_OUTPUT = [
+  "[tool] Grep backlog DIPO-512\n",
+  "[tool] Read packages/daemon/src/lock.ts\n",
+  "It asks whether a restart may take over the lock\n",
+  "of a daemon whose pid is gone. Yes is safe: the\n",
+  "lock file names the pid, and the check at\n",
+  "lock.ts:142 already reads it.\n",
+  "[tool] Read packages/daemon/test/lock.test.ts\n",
+].join("");
+
+describe("the chat panel draws 05-panel.txt", () => {
+  it("shows the tool lines and the short working line beside the Desk, cell for cell", async () => {
+    const planning = planningView({
+      title: "What does it need from me?",
+      messages: [
+        {
+          run: RUN,
+          text: "What does it need from me?",
+          outputOffset: 0,
+          at: ago(6),
+          context: { room: "desk", item: "DIPO-512" },
+        },
+      ],
+    });
+    const view = await mount({
+      columns: 155,
+      rows: 35,
+      now: NOON,
+      chat: true,
+      snapshots: new Map([[OFFICES.dipsaus, snapshot(planning)]]),
+      output: new Map([[`${RUN}:worker`, PANEL_OUTPUT]]),
+    });
+    mounted.push(view.ui);
+    view.session.desk = [question512];
+    await view.ui.waitFor("daemon live");
+    await view.ui.press("1");
+    await view.ui.waitFor("DIPO-512");
+    const office = view.session.active(STREAM);
+    const calls = [
+      ["toolu_1", "Grep", "Found 2 files"],
+      ["toolu_2", "Read", "Read 188 lines"],
+    ] as const;
+    let seq = 60;
+    for (const [id, tool, summary] of calls) {
+      office?.options.onEvent(activity(seq++, { kind: "tool-start", id, tool }));
+      office?.options.onEvent(activity(seq++, { kind: "tool-end", id, tool, summary, ok: true }));
+    }
+    office?.options.onEvent(activity(seq++, { kind: "tool-start", id: "toolu_3", tool: "Read" }));
+    office?.options.onEvent(
+      activity(seq++, { kind: "progress", outputTokens: 2_100, elapsedMs: 6_000 }),
+    );
+    await view.ui.waitFor("↑ 2.1k · esc");
+    await Bun.sleep(150);
+    // The panel starts after the room's 98 columns; the mock starts after its rule and two spaces.
+    expectScreen(view.ui, "05-panel.txt", undefined, 4, 154 - 56 + 4);
+  });
+});
+
+/** The answer of 04-pickers.txt's interrupt: one tool call that finished, then the maintainer's Esc. */
+const INTERRUPT_OUTPUT = "[tool] Read docs/decisions/0023-skills-and-plugins.md\n";
+
+/** A thread that works on an answer, with a three-line message so the foot sits under the calls. */
+function interruptible(state: "working" | "waiting" = "working") {
+  return planningView({
+    state,
+    messages: [{ run: RUN, text: "one\ntwo\nthree", outputOffset: 0, at: ago(12) }],
+  });
+}
+
+const interrupted = (view: PlanningView) =>
+  officeEvent(90, "planning.updated", { run: RUN, view: { ...view, state: "waiting" } });
+
+describe("Esc stops an answer (DIPO-545, chat.interrupt)", () => {
+  it("sends chat.interrupt and stays in Chat, and the messages it held come back to the input", async () => {
+    const { ui, session } = await openChat(interruptible(), INTERRUPT_OUTPUT);
+    await ui.waitFor("esc to interrupt");
+    session.commandReply = (name) =>
+      name === "chat.interrupt"
+        ? {
+            ok: true,
+            result: { interrupted: true, thread: RUN, returned: ["and DIPO-288?"] },
+            changed: true,
+          }
+        : undefined;
+    await ui.press("escape");
+    await ui.waitFor("and DIPO-288?");
+    expect(session.commands.filter((command) => command.name === "chat.interrupt")).toHaveLength(1);
+    // Chat stays open: Esc does not leave it.
+    expect(ui.frame()).toContain("? for shortcuts");
+  });
+
+  it("marks the answer Interrupted in danger with the cursor in the input, cell for cell", async () => {
+    const view = interruptible();
+    // 16 rows: the foot sits right under the three lines of the mock.
+    const { ui, session } = await openChat(view, INTERRUPT_OUTPUT, NOON, 16);
+    await ui.waitFor("esc to interrupt");
+    const office = session.active(STREAM);
+    office?.options.onEvent(activity(60, { kind: "tool-start", id: "toolu_1", tool: "Read" }));
+    office?.options.onEvent(
+      activity(61, {
+        kind: "tool-end",
+        id: "toolu_1",
+        tool: "Read",
+        summary: "Read 214 lines",
+        ok: true,
+      }),
+    );
+    await ui.press("escape");
+    office?.options.onEvent(activity(62, { kind: "interrupted" }));
+    office?.options.onEvent(interrupted(view));
+    await ui.waitFor("Interrupted");
+    await Bun.sleep(150);
+    expectScreen(ui, "04-pickers.txt", "K4 Interrupted with esc", 9);
+  });
+
+  it("does nothing while no answer runs, and does not leave Chat", async () => {
+    const { ui, session } = await openChat(planningView({ state: "waiting" }), INTERRUPT_OUTPUT);
+    await ui.waitFor("? for shortcuts");
+    await ui.press("escape");
+    await Bun.sleep(100);
+    expect(session.commands.filter((command) => command.name === "chat.interrupt")).toHaveLength(0);
+    expect(ui.frame()).toContain("? for shortcuts");
+    expect(ui.frame()).toContain("thread 2 of 3");
+  });
+});
+
+describe("Up recalls an earlier message (DIPO-545, chat.history)", () => {
+  it("fills the input with the newest message, then the one before, and Down comes back, cell for cell", async () => {
+    const { ui, session } = await openChat(planningView({ state: "waiting" }), INTERRUPT_OUTPUT);
+    session.history = ["Can we fix 116 already?", "Why is DIPO-518 waiting?"];
+    await ui.waitFor("? for shortcuts");
+    await ui.press("up");
+    await ui.waitFor("Can we fix 116 already?_");
+    await Bun.sleep(100);
+    expectScreen(ui, "03-input-menus.txt", "K3 Up recalls", 27);
+    await ui.press("up");
+    await ui.waitFor("Why is DIPO-518 waiting?_");
+    await ui.press("down");
+    await ui.waitFor("Can we fix 116 already?_");
+    await ui.press("down");
+    await ui.waitFor("> _");
+    expect(ui.frame()).toContain("? for shortcuts");
+    expect(session.reads.filter((read) => read.name === "chat.history")).toHaveLength(1);
+  });
+
+  it("clears the recalled message with Esc, and typing leaves the recall", async () => {
+    const { ui, session } = await openChat(planningView({ state: "waiting" }), INTERRUPT_OUTPUT);
+    session.history = ["Can we fix 116 already?"];
+    await ui.waitFor("? for shortcuts");
+    await ui.press("up");
+    await ui.waitFor("Can we fix 116 already?_");
+    await ui.press("escape");
+    await ui.waitFor("> _");
+    await ui.press("up");
+    await ui.waitFor("Can we fix 116 already?_");
+    await ui.press("!");
+    await ui.waitFor("Can we fix 116 already?!_");
+    expect(ui.frame()).toContain("? for shortcuts");
+  });
+});
+
+const STEER_CARD: ChatCardView = {
+  n: 2,
+  card: {
+    kind: "steer",
+    story: "DIPO-512",
+    text: "Stop changing the wait; clear the pid file on acquire.",
+  },
+  target: "DIPO-512",
+  consequence: "arrives at its next turn",
+  at: ago(30),
+};
+
+describe("a card asks as numbered choices (DIPO-546)", () => {
+  it("sends the command with 1 as the maintainer's own, with origin chat", async () => {
+    const { ui, session, copied } = await openAsking([STEER_CARD]);
+    await ui.waitFor("steer DIPO-512");
+    expect(ui.frame()).toContain("1. Yes");
+    await ui.press("1");
+    await ui.waitFor("sent");
+    const sent = session.commands.find((command) => command.name === "work.steer");
+    expect(sent?.args).toEqual({
+      story: "DIPO-512",
+      text: STEER_CARD.card.kind === "steer" ? STEER_CARD.card.text : "",
+    });
+    expect(sent?.options).toMatchObject({ origin: "chat" });
+    expect(copied).toEqual([]);
+  });
+
+  it("copies with 2: the text of a card, the line of a command card; the card goes", async () => {
+    const steer = await openAsking([STEER_CARD]);
+    await steer.ui.press("2");
+    await steer.ui.waitFor("? for shortcuts");
+    expect(steer.copied).toEqual(["Stop changing the wait; clear the pid file on acquire."]);
+    expect(steer.session.commands.some((command) => command.name === "work.steer")).toBe(false);
+    const drop = await openAsking();
+    await drop.ui.press("2");
+    await drop.ui.waitFor("? for shortcuts");
+    expect(drop.copied).toEqual(["dipo drop DIPO-116"]);
+  });
+
+  it("declines with 3 and with Esc: nothing is sent, nothing is copied, the cursor is in the input", async () => {
+    for (const key of ["3", "escape"]) {
+      const { ui, session, copied } = await openAsking([STEER_CARD]);
+      await ui.press(key);
+      await ui.waitFor("? for shortcuts");
+      expect(ui.frame()).not.toContain("Do you want");
+      expect(session.commands.filter((command) => command.name.startsWith("work."))).toEqual([]);
+      expect(copied).toEqual([]);
+      // The next message says why.
+      await ui.press("no");
+      await ui.waitFor("> no_");
+    }
+  });
+
+  it("moves the cursor with the arrows and confirms with Enter", async () => {
+    const { ui, copied } = await openAsking([STEER_CARD]);
+    await ui.press("down");
+    await ui.waitFor("❯ 2. Copy the text");
+    await ui.press("down");
+    await ui.press("down");
+    await ui.waitFor("❯ 3. No");
+    await ui.press("up");
+    await ui.press("enter");
+    await ui.waitFor("? for shortcuts");
+    expect(copied).toEqual(["Stop changing the wait; clear the pid file on acquire."]);
+  });
+
+  it("opens the drop prompt, which asks first, with 1 on a drop card: nothing is dropped by the card", async () => {
+    const { ui, session } = await openAsking();
+    await ui.press("1");
+    await ui.waitFor("DIPO-116");
+    expect(session.commands.filter((command) => command.name === "story.drop")).toEqual([]);
+    expect(ui.frame()).not.toContain("Do you want to run it?");
+    // The prompt is the existing drop prompt of the Desk's X: it waits for the maintainer.
+    expect(ui.frame().toLowerCase()).toContain("drop");
+  });
+
+  it("asks one card after the other, in the order of the answer", async () => {
+    const { ui } = await openAsking([DROP_CARD, STEER_CARD]);
+    await ui.waitFor("dipo command");
+    await ui.press("3");
+    await ui.waitFor("steer DIPO-512");
+    expect(ui.frame()).not.toContain("dipo command");
+  });
+});
+
+/** A Desk with the chat's panel shown beside it, the thread in `planning`. */
+async function openPanel(planning: PlanningView, output = "") {
+  const view = await mount({
+    columns: 155,
+    rows: 35,
+    now: NOON,
+    chat: true,
+    snapshots: new Map([[OFFICES.dipsaus, snapshot(planning)]]),
+    output: new Map([[`${RUN}:worker`, output]]),
+  });
+  mounted.push(view.ui);
+  view.session.desk = [question512];
+  await view.ui.waitFor("daemon live");
+  await view.ui.press("1");
+  await view.ui.waitFor("DIPO-512");
+  return view;
+}
+
+describe("Esc in the panel and the dock", () => {
+  it("gives the keys back to the room when nothing runs", async () => {
+    const { ui } = await openPanel(planningView({ state: "waiting" }));
+    await ui.press("`");
+    await ui.waitFor("? for shortcuts");
+    await ui.press("escape");
+    await ui.waitFor("` to type here");
+    expect(ui.frame()).not.toContain("? for shortcuts");
+  });
+
+  it("stops the answer first, and keeps the keys while it does", async () => {
+    const view = planningView({
+      messages: [{ run: RUN, text: "What now?", outputOffset: 0, at: ago(3) }],
+    });
+    const { ui, session } = await openPanel(view);
+    await ui.press("`");
+    await ui.waitFor("? for shortcuts");
+    await ui.press("escape");
+    await Bun.sleep(100);
+    expect(session.commands.filter((command) => command.name === "chat.interrupt")).toHaveLength(1);
+    expect(ui.frame()).toContain("? for shortcuts");
+  });
+});
+
+describe("the keys that leave Chat (DIPO-546)", () => {
+  it("leave it for the room on an empty input: ` and the room digits", async () => {
+    for (const [key, room] of [
+      ["`", "1 Desk"],
+      ["1", "1 Desk"],
+      ["4", "30d"],
+    ] as const) {
+      const { ui } = await openChat(planningView({ state: "waiting" }), INTERRUPT_OUTPUT);
+      await ui.waitFor("? for shortcuts");
+      await ui.press(key);
+      await ui.waitFor(room);
+      expect(ui.frame()).not.toContain("? for shortcuts");
+      await ui.unmount();
+      mounted.pop();
+    }
+  });
+
+  it("are typed with text in the input", async () => {
+    const { ui } = await openChat(planningView({ state: "waiting" }), INTERRUPT_OUTPUT);
+    await ui.waitFor("? for shortcuts");
+    await ui.press("a");
+    await ui.press("`");
+    await ui.press("4");
+    await ui.press("1");
+    await ui.waitFor("> a`41_");
+    expect(ui.frame()).toContain("? for shortcuts");
+  });
+});
+
+const at = (hour: number, minute: number) => new Date(2026, 10, 30, hour, minute).toISOString();
+
+/** The entries of the thread the picker lists, newest first, and one of another thread. */
+const REWIND_HISTORY = [
+  { text: "How about now?", at: at(10, 15), seq: 8, kind: "message", rewound: false, thread: RUN },
+  {
+    text: "Elsewhere",
+    at: at(10, 14),
+    seq: 3,
+    kind: "message",
+    rewound: false,
+    thread: "run_01J9ZK5Q8W3V4X6Y7Z8A9B0P02",
+  },
+  {
+    text: "Can we fix 116 already?",
+    at: at(10, 12),
+    seq: 6,
+    kind: "message",
+    rewound: false,
+    thread: RUN,
+  },
+  { text: "Gone", at: at(10, 11), seq: 5, kind: "message", rewound: true, thread: RUN },
+  {
+    text: "Why is DIPO-518 waiting?",
+    at: at(9, 58),
+    seq: 4,
+    kind: "message",
+    rewound: false,
+    thread: RUN,
+  },
+  { text: "Open the thread", at: at(9, 50), seq: 1, kind: "goal", rewound: false, thread: RUN },
+];
+
+async function openRewind() {
+  const opened = await openChat(planningView({ state: "waiting" }), INTERRUPT_OUTPUT);
+  opened.session.historyRows = REWIND_HISTORY;
+  await opened.ui.waitFor("? for shortcuts");
+  await opened.ui.press("escape");
+  await opened.ui.press("escape");
+  await opened.ui.waitFor("Rewind");
+  return opened;
+}
+
+/** The row of the frame where the picker's first rule is. */
+const pickerRow = (ui: { frame(): string }) =>
+  ui
+    .frame()
+    .split("\n")
+    .findIndex((line) => line.includes("Rewind"));
+
+describe("Esc twice rewinds (DIPO-549, chat.rewind)", () => {
+  it("opens the picker of this thread's messages, newest first, as 04-pickers.txt draws it, cell for cell", async () => {
+    const { ui } = await openRewind();
+    await Bun.sleep(100);
+    expectScreen(ui, "04-pickers.txt", "K4 Esc twice", pickerRow(ui));
+  });
+
+  it("does not open on one Esc, nor with text in the input, and Esc closes it", async () => {
+    const { ui, session } = await openChat(planningView({ state: "waiting" }), INTERRUPT_OUTPUT);
+    session.historyRows = REWIND_HISTORY;
+    await ui.waitFor("? for shortcuts");
+    await ui.press("escape");
+    await ui.press("x");
+    await ui.press("escape");
+    await Bun.sleep(100);
+    expect(ui.frame()).not.toContain("Rewind");
+    expect(ui.frame()).toContain("? for shortcuts");
+    await ui.press("backspace");
+    await ui.press("escape");
+    await ui.press("escape");
+    await ui.waitFor("Rewind");
+    await ui.press("escape");
+    await Bun.sleep(100);
+    expect(ui.frame()).not.toContain("Rewind");
+    expect(session.commands.filter((command) => command.name === "chat.rewind")).toHaveLength(0);
+  });
+
+  it("sends chat.rewind for the message under the cursor and puts its text in the input", async () => {
+    const { ui, session } = await openRewind();
+    session.commandReply = (name) =>
+      name === "chat.rewind"
+        ? { ok: true, result: { thread: RUN, text: "Can we fix 116 already?" }, changed: true }
+        : undefined;
+    await ui.press("down");
+    await ui.press("enter");
+    await ui.waitFor("Can we fix 116 already?_");
+    expect(ui.frame()).not.toContain("Rewind");
+    expect(session.commands.filter((command) => command.name === "chat.rewind")).toEqual([
+      expect.objectContaining({ args: { thread: RUN, message: 6 } }),
+    ]);
+  });
+
+  it("closes on (current) without sending anything", async () => {
+    const { ui, session } = await openRewind();
+    await ui.press("up");
+    await ui.press("enter");
+    await Bun.sleep(100);
+    expect(ui.frame()).not.toContain("Rewind");
+    expect(session.commands.filter((command) => command.name === "chat.rewind")).toHaveLength(0);
+  });
+});

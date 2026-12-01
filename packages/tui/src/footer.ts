@@ -93,6 +93,8 @@ export interface FooterExtras {
   readonly retroList?: boolean;
   /** The Queue's view and whether its focus is a milestone's head (DIPO-532). */
   readonly queue?: { readonly view: "now" | "plan"; readonly head: boolean };
+  /** The Floor's focus is a BACKGROUND row, which has verbs of its own (DIPO-543). */
+  readonly backgroundRow?: boolean;
 }
 
 /** The ASCII twins of the footer's key glyphs. */
@@ -174,6 +176,7 @@ export function footerKeys(
     ...(extras.queue === undefined
       ? {}
       : { queueView: extras.queue.view, queueHead: extras.queue.head }),
+    backgroundRow: extras.backgroundRow === true,
     attention: extras.attention === true,
     back: extras.back === true,
     planningOpen: state.planning !== null,

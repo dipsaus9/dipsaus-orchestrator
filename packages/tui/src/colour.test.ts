@@ -9,7 +9,16 @@ import { describe, expect, it } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { ansiPaint, ROLES, roleStyle, TRUECOLOR, type Role } from "./colour";
+import {
+  ansiPaint,
+  CHAT_BASE,
+  CHAT_CODES,
+  CHAT_ROLES,
+  ROLES,
+  roleStyle,
+  TRUECOLOR,
+  type Role,
+} from "./colour";
 
 const MAIN = join(import.meta.dir, "..", "test", "support", "colour-main.ts");
 const SRC = import.meta.dir;
@@ -108,7 +117,7 @@ const ROLES_JSON = JSON.parse(
 ) as { roles: Record<string, { truecolor: { dark: string; light: string } }> };
 
 describe("colour roles", () => {
-  it("are the ten roles of roles.json with its truecolor values", () => {
+  it("are the sixteen roles of roles.json with its truecolor values", () => {
     expect(Object.keys(ROLES_JSON.roles).toSorted()).toEqual([...ROLES].toSorted());
     for (const role of ROLES)
       expect(TRUECOLOR[role]).toEqual(ROLES_JSON.roles[role]?.truecolor as never);
@@ -140,6 +149,38 @@ describe("colour roles", () => {
     expect(roleStyle("acc", classical)).toEqual({ color: "#e1ad66" });
     expect(roleStyle("acc", { ...classical, tone: "light" })).toEqual({ color: "#7d5411" });
     expect(roleStyle("sel", classical)).toEqual({ backgroundColor: "#2a2824" });
+  });
+
+  it("paint the six chat roles with the 256-colour codes of the chat spec, and map to tui-v2 roles in 16 colours and NO_COLOR", () => {
+    const on = { color: true, ascii: false } as const;
+    const codes = [173, 246, 71, 204, 214, 147];
+    expect(CHAT_ROLES.map((role) => roleStyle(role, on))).toEqual(
+      codes.map((code) => ({ color: `ansi256(${code})` })),
+    );
+    expect(CHAT_ROLES.map((role) => CHAT_CODES[role])).toEqual(codes);
+    // The same on a light terminal: the codes are the default theme's, not the tone's.
+    expect(roleStyle("subtle", { ...on, tone: "light" })).toEqual({ color: "ansi256(246)" });
+    // In 16 colours each is the tui-v2 role the spec maps it to.
+    const sixteen = { ...on, ansi16: true } as const;
+    expect(CHAT_ROLES.map((role) => CHAT_BASE[role])).toEqual([
+      "acc",
+      "dim",
+      "ok",
+      "err",
+      "acc",
+      "hi",
+    ]);
+    for (const role of CHAT_ROLES) {
+      expect(roleStyle(role, sixteen)).toEqual(roleStyle(CHAT_BASE[role], on));
+      // Under NO_COLOR every role is the default foreground.
+      expect(roleStyle(role, { color: false, ascii: false, ansi16: true })).toEqual({});
+    }
+    // roles.json holds the same codes, values and base roles.
+    for (const role of CHAT_ROLES) {
+      const json = ROLES_JSON.roles[role] as unknown as { ansi256: number; base: string };
+      expect(json.ansi256).toBe(CHAT_CODES[role]);
+      expect(json.base).toBe(CHAT_BASE[role]);
+    }
   });
 
   it("drop under NO_COLOR, so sel equals bg", () => {

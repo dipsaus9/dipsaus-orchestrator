@@ -3394,6 +3394,9 @@
             "model": {
               "type": "string"
             },
+            "effort": {
+              "type": "string"
+            },
             "state": {
               "anyOf": [
                 {
@@ -3495,7 +3498,8 @@
                     "daemon-stopped",
                     "context-full",
                     "switched",
-                    "interrupted"
+                    "interrupted",
+                    "rewound"
                   ]
                 },
                 {
@@ -3542,7 +3546,8 @@
                           "daemon-stopped",
                           "context-full",
                           "switched",
-                          "interrupted"
+                          "interrupted",
+                          "rewound"
                         ]
                       },
                       {
@@ -5275,6 +5280,9 @@
             "model": {
               "type": "string"
             },
+            "effort": {
+              "type": "string"
+            },
             "state": {
               "anyOf": [
                 {
@@ -5376,7 +5384,8 @@
                     "daemon-stopped",
                     "context-full",
                     "switched",
-                    "interrupted"
+                    "interrupted",
+                    "rewound"
                   ]
                 },
                 {
@@ -5423,7 +5432,8 @@
                           "daemon-stopped",
                           "context-full",
                           "switched",
-                          "interrupted"
+                          "interrupted",
+                          "rewound"
                         ]
                       },
                       {
@@ -7143,6 +7153,9 @@
             "model": {
               "type": "string"
             },
+            "effort": {
+              "type": "string"
+            },
             "state": {
               "anyOf": [
                 {
@@ -7244,7 +7257,8 @@
                     "daemon-stopped",
                     "context-full",
                     "switched",
-                    "interrupted"
+                    "interrupted",
+                    "rewound"
                   ]
                 },
                 {
@@ -7291,7 +7305,8 @@
                           "daemon-stopped",
                           "context-full",
                           "switched",
-                          "interrupted"
+                          "interrupted",
+                          "rewound"
                         ]
                       },
                       {
@@ -9089,7 +9104,8 @@
                 "daemon-stopped",
                 "context-full",
                 "switched",
-                "interrupted"
+                "interrupted",
+                "rewound"
               ]
             },
             {
@@ -9146,6 +9162,9 @@
               "required": ["n", "of"]
             },
             "model": {
+              "type": "string"
+            },
+            "effort": {
               "type": "string"
             },
             "state": {
@@ -9249,7 +9268,8 @@
                     "daemon-stopped",
                     "context-full",
                     "switched",
-                    "interrupted"
+                    "interrupted",
+                    "rewound"
                   ]
                 },
                 {
@@ -9296,7 +9316,8 @@
                           "daemon-stopped",
                           "context-full",
                           "switched",
-                          "interrupted"
+                          "interrupted",
+                          "rewound"
                         ]
                       },
                       {
@@ -10977,7 +10998,8 @@
                 "daemon-stopped",
                 "context-full",
                 "switched",
-                "interrupted"
+                "interrupted",
+                "rewound"
               ]
             },
             {
@@ -11034,6 +11056,9 @@
               "required": ["n", "of"]
             },
             "model": {
+              "type": "string"
+            },
+            "effort": {
               "type": "string"
             },
             "state": {
@@ -11137,7 +11162,8 @@
                     "daemon-stopped",
                     "context-full",
                     "switched",
-                    "interrupted"
+                    "interrupted",
+                    "rewound"
                   ]
                 },
                 {
@@ -11184,7 +11210,8 @@
                           "daemon-stopped",
                           "context-full",
                           "switched",
-                          "interrupted"
+                          "interrupted",
+                          "rewound"
                         ]
                       },
                       {

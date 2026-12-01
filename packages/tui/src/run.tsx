@@ -20,6 +20,7 @@ import {
   officeDesk,
   officeDigest,
   officeRetro,
+  chatHistory,
   officeRoles,
   type OfficeId,
   officeOpen,
@@ -40,7 +41,7 @@ import { MOUSE_OFF, MOUSE_ON, osc52 } from "./colour";
 import { QUIT_WINDOW_MS } from "./input";
 import { parseTuiArgs } from "./options";
 import { memoryQueueView, type QueueViewStore } from "./queue-view";
-import { classicalEnv, detectTone } from "./theme";
+import { ansi16Env, classicalEnv, detectTone } from "./theme";
 import type { ViewerStore } from "./viewer";
 import { glyphs } from "./views";
 
@@ -153,6 +154,7 @@ async function runTuiScreen(args: readonly string[], deps: TuiDeps, mouse: Mouse
     ascii: options.ascii,
     tone,
     classical: classicalEnv(deps.env),
+    ansi16: ansi16Env(deps.env),
   };
 
   const finished = Promise.withResolvers<number>();
@@ -422,6 +424,16 @@ async function runTuiScreen(args: readonly string[], deps: TuiDeps, mouse: Mouse
       readRetro: async (office, period) => {
         try {
           return await connected.read(officeRetro, { office, period });
+        } catch (error) {
+          return {
+            ok: false,
+            error: { code: "client.failed", message: errorText(error), retryable: false },
+          };
+        }
+      },
+      readHistory: async (office) => {
+        try {
+          return await connected.read(chatHistory, { office });
         } catch (error) {
           return {
             ok: false,

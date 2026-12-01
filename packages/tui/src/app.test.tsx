@@ -7,7 +7,8 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { RELOADED_NOTICE } from "@dipsaus-orchestrator/client";
 import type { Event } from "@dipsaus-orchestrator/contract";
 
-import { OFFICES } from "../test/support/fake-session";
+import { goldenHello, OFFICES } from "../test/support/fake-session";
+import { expectScreen } from "../test/support/mock-screens";
 import { mount } from "../test/support/setup";
 
 const mounted: { unmount(): Promise<void> }[] = [];
@@ -63,10 +64,10 @@ describe("office switcher", () => {
     const lines = frame.split("\n").map((line) => line.trimEnd());
     const at = lines.findIndex((line) => line.startsWith("    OFFICE"));
     expect(lines.slice(at, at + 6)).toEqual([
-      `    ${"OFFICE".padEnd(41)}NEEDS YOU   RUNNING   READY   TODAY`,
-      `▌ ● ${"dipsaus-orchestrator · open".padEnd(41)}2           3         2`,
-      `  ● ${"couchcade".padEnd(41)}0           0         1`,
-      `  ● ${"slaydoku".padEnd(41)}1           1         0       ${"━".repeat(12)} 84% ALERT`,
+      `    ${"OFFICE".padEnd(43)}NEEDS YOU   RUNNING   READY   TODAY`,
+      `▌ ● ${"dipsaus-orchestrator · open".padEnd(43)}2           3         2`,
+      `  ● ${"couchcade".padEnd(43)}0           0         1`,
+      `  ● ${"slaydoku".padEnd(43)}1           1         0       ${"━".repeat(12)} 84% ALERT`,
       "",
       "  + a  open a repository path…",
     ]);
@@ -130,7 +131,7 @@ describe("office switcher", () => {
     await ui.press("O");
     const frame = await ui.waitFor("slaydoku");
     expect(frame).toContain(
-      `  ● ${"slaydoku".padEnd(41)}1           1         0       ${"━".repeat(12)} 84% ALERT`,
+      `  ● ${"slaydoku".padEnd(43)}1           1         0       ${"━".repeat(12)} 84% ALERT`,
     );
     for (const line of frame.split("\n")) expect(line.length).toBeLessThanOrEqual(100);
   });
@@ -384,5 +385,45 @@ describe("terminal size and display", () => {
     session.setState("reconnecting");
     const frame = await ui.waitFor("offline since");
     expect(frame).toMatch(/^[\x20-\x7e\n]*$/);
+  });
+});
+
+describe("the Offices room against its mock", () => {
+  it("matches the mock of 08-offices.txt cell for cell (DIPO-539)", async () => {
+    const { ui, session } = await open({ columns: 113, rows: 30, now: "2026-10-14T13:31:00.000Z" });
+    await ui.waitFor("daemon live");
+    // The mock's three offices: one open, one that starts paused, one idle for three days.
+    const summary = (office: string, seq: number, fields: object) =>
+      session.active("software")?.options.onEvent({
+        cursor: { stream: "software", seq },
+        at: "2026-10-14T13:00:00.000Z",
+        type: "office.summary",
+        data: { ...goldenHello.offices[0], office, ...fields },
+      } as Event);
+    summary(OFFICES.dipsaus, 90, {
+      waitingOnMaintainer: 6,
+      running: 2,
+      ready: 1,
+      dayUsage: { tokens: 1, alert: false, share: 0.62, estimatedCost: 17 },
+    });
+    summary(OFFICES.couchcade, 91, {
+      name: "backlog-site",
+      startsPaused: true,
+      waitingOnMaintainer: 1,
+      running: 0,
+      ready: 2,
+      dayUsage: { tokens: 1, alert: true, share: 0.96, estimatedCost: 10.1 },
+    });
+    summary(OFFICES.slaydoku, 92, {
+      name: "notes-cli",
+      waitingOnMaintainer: 0,
+      running: 0,
+      ready: 0,
+      lastActivityAt: "2026-10-11T13:00:00.000Z",
+      dayUsage: { tokens: 0, alert: false, share: 0, estimatedCost: 0 },
+    });
+    await ui.press("O");
+    await ui.waitFor("notes-cli");
+    expectScreen(ui, "08-offices.txt");
   });
 });

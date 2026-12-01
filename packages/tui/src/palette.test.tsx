@@ -211,11 +211,11 @@ describe("the palette in the TUI", () => {
     });
   });
 
-  it("opens the plan with P and the retro with the palette", async () => {
+  it("opens the plan with 5 and the retro with the palette", async () => {
     const { ui } = await open();
     await ui.press("5");
-    await ui.waitFor("esc back");
-    await ui.press("escape");
+    await ui.waitFor("? for shortcuts");
+    await ui.press("`");
     await ui.waitFor(": commands");
     await ui.press(":");
     await ui.press("retro");

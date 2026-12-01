@@ -1,6 +1,6 @@
 === S2c Retro: how to prepare work better (30d) · ux-spec mock 10 · 112 cols × 30 rows ===
-[acc]**dipo**[/][dim] / [/]dipsaus-orchestrator                                               [ok]●[/] daemon live[dim]    $22.80 today    13:22[/]
-[dim]1 Desk [acc]6[/][/]    [dim]2 Floor 2[/]    [dim]3 Queue 1·4[/]    [hi]__4 Retro__[/]                                                     [dim]7d[/]  [hi]__30d__[/]  [dim]all[/]
+[acc]**dipo**[/][dim] / [/]dipsaus-orchestrator                                [acc]![/] 6 for you    [ok]●[/] daemon live[dim]    $22.80 today    13:22[/]
+[dim]1 Desk [acc]6[/][/]    [dim]2 Floor [acc]2[/][/]    [dim]3 Queue [acc]1·1[/][/]    [hi]__4 Retro__[/]                                                     [dim]7d[/]  [hi]__30d__[/]  [dim]all[/]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 [hi]**38**[/][dim] merged[/]   [hi]**$214**[/][dim] spent · $5.63 per story[/]   [hi]**4h 10m**[/][dim] median Ready → merged[/]
 
@@ -26,6 +26,6 @@ review-blocked   [acc]━━[/] 1                                    [faint]│[
                                                          [faint]│[/]
                                                          [faint]│[/]
                                                          [faint]│[/]
-                                                         [faint]│[/]
+ [acc]>[/] [dim]ask about Retro[/]                                                                                        [dim][acc]`[/] chat[/]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-[acc]←→[/] period   [acc]tab[/] tier · type   [acc]⏎[/] stories behind a row   [acc]d[/] discuss in a plan                   [dim][acc]:[/] commands   [acc]?[/] keys[/]
+[acc]←→[/] period   [acc]tab[/] tier · type   [acc]⏎[/] stories behind a row   [acc]d[/] discuss in a plan     [dim][acc]\[/] show chat   [acc]:[/] commands   [acc]?[/] keys[/]

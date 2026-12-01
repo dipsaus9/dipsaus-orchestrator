@@ -26,9 +26,9 @@ const ctx: FooterContext = {
     session: false,
     sending: false,
     ending: null,
-    card: false,
+    asking: false,
+    answering: false,
     editing: null,
-    cards: false,
     dialog: null,
   },
 };
@@ -119,7 +119,7 @@ describe("the footer registry", () => {
         footerHints(view, {
           ...ctx,
           planningOpen: planning,
-          planning: { ...ctx.planning, session: planning, cards: planning },
+          planning: { ...ctx.planning, session: planning, asking: planning },
         }),
       ),
     );
@@ -148,38 +148,37 @@ describe("the footer registry", () => {
     ]);
   });
 
-  it("offers y copy text on a focused steer, answer, resume or ready card, not a command card (DIPO-537)", () => {
-    const session = { ...ctx.planning, session: true, cards: true, card: true };
-    for (const view of ["planning", "dock"] as const) {
-      for (const kind of ["steer", "answer", "resume", "ready"]) {
-        const planning = { ...session, chatCard: { kind, prompt: null } };
-        expect(texts(view, { ...ctx, planning })).toContain("y copy text");
-      }
-      const command = { ...session, chatCard: { kind: "command", prompt: null } };
-      expect(texts(view, { ...ctx, planning: command })).not.toContain("y copy text");
-      expect(texts(view, { ...ctx, planning: { ...session, card: false } })).not.toContain(
-        "y copy text",
-      );
-    }
+  it("offers the numbered choices while a card or a proposal asks, in the place of the input's keys (DIPO-546)", () => {
+    const asking = { ...ctx.planning, session: true, asking: true };
+    const choices = ["1-3 choose", "↑↓ move", "⏎ confirm", "esc no"];
+    expect(texts("planning", { ...ctx, planning: asking })).toEqual([
+      "PgUp PgDn scroll",
+      ...choices,
+    ]);
+    expect(texts("dock", { ...ctx, planning: asking })).toEqual(expect.arrayContaining(choices));
+    expect(texts("dock", { ...ctx, planning: asking })).not.toContain("⏎ send");
   });
 
-  it("reads the card keys, the edit keys and the end keys of the planning view (DIPO-487, DIPO-497)", () => {
-    const session = { ...ctx.planning, session: true, cards: true };
+  it("offers Esc to stop an answer in progress, and Up for the earlier messages (DIPO-546)", () => {
+    const working = { ...ctx.planning, session: true, answering: true };
+    expect(texts("planning", { ...ctx, planning: working })).toContain("esc stop");
+    expect(texts("planning", { ...ctx, planning: working })).toContain("↑ earlier messages");
+    expect(texts("planning")).not.toContain("esc stop");
+    // In the dock Esc gives the keys back while nothing runs.
+    expect(texts("dock")).toContain("esc back");
+    expect(texts("dock", { ...ctx, planning: working })).not.toContain("esc back");
+    expect(texts("planning")).not.toContain("esc back");
+  });
+
+  it("reads the history, the edit and the end keys of the planning view (DIPO-487, DIPO-497)", () => {
+    const session = { ...ctx.planning, session: true };
     expect(texts("planning", { ...ctx, planning: session })).toEqual([
       "⏎ send",
       "shift-⏎ new line",
       "PgUp PgDn scroll",
       "/end close thread",
-      "↑ cards",
+      "↑ earlier messages",
       "tab stories",
-      "esc back",
-    ]);
-    expect(texts("planning", { ...ctx, planning: { ...session, card: true } })).toEqual([
-      "c confirm",
-      "e edit",
-      "x decline",
-      "↑↓ card",
-      "esc to the input",
     ]);
     expect(texts("planning", { ...ctx, planning: { ...session, editing: 2 } })).toEqual([
       "⏎ save proposal 2",
@@ -276,8 +275,8 @@ describe("the key table of DIPO-479", () => {
       "shift-⏎ new line",
       "PgUp PgDn scroll",
       "/end close thread",
+      "↑ earlier messages",
       "tab stories",
-      "esc back",
     ]);
     expect(NAV_KEYS.find((nav) => nav.id === "planning")?.key).toBe("5");
   });
@@ -300,8 +299,13 @@ describe("the key table of DIPO-479", () => {
     expect(entries.get("planSend")).toBe("⏎");
     expect(entries.get("planNewLine")).toBe("shift-⏎");
     expect(entries.get("planEnd")).toBe("/end");
-    expect(entries.get("cardCopyText")).toBe("y");
-    expect(FOOTER_KEYS.find((key) => key.id === "cardCopyText")?.key).toBe("y");
+    // The chat's keys of DIPO-546: the ask's numbered choices, Esc, Up and the leave keys.
+    expect(entries.get("chatPick")).toBe("1-3");
+    expect(FOOTER_KEYS.find((key) => key.id === "askPick")?.key).toBe("1-3");
+    expect(entries.get("chatInterrupt")).toBe("esc");
+    expect(entries.get("chatHistory")).toBe("↑");
+    expect(entries.get("chatShortcuts")).toBe("?");
+    expect(entries.get("chatLeave")).toBe("` 1-4 6");
   });
 });
 

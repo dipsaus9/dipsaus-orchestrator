@@ -1836,6 +1836,9 @@
             "model": {
               "type": "string"
             },
+            "effort": {
+              "type": "string"
+            },
             "state": {
               "anyOf": [
                 {
@@ -1937,7 +1940,8 @@
                     "daemon-stopped",
                     "context-full",
                     "switched",
-                    "interrupted"
+                    "interrupted",
+                    "rewound"
                   ]
                 },
                 {
@@ -1984,7 +1988,8 @@
                           "daemon-stopped",
                           "context-full",
                           "switched",
-                          "interrupted"
+                          "interrupted",
+                          "rewound"
                         ]
                       },
                       {
