@@ -629,16 +629,21 @@ function useQuestions(
   waiting: number | null;
   onKey(input: string, key: Key): boolean;
 } {
-  const blocks = args.state.planning?.questions ?? [];
-  const [left, setLeft] = useState<number[]>([]);
-  const block = blocks.find((candidate) => !left.includes(candidate.n)) ?? null;
+  const view = args.state.planning;
+  const blocks = view?.questions ?? [];
+  // A block is named by its thread and its id (DIPO-559); a dismissed one is hidden on this screen
+  // only and stays answerable.
+  const thread = view === null || view === undefined ? "" : (view.session ?? view.run);
+  const [left, setLeft] = useState<string[]>([]);
+  const keyOf = (id: string): string => `${thread}/${id}`;
+  const block = blocks.find((candidate) => !left.includes(keyOf(candidate.id))) ?? null;
   const [state, setState] = useState<DialogState | null>(null);
-  const number = block?.n ?? null;
+  const blockKey = block === null ? null : keyOf(block.id);
 
   // A new block starts a new dialog.
   useEffect(() => {
     setState(block === null ? null : freshDialog(block));
-  }, [number]);
+  }, [blockKey]);
 
   const waiting = block !== null && state !== null && editing === null;
   const open = waiting && args.drawsDialog;
@@ -649,13 +654,13 @@ function useQuestions(
     setState(step.state);
     if (step.message !== undefined) args.setMessage(step.message);
     if (step.action === "dismiss") {
-      setLeft((numbers) => [...numbers, block.n]);
+      setLeft((keys) => [...keys, keyOf(block.id)]);
       args.setMessage("the questions stay unanswered; write a message instead");
     } else if (step.action === "send" && !sending && !args.refusedOffline()) {
       send(
         "answer",
         "planning.answer",
-        { block: block.n, answers: dialogAnswers(step.state) },
+        { thread, block: block.id, answers: dialogAnswers(step.state) },
         () => args.setMessage("answers sent"),
       );
     }

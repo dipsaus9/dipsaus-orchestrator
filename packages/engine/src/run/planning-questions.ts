@@ -12,7 +12,7 @@ import {
   cleanText,
   PLANNING_QUESTIONS_FENCE,
   PlanningQuestions,
-  type PlanningQuestion,
+  type PlanningStoredQuestion,
 } from "@dipsaus-orchestrator/contract";
 
 import { cleanDoorStrings, doorKeysClean } from "../box/door";
@@ -29,7 +29,7 @@ export const PLANNING_QUESTIONS_JSON_SCHEMA: JsonSchema = toJsonSchema(PlanningQ
 
 /** One block read from an answer: valid questions, or why it was refused. */
 export type QuestionsRead =
-  | { readonly ok: true; readonly questions: readonly PlanningQuestion[] }
+  | { readonly ok: true; readonly questions: readonly PlanningStoredQuestion[] }
   | { readonly ok: false; readonly problems: readonly string[] };
 
 /** Pure: every question block of an answer, read and checked. */
@@ -88,7 +88,7 @@ export type AnswersRead =
 
 /** Pure: the text of each answer; an answer for every question and an option that exists. */
 export function readAnswers(
-  questions: readonly PlanningQuestion[],
+  questions: readonly PlanningStoredQuestion[],
   answers: readonly QuestionAnswer[],
 ): AnswersRead {
   if (answers.length !== questions.length) {
@@ -114,7 +114,7 @@ export function readAnswers(
 
 /** Pure: the one message that carries the maintainer's answers to the session. */
 export function answersMessage(
-  questions: readonly PlanningQuestion[],
+  questions: readonly PlanningStoredQuestion[],
   answers: readonly string[],
 ): string {
   return [

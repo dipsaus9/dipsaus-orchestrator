@@ -875,22 +875,29 @@ export const PlanningQuestionOption = z.strictObject({
 });
 export type PlanningQuestionOption = z.infer<typeof PlanningQuestionOption>;
 
-export const PlanningQuestion = z
-  .strictObject({
-    header: OneLine(1, questionCaps.header).describe("a short header"),
-    question: OneLine(1, questionCaps.question).describe("the question, standing on its own"),
-    purpose: OneLine(1, questionCaps.purpose).describe("why the question is asked"),
-    options: z.array(PlanningQuestionOption).min(2).max(4),
-  })
-  .superRefine((question, ctx) => {
-    if (question.options.filter((option) => option.recommended === true).length > 1) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["options"],
-        message: "at most one option is recommended",
-      });
-    }
-  });
+const PlanningQuestionBase = z.strictObject({
+  header: OneLine(1, questionCaps.header).describe("a short header"),
+  question: OneLine(1, questionCaps.question).describe("the question, standing on its own"),
+  purpose: OneLine(1, questionCaps.purpose).describe("why the question is asked"),
+  options: z.array(PlanningQuestionOption).min(2).max(4),
+});
+
+// A question as the record keeps it and a view shows it (DIPO-559): the same, but with no options
+// when it is a free question, such as one `planning.record` writes.
+export const PlanningStoredQuestion = PlanningQuestionBase.extend({
+  options: z.array(PlanningQuestionOption).max(4),
+});
+export type PlanningStoredQuestion = z.infer<typeof PlanningStoredQuestion>;
+
+export const PlanningQuestion = PlanningQuestionBase.superRefine((question, ctx) => {
+  if (question.options.filter((option) => option.recommended === true).length > 1) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["options"],
+      message: "at most one option is recommended",
+    });
+  }
+});
 export type PlanningQuestion = z.infer<typeof PlanningQuestion>;
 
 export const PlanningQuestions = z.strictObject({
@@ -898,11 +905,12 @@ export const PlanningQuestions = z.strictObject({
 });
 export type PlanningQuestions = z.infer<typeof PlanningQuestions>;
 
-// A block of questions waiting for the maintainer's answers, numbered in the session. It leaves the
-// view once `planning.answer` answered it.
+// A block of questions waiting for the maintainer's answers, named by an id unique in its thread. It
+// is stored whole in the thread's record, so it stays across every restart of the thread's model
+// session, and it leaves the view at once when `planning.answer` answers it (DIPO-559).
 export const PlanningQuestionBlock = z.object({
-  n: z.int().positive(),
-  questions: z.array(PlanningQuestion),
+  id: z.string().min(1),
+  questions: z.array(PlanningStoredQuestion),
   at: Timestamp,
 });
 export type PlanningQuestionBlock = z.infer<typeof PlanningQuestionBlock>;

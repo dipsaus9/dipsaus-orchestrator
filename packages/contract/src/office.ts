@@ -629,16 +629,19 @@ export const planningMessage = defineCommand({
   irreversible: false,
 });
 
-// The maintainer's answers to one block of questions of the open planning session (DIPO-455,
-// 0022), one per question: an option (its index) or a free text. The answers go to the session as
-// one message, and each is stored as a choice in the session's record (DIPO-448).
-// Errors: `planning.notOpen`, `planning.questionsUnknown` (no such block, or it was answered) and
-// `planning.answerInvalid` (a question unanswered, an option out of range).
+// The maintainer's answers to one block of questions of a planning thread (DIPO-455, 0022), one per
+// question: an option (its index) or a free text. The block is named by its thread (the view's
+// `session`) and its id, unique in the thread. The answers go to the session as one message, each
+// is stored as a choice in the thread's record that closes the block (DIPO-448), and a
+// `planning.updated` view without the block follows at once (DIPO-559).
+// Errors: `planning.notOpen`, `planning.questionsUnknown` (no such thread or block, or the block
+// was answered) and `planning.answerInvalid` (a question unanswered, an option out of range).
 export const planningAnswer = defineCommand({
   name: "planning.answer",
   level: "office",
   args: z.object({
-    block: z.int().positive(),
+    thread: RunId,
+    block: z.string().min(1),
     answers: z
       .array(
         z.union([
@@ -649,7 +652,7 @@ export const planningAnswer = defineCommand({
       .min(1)
       .max(4),
   }),
-  result: z.object({ run: RunId, block: z.int().positive(), delivered: z.literal("next-turn") }),
+  result: z.object({ run: RunId, block: z.string().min(1), delivered: z.literal("next-turn") }),
   confirm: false,
   irreversible: false,
 });
@@ -657,7 +660,8 @@ export const planningAnswer = defineCommand({
 // The maintainer confirms a decision of the open planning session, and code stores it in the
 // session's record (DIPO-448, 0007): a `choice` (`subject` the question, `text` the answer), a
 // `story` filed or edited (`subject` the story id, `text` `filed` or `edited`) or an open
-// `question` (`text`). `planning.notOpen` without a session.
+// `question` (`text`), written as a block of one free question with an id (DIPO-559).
+// `planning.notOpen` without a session.
 export const planningRecord = defineCommand({
   name: "planning.record",
   level: "office",
