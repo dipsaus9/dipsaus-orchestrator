@@ -309,24 +309,6 @@ export const KNOWN_GAPS: Readonly<Record<string, { story: string; cells?: readon
   },
   "14-desk-proposals.txt#S1 Desk: what needs you (Since band, SETUP, PROPOSALS, PROPOSED STORY preview, +2 elsewhere) · ux-spec mock 1":
     { story: "DIPO-530" },
-  "03-floor-background.txt#C3 Floor: the BACKGROUND group, the header chip and the chat line (chat hidden with \\)":
-    { story: "DIPO-526", cells: ["2", "27", "30"] },
-  "04-background-detail.txt#C3 Floor › a background item: a story PR's checks (chat hidden with \\)":
-    { story: "DIPO-526", cells: ["27", "30"] },
-  "06-desk-jump-and-line.txt#C4 Desk: the attention count, a question and the chat line (chat hidden with \\)":
-    {
-      story: "DIPO-530",
-      // The QUESTION preview's kind line and title, its wrap and the Park button's ellipsis, the ticker's `asked a question` and `answered in Chat` events, and the footer's chat keys while the chat is hidden (the line says `\` chat`) are not the Desk's yet (DIPO-530).
-      cells: ["4:79-93", "5:59-98", "11:95-97", "28", "30:63-84"],
-    },
-  "10-queue-now.txt#C8 Queue · now: only what can start (chat hidden with \\)": {
-    story: "DIPO-526",
-    cells: ["1:61-73", "28", "30"],
-  },
-  "11-queue-plan.txt#C8 Queue · plan: every open story by milestone (chat hidden with \\)": {
-    story: "DIPO-526",
-    cells: ["1:61-73", "2:34-48", "28", "30"],
-  },
   // The chat's slash commands, pickers and menus are not drawn yet; the story named builds each (DIPO-535).
   "03-input-menus.txt#K3 Slash commands: / opens the list under the input": { story: "DIPO-547" },
   "03-input-menus.txt#K3 Slash commands narrowed by typing": { story: "DIPO-547" },

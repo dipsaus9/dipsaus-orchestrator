@@ -2,14 +2,14 @@
 [acc]**dipo**[/][dim] / [/]dipsaus-orchestrator     [acc]![/] 4 for you    [err]✗[/] 1 failed in background    [ok]●[/] daemon live[dim]    $5.40 today    11:05[/]
 [hi]__1 Desk [acc]2[/]__[/]    [dim]2 Floor [acc]1[/][/]    [dim]3 Queue [acc]0·1[/][/]    [dim]4 Retro[/]                       
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-[hi]**NEEDS YOU**[/]                                  [acc]2  [/][faint]│[/]  [dim]QUESTION · worker waiting 3m · build, loop 3[/]
-                                              [faint]│[/]  [hi]**DIPO-512 Should acquire delete a stale pid file?**[/]
+[hi]**NEEDS YOU**[/]                                  [acc]2  [/][faint]│[/]  [dim]QUESTION · worker waiting 3m[/]
+                                              [faint]│[/]  [hi]**DIPO-512 clear the pid file?**[/]
 [dim]QUESTION[/]                                      [faint]│[/]
 [sel][acc]▌[/] [acc]?[/] [hi]DIPO-512 clear the pid file?[/]          [dim]3m  [/][/][faint]│[/]  “A restart reads the old pid file. Deleting it on acquire
 [sel][dim]    asked in build, loop 3[/]                    [/][faint]│[/]  fixes the test, but a second daemon could then start. Delete
                                               [faint]│[/]  it, or check the process first?”
 [dim]PARKED[/]                                        [faint]│[/]
-  [err]✗[/] DIPO-506 waiting on its test          [dim]1h  [/][faint]│[/]  [acc]⟦[/] [acc]a[/] Answer… [acc]⟧[/]  [faint]⟦[/] [acc]`[/] Ask dipo first [faint]⟧[/]  [faint]⟦[/] [acc]p[/] Park [faint]⟧[/]
+  [err]✗[/] DIPO-506 waiting on its test          [dim]1h  [/][faint]│[/]  [acc]⟦[/] [acc]a[/] Answer… [acc]⟧[/]  [faint]⟦[/] [acc]`[/] Ask dipo first [faint]⟧[/]  [faint]⟦[/] [acc]p[/] Park… [faint]⟧[/]
 [dim]    by-maintainer[/]                             [faint]│[/]
                                               [faint]│[/]  [dim]The worker gets it on resume, and the run continues.[/]
                                               [faint]│[/]  [dim]$ dipo answer q_91ab "…"[/]
@@ -26,9 +26,9 @@
                                               [faint]│[/]
                                               [faint]│[/]
  [acc]>[/] [dim]ask about Desk · DIPO-512's question[/]                                          [acc]◆[/] 1 new answer in Chat   [dim][acc]`[/] chat[/]
-[dim]11:04 DIPO-512 asked a question  ·  11:02 dipo answered in Chat  ·  10:30 PR #698 CI failed[/]
+[dim]11:04 DIPO-512 asked a question  ·  10:30 PR #698 CI failed[/]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-[acc]↑↓[/] move   [acc]a[/] answer   [acc]`[/] ask dipo   [acc]p[/] park   [acc]⏎[/] open story                             [dim][acc]![/] next   [acc]:[/] commands   [acc]?[/] keys[/]
+[acc]↑↓[/] move   [acc]a[/] answer   [acc]`[/] ask dipo   [acc]p[/] park   [acc]⏎[/] open story       [dim][acc]`[/] ask   [acc]\[/] show chat   [acc]![/] next   [acc]:[/] commands   [acc]?[/] keys[/]
 --- notes ---
 `! 3 for you` (acc glyph, fg words) is the attention list: Desk items in engine order, then background failures, then chat answers you haven't seen. `!` goes to the first and marks it seen, `!` again to the next; `'` returns to where you were before the first jump. Here, in order: this question, DIPO-506, PR #698 on the Floor, then the answer in Chat (counted in the chat line's `◆ 1 new answer in Chat`; the rooms row shows rooms 1 to 4 only, answer of 2026-11-28).
 `Ask dipo first` is a button like the others (faint border, key in acc). It opens the dock with this question as the context; the chat can answer with an answer card (`c` sends `work.answer` as the maintainer, `e` edits it first).

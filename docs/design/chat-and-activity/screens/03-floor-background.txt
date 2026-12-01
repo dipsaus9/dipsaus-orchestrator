@@ -1,5 +1,5 @@
 === C3 Floor: the BACKGROUND group, the header chip and the chat line (chat hidden with \) · 112 cols × 30 rows ===
-[acc]**dipo**[/][dim] / [/]dipsaus-orchestrator     [acc]![/] 1 for you    [err]✗[/] 1 failed in background    [ok]●[/] daemon live[dim]    $5.12 today    10:31[/]
+[acc]**dipo**[/][dim] / [/]dipsaus-orchestrator     [acc]![/] 2 for you    [err]✗[/] 1 failed in background    [ok]●[/] daemon live[dim]    $5.12 today    10:31[/]
 [dim]1 Desk [acc]1[/][/]    [hi]__2 Floor [acc]1[/]__[/]    [dim]3 Queue [acc]0·1[/][/]    [dim]4 Retro[/]                     
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 [hi]**RUNNING**[/]                                                                                             [dim]1 of 3 slots[/]
@@ -28,7 +28,7 @@
  [acc]>[/] [dim]ask about Floor · PR #698[/]                                                                              [dim][acc]`[/] chat[/]
 [dim]10:30 PR #698 CI failed (test, bun 1.4)  ·  10:28 backlog PR #702 opened  ·  10:24 dipo restarted on f07dd11[/]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-[acc]↑↓[/] move   [acc]⏎[/] checks   [acc]o[/] PR   [acc]`[/] ask about it   [acc]c[/] copy id                              [dim][acc]![/] next   [acc]:[/] commands   [acc]?[/] keys[/]
+[acc]↑↓[/] move   [acc]⏎[/] checks   [acc]o[/] PR   [acc]c[/] copy id                         [dim][acc]`[/] ask   [acc]\[/] show chat   [acc]![/] next   [acc]:[/] commands   [acc]?[/] keys[/]
 --- notes ---
 BACKGROUND replaces the BACKLOG row (DIPO-481) and lists OfficeSnapshot.background in the engine's order: failed, needs-you, running, waiting, done. Row: two-cell focus column, glyph and a space, the kind dim padded to 10, the subject (hi; err when failed; fg when done), the action hint dim at the right with one trailing space; second row dim, indented 14, the engine's next line. A done row stays 10 minutes.
 Header chip (left of the daemon dot, four spaces after it): `◌ N in background` (acc glyph, fg words) while all runs; `✗ N failed in background` (err glyph) when one failed; absent when the list is empty.
