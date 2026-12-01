@@ -6,7 +6,8 @@
 import { expect } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 
-import { ansiPaint, ROLES, type Role } from "../../src/colour";
+import { ROLES, type Role, roleStyle } from "../../src/colour";
+import type { Display } from "../../src/options";
 import type { Rendered } from "./harness";
 
 /** One terminal cell: what it shows and how it is painted. */
@@ -134,27 +135,45 @@ function fgCode(name: string): number {
   return (bright ? 90 : 30) + base;
 }
 
-/** What each role looks like on the wire on the dark ANSI theme, keyed `<fg code or ->/<faint>`. */
-const PAINTS = new Map<string, Role>();
-let selBackground = "";
-for (const role of ROLES) {
-  const paint = ansiPaint(role, "dark");
-  if (role === "sel") {
-    selBackground = /^ansi256\((\d+)\)$/.exec(paint.color ?? "")![1]!;
-    continue;
+/** The wire form of an Ink colour: a name's SGR code, a hex colour's `t:r,g,b`, `ansi256(n)`'s `n`. */
+function wireColour(name: string): string {
+  const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/.exec(name);
+  if (hex !== null) return `t:${hex.slice(1).map((part) => Number.parseInt(part, 16)).join(",")}`;
+  const slot = /^ansi256\((\d+)\)$/.exec(name);
+  return slot === null ? String(fgCode(name)) : slot[1]!;
+}
+
+/** How the roles look on the wire on a display, keyed `<fg or ->/<faint>`, and the focus row's background. */
+interface Paints {
+  readonly roles: ReadonlyMap<string, Role>;
+  readonly sel: string | undefined;
+}
+
+const DARK: Display = { color: true, ascii: false };
+
+function paintsOf(display: Display): Paints {
+  const roles = new Map<string, Role>();
+  let sel: string | undefined;
+  for (const role of ROLES) {
+    if (role === "bg") continue;
+    const style = roleStyle(role, display);
+    if (role === "sel") {
+      sel = style.backgroundColor === undefined ? undefined : wireColour(style.backgroundColor);
+      continue;
+    }
+    if (style.color === undefined) continue;
+    roles.set(`${wireColour(style.color)}/${style.dimColor === true}`, role);
   }
-  if (role === "bg") continue;
-  const key = `${paint.color === undefined ? "-" : fgCode(paint.color)}/${paint.faint === true}`;
-  PAINTS.set(key, role);
+  return { roles, sel };
 }
 
 // oxlint-disable-next-line no-control-regex
 const SGR_OR_TEXT = /\u001b\[([0-9;]*)m|([^\u001b]+)/gu;
 
 /** One rendered row into cells; the SGR state starts plain on every row. */
-function readRow(line: string): Cell[] {
+function readRow(line: string, paints: Paints): Cell[] {
   const cells: Cell[] = [];
-  let fg: number | undefined;
+  let fg: string | undefined;
   let faint = false;
   let bold = false;
   let underline = false;
@@ -173,14 +192,19 @@ function readRow(line: string): Cell[] {
         else if (code === 22) faint = bold = false;
         else if (code === 4) underline = true;
         else if (code === 24) underline = false;
-        else if ((code >= 30 && code <= 37) || (code >= 90 && code <= 97)) fg = code;
+        else if ((code >= 30 && code <= 37) || (code >= 90 && code <= 97)) fg = String(code);
         else if (code === 39) fg = undefined;
         else if (code === 49) background = undefined;
         else if (code === 48 && params[at + 1] === 5) {
           background = String(params[at + 2]);
           at += 2;
+        } else if ((code === 38 || code === 48) && params[at + 1] === 2) {
+          const rgb = `t:${params.slice(at + 2, at + 5).join(",")}`;
+          if (code === 38) fg = rgb;
+          else background = rgb;
+          at += 4;
         } else if (code === 38 || code === 48) {
-          throw new Error(`unread SGR ${part[1]}: the ANSI frame uses only 16 and 256 colours`);
+          throw new Error(`unread SGR ${part[1]}`);
         }
       }
       continue;
@@ -189,10 +213,10 @@ function readRow(line: string): Cell[] {
       const key = `${fg ?? "-"}/${faint}`;
       cells.push({
         ch,
-        role: fg === undefined && !faint ? "fg" : (PAINTS.get(key) ?? (`?${key}` as Role)),
+        role: fg === undefined && !faint ? "fg" : (paints.roles.get(key) ?? (`?${key}` as Role)),
         bold,
         underline,
-        sel: background === selBackground,
+        sel: background !== undefined && background === paints.sel,
       });
     }
   }
@@ -200,10 +224,16 @@ function readRow(line: string): Cell[] {
 }
 
 /** The cells of a rendered frame (`FakeTerminal.rawFrame()`), padded to `cols` x `rows`. */
-export function frameCells(raw: string, cols: number, rows: number): Screen {
+export function frameCells(
+  raw: string,
+  cols: number,
+  rows: number,
+  display: Display = DARK,
+): Screen {
+  const paints = paintsOf(display);
   const lines = raw.replace(/\n$/, "").split("\n");
   const cells = Array.from({ length: Math.max(rows, lines.length) }, (_, row) => {
-    const read = readRow(lines[row] ?? "");
+    const read = readRow(lines[row] ?? "", paints);
     while (read.length < cols) read.push(BLANK);
     return read;
   });
@@ -442,13 +472,16 @@ function rowText(screen: Screen, row: number): string {
  * Holds the last frame of `rendered` to the mock `file`, caption part `title`, in every cell, header,
  * rooms row, rules, ticker and footer included. Fails with each differing cell and both rows; the
  * cells of a `KNOWN_GAPS` entry are the only ones allowed to differ. A mock of a few rows is a
- * piece of a screen: `at` is the 1-based row of the frame where it starts.
+ * piece of a screen: `at` is the 1-based row of the frame where it starts. `display` is the theme
+ * the frame is painted in (the dark ANSI one by default); without colour every role of the mock is the
+ * terminal's own and only `▌` marks the focus row (17-themes.txt), bold and underline stay.
  */
 export function expectScreen(
   rendered: Pick<Rendered, "rawFrame">,
   file: string,
   title?: string,
   at = 1,
+  display: Display = DARK,
 ): void {
   const caption = mockCaptions().filter(
     (entry) => entry.file === file && (title === undefined || entry.title.includes(title)),
@@ -456,13 +489,21 @@ export function expectScreen(
   if (caption.length !== 1)
     throw new Error(`${file}: ${caption.length} captions match ${title ?? ""}`);
   const key = caption[0]!.key;
-  const mock = mockCells(file, title);
+  const drawn = mockCells(file, title);
+  const mock: Screen = display.color
+    ? drawn
+    : {
+        ...drawn,
+        cells: drawn.cells.map((row) =>
+          row.map((cell) => ({ ...cell, role: "fg" as const, sel: false })),
+        ),
+      };
   const piece = rendered
     .rawFrame()
     .replace(/\n$/, "")
     .split("\n")
     .slice(at - 1, at - 1 + mock.rows);
-  const frame = frameCells(piece.join("\n"), mock.cols, mock.rows);
+  const frame = frameCells(piece.join("\n"), mock.cols, mock.rows, display);
   const diffs = screenDiff(mock, frame);
   const specs = KNOWN_GAPS[key]?.cells ?? [];
   const stale = specs.filter((spec) => !diffs.some((diff) => covers(spec, diff)));
