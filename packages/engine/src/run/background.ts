@@ -72,6 +72,8 @@ interface Board {
   readonly sent: Map<string, string>;
   /** The lane as its writers last saw it: what an event's entries read of the backlog PR. */
   lane: LaneProgress | null;
+  /** The `kind ref` of the items the last event listed, as JSON, in order. */
+  listed: string;
 }
 
 const boards = new WeakMap<OfficeHandle, Board>();
@@ -79,7 +81,7 @@ const boards = new WeakMap<OfficeHandle, Board>();
 function boardOf(office: OfficeHandle): Board {
   let board = boards.get(office);
   if (board === undefined) {
-    board = { prs: new Map(), posted: new Map(), sent: new Map(), lane: null };
+    board = { prs: new Map(), posted: new Map(), sent: new Map(), lane: null, listed: "[]" };
     boards.set(office, board);
   }
   return board;
@@ -362,25 +364,36 @@ export function tickerLine(item: BackgroundItem): string {
 
 /**
  * The `background.changed` entries to append: one for each item that is new or whose state, subject
- * or next line differs from the one last sent; runs inside the caller's transaction, after the
- * change it follows. An item that went from the list sends nothing and is forgotten.
+ * or next line differs from the one last sent, each with the whole listed list; when only an item
+ * left the list, one entry with the list and no item or line. Runs inside the caller's
+ * transaction, after the change it follows.
  */
 export function backgroundEntries(office: OfficeHandle, now: number): NewEntry[] {
   const board = boardOf(office);
   // A done item's leaving the list is no change: the entries read every item.
   const items = gatherBackground(office, now, board.lane);
+  const list = listedBackground(items, now);
   const seen = new Set<string>();
-  const entries: NewEntry[] = [];
+  const changed: BackgroundItem[] = [];
   for (const item of items) {
     const id = `${item.kind} ${item.ref}`;
     seen.add(id);
     const signature = JSON.stringify([item.state, item.subject, item.next ?? null]);
     if (board.sent.get(id) === signature) continue;
     board.sent.set(id, signature);
-    entries.push({ type: BACKGROUND_EVENT, delta: { item, line: tickerLine(item) } });
+    changed.push(item);
   }
   for (const id of board.sent.keys()) if (!seen.has(id)) board.sent.delete(id);
-  return entries;
+  const listed = JSON.stringify(list.map((item) => `${item.kind} ${item.ref}`));
+  const listChanged = listed !== board.listed;
+  board.listed = listed;
+  if (changed.length > 0) {
+    return changed.map((item) => ({
+      type: BACKGROUND_EVENT,
+      delta: { item, line: tickerLine(item), list },
+    }));
+  }
+  return listChanged ? [{ type: BACKGROUND_EVENT, delta: { list } }] : [];
 }
 
 /**

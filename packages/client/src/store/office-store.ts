@@ -44,7 +44,6 @@ import {
   officeSummary,
   laneProgress,
   type LaneProgress,
-  BACKGROUND_STATES,
   planningEnded,
   planningOutput,
   planningContinued,
@@ -204,25 +203,6 @@ export interface BackgroundLine {
 
 /** How many ticker lines of background changes the store keeps. */
 const BACKGROUND_LINES = 3;
-
-/** The engine's order of background items: by state, then kind and ref. */
-function before(a: BackgroundItem, b: BackgroundItem): number {
-  return (
-    BACKGROUND_STATES.indexOf(a.state) - BACKGROUND_STATES.indexOf(b.state) ||
-    a.kind.localeCompare(b.kind) ||
-    a.ref.localeCompare(b.ref)
-  );
-}
-
-/** The list after a change: the item replaces its kind and ref, and the engine's order holds. */
-function withBackground(
-  list: readonly BackgroundItem[],
-  item: BackgroundItem,
-): readonly BackgroundItem[] {
-  const others = list.filter((entry) => entry.kind !== item.kind || entry.ref !== item.ref);
-  const at = others.findIndex((entry) => before(item, entry) < 0);
-  return at === -1 ? [...others, item] : [...others.slice(0, at), item, ...others.slice(at)];
-}
 
 /**
  * One `work.output` byte range of the selected office (0005). The store passes it on to
@@ -844,15 +824,22 @@ export class OfficeStore {
 
   // The office stream
 
-  /** A `background.changed` event: the item into the list, its line into the ticker's. */
+  /** A `background.changed` event: the event's list is the list, its line (when it has one) goes into the ticker's. */
   #applyBackground(event: Event): boolean {
     if (event.type !== backgroundChanged.type) return false;
     const data = backgroundChanged.data.safeParse(event.data);
     if (!data.success) return true;
-    const line = { at: Date.parse(event.at), line: data.data.line };
+    const text = data.data.line;
     this.#update({
-      background: withBackground(this.#state.background, data.data.item),
-      backgroundLines: [line, ...this.#state.backgroundLines].slice(0, BACKGROUND_LINES),
+      background: data.data.list,
+      ...(text === undefined
+        ? {}
+        : {
+            backgroundLines: [
+              { at: Date.parse(event.at), line: text },
+              ...this.#state.backgroundLines,
+            ].slice(0, BACKGROUND_LINES),
+          }),
     });
     return true;
   }

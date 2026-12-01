@@ -2,7 +2,7 @@
 // the room keeping the keyboard until the chat takes it, the draft kept across steps and restarts,
 // and the screens of `docs/design/chat-and-activity/screens/` cell for cell.
 
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 
 import {
   DeskItem,
@@ -159,10 +159,28 @@ function officeEvent(seq: number, type: string, data: unknown): Event {
   return { cursor: { stream: STREAM, seq }, at: new Date(NOON).toISOString(), type, data } as Event;
 }
 
+/** The list a `background.changed` event carries: every item sent so far, the new one in place. */
+let listed: { kind: string; ref: string }[] = [];
+beforeEach(() => {
+  listed = [];
+});
+function listWith<T extends { kind: string; ref: string }>(item: T): T[] {
+  listed = [...listed.filter((entry) => entry.ref !== item.ref), item];
+  return listed as T[];
+}
+
 function backgroundEvent(seq: number, ref: string, state: string): Event {
+  const item = {
+    kind: "pr",
+    ref,
+    subject: `PR ${ref}`,
+    state,
+    since: new Date(NOON).toISOString(),
+  };
   return officeEvent(seq, "background.changed", {
-    item: { kind: "pr", ref, subject: `PR ${ref}`, state, since: new Date(NOON).toISOString() },
+    item,
     line: `${ref} ${state}`,
+    list: listWith(item),
   });
 }
 
@@ -435,13 +453,15 @@ async function openDock(
     ["#703", "waiting", 11, "merged DIPO-519"],
   ] as const;
   lines.forEach(([ref, state, minute, line], i) => {
+    const item = { kind: "pr", ref, subject: `PR ${ref}`, state, since: ago(1) };
     office?.options.onEvent({
       cursor: { stream: STREAM, seq: 50 + i },
       at: new Date(2026, 10, 28, 10, minute).toISOString(),
       type: "background.changed",
       data: {
-        item: { kind: "pr", ref, subject: `PR ${ref}`, state, since: ago(1) },
+        item,
         line,
+        list: listWith(item),
       },
     } as Event);
   });

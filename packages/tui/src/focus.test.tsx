@@ -152,19 +152,21 @@ function summaryEvents(): Event[] {
 }
 
 function failedEvent(): Event {
+  const item = {
+    kind: "pr",
+    ref: "#698",
+    subject: "PR #698",
+    state: "failed",
+    since: new Date(NOW - 35 * 60_000).toISOString(),
+  };
   return {
     cursor: { stream: STREAM, seq: 50 },
     at: new Date(NOW - 35 * 60_000).toISOString(),
     type: "background.changed",
     data: {
-      item: {
-        kind: "pr",
-        ref: "#698",
-        subject: "PR #698",
-        state: "failed",
-        since: new Date(NOW - 35 * 60_000).toISOString(),
-      },
+      item,
       line: "PR #698 CI failed",
+      list: [item],
     },
   } as Event;
 }

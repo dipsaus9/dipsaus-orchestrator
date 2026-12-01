@@ -396,6 +396,7 @@ describe("OfficeStore", () => {
       event(stream, 6, "background.changed", {
         item: item("story-pr", "PR #1", "failed"),
         line: "PR #1 CI failed",
+        list: [item("story-pr", "PR #1", "failed"), item("audit", "audit", "waiting")],
       }),
     );
     client.emit(
@@ -403,9 +404,14 @@ describe("OfficeStore", () => {
       event(stream, 7, "background.changed", {
         item: item("test", "tst_1", "running"),
         line: "test started",
+        list: [
+          item("story-pr", "PR #1", "failed"),
+          item("test", "tst_1", "running"),
+          item("audit", "audit", "waiting"),
+        ],
       }),
     );
-    // A changed item replaces itself and moves to its state; a new one takes its place by state.
+    // The event's list is the engine's order.
     expect(store.state.background.map((entry) => `${entry.ref}:${entry.state}`)).toEqual([
       "PR #1:failed",
       "tst_1:running",
@@ -415,6 +421,28 @@ describe("OfficeStore", () => {
       "test started",
       "PR #1 CI failed",
     ]);
+  });
+
+  it("drops an item the event's list no longer holds, and adds no ticker line without one (DIPO-554)", async () => {
+    const { client, store } = await setup();
+    const stream = `office:${A}`;
+    client.emit(
+      stream,
+      event(stream, 6, "background.changed", {
+        item: item("test", "tst_1", "running"),
+        line: "test started",
+        list: [item("test", "tst_1", "running"), item("audit", "audit", "waiting")],
+      }),
+    );
+    expect(store.state.background.map((entry) => entry.ref)).toEqual(["tst_1", "audit"]);
+    client.emit(
+      stream,
+      event(stream, 7, "background.changed", { list: [item("audit", "audit", "waiting")] }),
+    );
+    expect(store.state.background.map((entry) => entry.ref)).toEqual(["audit"]);
+    expect(store.state.backgroundLines.map((entry) => entry.line)).toEqual(["test started"]);
+    client.emit(stream, event(stream, 8, "background.changed", { list: [] }));
+    expect(store.state.background).toEqual([]);
   });
 
   it("drops events whose cursor it already applied", async () => {
