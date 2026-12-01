@@ -123,7 +123,6 @@ import {
   planningContinue,
   planningRecord,
   PLANNING_QUESTIONS_FENCE,
-  type PlanningQuestion,
   PLANNING_PROPOSAL_FENCE,
   planningConfirm,
   planningDecline,
@@ -192,10 +191,13 @@ import {
   type NewPlanningEntry,
   type FiledStory,
   failedMessages,
+  blockSubject,
   failedSubject,
   filedStoriesText,
+  freeQuestion,
   messageIdOf,
   messageSubject,
+  openBlocks,
   outputEndOf,
   planningRecordText,
   liveEntries,
@@ -651,8 +653,6 @@ interface Open {
   /** The texts of the answer in progress, read for proposal blocks at its turn end (DIPO-450). */
   answer: string[];
   proposals: OpenProposal[];
-  /** The question blocks of the session, answered or not (DIPO-455). */
-  questions: OpenQuestions[];
   /** The action cards of the session's answers (DIPO-525). */
   cards: ChatCardView[];
   /** The refused proposal blocks, newest last. */
@@ -741,14 +741,6 @@ function filingText(filing: PlannedFiling): string {
           ]
         : [`Test plan: not applicable: ${plan.not_applicable}`]),
   ].join("\n");
-}
-
-/** A block of questions of an open session (DIPO-455). */
-interface OpenQuestions {
-  readonly n: number;
-  readonly questions: readonly PlanningQuestion[];
-  answered: boolean;
-  readonly at: number;
 }
 
 /** A proposal of an open session (DIPO-450). */
@@ -1420,9 +1412,13 @@ export class PlanningSessions {
     this.record(office, {
       kind: args.kind,
       ...("subject" in args ? { subject: args.subject } : {}),
+      ...(args.kind === "question" ? { subject: blockSubject([freeQuestion(args.text)]) } : {}),
       text: args.text,
     });
-    const run = this.#open.get(office)?.run;
+    const open = this.#open.get(office);
+    if (open !== undefined && args.kind === "question")
+      this.#append(open, () => [this.#updated(open)]);
+    const run = open?.run;
     return { result: { run: RunId.parse(run), recorded: true }, changed: true };
   }
 
@@ -2012,12 +2008,15 @@ export class PlanningSessions {
     const office = ctx.office.officeId as OfficeId;
     const open = this.#open.get(office);
     if (open === undefined) throw notOpen("start one with planning.start");
-    const block = open.questions.find((candidate) => candidate.n === args.block);
-    if (block === undefined || block.answered) {
+    const block =
+      open.session === args.thread
+        ? this.#blocksOf(open).find((b) => b.id === args.block)
+        : undefined;
+    if (block === undefined) {
       throw new CommandError(
         "planning.questionsUnknown",
-        `The planning session ${open.run} has no open question block ${args.block}.`,
-        { block: args.block },
+        `The planning thread ${args.thread} has no open question block ${args.block}.`,
+        { thread: args.thread, block: args.block },
       );
     }
     const read = readAnswers(block.questions, args.answers);
@@ -2030,19 +2029,21 @@ export class PlanningSessions {
     });
     await this.#post(office, held);
     if (held.state === "failed") throw held.error;
-    block.answered = true;
     const at = this.#deps.clock.now();
+    // The choices close the block in the record; the view without it goes out at once.
     open.handle.immediate(() => {
       for (const [index, question] of block.questions.entries()) {
         addPlanningEntry(open.handle, open.session, {
           kind: "choice",
           subject: question.question,
+          proposal: block.seq,
           text: read.answers[index] ?? "",
           at,
         });
       }
     });
-    return { result: { run: open.run, block: block.n, delivered: "next-turn" }, changed: true };
+    this.#append(open, () => [this.#updated(open)]);
+    return { result: { run: open.run, block: block.id, delivered: "next-turn" }, changed: true };
   }
 
   /** Sends `text` to the session as its next user message; false when it did not reach it. */
@@ -2579,18 +2580,16 @@ export class PlanningSessions {
     const refusedQuestions: (readonly string[])[] = [];
     for (const read of readQuestionBlocks(text)) {
       if (read.ok) {
-        const n = open.questions.length + 1;
-        open.questions.push({ n, questions: read.questions, answered: false, at });
-        // Each question is open in the record until a choice answers it (DIPO-448).
-        for (const question of read.questions) {
-          open.handle.immediate(() =>
-            addPlanningEntry(open.handle, open.session, {
-              kind: "question",
-              text: question.question,
-              at,
-            }),
-          );
-        }
+        // The block is stored whole in the record, open until choices answer it (DIPO-448, DIPO-559).
+        open.handle.immediate(() =>
+          addPlanningEntry(open.handle, open.session, {
+            kind: "question",
+            run: open.run,
+            subject: blockSubject(read.questions),
+            text: read.questions[0]?.question ?? "",
+            at,
+          }),
+        );
       } else {
         refusedQuestions.push(read.problems);
         open.refusals.push({ at, problems: read.problems });
@@ -2850,7 +2849,6 @@ export class PlanningSessions {
       settled: false,
       answer: [],
       proposals: [],
-      questions: [],
       cards: [],
       refusals: [],
       autoRefusals: 0,
@@ -3546,6 +3544,11 @@ export class PlanningSessions {
     return place === -1 ? null : { n: place + 1, of: numbered.length };
   }
 
+  /** The thread's question blocks no choice answered, from its record (DIPO-559). */
+  #blocksOf(open: Open) {
+    return open.handle.deferred(() => openBlocks(readPlanningRecord(open.handle, open.session)));
+  }
+
   /** The planning view of `open`, from its state and the stored usage and signals. */
   #viewOf(open: Open, endedAt?: number): PlanningView {
     const { handle } = open;
@@ -3573,6 +3576,7 @@ export class PlanningSessions {
       })),
     ];
     const thread = this.#threadPlace(open);
+    const blocks = this.#blocksOf(open);
     return {
       run: open.run,
       session: open.session,
@@ -3614,13 +3618,9 @@ export class PlanningSessions {
               problems: [...refusal.problems],
             })),
           }),
-      ...(open.questions.every((block) => block.answered)
+      ...(blocks.length === 0
         ? {}
-        : {
-            questions: open.questions
-              .filter((block) => !block.answered)
-              .map((block) => ({ n: block.n, questions: [...block.questions], at: iso(block.at) })),
-          }),
+        : { questions: blocks.map(({ id, questions, at }) => ({ id, questions, at })) }),
       ...queuedField(queued),
       files: [...open.files],
       ...this.#chatFields(open, sessions),

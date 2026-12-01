@@ -954,7 +954,7 @@ describe("the Desk of screens/01-desk.txt (DIPO-539)", () => {
 });
 
 const BLOCK557 = {
-  n: 1,
+  id: "q1",
   at: "2026-11-28T12:00:00.000Z",
   questions: [
     {
@@ -1016,7 +1016,7 @@ describe("a question block outside Chat full screen (DIPO-557)", () => {
     for (let i = 0; i < 100 && !session.commands.some((c) => c.name === "planning.answer"); i++)
       await Bun.sleep(5);
     expect(session.commands.find((c) => c.name === "planning.answer")?.args).toMatchObject({
-      block: 1,
+      block: "q1",
       answers: [{ option: 0 }],
     });
   });

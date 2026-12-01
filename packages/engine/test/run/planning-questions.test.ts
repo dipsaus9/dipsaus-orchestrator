@@ -6,14 +6,14 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { PlanningView } from "@dipsaus-orchestrator/contract";
+import { PlanningView, RunId } from "@dipsaus-orchestrator/contract";
 import { withTempDir } from "@dipsaus-orchestrator/testkit";
 
 import { CommandError } from "../../src/commands/errors";
 import { CONTRACT_TEMPLATES, ROLE_TEMPLATES } from "../../src/prompts/templates";
 import { renderSystemFile } from "../../src/prompts/system";
 import {
-  openQuestions,
+  openBlocks,
   planningRecordText,
   readPlanningRecord,
 } from "../../src/records/planning-record";
@@ -248,12 +248,12 @@ describe("a planning session's question blocks (DIPO-455)", () => {
       const { run } = await started(w);
       const view = PlanningView.parse(viewOf(w));
       expect(view.questions).toHaveLength(1);
-      expect(view.questions?.[0]?.n).toBe(1);
+      expect(view.questions?.[0]?.id).toMatch(/^q\d+$/);
       expect(view.questions?.[0]?.questions).toEqual([QUESTION, SECOND]);
-      expect(openQuestions(readPlanningRecord(w.office, run))).toEqual([
-        QUESTION.question,
-        SECOND.question,
-      ]);
+      const open = openBlocks(readPlanningRecord(w.office, run));
+      expect(open).toHaveLength(1);
+      expect(open[0]?.id).toBe(view.questions?.[0]?.id ?? "");
+      expect(open[0]?.questions).toEqual([QUESTION, SECOND]);
     }));
 
   it("refuses an invalid block to the session as it refuses an invalid proposal", () =>
@@ -287,22 +287,25 @@ describe("a planning session's question blocks (DIPO-455)", () => {
       const { run } = await started(w);
       const before = messagesOf(w).length;
       const ctx = commandContext(w);
+      const block = viewOf(w)?.questions?.[0]?.id ?? "";
+      const thread = RunId.parse(run);
 
       const invalid = await w.sessions
-        .answer(ctx, { block: 1, answers: [{ option: 0 }] })
+        .answer(ctx, { thread, block, answers: [{ option: 0 }] })
         .catch((error: unknown) => error);
       expect((invalid as CommandError).error.code).toBe("planning.answerInvalid");
       const unknown = await w.sessions
-        .answer(ctx, { block: 2, answers: [{ option: 0 }, { option: 0 }] })
+        .answer(ctx, { thread, block: "q999", answers: [{ option: 0 }, { option: 0 }] })
         .catch((error: unknown) => error);
       expect((unknown as CommandError).error.code).toBe("planning.questionsUnknown");
       expect(messagesOf(w)).toHaveLength(before);
 
       const outcome = await w.sessions.answer(ctx, {
-        block: 1,
+        thread,
+        block,
         answers: [{ option: 0 }, { free: "A tab." }],
       });
-      expect(outcome.result).toEqual({ run, block: 1, delivered: "next-turn" });
+      expect(outcome.result).toEqual({ run, block, delivered: "next-turn" });
       const sent = messagesOf(w);
       expect(sent).toHaveLength(before + 1);
       expect(sent.at(-1)).toContain("Scope (Should the export cover archived stories?): No");
@@ -313,7 +316,7 @@ describe("a planning session's question blocks (DIPO-455)", () => {
         { subject: QUESTION.question, text: "No" },
         { subject: SECOND.question, text: "A tab." },
       ]);
-      expect(openQuestions(record)).toEqual([]);
+      expect(openBlocks(record)).toEqual([]);
       expect(planningRecordText(record)).toContain(`- ${SECOND.question}: A tab.`);
       await until(() => {
         w.t.clock.advance(1_000);
@@ -323,7 +326,7 @@ describe("a planning session's question blocks (DIPO-455)", () => {
 
       // An answered block is closed.
       const again = await w.sessions
-        .answer(ctx, { block: 1, answers: [{ option: 0 }, { option: 0 }] })
+        .answer(ctx, { thread, block, answers: [{ option: 0 }, { option: 0 }] })
         .catch((error: unknown) => error);
       expect((again as CommandError).error.code).toBe("planning.questionsUnknown");
     }));
