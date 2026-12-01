@@ -1,10 +1,10 @@
 ---
 id: DIPO-535
 title: Check that each mock gap names a story that is open and names the screen
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-30 10:28'
-updated_date: '2026-12-01 09:21'
+updated_date: '2026-12-01 09:24'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -70,11 +70,11 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Each KNOWN_GAPS entry must name a story with a task file, a status other than Done, and a task that names the entry's screen file
-- [ ] #2 A failing entry is reported with the entry, the story and what is missing
-- [ ] #3 Entries that fail on the base are listed in one question to the maintainer, and each gets the owner the maintainer names
-- [ ] #4 The guard over the real KNOWN_GAPS and backlog/tasks passes
-- [ ] #5 scripts/check-ready-gate.ts runs the same check, so a backlog-only PR that makes an owning story Done fails CI on the light path
+- [x] #1 Each KNOWN_GAPS entry must name a story with a task file, a status other than Done, and a task that names the entry's screen file
+- [x] #2 A failing entry is reported with the entry, the story and what is missing
+- [x] #3 Entries that fail on the base are listed in one question to the maintainer, and each gets the owner the maintainer names
+- [x] #4 The guard over the real KNOWN_GAPS and backlog/tasks passes
+- [x] #5 scripts/check-ready-gate.ts runs the same check, so a backlog-only PR that makes an owning story Done fails CI on the light path
 <!-- AC:END -->
 
 ## Implementation Notes
