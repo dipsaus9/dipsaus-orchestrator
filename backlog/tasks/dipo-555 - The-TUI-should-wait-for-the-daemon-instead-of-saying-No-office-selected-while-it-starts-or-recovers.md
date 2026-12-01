@@ -1,10 +1,10 @@
 ---
 id: DIPO-555
 title: The TUI waits on a loading screen until the daemon runs and the office is open
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-25 14:39'
-updated_date: '2026-12-01 13:09'
+updated_date: '2026-12-01 13:22'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -24,6 +24,21 @@ references:
   - docs/design/tui-v2/spec.md
   - docs/design/tui-v2/screens/12-states.txt
   - docs/decisions/0009-tui.md
+modified_files:
+  - docs/decisions/0009-tui.md
+  - docs/design/tui-v2/screens/12-states.txt
+  - docs/design/tui-v2/spec.md
+  - packages/cli/src/tui-command.ts
+  - packages/client/src/node/lifecycle/lifecycle.ts
+  - packages/tui/src/app.test.tsx
+  - packages/tui/src/app.tsx
+  - packages/tui/src/desk-mocks.test.tsx
+  - packages/tui/src/header.test.ts
+  - packages/tui/src/loading.tsx
+  - packages/tui/src/run.test.ts
+  - packages/tui/src/run.tsx
+  - packages/tui/src/screen.tsx
+  - packages/tui/src/states.tsx
 type: feature
 ---
 
@@ -98,3 +113,18 @@ test_plan:
 - [x] #8 spec.md line 229, the S8 database mock and new loading screen captions in 12-states.txt match the screen and pass expectScreen
 - [x] #9 ADR 0009 section 5 describes the loading screen at start and the database lines on it
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-01 13:22 UTC
+- Criteria met: 9 of 9 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 476,241 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 1
+<!-- SECTION:FINAL_SUMMARY:END -->
