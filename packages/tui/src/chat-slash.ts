@@ -84,7 +84,7 @@ export const isPassedOn = (draft: string): boolean =>
 const SHORTCUTS: readonly (readonly [string, string, string])[] = [
   ["/ for commands", "double tap esc to rewind", "⏎ to send"],
   ["@ for file paths", "esc to interrupt", "shift + ⏎ for a new line"],
-  ["↑ for earlier messages", "` back (empty input)", "1-4 to a room"],
+  ["↑ for earlier messages", "", "1-4 to a room"],
 ];
 
 /** The shortcut rows `?` shows in the place of the hint row: subtle, three columns. */

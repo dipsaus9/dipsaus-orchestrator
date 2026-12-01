@@ -349,7 +349,7 @@ describe("a restart (DIPO-529)", () => {
     const first = await openDesk({ viewer });
     await first.ui.press("3");
     await first.ui.waitFor("3 Queue");
-    await first.ui.press("`");
+    await first.ui.press("tab");
     for (const ch of "ok") await first.ui.press(ch);
     await first.ui.waitFor("> ok");
     await first.ui.unmount();

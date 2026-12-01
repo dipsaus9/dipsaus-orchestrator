@@ -26,6 +26,6 @@
 
 
 
- [acc]>[/] [dim]ask about Story · DIPO-444[/]                                                                             [dim][acc]`[/] chat[/]
+ [acc]>[/] [dim]ask about Story · DIPO-444[/]                                                                           [dim][acc]tab[/] chat[/]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-[acc]←→[/] section   [acc]↑↓[/] scroll   [acc]⏎[/] expand round   [acc]o[/] open on GitHub               [dim][acc]esc[/] back   [acc]`[/] ask   [acc]\[/] show chat   [acc]?[/] keys[/]
+[acc]←→[/] section   [acc]↑↓[/] scroll   [acc]⏎[/] expand round   [acc]o[/] open on GitHub             [dim][acc]esc[/] back   [acc]tab[/] ask   [acc]\[/] show chat   [acc]?[/] keys[/]

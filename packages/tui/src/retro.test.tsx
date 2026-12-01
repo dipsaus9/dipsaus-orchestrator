@@ -226,15 +226,15 @@ describe("the period", () => {
 });
 
 describe("the table", () => {
-  it("tab switches between BY TIER and BY TYPE and back", async () => {
+  it("t switches between BY TIER and BY TYPE and back", async () => {
     const { ui } = await open();
     expect(ui.frame()).toContain("BY TIER");
-    await ui.press("tab");
+    await ui.press("t");
     const frame = await ui.waitFor("BY TYPE");
     expect(frame).not.toContain("BY TIER");
     expect(frame).toContain("feature");
     expect(frame).toContain("$6.40");
-    await ui.press("tab");
+    await ui.press("t");
     await ui.waitFor("BY TIER");
     expect(ui.frame()).not.toContain("BY TYPE");
   });
