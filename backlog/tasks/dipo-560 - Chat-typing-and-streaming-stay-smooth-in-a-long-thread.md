@@ -1,10 +1,10 @@
 ---
 id: DIPO-560
 title: 'Chat: typing and streaming stay smooth in a long thread'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 13:07'
-updated_date: '2026-12-01 17:16'
+updated_date: '2026-12-01 17:18'
 labels:
   - 'tier:M'
   - 'role:developer'
