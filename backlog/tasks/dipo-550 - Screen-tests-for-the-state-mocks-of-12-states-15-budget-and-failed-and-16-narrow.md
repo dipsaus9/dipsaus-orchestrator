@@ -3,10 +3,10 @@ id: DIPO-550
 title: >-
   Screen tests for the state mocks of 12-states, 15-budget-and-failed and
   16-narrow
-status: In Review
+status: In Progress
 assignee: []
 created_date: '2026-12-01 06:52'
-updated_date: '2026-12-01 10:19'
+updated_date: '2026-12-01 10:21'
 labels:
   - 'tier:M'
   - 'role:developer'
