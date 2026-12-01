@@ -1,10 +1,10 @@
 ---
 id: DIPO-548
 title: 'Chat: @ file mentions from the base copy'
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-11-30 17:21'
-updated_date: '2026-12-01 08:57'
+updated_date: '2026-12-01 09:15'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -45,10 +45,6 @@ test_plan:
       check: "(integration) the @ caption of 03-input-menus.txt passes expectScreen"
     - kind: "automated"
       check: "(unit) a message with @path carries the path and the engine adds the file's text within the budget; a secret file is never read"
-park:
-  reason: "budget-exceeded"
-  from: "In Progress"
-  note: "turn cap (--max-turns) after 36 turns"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -91,4 +87,6 @@ Parked 2026-12-01 08:57 UTC: budget-exceeded
 - Review rounds: 0, failed 0 of 3
 - Budget used: 237,006 of 300,000 tokens; 91 of 90 turns; 8 of 45 minutes
 - Last good commit: 081d8442eabee2d6a7b870ad984378782a6122ce
+
+Resumed 2026-12-01 09:15 UTC; grants: budget +150,000 tokens, +45 turns, +23 minutes; note: Carry on with the answers you have: palette fuzzyMatch, and the list the engine already sends. Finish the @ menu, run verify and hand the PR.
 <!-- SECTION:NOTES:END -->
