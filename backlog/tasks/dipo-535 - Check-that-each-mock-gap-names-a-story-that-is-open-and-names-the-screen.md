@@ -1,10 +1,10 @@
 ---
 id: DIPO-535
 title: Check that each mock gap names a story that is open and names the screen
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-11-30 10:28'
-updated_date: '2026-12-01 09:47'
+updated_date: '2026-12-01 09:48'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -60,6 +60,9 @@ unknowns:
   - q: "The darwin-arm64 smoke job failed with no logged output on the pushed head. Can you open the job log (run 46616161079, job 142533775887) or re-run it on the current head, and say whether it fails again? This box cannot build or run dist/dipo for darwin-arm64."
     status: "resolved"
     answer: "The smoke job was cancelled on 505cbde80 (superseded by the next push), not failed; on 6baf458d8 it passes. Nothing to fix: change no code and let CI finish."
+  - q: "Eight KNOWN_GAPS entries (03-input-menus.txt K3 slash commands and ? for shortcuts; 04-pickers.txt K4 /model, /effort, /context, /cost, /compact) name DIPO-547, which has no task file in this checkout or on local main. Which story owns each: an existing open story (name its ID), or a new one you file? Until you answer the check cannot pass on the base, so I will not turn it on."
+    status: "resolved"
+    answer: "Everything is done at 08326aa82; change no code. Your box's backlog/ is frozen at the run's start (dipo never copies backlog changes into a box), so it misses DIPO-539 to DIPO-549; all exist on main, DIPO-547 is In Review as PR #824. Do not re-check owners in the box: the real-data check is CI-only on purpose (b7544f053) and CI runs it on the full backlog. Report done with all 5 criteria met as the previous session did, and let CI finish."
 test_plan:
   entries:
     - kind: "automated"
@@ -68,10 +71,6 @@ test_plan:
       check: "(unit) the guard over the real KNOWN_GAPS and backlog/tasks passes, with each entry the maintainer re-owned"
     - kind: "automated"
       check: "(unit) check-ready-gate fails a checkout whose KNOWN_GAPS entry names a Done or archived story, with the entry and the story"
-park:
-  reason: "ambiguous-spec"
-  from: "In Progress"
-  note: "Eight KNOWN_GAPS entries (03-input-menus.txt K3 slash commands and ? for shortcuts; 04-pickers.txt K4 /model, /effort, /context, /cost, /compact) name DIPO-547, which has no task file in this checkout or on local main. Which story owns each: an existing open story (name its ID), or a new one you file? Until you answer the check cannot pass on the base, so I will not turn it on."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -205,4 +204,6 @@ Parked 2026-12-01 09:47 UTC: ambiguous-spec
 - Review rounds: 1, failed 0 of 3
 - Budget used: 498,137 of 600,000 tokens; 170 of 180 turns; 20 of 91 minutes
 - Last good commit: 5d19a261e57284dc941c03498b574fcc8a2f3092
+
+Resumed 2026-12-01 09:48 UTC; grants: budget +90,000 tokens, +27 turns, +14 minutes; note: Everything is done at 08326aa82; change no code. Your box's backlog/ is frozen at the run's start (dipo never copies backlog changes into a box), so it misses DIPO-539 to DIPO-549; all exist on main,…
 <!-- SECTION:NOTES:END -->
