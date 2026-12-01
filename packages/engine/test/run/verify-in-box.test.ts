@@ -799,6 +799,10 @@ interface World {
   /** What the conflict check at done decides (DIPO-149); on to In Review at the tip by default. */
   conflictCheck: ((tip: string, capped: boolean) => DoneConflictDecision) | null;
   readonly checked: string[];
+  /** What the tip leaves unresolved when a blocked report judges a hand-off (DIPO-566). */
+  unresolved: readonly string[] | null;
+  /** The tips a blocked report judged. */
+  readonly judged: string[];
   /** What dipo's verify in the box finds at done (DIPO-346), or the error it throws. */
   verifyResult: BoxVerifyResult | Error;
   /** The tip each verify in the box ran at. */
@@ -905,6 +909,8 @@ beforeEach(async () => {
     files: {},
     conflictCheck: null,
     checked: [],
+    unresolved: [],
+    judged: [],
     verifyResult: { kind: "green", command: "bun test" },
     verified: [],
     logVerify: false,
@@ -924,6 +930,10 @@ beforeEach(async () => {
       atDone: async ({ tip, capped }) => {
         w.checked.push(tip);
         return w.conflictCheck?.(tip, capped) ?? { kind: "go", tip };
+      },
+      unresolvedAt: async (_office, _run, tip) => {
+        w.judged.push(tip);
+        return w.unresolved;
       },
     },
     verify: async () => {
@@ -1481,7 +1491,7 @@ describe("the conflict check at done (DIPO-149, DIPO-291)", () => {
     expect(w.calls).not.toContain("story PR sync run");
   });
 
-  it("fails an open conflict hand-off on a blocked report, parking conflict at the cap", async () => {
+  it("fails an open conflict hand-off the tip leaves unresolved, parking conflict at the cap", async () => {
     const { office } = w.f;
     office.immediate(() => {
       const at = w.f.t.clock.now();
@@ -1489,6 +1499,7 @@ describe("the conflict check at done (DIPO-149, DIPO-291)", () => {
       appendHandOff(office, w.f.run, { kind: "failed", n: 1, why: "blocked" }, at);
       appendHandOff(office, w.f.run, { kind: "start", n: 2, commit: "c".repeat(40) }, at);
     });
+    w.unresolved = ["src/shared.ts"];
     await play({ ...DONE, status: "blocked", question: "Which side wins?" });
     // The run keeps no conflict cap of its own here: the office default of 2 holds.
     expect(parks()).toEqual([
@@ -1501,6 +1512,7 @@ describe("the conflict check at done (DIPO-149, DIPO-291)", () => {
   });
 
   it("parks a blocked report as before when no hand-off is open", async () => {
+    w.unresolved = ["src/shared.ts"];
     await play({ ...DONE, status: "blocked", question: "Which side wins?" });
     expect(parks().map((p) => p.reason)).toEqual(["ambiguous-spec"]);
   });
@@ -2215,6 +2227,63 @@ describe("the report gate at done, in a box run (DIPO-186, DIPO-240)", () => {
     await w.control.idle();
     expect(parks().map((park) => park.reason)).toEqual(["ambiguous-spec"]);
     expect(notes().map((note) => note.section)).toEqual(["1. The port"]);
+  });
+});
+
+function openHandOff(failedBefore: number): void {
+  w.f.office.immediate(() => {
+    const at = w.f.t.clock.now();
+    let n = 0;
+    for (let i = 0; i < failedBefore; i += 1) {
+      n += 1;
+      appendHandOff(w.f.office, w.f.run, { kind: "start", n, commit: "c".repeat(40) }, at);
+      appendHandOff(w.f.office, w.f.run, { kind: "failed", n, why: "blocked" }, at);
+    }
+    appendHandOff(w.f.office, w.f.run, { kind: "start", n: n + 1, commit: "c".repeat(40) }, at);
+  });
+}
+
+describe("a blocked report while a conflict hand-off is open (DIPO-566)", () => {
+  const BLOCKED: WorkerReport = { ...DONE, status: "blocked", question: "Which one?" };
+
+  it("resolves the hand-off when the tip holds no markers and parks as a blocked report would", async () => {
+    openHandOff(1);
+    w.unresolved = [];
+    w.control.onWorkerEvents(w.f.run, [turn(BLOCKED)]);
+    await w.control.idle();
+    expect(w.judged).toEqual(["9".repeat(40)]);
+    expect(handOffState(w.f.office, w.f.run)).toMatchObject({ open: false, failed: 1 });
+    expect(parks().map((park) => park.reason)).toEqual(["ambiguous-spec"]);
+  });
+
+  it("fails the hand-off when the tip still holds markers, and parks conflict at the cap naming only the unresolved paths", async () => {
+    openHandOff(1);
+    w.unresolved = ["src/still.ts"];
+    w.control.onWorkerEvents(w.f.run, [turn(BLOCKED)]);
+    await w.control.idle();
+    expect(handOffState(w.f.office, w.f.run)).toMatchObject({ open: false, failed: 2 });
+    expect(parks().map((park) => park.reason)).toEqual(["conflict"]);
+    const detail = parks()[0]?.detail ?? "";
+    expect(detail).toContain("src/still.ts");
+    expect(detail).not.toContain("mock-screens");
+  });
+
+  it("fails the hand-off below the cap and parks as a blocked report would", async () => {
+    openHandOff(0);
+    w.unresolved = ["src/still.ts"];
+    w.control.onWorkerEvents(w.f.run, [turn(BLOCKED)]);
+    await w.control.idle();
+    expect(handOffState(w.f.office, w.f.run)).toMatchObject({ open: false, failed: 1 });
+    expect(parks().map((park) => park.reason)).toEqual(["ambiguous-spec"]);
+  });
+
+  it("judges on the tip after the part taken in the turn, not the tip when the report came", async () => {
+    openHandOff(1);
+    w.outcome = { ...LAST_PART, commit: "7".repeat(40) };
+    w.control.onWorkerEvents(w.f.run, [turn(BLOCKED)]);
+    await w.control.idle();
+    expect(w.calls[0]).toBe("last part print a greeting");
+    expect(w.judged).toEqual(["7".repeat(40)]);
   });
 });
 

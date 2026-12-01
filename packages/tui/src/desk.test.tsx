@@ -773,18 +773,17 @@ describe("prompts", () => {
     ]);
   });
 
-  it("keeps a typed draft while offline and sends it once back online", async () => {
+  it("keeps a typed draft across the loading screen and sends it once ready again", async () => {
     const { ui, session } = await openDesk();
     await ui.press("a");
     await ui.press("later");
     session.setState("reconnecting");
-    await ui.waitFor("offline since");
-    await ui.press("enter");
-    await ui.waitFor("offline: the prompt is kept");
-    expect(ui.frame()).toContain("later▍");
+    await ui.waitFor("lost the daemon, reconnecting…");
     expect(session.commands).toEqual([]);
     session.setState("open");
-    await until(() => !ui.frame().includes("offline since"), "back online");
+    const stream = `office:${OFFICES.dipsaus}`;
+    session.active(stream)?.options.onCaughtUp?.({ stream, seq: 1 } as never);
+    await until(() => ui.frame().includes("later▍"), "ready again with the draft");
     await ui.press("enter");
     await until(() => session.commands.length === 1, "work.answer");
     expect(sent(session)).toEqual([

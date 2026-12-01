@@ -648,12 +648,11 @@ describe("R runs stories", () => {
     expect(session.commands).toHaveLength(1);
   });
 
-  it("sends nothing while offline", async () => {
+  it("sends nothing while the connection is lost", async () => {
     const { ui, session } = await openQueue();
     session.setState("reconnecting");
-    await ui.waitFor("offline since");
+    await ui.waitFor("lost the daemon, reconnecting…");
     await ui.press("r");
-    await ui.waitFor("offline: actions are disabled");
     expect(session.commands).toEqual([]);
   });
 });

@@ -158,7 +158,11 @@ The task message is the first stdin line, never on argv. The box's environment h
 | Observed | dipo does |
 |---|---|
 | Report `done` | The report gate and the review loop (0002). A done report on the turn that crosses a cap is honoured |
+<<<<<<< 1603c7c67fa0372db7457575aa39843e5055abc6
 | Report `blocked` | The engine's one builder decides the park, in order: an open conflict hand-off parks `conflict` when it reaches the cap; a wrap-up sent since its cap was last re-armed, with no question, parks `budget-exceeded` naming the cap; a blocked report with a question, in the first session after the maintainer's answer resume, gets one feedback turn that quotes the resolved question and answer, once per resume (0020); else `ambiguous-spec` with the question, or the summary when there is none (0020). The adapter builds no park |
+=======
+| Report `blocked` | The engine's one builder decides the park, in order: an open conflict hand-off is judged on the branch tip after the turn's parts (the check of done): resolved when nothing is unresolved, else failed, and it parks `conflict` naming the unresolved paths when the failure reaches the cap; a wrap-up sent since its cap was last re-armed, with no question, parks `budget-exceeded` naming the cap; else `ambiguous-spec` with the question, or the summary when there is none (0020). The adapter builds no park |
+>>>>>>> acf404721c1ddc98c8c61c717d9982f0166af10d
 | A cap reached (tokens, turns, minutes, the CLI's turn backstop) | Parks `budget-exceeded`, naming the cap, and says first when the run handed no part |
 | A report that does not parse or does not match the schema, after one correction turn | Parks `worker-failed`; only a question or a blocked report parks `ambiguous-spec` |
 | A crash while the daemon watches the session | One fresh session with a handoff, then `worker-failed` |
@@ -197,6 +201,7 @@ An adapter implements section 1. An Agent SDK adapter would share `interpret`, b
 
 ## Replaced
 
+- A blocked report that failed any open conflict hand-off in the tick it arrived, parking `conflict` at the cap with every path ever conflicted (2026-10-24). Replaced by a judgment of the hand-off on the branch tip after the turn's parts (2026-12-01, DIPO-566), because the worker's commit had resolved the conflict and the story still parked on the conflict cap.
 - A blocked report parked by the adapter as `ambiguous-spec` with its question or summary, and a wrap-up that asked for done or blocked (2026-10-24, DIPO-534). Replaced by one engine builder that also parks `budget-exceeded` for a wrap-up sent and no question, and a wrap-up that asks for blocked with what is left (2026-12-01, DIPO-567), because a run short of its budget parked as a question nobody asked.
 - A blocked report with a question parked at once, also when the maintainer's answer already settled it (2026-10-24). Replaced by one feedback turn that quotes the answer before the first such report parks (2026-12-01, DIPO-568), because a worker asked the maintainer to confirm what the answer had decided.
 - A criterion reported as a boolean `met`, and a test-plan entry done, not done or manual (2026-10-24). Replaced by the status `met`, `unmet` or `ci` and the entry status `ci` (2026-12-01, DIPO-552), because a criterion only CI on the story PR can show had no true report: a worker reported blocked and the story parked with a question nobody could answer.

@@ -23,6 +23,14 @@ afterEach(async () => {
   for (const ui of mounted.splice(0)) await ui.unmount();
 });
 
+/** As the daemon serves the office stream again after a reconnect: the store is live. */
+function serveAgain(session: Awaited<ReturnType<typeof open>>["session"]) {
+  session.active(`office:${OFFICES.dipsaus}`)?.options.onCaughtUp?.({
+    stream: `office:${OFFICES.dipsaus}`,
+    seq: 1,
+  } as never);
+}
+
 function daemonState(to: string, seq: number): Event {
   return {
     cursor: { stream: "software", seq },
@@ -201,51 +209,88 @@ describe("office switcher", () => {
 });
 
 describe("connection and daemon states", () => {
-  it("offline: freezes the body in shade, says what happened, and leaves only the reading keys", async () => {
+  it("a lost connection draws the loading screen, and the same room shows again once live (DIPO-556)", async () => {
+    const { ui, session } = await open();
+    await ui.waitFor("daemon live");
+    await ui.press("3");
+    await ui.waitFor("CAN START NOW");
+    session.setState("reconnecting");
+    const frame = await ui.waitFor("lost the daemon, reconnecting…");
+    const lines = frame.split("\n").map((line) => line.trimEnd());
+    expect(lines[0]).toBe(" dipo · starting…");
+    // In place of the whole frame: no header, body, shade or offline lines.
+    expect(frame).not.toContain("dipsaus-orchestrator");
+    expect(frame).not.toContain("offline since");
+    expect(frame).not.toContain("DIPO-21");
+    // Only quit works; nothing reaches the office.
+    await ui.press("O");
+    await ui.press("a");
+    expect(ui.frame()).not.toContain("+ path:");
+    session.setState("open");
+    await ui.waitFor("opening dipsaus-orchestrator…");
+    serveAgain(session);
+    await ui.waitFor("CAN START NOW");
+    expect(ui.frame()).toContain("dipo / dipsaus-orchestrator");
+  });
+
+  it("a restart into a recovering daemon shows the recovering step, then the room (DIPO-556)", async () => {
     const { ui, session } = await open();
     await ui.waitFor("daemon live");
     session.setState("reconnecting");
-    const frame = await ui.waitFor("offline since");
-    // The test clock is at 10:04 UTC; the chip shows local time. The daemon state is unknown.
-    expect(frame).toMatch(
-      /^dipo \/ dipsaus-orchestrator {3}\+1 elsewhere · O +✗ offline since \d\d:\d\d · view frozen$/m,
-    );
-    expect(frame).not.toContain("daemon live");
-    expect(frame).toContain("✗ Lost the daemon. Reconnecting…");
-    expect(frame).toMatch(/What you see is from \d\d:\d\d\. Actions are off\./);
-    expect(frame).toContain("The daemon keeps working if it's still up.");
-    expect(frame.split("\n").at(-1)).toBe(
-      "↑↓ move   ⏎ read   c copy id   q q quit   actions off while offline".replace(
-        "c copy id   ",
-        "",
-      ),
-    );
-    // Values keep their last state, frozen in shade so they cannot be taken for live ones.
-    expect(frame).toContain("DIPO-21");
-    // oxlint-disable-next-line no-control-regex
-    expect(ui.raw()).toMatch(/\u001b\[2m\u001b\[30m[^\n]*DIPO-21/);
-
-    const snapshotReads = () => session.reads.filter((read) => read.name === "office.snapshot");
-    const before = snapshotReads().length;
-    await ui.press("O");
-    await ui.press("down");
-    await ui.press("enter");
-    await ui.waitFor("offline: actions are disabled");
-    expect(snapshotReads()).toHaveLength(before);
-    await ui.press("a");
-    expect(ui.frame()).not.toContain("+ path:");
+    await ui.waitFor("lost the daemon, reconnecting…");
+    session.setState("open");
+    session.active("software")?.options.onEvent(daemonState("recovering", 50));
+    await ui.waitFor("the daemon is recovering its offices…");
+    session.active("software")?.options.onEvent(daemonState("running", 51));
+    await ui.waitFor("opening dipsaus-orchestrator…");
+    serveAgain(session);
+    await ui.waitFor("daemon live");
+    expect(ui.frame()).toContain("dipo / dipsaus-orchestrator");
   });
 
-  it("shows recovering and stopping as header chips only, with the body as it was", async () => {
+  it("keeps the text typed in the chat across the loading screen (DIPO-556)", async () => {
+    const { ui, session } = await open();
+    await ui.waitFor("daemon live");
+    await ui.press("tab");
+    await ui.press("half a thought");
+    await ui.waitFor("half a thought");
+    session.setState("reconnecting");
+    await ui.waitFor("lost the daemon, reconnecting…");
+    session.setState("open");
+    serveAgain(session);
+    await ui.waitFor("half a thought");
+    expect(ui.frame()).toContain("dipo / dipsaus-orchestrator");
+  });
+
+  it("a daemon of another version shows the version step, where only quit works (DIPO-556)", async () => {
+    const { ui, session, quits } = await open({ version: "0.1.0" });
+    await ui.waitFor("daemon live");
+    session.setState("reconnecting");
+    await ui.waitFor("lost the daemon, reconnecting…");
+    session.hello = { ...goldenHello, engine: "0.2.0" };
+    session.setState("open");
+    const frame = await ui.waitFor(
+      "the daemon now runs v0.2.0, this TUI is v0.1.0: quit and run dipo tui again",
+    );
+    expect(frame).not.toContain("dipsaus-orchestrator");
+    await ui.press("3");
+    await ui.press("l");
+    expect(ui.frame()).toContain("quit and run dipo tui again");
+    await ui.press("q");
+    await ui.press("q");
+    expect(quits()).toBe(1);
+  });
+
+  it("a daemon that recovers shows the recovering step; one that starts to stop shows its chip", async () => {
     const { ui, session } = await open();
     await ui.waitFor("daemon live");
     const software = session.active("software");
     software?.options.onEvent(daemonState("recovering", 50));
-    const recovering = await ui.waitFor("◌ daemon recovering");
-    // A plain reconcile has no body of its own.
-    expect(recovering).toContain("▌ ● DIPO-21");
+    const recovering = await ui.waitFor("the daemon is recovering its offices…");
     expect(recovering).not.toContain("Database unavailable");
-    software?.options.onEvent(daemonState("draining", 51));
+    software?.options.onEvent(daemonState("running", 51));
+    await ui.waitFor("daemon live");
+    software?.options.onEvent(daemonState("draining", 52));
     await ui.waitFor("◌ daemon stopping");
     expect(session.commands).toEqual([]);
   });
@@ -254,7 +299,7 @@ describe("connection and daemon states", () => {
     const { ui, session, copied, daemonRequests } = await open();
     await ui.waitFor("daemon live");
     session.active("software")?.options.onEvent(daemonState("recovering", 50));
-    await ui.waitFor("◌ daemon recovering");
+    await ui.waitFor("the daemon is recovering its offices…");
     // The held daemon ends the office stream with database.unavailable (DIPO-111, DIPO-120).
     const stream = session.active(`office:${OFFICES.dipsaus}`);
     stream!.active = false;
@@ -315,6 +360,13 @@ describe("connection and daemon states", () => {
     await ui.press("r");
     await ui.waitFor("daemon started; reconnecting");
     expect(daemonRequests).toEqual(["restart"]);
+    // Once it is back, the loading screen shows until the office is live, then the room (DIPO-556).
+    session.setState("open");
+    session.active("software")?.options.onEvent(daemonState("running", 52));
+    await ui.waitFor("opening dipsaus-orchestrator…");
+    expect(ui.frame()).not.toContain("daemon stopped");
+    serveAgain(session);
+    await ui.waitFor("daemon live");
   });
 
   it("shows view reloaded (history gap) once after stream.resetRequired", async () => {
@@ -385,7 +437,7 @@ describe("terminal size and display", () => {
     await ui.waitFor("* daemon live");
     expect(ui.frame()).toMatch(/^[\x20-\x7e\n]*$/);
     session.setState("reconnecting");
-    const frame = await ui.waitFor("offline since");
+    const frame = await ui.waitFor("lost the daemon, reconnecting...");
     expect(frame).toMatch(/^[\x20-\x7e\n]*$/);
   });
 });

@@ -108,6 +108,7 @@ import { runBudgetFacts } from "../records/budget-line";
 import { runConfigOf } from "../records/config-snapshot";
 import type { FeedbackSource } from "./feedback";
 import type { DoneConflictDecision } from "./conflicts";
+import { blockedParkOf } from "./blocked-park";
 import { type FiredCap, runCaps } from "../records/caps";
 import {
   appendRunStep,
@@ -233,6 +234,9 @@ export type TurnDecision =
       readonly kind: "park";
       readonly reason: ParkReason;
       readonly detail: string;
+      /** A blocked report's park: the question it asks and the intent's detail (DIPO-566). */
+      readonly question?: string;
+      readonly intentDetail?: string;
     }
   /** One message to the live worker through the one feedback path (`feedback.ts`). */
   | { readonly kind: "feedback"; readonly source: FeedbackSource; readonly text: string }
@@ -316,6 +320,12 @@ export interface VerifyCommitDeps {
       readonly tip: string;
       readonly capped: boolean;
     }): Promise<DoneConflictDecision>;
+    /** The paths the tip leaves unresolved (DIPO-566): none, some, or null when not judgeable. */
+    unresolvedAt(
+      office: OfficeHandle,
+      run: StoredRun,
+      tip: string,
+    ): Promise<readonly string[] | null>;
   };
   /**
    * The story facts on the office base, for the report gate's test-plan check (DIPO-186). Without
@@ -350,6 +360,7 @@ export class VerifyCommit implements RunFinisher {
     if (run.kind !== "story" || run.branch === null || run.story === null) {
       return { kind: "continue" };
     }
+    if (ctx.report?.status === "blocked" && ctx.live()) return this.#blocked(ctx, ctx.report);
     if (ctx.report?.status !== "done" || !ctx.live()) return { kind: "continue" };
     if (this.#deps.parts?.isBoxRun(ctx.office.officeId, run) !== true) {
       return {
@@ -363,6 +374,47 @@ export class VerifyCommit implements RunFinisher {
     const gate = await this.#reportGate(ctx, report);
     if (gate !== null || !ctx.live()) return gate ?? { kind: "continue" };
     return this.#boxDone(ctx, report);
+  }
+
+  /**
+   * A blocked report while a conflict hand-off is open (DIPO-566): in the run's held turn of parts,
+   * after the parts the box holds are taken, the hand-off is judged on the branch tip (the check
+   * of done), and the park is the blocked report's, or the conflict cap's.
+   */
+  async #blocked(ctx: TurnContext, report: WorkerReport): Promise<TurnDecision> {
+    const { run, office } = ctx;
+    const parts = this.#deps.parts;
+    const conflicts = this.#deps.conflicts;
+    const park = (unresolved: readonly string[] | null): TurnDecision => ({
+      kind: "park",
+      ...blockedParkOf(office, run.runId, report, this.#deps.clock.now(), unresolved),
+    });
+    if (
+      parts === undefined ||
+      conflicts === undefined ||
+      parts.isBoxRun(office.officeId, run) !== true
+    ) {
+      return park(null);
+    }
+    const subject = report.commitSubject.trim() || report.summary.split("\n")[0] || "work so far";
+    try {
+      const done = await parts.finishLast(run.runId, subject, async (last) => {
+        if (!ctx.live()) return null;
+        const unresolved = await conflicts.unresolvedAt(office, run, last.tip);
+        if (!ctx.claimEnd()) return null;
+        return park(unresolved);
+      });
+      const taken = partPark(done.outcome);
+      if (taken !== null) return { kind: "park", ...taken };
+      return done.finished?.result ?? { kind: "continue" };
+    } catch (error) {
+      if (!ctx.live()) return { kind: "continue" };
+      this.#deps.warn?.("judging the conflict hand-off on the branch tip failed", {
+        run: run.runId,
+        reason: messageOf(error),
+      });
+      return park(null);
+    }
   }
 
   /**

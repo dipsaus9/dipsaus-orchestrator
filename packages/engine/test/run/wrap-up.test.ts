@@ -349,7 +349,7 @@ describe("a blocked report after a wrap-up (DIPO-567)", () => {
     use(0, 8);
     c.onWorkerEvents(f.run, [NOTHING]);
     await c.idle();
-    expect(blockedParkOf(f.office, f.run, blocked(), f.t.clock.now())).toEqual({
+    expect(blockedParkOf(f.office, f.run, blocked(), f.t.clock.now(), null)).toEqual({
       reason: "budget-exceeded",
       detail: expect.stringContaining("turn cap"),
     });
@@ -360,7 +360,7 @@ describe("a blocked report after a wrap-up (DIPO-567)", () => {
     use(0, 8);
     c.onWorkerEvents(f.run, [NOTHING]);
     await c.idle();
-    expect(blockedParkOf(f.office, f.run, blocked("Which one?"), f.t.clock.now())).toEqual({
+    expect(blockedParkOf(f.office, f.run, blocked("Which one?"), f.t.clock.now(), null)).toEqual({
       reason: "ambiguous-spec",
       detail: "Which one?",
       question: "Which one?",
@@ -376,7 +376,7 @@ describe("a blocked report after a wrap-up (DIPO-567)", () => {
     grantBudget(10);
     c.onWorkerEvents(f.run, [NOTHING]);
     await c.idle();
-    expect(blockedParkOf(f.office, f.run, blocked(), f.t.clock.now())).toEqual({
+    expect(blockedParkOf(f.office, f.run, blocked(), f.t.clock.now(), null)).toEqual({
       reason: "ambiguous-spec",
       detail: "Left: 09 and 14, not started.",
     });

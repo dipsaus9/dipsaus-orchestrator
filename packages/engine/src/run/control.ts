@@ -104,7 +104,12 @@ import {
   type StreamDriftFacts,
   streamDriftDetail,
 } from "../records/caps";
+<<<<<<< 1603c7c67fa0372db7457575aa39843e5055abc6
 import { type BlockedPark, type BlockedReminder, blockedStepOf } from "./blocked-park";
+=======
+import { type BlockedPark, blockedParkOf } from "./blocked-park";
+import { handOffState } from "./conflicts";
+>>>>>>> acf404721c1ddc98c8c61c717d9982f0166af10d
 import { capDetail, capEnding, reviewCapEnding, RunEndings } from "./control-endings";
 import { ReconcileStops } from "./control-reconcile";
 import {
@@ -449,8 +454,11 @@ export class RunControl implements RunEnder {
           });
           return;
         }
-        // A blocked report parks at once (0020), as the one builder decides (DIPO-567).
+        // A blocked report parks at once (0020), as the one builder decides (DIPO-567); with a
+        // conflict hand-off open it goes through the turn queue first, which judges the hand-off on
+        // the branch tip after the turn's parts (DIPO-566).
         if (report?.status === "blocked") {
+<<<<<<< 1603c7c67fa0372db7457575aa39843e5055abc6
           const step = this.#blockedPark(tracked, report);
           if ("remind" in step) {
             // The first question after an answer resume gets one feedback turn (DIPO-568).
@@ -463,6 +471,17 @@ export class RunControl implements RunEnder {
             return;
           }
           this.#endings.begin(tracked, { intent: "park", ops: [{ closeStdin: true }], ...step });
+=======
+          if (this.#handOffOpen(tracked)) {
+            this.#turns.queue(tracked, report);
+            return;
+          }
+          this.#endings.begin(tracked, {
+            intent: "park",
+            ops: [{ closeStdin: true }],
+            ...this.#blockedPark(tracked, report),
+          });
+>>>>>>> acf404721c1ddc98c8c61c717d9982f0166af10d
           return;
         }
         // The backstop, and verify and commit at `done` (DIPO-49), after the pass, in turn order;
@@ -595,6 +614,17 @@ export class RunControl implements RunEnder {
     return { stopped, deciding: all.length - stopped, running: running().length };
   }
 
+  /** True when the run has a conflict hand-off open and a finisher judges it (DIPO-566). */
+  #handOffOpen(tracked: Tracked): boolean {
+    const office = this.#deps.offices.get(tracked.office);
+    if (office === undefined || this.#deps.finisher === undefined) return false;
+    try {
+      return handOffState(office, tracked.runId).open;
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * The park of a blocked report (DIPO-567, `blocked-park.ts`). Without a readable office the
    * report parks `ambiguous-spec` on its summary, with no hand-off or wrap-up to read.
@@ -603,7 +633,11 @@ export class RunControl implements RunEnder {
     const office = this.#deps.offices.get(tracked.office);
     if (office === undefined) return { reason: "ambiguous-spec", detail: report.summary };
     try {
+<<<<<<< 1603c7c67fa0372db7457575aa39843e5055abc6
       return blockedStepOf(office, tracked.runId, report, this.#deps.clock.now());
+=======
+      return blockedParkOf(office, tracked.runId, report, this.#deps.clock.now(), null);
+>>>>>>> acf404721c1ddc98c8c61c717d9982f0166af10d
     } catch (error) {
       this.#deps.warn?.("recording a failed conflict hand-off failed", {
         run: tracked.runId,
