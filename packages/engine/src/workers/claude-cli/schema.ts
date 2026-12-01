@@ -420,6 +420,11 @@ export const ClaudeWorkerEventSchema = z.union([
   }),
   z.strictObject({ t: z.literal("compacted"), preTokens: Count.exactOptional() }),
   z.strictObject({ t: z.literal("modelSwitched"), from: Name, to: Name }),
-  z.strictObject({ t: z.literal("initRejected"), reason: Name }),
+  z.strictObject({
+    t: z.literal("initRejected"),
+    reason: Name,
+    kind: z.enum(["model", "api-key", "tools"]),
+    evidence: z.string(),
+  }),
   z.strictObject({ t: z.literal("startRefused"), reason: Name }),
 ]);

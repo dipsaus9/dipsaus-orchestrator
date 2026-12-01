@@ -134,10 +134,12 @@ describe("interpret (0008)", () => {
     expect(rejected.state.initRejected).toContain("apiKeySource");
     // The neutral rejection comes once, before `started`, so the engine stops the worker at once.
     expect(rejected.events.map((event) => event.t)).toEqual(["initRejected", "started"]);
-    expect(rejected.events[0]).toEqual({
-      t: "initRejected",
-      reason: "apiKeySource is ANTHROPIC_API_KEY, not none",
-    });
+    expect(rejected.events[0]).toEqual(
+      expect.objectContaining({
+        t: "initRejected",
+        reason: "apiKeySource is ANTHROPIC_API_KEY, not none",
+      }),
+    );
     expect(run([init({ model: "claude-sonnet-4-5" })]).state.initRejected).toContain(
       "claude-sonnet-4-5",
     );
@@ -760,6 +762,35 @@ describe("worker outcomes (DIPO-51)", () => {
     expect(events.some((event) => event.t === "modelSwitched" || event.t === "initRejected")).toBe(
       false,
     );
+  });
+
+  it("a switch accepted in session 1 survives a daemon restart before session 2 (DIPO-571)", () => {
+    // The stored parse state is JSON, read back by a restarted daemon before session 2 starts.
+    const stored = JSON.parse(JSON.stringify(run([init(), on(SONNET, "msg-1"), EXIT_OK]).state));
+    const next = initialState(nextSessionOptions(stored, "haiku"));
+    const { events, state } = run([init({ model: SONNET })], next);
+    expect(events.some((event) => event.t === "initRejected")).toBe(false);
+    expect(state.acceptedModels).toEqual([SONNET]);
+  });
+
+  it("a rejected init names its kind and carries the evidence of the init (DIPO-571)", () => {
+    const { events } = run([init({ model: SONNET })]);
+    const rejection = events.find((event) => event.t === "initRejected");
+    expect(rejection).toEqual(
+      expect.objectContaining({
+        t: "initRejected",
+        kind: "model",
+        reason: expect.stringContaining(`not the planned haiku`) as unknown,
+      }),
+    );
+    const evidence = rejection?.t === "initRejected" ? rejection.evidence : "";
+    expect(evidence).toContain(`"model":"${SONNET}"`);
+    expect(evidence).toContain("planned model (the argv --model): haiku");
+    expect(evidence).toContain("accepted models: none");
+    const keyed = run([init({ apiKeySource: "ANTHROPIC_API_KEY" })]).events.find(
+      (event) => event.t === "initRejected",
+    );
+    expect(keyed).toEqual(expect.objectContaining({ kind: "api-key" }));
   });
 
   it("names what was wrong with a turn", () => {

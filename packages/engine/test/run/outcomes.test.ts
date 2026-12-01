@@ -641,33 +641,95 @@ describe("a crash (AC #3)", () => {
   });
 });
 
+const INIT_STOP_OPS: HostOp[] = [
+  { closeStdin: true },
+  { signal: "SIGTERM" },
+  { signal: "SIGKILL", afterMs: 30_000 },
+];
+
 describe("a rejected init (AC #4)", () => {
-  for (const name of ["init-rejected", "init-rejected-model"]) {
-    it(`${name}: stops the worker and parks worker-failed with an engine.notice`, async () => {
+  it("init-rejected: stops the worker and parks worker-failed with an engine.notice", async () => {
+    track();
+    await ingestRecording("init-rejected");
+    expect(w.sent[0]).toEqual(INIT_STOP_OPS);
+    expect(parks().map(([reason]) => reason)).toEqual(["worker-failed"]);
+    expect(parks()[0]?.[1]).toContain("the worker failed its start checks");
+    expect(intents()).toEqual([["stop", "init-rejected", "initRejected"]]);
+    const notice = notices().find((n) => n.code === "run.initRejected");
+    expect(notice?.level).toBe("error");
+    expect(w.next).toEqual([]);
+    expectEnded("parked");
+  });
+
+  it("init-rejected-model: the first mismatch stops the worker and retries the session once, without a park (DIPO-571)", async () => {
+    track();
+    await ingestRecording("init-rejected-model");
+    expect(w.sent[0]).toEqual(INIT_STOP_OPS);
+    // The stopped worker's exit is in the same recording: it starts the next session, on the planned model.
+    expect(intents()).toEqual([["new-session", "new-session:init-model", "reassigned"]]);
+    expect(w.next).toHaveLength(1);
+    expect(w.next[0]?.why).toContain("retried once");
+    expect(parks()).toEqual([]);
+  });
+
+  it("init-rejected-model: the evidence of the mismatch is a run step of kind init-rejected (DIPO-571)", async () => {
+    track();
+    await ingestRecording("init-rejected-model");
+    const steps = runSteps(w.f.office, w.f.run).filter((step) => step.kind === "init-rejected");
+    expect(steps).toHaveLength(1);
+    const evidence = steps[0]?.value ?? "";
+    expect(evidence).toContain('"model":"claude-sonnet-4-5"');
+    expect(evidence).toContain("planned model (the argv --model): haiku");
+    expect(evidence).toContain("last rate limit line: none");
+    expect(evidence).toContain("accepted models: none");
+  });
+
+  it("a second model mismatch in the run parks worker-failed with its cause (DIPO-571)", async () => {
+    track();
+    await ingestRecording("init-rejected-model");
+    expect(w.next).toHaveLength(1);
+    // The retried session is a new tracked run; it starts on the same wrong model.
+    track();
+    w.control.hooks.onInitRejected?.(w.f.run, w.f.agent, {
+      t: "initRejected",
+      reason: "Claude Code 2.1.296 started model claude-sonnet-4-5, not the planned haiku",
+      kind: "model",
+      evidence: "init line: {}",
+    });
+    await w.control.idle();
+    expect(parks().map(([reason]) => reason)).toEqual(["worker-failed"]);
+    expect(parks()[0]?.[1]).toContain("Claude Code 2.1.296 started model claude-sonnet-4-5");
+    expect(parks()[0]?.[1]).toContain("not the planned haiku");
+    expect(parks()[0]?.[1]).toContain("dipo retried the session once");
+    expectEnded("parked");
+  });
+
+  for (const kind of ["api-key", "tools"] as const) {
+    it(`a ${kind} rejection parks worker-failed at once, without a retry (DIPO-571)`, async () => {
       track();
-      await ingestRecording(name);
-      expect(w.sent[0]).toEqual([
-        { closeStdin: true },
-        { signal: "SIGTERM" },
-        { signal: "SIGKILL", afterMs: 30_000 },
-      ]);
+      w.control.hooks.onInitRejected?.(w.f.run, w.f.agent, {
+        t: "initRejected",
+        reason: `a ${kind} rejection`,
+        kind,
+        evidence: "init line: {}",
+      });
+      await w.control.idle();
+      expect(w.sent[0]).toEqual(INIT_STOP_OPS);
       expect(parks().map(([reason]) => reason)).toEqual(["worker-failed"]);
-      expect(parks()[0]?.[1]).toContain("the worker failed its start checks");
-      expect(intents()).toEqual([["stop", "init-rejected", "initRejected"]]);
-      const notice = notices().find((n) => n.code === "run.initRejected");
-      expect(notice?.level).toBe("error");
+      expect(parks()[0]?.[1]).not.toContain("retried");
+      expect(intents().map(([kindOf, tag]) => [kindOf, tag])).toEqual([["stop", "init-rejected"]]);
       expect(w.next).toEqual([]);
-      expectEnded("parked");
     });
   }
 
   it("the ingestion hook alone stops it too", async () => {
     track();
-    w.control.hooks.onInitRejected?.(
-      w.f.run,
-      w.f.agent,
-      "apiKeySource is ANTHROPIC_API_KEY, not none",
-    );
+    w.control.hooks.onInitRejected?.(w.f.run, w.f.agent, {
+      t: "initRejected",
+      reason: "apiKeySource is ANTHROPIC_API_KEY, not none",
+      kind: "api-key",
+      evidence: "init line: {}",
+    });
     await w.control.idle();
     expect(parks()).toEqual([
       [

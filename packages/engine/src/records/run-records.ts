@@ -449,7 +449,8 @@ export function hasActiveRun(office: OfficeHandle): boolean {
  * reported no CI check at all (`ci-none`, valued with the head; not a CI attempt), and (DIPO-465) a
  * rerun of the failed jobs of a head whose failed required checks were all infrastructure failures
  * (`ci-rerun`, valued with the head; not a CI attempt), and (DIPO-466) a part of a box run that dipo
- * committed on its branch (`part`, valued with the commit).
+ * committed on its branch (`part`, valued with the commit), and (DIPO-571) a `system/init` a worker
+ * failed its checks on (`init-rejected`, valued with the adapter's evidence).
  */
 export type RunStepKind =
   | "phase"
@@ -462,7 +463,8 @@ export type RunStepKind =
   | "cap"
   | "ci-none"
   | "ci-rerun"
-  | "part";
+  | "part"
+  | "init-rejected";
 
 /** Appends one step to the run's append-only history. */
 export function appendRunStep(

@@ -349,10 +349,12 @@ describe("the real worker port's audit launch, fail closed (DIPO-452)", () => {
     );
     for (const extra of ["Bash", "bash", "Edit", "Write", "Task", "mcp__fs__write_file"]) {
       const { events } = interpret(init([...PLANNING_TOOLS, extra]), state());
-      expect(events).toContainEqual({
-        t: "initRejected",
-        reason: `tools ${extra} are not an audit session's`,
-      });
+      expect(events).toContainEqual(
+        expect.objectContaining({
+          t: "initRejected",
+          reason: `tools ${extra} are not an audit session's`,
+        }),
+      );
     }
   });
 
@@ -426,10 +428,12 @@ describe("the real worker port's audit launch, fail closed (DIPO-452)", () => {
     const parsed = port().initialState(auditSpec({ model: "haiku" }), undefined);
     for (const extra of ["Bash", "bash", "Edit", "Write", "Task", "mcp__x__y"]) {
       const { events } = adapter.interpret(derivedInit([extra]), parsed);
-      expect(events).toContainEqual({
-        t: "initRejected",
-        reason: `tools ${extra} are not an audit session's`,
-      });
+      expect(events).toContainEqual(
+        expect.objectContaining({
+          t: "initRejected",
+          reason: `tools ${extra} are not an audit session's`,
+        }),
+      );
     }
   });
 
@@ -438,12 +442,17 @@ describe("the real worker port's audit launch, fail closed (DIPO-452)", () => {
       init([...PLANNING_TOOLS, "StructuredOutput"]),
       initialState({ reportKind: "planning", placeholderKey: true }),
     );
-    expect(planning.events).toContainEqual({
-      t: "initRejected",
-      reason: "tools StructuredOutput are not a planning session's",
-    });
+    expect(planning.events).toContainEqual(
+      expect.objectContaining({
+        t: "initRejected",
+        reason: "tools StructuredOutput are not a planning session's",
+      }),
+    );
     expect(interpret(init([...PLANNING_TOOLS, "StructuredOutput"]), state()).events).toContainEqual(
-      { t: "initRejected", reason: "tools StructuredOutput are not an audit session's" },
+      expect.objectContaining({
+        t: "initRejected",
+        reason: "tools StructuredOutput are not an audit session's",
+      }),
     );
     for (const near of [
       "structuredoutput",
@@ -456,10 +465,12 @@ describe("the real worker port's audit launch, fail closed (DIPO-452)", () => {
         placeholderKey: true,
         reportBySchema: true,
       });
-      expect(interpret(init([...PLANNING_TOOLS, near]), withSchema).events).toContainEqual({
-        t: "initRejected",
-        reason: `tools ${near} are not an audit session's`,
-      });
+      expect(interpret(init([...PLANNING_TOOLS, near]), withSchema).events).toContainEqual(
+        expect.objectContaining({
+          t: "initRejected",
+          reason: `tools ${near} are not an audit session's`,
+        }),
+      );
     }
   });
 });

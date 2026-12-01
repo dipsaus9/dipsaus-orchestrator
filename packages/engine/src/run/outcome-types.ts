@@ -38,6 +38,8 @@ export const INTENT_TAGS = {
   contextFull: "new-session:context-full",
   error: "new-session:error",
   initRejected: "init-rejected",
+  /** A model mismatch at init the run retries once; its reason follows (DIPO-571). */
+  initRetry: "new-session:init-model",
   startFailed: "start-failed",
   /** A park intent of a blocked report: the worker's question follows (DIPO-430). */
   question: "worker-question",
@@ -76,6 +78,23 @@ export function startRefusedAct(reason: string): RunAct {
   return {
     intent: "stop",
     detail: `${INTENT_TAGS.startFailed} ${reason}`,
+    ops: [
+      { closeStdin: true },
+      { signal: "SIGTERM" },
+      { signal: "SIGKILL", afterMs: INIT_REJECTED_SIGKILL_AFTER_MS },
+    ],
+  };
+}
+
+/**
+ * The act of a model mismatch at init that the run retries once (DIPO-571): the worker is stopped
+ * before its first turn, and its exit starts the run's next session (`#byIntent`), with the
+ * planned model and the classifier switches the run recorded.
+ */
+export function initRetryAct(reason: string): RunAct {
+  return {
+    intent: "new-session",
+    detail: `${INTENT_TAGS.initRetry} ${reason}`,
     ops: [
       { closeStdin: true },
       { signal: "SIGTERM" },
