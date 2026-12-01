@@ -527,6 +527,61 @@ export const chatRewind = defineCommand({
   irreversible: false,
 });
 
+// Sets the model and the effort of one thread (DIPO-547, chat-cli): `/model` and `/effort`. Each is
+// stored with the thread, a key left out keeps what the thread had, and they apply from the thread's
+// next answer, which starts a fresh model session when they differ from the running one's.
+// `null` takes the key back to the office's default. `model` and `effort` of the result are the
+// thread's own choices after the command, a key absent when it is the default; `thread` defaults
+// to the open thread. Errors: `chat.threadUnknown` and `planning.notOpen` (no thread is open).
+export const chatSettings = defineCommand({
+  name: "chat.settings",
+  level: "office",
+  args: z
+    .object({
+      thread: RunId.optional(),
+      model: z.string().trim().min(1).nullable().optional(),
+      effort: z.string().trim().min(1).nullable().optional(),
+    })
+    .refine((a) => a.model !== undefined || a.effort !== undefined, {
+      message: "set a model or an effort",
+      path: ["model"],
+    }),
+  result: z.object({
+    thread: RunId,
+    model: z.string().optional(),
+    effort: z.string().optional(),
+  }),
+  confirm: false,
+  irreversible: false,
+});
+
+// Compacts a thread (DIPO-547, chat-cli, 0024): its model session ends `compacted` and the next
+// message continues the thread in a fresh one whose first message is the handover, the thread's
+// record. `messages` is how many of the maintainer's messages the summary stands for. Nothing is
+// lost: the thread, its record and the commands the maintainer confirmed stay. Errors:
+// `chat.threadUnknown`, `planning.notOpen` and `chat.answering` (an answer runs: interrupt it first).
+export const chatCompact = defineCommand({
+  name: "chat.compact",
+  level: "office",
+  args: z.object({ thread: RunId.optional() }),
+  result: z.object({ thread: RunId, messages: z.int().nonnegative() }),
+  confirm: false,
+  irreversible: false,
+});
+
+// Makes another open thread the one the next message goes to (DIPO-547, chat-cli): `/resume`. The
+// model session of the thread now running ends `switched` when it waits, and the next message
+// continues `thread` in a fresh one by the handover. Errors: `chat.threadUnknown` and
+// `chat.answering` (an answer runs: interrupt it first).
+export const chatResume = defineCommand({
+  name: "chat.resume",
+  level: "office",
+  args: z.object({ thread: RunId }),
+  result: z.object({ thread: RunId, title: z.string() }),
+  confirm: false,
+  irreversible: false,
+});
+
 // The maintainer's planning session (DIPO-447, 0008), a thread of the chat: `planning.start` is
 // `/new` with a kind and a goal (DIPO-523), an alias for one release. The thread runs in a read-only
 // box of its own and holds no run slot. The model session of another thread ends first (`switched`),
@@ -1367,6 +1422,27 @@ export const chatHistory = defineRead({
   }),
 });
 
+// The office's open threads for `/resume` (DIPO-547, chat-cli), the newest first: each with its
+// title, its place (`n` of the open threads, oldest first, as the view numbers them), the
+// maintainer's messages it holds, when it last changed and whether it is the one the next message
+// goes to. Changes nothing [`chat.threads`].
+export const chatThreads = defineRead({
+  name: "chat.threads",
+  args: z.object({ office: OfficeId }),
+  result: z.object({
+    threads: z.array(
+      z.object({
+        thread: RunId,
+        title: z.string(),
+        n: z.int().positive(),
+        messages: z.int().nonnegative(),
+        at: Timestamp,
+        current: z.boolean(),
+      }),
+    ),
+  }),
+});
+
 // What retro counts per tier and type (0022, DIPO-453): park reasons with counts, the rounds and
 // loops, what the runs cost and how long a story took from Ready to merged. The engine computes
 // every number from its database with no model call.
@@ -1947,6 +2023,9 @@ export const officeCommands = [
   chatMessage,
   chatInterrupt,
   chatRewind,
+  chatSettings,
+  chatCompact,
+  chatResume,
   planningStart,
   planningMessage,
   planningContinue,
@@ -1976,6 +2055,7 @@ export const officeReads = [
   officeRetro,
   officeRoles,
   chatHistory,
+  chatThreads,
 ] as const;
 
 export const officeEvents = [

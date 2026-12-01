@@ -80,7 +80,7 @@ const flag = (argv: readonly string[], name: string) => argv[argv.indexOf(name) 
 describe("a planning session (DIPO-447)", () => {
   it("starts with a kind and a goal, in a read-only box with only reading and web tools and the office's planning model, Opus by default", () =>
     withWorld(async (w) => {
-      expect(OFFICE_DEFAULTS.planning.model).toBe("opus");
+      expect(OFFICE_DEFAULTS.chat.model).toBe("opus");
       const result = await started(w);
       expect(result.view).toMatchObject({ kind: "refine", goal: "Split the M3 drafts" });
       expect(planningRun(w.office, result.run)).toEqual({
@@ -104,12 +104,12 @@ describe("a planning session (DIPO-447)", () => {
       expect(planningEntries(w, "planning.started")).toHaveLength(1);
     }));
 
-  it("takes its model and effort from the office's planning block", () =>
+  it("takes its model and effort from the office's chat block", () =>
     withWorld(async (w) => {
-      w.config = { ...OFFICE_DEFAULTS, planning: { ...OFFICE_DEFAULTS.planning, model: "sonnet" } };
+      w.config = { ...OFFICE_DEFAULTS, chat: { ...OFFICE_DEFAULTS.chat, model: "sonnet" } };
       await w.sessions.start(commandContext(w), { kind: "plan", goal: "New stories" });
       expect(flag(argvOf(w), "--model")).toBe("sonnet");
-      expect(flag(argvOf(w), "--effort")).toBe(OFFICE_DEFAULTS.planning.effort);
+      expect(flag(argvOf(w), "--effort")).toBe(OFFICE_DEFAULTS.chat.effort);
     }));
 
   it("opens another thread while one is open, with one model session at a time and no run slot (DIPO-523)", () =>

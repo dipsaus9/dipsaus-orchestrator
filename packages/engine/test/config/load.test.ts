@@ -72,6 +72,7 @@ describe("version 16", () => {
       "nextUp",
       "box",
       "scan",
+      "chat",
       "planning",
       "audit",
       "story",
@@ -158,6 +159,48 @@ describe("version 16", () => {
       waitLabels: ["hold"],
       checksWaitMinutes: 10,
     });
+  });
+});
+
+describe("chat.model and chat.effort (DIPO-547)", () => {
+  it("default to opus and high, and an office file sets them", () => {
+    expect(OFFICE_DEFAULTS.chat).toEqual({ model: "opus", effort: "high" });
+    expect(OFFICE_DEFAULTS.planning).toEqual({ maxTurns: 100, idleHours: 24 });
+    const result = ok(
+      resolveOfficeConfig({ office: "version: 16\nchat: { model: sonnet, effort: low }\n" }),
+    );
+    expect(result.config.chat).toEqual({ model: "sonnet", effort: "low" });
+    expect(result.warnings).toEqual([]);
+  });
+
+  it("read planning.model and planning.effort as an alias, with a warning for each", () => {
+    const result = ok(
+      resolveOfficeConfig({ office: "version: 16\nplanning: { model: haiku, effort: medium }\n" }),
+    );
+    expect(result.config.chat).toEqual({ model: "haiku", effort: "medium" });
+    expect(result.config.planning).toEqual({ maxTurns: 100, idleHours: 24 });
+    expect(result.warnings.map((warning) => warning.path)).toEqual([
+      "planning.model",
+      "planning.effort",
+    ]);
+    expect(result.warnings[0]?.message).toContain("read as chat.model for one release");
+  });
+
+  it("let the new key win over the old one, and keep the rest of planning", () => {
+    const result = ok(
+      resolveOfficeConfig({
+        office: "version: 16\nchat: { model: sonnet }\nplanning: { model: haiku, maxTurns: 7 }\n",
+      }),
+    );
+    expect(result.config.chat).toEqual({ model: "sonnet", effort: "high" });
+    expect(result.config.planning).toEqual({ maxTurns: 7, idleHours: 24 });
+  });
+
+  it("read the alias from a command flag too", () => {
+    const result = ok(
+      resolveOfficeConfig({ office: "version: 16\n", flags: { planning: { effort: "low" } } }),
+    );
+    expect(result.config.chat.effort).toBe("low");
   });
 });
 

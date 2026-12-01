@@ -23,7 +23,8 @@ export type PlanningEntryKind =
   | "ended"
   | "message"
   | "answer"
-  | "rewound";
+  | "rewound"
+  | "settings";
 
 /** One entry as stored. */
 export interface PlanningEntry {
@@ -496,4 +497,33 @@ export function recordStoryEntry(
     text: entry.kind,
     at: entry.at,
   });
+}
+
+/** What `/model` and `/effort` set for a thread (DIPO-547); a key not set is the office's default. */
+export interface ThreadSettings {
+  readonly model?: string;
+  readonly effort?: string;
+}
+
+/** The thread's own choices: the newest `settings` entry of its record, none when it has none. */
+export function threadSettings(entries: readonly PlanningEntry[]): ThreadSettings {
+  const entry = entries.findLast((candidate) => candidate.kind === "settings");
+  if (entry?.subject == null) return {};
+  try {
+    const parsed = JSON.parse(entry.subject) as { model?: unknown; effort?: unknown };
+    return {
+      ...(typeof parsed.model === "string" && parsed.model !== "" ? { model: parsed.model } : {}),
+      ...(typeof parsed.effort === "string" && parsed.effort !== ""
+        ? { effort: parsed.effort }
+        : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
+/** The maintainer's messages a thread holds now: its goal and each message a rewind left in. */
+export function liveMessageCount(entries: readonly PlanningEntry[]): number {
+  return liveEntries(entries).filter((entry) => entry.kind === "goal" || entry.kind === "message")
+    .length;
 }

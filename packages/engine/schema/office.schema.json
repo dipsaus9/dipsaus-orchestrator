@@ -401,18 +401,33 @@
       "additionalProperties": false,
       "description": "The fallback session that proposes the run profile capabilities code could not resolve, started only by dipo office infer (0013). It runs on the Mac with every tool off, one turn plus one schema retry."
     },
-    "planning": {
+    "chat": {
       "type": "object",
       "properties": {
         "model": {
           "type": "string",
           "minLength": 1,
-          "description": "The model of the planning session."
+          "description": "The model a thread of the office chat starts with."
         },
         "effort": {
           "type": "string",
           "minLength": 1,
-          "description": "The effort of the planning session."
+          "description": "The effort a thread of the office chat starts with."
+        }
+      },
+      "additionalProperties": false,
+      "description": "The office chat's defaults (0024): the model and effort of a thread until /model and /effort set its own."
+    },
+    "planning": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "effort": {
+          "type": "string",
+          "minLength": 1
         },
         "maxTurns": {
           "type": "integer",

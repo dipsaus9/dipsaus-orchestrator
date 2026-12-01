@@ -348,6 +348,18 @@ const officeCommandFixtures: Record<string, { args: unknown; result: unknown }> 
     args: { thread: ids.run, message: 4 },
     result: { thread: ids.run, text: "Can we fix 116 already?" },
   },
+  "chat.settings": {
+    args: { thread: ids.run, model: "sonnet", effort: "medium" },
+    result: { thread: ids.run, model: "sonnet", effort: "medium" },
+  },
+  "chat.compact": {
+    args: { thread: ids.run },
+    result: { thread: ids.run, messages: 14 },
+  },
+  "chat.resume": {
+    args: { thread: ids.run },
+    result: { thread: ids.run, title: "Unblock the skills-and-plugins decision" },
+  },
   "planning.start": {
     args: { kind: "refine", goal: "Sharpen the criteria of the M3 drafts" },
     result: { run: ids.run, view: { ...planningView, state: "working", turns: 0 } },
@@ -681,6 +693,21 @@ const officeReadFixtures: Record<string, { args: unknown; result: unknown }> = {
         taskMessage: "<story>\nDIPO-21 Add retry\n</story>\n",
       },
       problem: null,
+    },
+  },
+  "chat.threads": {
+    args: { office: ids.office },
+    result: {
+      threads: [
+        {
+          thread: ids.run,
+          title: "Unblock the skills-and-plugins decision",
+          n: 2,
+          messages: 14,
+          at: "2026-11-06T10:00:00.000Z",
+          current: true,
+        },
+      ],
     },
   },
   "chat.history": {

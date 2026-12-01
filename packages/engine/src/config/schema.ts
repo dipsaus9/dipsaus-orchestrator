@@ -213,8 +213,12 @@ const Scan = z
 // file that does not set it needs no re-pin.
 const Planning = z
   .strictObject({
-    model: text().describe("The model of the planning session."),
-    effort: text().describe("The effort of the planning session."),
+    model: text()
+      .optional()
+      .describe("Read as chat.model for one release (DIPO-547); set chat.model instead."),
+    effort: text()
+      .optional()
+      .describe("Read as chat.effort for one release (DIPO-547); set chat.effort instead."),
     maxTurns: count().describe(
       "Model turns one answer of the planning session may take before Claude Code stops it.",
     ),
@@ -224,6 +228,18 @@ const Planning = z
   })
   .describe(
     "The planning session the maintainer talks to turn by turn (plan, refine or triage): it runs Claude in a read-only box with a copy of the base branch and the backlog, holds no run slot and has no run cap; it is a thread of the office chat, which closes on /end or after idleHours without a message.",
+  );
+
+// DIPO-547: the model and effort a thread of the office chat starts with; `/model` and `/effort` set
+// a thread's own. They moved here from `planning.model` and `planning.effort`, which the loader
+// still reads for one release (`aliasPlanningKeys`).
+const Chat = z
+  .strictObject({
+    model: text().describe("The model a thread of the office chat starts with."),
+    effort: text().describe("The effort a thread of the office chat starts with."),
+  })
+  .describe(
+    "The office chat's defaults (0024): the model and effort of a thread until /model and /effort set its own.",
   );
 
 // DIPO-452: the audit of incoming ideas (0022). Its model is a schema default only, so an office
@@ -341,6 +357,7 @@ const officeShape = {
   nextUp: NextUpSection,
   box: BoxSection,
   scan: Scan,
+  chat: Chat,
   planning: Planning,
   audit: Audit,
   story: Story,
@@ -660,8 +677,10 @@ export const OFFICE_DEFAULTS: OfficeConfig = {
   box: {},
   // 0013: the scan fallback session.
   scan: { model: "sonnet", effort: "low", budgetTokens: 100_000, maxMinutes: 5 },
+  // DIPO-547.
+  chat: { model: "opus", effort: "high" },
   // DIPO-447.
-  planning: { model: "opus", effort: "high", maxTurns: 100, idleHours: 24 },
+  planning: { maxTurns: 100, idleHours: 24 },
   // DIPO-452.
   audit: { model: "sonnet", effort: "medium", maxTurns: 40, maxMinutes: 15 },
   // 0012.
