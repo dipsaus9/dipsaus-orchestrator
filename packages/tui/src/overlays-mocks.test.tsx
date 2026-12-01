@@ -105,3 +105,74 @@ describe("10-test-overlay.txt: the test overlay over the Desk", () => {
     expectScreen(view.ui, "10-test-overlay.txt", "S1d Test overlay");
   });
 });
+
+describe("09-palette.txt: the command palette over the Floor", () => {
+  it(": with the query pa on a run", async () => {
+    const view = await mount({ columns: 112, rows: 22, now: NOW });
+    mounted.push(view.ui);
+    await view.ui.waitFor("daemon live");
+    await view.ui.press("2");
+    await view.ui.waitFor("RUNNING");
+    await view.ui.press(":");
+    await view.ui.press("p");
+    await view.ui.press("a");
+    await view.ui.waitFor("pa▍");
+    expectScreen(view.ui, "09-palette.txt", "S5 Command palette");
+  });
+});
+
+/** A proposed story of the Desk, filed from `story` `minutes` ago, as the engine sends it. */
+const idea = (id: string, title: string, minutes: number, story: string) =>
+  DeskItem.parse({
+    kind: "PROPOSED STORY",
+    story,
+    key: "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0D00",
+    idea: {
+      id,
+      origin: "proposal",
+      title,
+      run: "run_01J9ZK5Q8W3V4X6Y7Z8A9B0C01",
+      story: {
+        found: "The planning session has no CLI verbs.",
+        evidence: [{ file: "packages/cli/src/index.ts", line: 12, quote: "plan" }],
+        sourceStory: story,
+        storyLine: "As maintainer I want CLI verbs for planning so that I can plan from a script.",
+        proposed: "Add them.",
+        why: "It grew.",
+        serves: "m-3",
+      },
+    },
+    detail: `"${title}" · milestone m-3`,
+    since: new Date(Date.parse(NOW) - minutes * 60_000).toISOString(),
+    blocks: [],
+    actions: [
+      { command: "idea.accept", cli: `dipo idea accept ${id}` },
+      { command: "idea.dismiss", cli: `dipo idea dismiss ${id}` },
+    ],
+  });
+
+describe("14-desk-proposals.txt: the Desk with its proposals", () => {
+  it("SETUP, PROPOSALS and the proposed story's preview", async () => {
+    const view = await mount({ columns: 112, rows: 30, now: NOW });
+    mounted.push(view.ui);
+    view.session.desk = [
+      DeskItem.parse({
+        kind: "PROFILE",
+        key: "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0D00",
+        detail: "dev profile unresolved",
+        since: new Date(Date.parse(NOW) - 60 * 60_000).toISOString(),
+        blocks: [],
+        actions: [],
+      }),
+      idea("ab".repeat(32), "CLI verbs for the planning session", 7, "DIPO-447"),
+      idea("cd".repeat(32), "Show open session in snapshot", 3, "DIPO-447"),
+      idea("ef".repeat(32), "Claude Code minimum from flags", 34, "DIPO-444"),
+    ] as never;
+    await view.ui.waitFor("daemon live");
+    await view.ui.press("1");
+    await view.ui.waitFor("CLI verbs");
+    await view.ui.press("down");
+    await view.ui.waitFor("▌ ◆ CLI verbs");
+    expectScreen(view.ui, "14-desk-proposals.txt", "S1 Desk: what needs you");
+  });
+});
