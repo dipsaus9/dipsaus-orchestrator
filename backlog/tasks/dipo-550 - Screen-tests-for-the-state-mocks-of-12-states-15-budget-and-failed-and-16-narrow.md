@@ -3,10 +3,10 @@ id: DIPO-550
 title: >-
   Screen tests for the state mocks of 12-states, 15-budget-and-failed and
   16-narrow
-status: In Review
+status: Parked
 assignee: []
 created_date: '2026-12-01 06:52'
-updated_date: '2026-12-01 10:22'
+updated_date: '2026-12-01 10:23'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -72,6 +72,10 @@ test_plan:
       check: "(integration) the seven 12-states captions, the two 15-budget-and-failed captions and 16-narrow S6 pass expectScreen in full"
     - kind: "automated"
       check: "(unit) the mock-screens guard reports no problem with the ten entries removed"
+park:
+  reason: "verify-failing"
+  from: "In Review"
+  note: "required checks were red on 2 pushed heads (the CI cap is 2). Required check ci-ok failed on the pushed head.\nJob: ci-ok\nFailing steps: none found\nLink: https://github.com/dipsaus9/dipsaus-orchestrator/actions/runs/46625912645/job/142567742306\nLocations:\n- none found\nLast log lines:\nno log: it failed because other jobs of its workflow run failed (ready-gate).\nBudget: 9 turns used, 191 left; 4 minutes used, 86 left; 44,526 tokens used, 755,474 left.\n\nRequired check ready-gate failed on the pushed head.\nJob: ready-gate\nFailing steps: The structural check on the stories the PR changes (0010)\nLink: https://github.com/dipsaus9/dipsaus-orchestrator/actions/runs/46625912645/job/142567526198\nLocations:\n- none found\nLast log lines:\n##[group]Run bun scripts/check-backlog-pr.ts HEAD^1 HEAD\n^[[36;1mbun scripts/check-backlog-pr.ts HEAD^1 HEAD^[[0m\nshell: /usr/bin/bash -e {0}\nenv:\n  GH_TOKEN: ***\n##[endgroup]\n[transition] DIPO-550 moves from Ready to In Review, which a backlog PR may not do (0012)\nStructural check failed with 1 failure(s)\n##[error]Process completed with exit code 1.\nBudget: 9 turns used, 191 left; 4 minutes used, 86 left; 44,526 tokens used, 755,474 left."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -82,3 +86,16 @@ test_plan:
 - [x] #3 Each mock row changed matches the same row in the chat-and-activity design, and no other row changes
 - [x] #4 The guard test in mock-screens.test.ts passes
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-01 10:23 UTC: verify-failing
+- Detail: required checks were red on 2 pushed heads (the CI cap is 2). Required check ci-ok failed on the pushed head.
+- Run: run_01M8RHQSDV9D9DXZMV2H51M882
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 0 of 5; CI attempts: 2 of 2
+- Review rounds: 1, failed 0 of 3
+- Budget used: 44,526 of 800,000 tokens; 9 of 200 turns; 5 of 90 minutes
+- Last good commit: b1bdf0be6effb141a152755c36da643ea0401602
+<!-- SECTION:NOTES:END -->
