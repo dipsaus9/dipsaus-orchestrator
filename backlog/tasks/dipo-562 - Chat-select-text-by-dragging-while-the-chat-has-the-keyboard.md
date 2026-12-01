@@ -4,13 +4,14 @@ title: 'Chat: select text by dragging while the chat has the keyboard'
 status: Refined
 assignee: []
 created_date: '2026-12-01 13:27'
-updated_date: '2026-12-01 13:27'
+updated_date: '2026-12-01 13:29'
 labels:
   - 'tier:M'
   - 'role:developer'
 milestone: m-5
 dependencies:
   - DIPO-557
+  - DIPO-561
 references:
   - packages/tui/src/run.tsx
   - packages/tui/src/app.tsx
@@ -35,7 +36,7 @@ Why (2026-12-01, maintainer): "I can't copy things in the chat. That is really i
 Change:
 
 - The switch is the one value that sends keys to the chat (packages/tui/src/app.tsx: planning.keysIn(mode) or chat.focused in a room), which covers the panel, the dock and Chat full screen (packages/tui/src/chat-layout.ts). While it is true mouse reporting is off; when it turns false reporting is on again. The app gets a mouse action next to `copy` in packages/tui/src/run.tsx to switch it, the start writes off at once when the restored dock focus (packages/tui/src/chat.tsx, viewer.load) gives the chat the keyboard, and SIGCONT turns reporting on only when the chat does not have the keyboard. `--no-mouse` and `--inline` keep reporting off everywhere, as today.
-- While reporting is off dipo also writes `CSI ?1007l`, so terminals with alternate scroll do not turn the wheel into Up and Down, which would recall old messages into the draft (packages/tui/src/planning.tsx); it writes `CSI ?1007h` back only if it found the mode on. On a terminal that ignores it, a wheel step arriving as Up or Down while the draft is not empty does nothing. The wheel no longer scrolls the chat while the chat has the keyboard (it does today, DIPO-536); PgUp and PgDn do, as the footers already say.
+- dipo writes `CSI ?1007l` once at start (it only matters on the alternate screen the TUI owns, and while reporting is on the TUI gets the wheel itself), so terminals with alternate scroll do not turn the wheel into Up and Down while the chat has the keyboard. On a terminal that ignores it, a wheel step arrives as an arrow key, which the TUI cannot tell from a real one: on a typed draft Up already leaves the draft alone (planning.tsx), and on an empty input it may recall an earlier message, which Esc takes back. No key is filtered. The wheel no longer scrolls the chat while the chat has the keyboard (it does today, DIPO-536); PgUp and PgDn do, as the footers already say.
 - Lost on purpose: while the chat has the keyboard a click on the Desk does nothing (today it works); leaving the chat brings the clicks back. In the panel and the dock a drag selects whole screen rows, so it also picks up the room beside the chat and the frame; /copy (DIPO-561) is the clean way to copy an answer.
 
 ```dipo
@@ -44,20 +45,20 @@ unknowns: []
 test_plan:
   entries:
     - kind: "automated"
-      check: "(unit) giving the chat the keyboard writes reporting off and ?1007l; taking it away writes reporting on again; with --no-mouse or --inline nothing is written"
+      check: "(unit) the start writes ?1007l once; giving the chat the keyboard writes reporting off; taking it away writes reporting on again; with --no-mouse or --inline nothing is written"
     - kind: "automated"
       check: "(unit) a start with the dock focus restored writes off right after on, and SIGCONT turns reporting on only when the chat does not have the keyboard"
     - kind: "automated"
-      check: "(integration) an Up or Down that a wheel sends while the draft is not empty leaves the draft as it is"
+      check: "(integration) Up on a non-empty typed draft leaves the draft as it is, as today"
     - kind: "manual"
       check: "(live) in the maintainer's terminal, focus the chat, drag over an answer in Chat full screen and in the dock, turn the wheel with a draft typed, then leave the chat and click a Desk row"
-      expect: "the drags select text; the draft is unchanged after the wheel; the Desk click focuses the row"
+      expect: "the drags select text; a typed draft is unchanged after the wheel; the Desk click focuses the row"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 Mouse reporting is off exactly while keys go to the chat (panel, dock or Chat full screen) and on otherwise, also after a start with the dock focused and after SIGCONT
-- [ ] #2 While reporting is off the wheel does not turn into Up and Down that change the draft
+- [ ] #2 The start writes ?1007l once, and a typed draft is never changed by Up
 - [ ] #3 --no-mouse and --inline keep reporting off everywhere
 <!-- AC:END -->

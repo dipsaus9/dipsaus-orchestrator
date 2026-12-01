@@ -4,7 +4,7 @@ title: 'Chat: copy one of Claude''s answers with /copy'
 status: Refined
 assignee: []
 created_date: '2026-12-01 13:23'
-updated_date: '2026-12-01 13:27'
+updated_date: '2026-12-01 13:29'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -39,8 +39,8 @@ Why (2026-12-01, maintainer): "I can't copy things in the chat. That is really i
 Change:
 
 - An answer is the visible text of one model part of the transcript (conversationParts in packages/tui/src/transcript.ts): its visibleLines without tool and thinking lines (isFoldLine in packages/tui/src/stream.ts) and without the hidden proposal, question and card blocks, as Claude wrote it (markdown kept, nothing wrapped, no frame or glyphs). A part with no visible text is not an answer and does not count. An answer still streaming can be copied as far as it has come.
-- `/copy` copies the last answer, `/copy N` the Nth from the end (`/copy 1` is the last). `/copy 0`, a word, or an N past the count copy nothing and say why; a thread with no answer says so. The result shows as the local note every slash command already uses (note in packages/tui/src/chat-slash-state.ts), for example `/copy · the last answer · 1,240 characters`.
-- The shared `copy` action (run.tsx) puts text on the macOS clipboard with pbcopy, through a dependency the CLI passes in (dipo is macOS only, 0004), and writes OSC 52 only where pbcopy is not there; the note says `copied` only when pbcopy took it and `sent to the terminal (OSC 52)` otherwise. The card and id copies use the same action, so there is one way to copy.
+- `/copy` copies the last answer, `/copy N` the Nth from the end (`/copy 1` is the last). `/copy 0`, a word, or an N past the count copy nothing and say why; a thread with no answer says so. The result shows as the local note every slash command already uses (note in packages/tui/src/chat-slash-state.ts), for example `/copy · copied the last answer · 1,240 characters` or `/copy · sent the last answer to the terminal (OSC 52) · 1,240 characters`.
+- The shared `copy` action (run.tsx) puts text on the macOS clipboard with pbcopy, through a dependency the CLI passes in (dipo is macOS only, 0004), when the TUI runs locally (neither SSH_TTY nor SSH_CONNECTION set), and writes OSC 52 otherwise, so over ssh the text reaches the maintainer's own terminal; the note says `copied` only when pbcopy took it and `sent to the terminal (OSC 52)` otherwise. The card and id copies use the same action, so there is one way to copy.
 - /copy joins the slash list (packages/tui/src/chat-slash.ts), /help, docs/design/chat-cli/spec.md (the slash commands and table row C), and docs/design/chat-cli/screens/03-input-menus.txt: the list caption grows to 15 rows, the narrowed `/co` rows show it, and the note naming the list is updated; the note's look is drawn in 04-pickers.txt.
 
 ```dipo
@@ -53,7 +53,7 @@ test_plan:
     - kind: "automated"
       check: "(unit) /copy 0, /copy abc and an N past the count copy nothing and say why; a thread with no answer says so; a streaming answer copies as far as it has come"
     - kind: "automated"
-      check: "(unit) the copy action uses pbcopy when it is there and OSC 52 otherwise, and the note says which; the card copy goes through the same action"
+      check: "(unit) the copy action uses pbcopy in a local session and OSC 52 when SSH_TTY or SSH_CONNECTION is set, and the note says which; the card copy goes through the same action"
     - kind: "automated"
       check: "(integration) /copy is in the slash list, the narrowed /co list and /help, and 03-input-menus.txt and 04-pickers.txt pass expectScreen"
     - kind: "manual"
