@@ -697,6 +697,24 @@ describe("the Floor", () => {
     expect(frame).toContain("no session · waits for its review, test or merge");
   });
 
+  it("counts a criterion only CI shows apart from the met ones (DIPO-552)", async () => {
+    const { snapshot, chain } = floorScenario();
+    const work = snapshot.work.map((entry, i) =>
+      i === 0
+        ? { ...entry, progress: { ...entry.progress, criteriaMet: 9, criteriaCi: 1 } }
+        : entry,
+    );
+    const view = await mount({
+      columns: 113,
+      rows: 30,
+      snapshots: new Map([[OFFICES.dipsaus, { ...snapshot, work }]]),
+      chain,
+    });
+    mounted.push(view.ui);
+    const frame = await view.ui.waitFor("9/10 + 1 by CI");
+    expect(frame).not.toContain("10/10");
+  });
+
   it("shows health only when it is stuck, looping or lost", async () => {
     for (const [health, shown] of [
       ["busy", false],
