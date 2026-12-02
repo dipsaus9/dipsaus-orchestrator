@@ -45,7 +45,17 @@ import {
   STOP_ALL_EXIT_WAIT_MS,
   STORY_NOT_RUNNING,
 } from "../../src/run";
-import { findRun, insertRun, recordGrant, runIntents, STREAM_DRIFT_LINES } from "../../src/records";
+import { blockedStepOf } from "../../src/run/blocked-park";
+import { feedbackIntents, sendFeedback } from "../../src/run/feedback";
+import { MAINTAINER_RESUME_TAG } from "../../src/records/park-state";
+import {
+  findRun,
+  insertRun,
+  recordIntent,
+  recordGrant,
+  runIntents,
+  STREAM_DRIFT_LINES,
+} from "../../src/records";
 import { NO_PART_HANDED, openPark, PARK_NOT_WRITTEN } from "../../src/run/park";
 import { heldByPark } from "../../src/records/park-state";
 import { activeRuns, appendRunStep, openAtInReview } from "../../src/records/run-records";
@@ -602,6 +612,92 @@ describe("reports", () => {
     );
     expect(agent).toEqual({ session_id: "session-1", end_reason: "ambiguous-spec" });
     expect(w.writes[0]?.branch).toBe("DIPO-1/add-a-greeting");
+  });
+});
+
+const question = (text: string): WorkerEvent => ({
+  t: "turn",
+  report: {
+    status: "blocked",
+    criteria: [],
+    summary: "Blocked.",
+    commitSubject: "nothing",
+    question: text,
+  },
+  totals: {},
+  numTurns: 1,
+  terminal: "completed",
+});
+const resumedWithAnswer = (): void => {
+  w.f.office.immediate(() =>
+    recordIntent(
+      w.f.office,
+      w.f.run,
+      "answer",
+      `${MAINTAINER_RESUME_TAG} ${JSON.stringify({
+        request: "r1",
+        parkId: 1,
+        answer: { question: null, text: "Which greeting?", answer: "Hello" },
+      })}`,
+      0,
+    ),
+  );
+};
+const reminders = () => feedbackIntents(w.f.office, w.f.run, "answer-reminder");
+
+describe("a question the answer resume settles (DIPO-568)", () => {
+  it("sends one feedback turn quoting the answer, not a park", async () => {
+    track();
+    resumedWithAnswer();
+    w.control.onWorkerEvents(w.f.run, [question("Confirm Hello?")]);
+    await w.control.idle();
+    expect(parks()).toEqual([]);
+    const [item] = reminders();
+    expect(item?.text).toContain("The question: Which greeting?");
+    expect(item?.text).toContain("The maintainer's answer: Hello");
+    expect(item?.text).toContain("If this settles your question, go on;");
+    expect(w.sent).toEqual([encode({ kind: "steer", text: item?.text ?? "" })]);
+  });
+
+  it("parks ambiguous-spec on a second blocked report", async () => {
+    track();
+    resumedWithAnswer();
+    w.control.onWorkerEvents(w.f.run, [question("Confirm Hello?")]);
+    await w.control.idle();
+    w.control.onWorkerEvents(w.f.run, [question("Still unsure?")]);
+    await w.control.idle();
+    expect(parks().map((p) => [p.reason, p.detail])).toEqual([["ambiguous-spec", "Still unsure?"]]);
+    expect(reminders()).toHaveLength(1);
+  });
+
+  it("parks at once in a session no answer resumed", async () => {
+    track();
+    w.control.onWorkerEvents(w.f.run, [question("Confirm Hello?")]);
+    await w.control.idle();
+    expect(parks().map((p) => p.reason)).toEqual(["ambiguous-spec"]);
+    expect(reminders()).toEqual([]);
+  });
+
+  it("sends the reminder once per resume, also after a restart", () => {
+    track();
+    resumedWithAnswer();
+    const report = (question("Confirm Hello?") as { report: WorkerReport }).report;
+    const first = blockedStepOf(w.f.office, w.f.run, report, 1);
+    expect("remind" in first).toBe(true);
+    if ("remind" in first) {
+      sendFeedback(
+        w.f.office,
+        w.f.run,
+        { source: "answer-reminder", key: first.remind.key, text: first.remind.text },
+        { at: 1 },
+      );
+    }
+    // A restarted daemon reads the stored reminder and sends nothing again.
+    const again = blockedStepOf(w.f.office, w.f.run, report, 2);
+    expect("remind" in again).toBe(false);
+    // Another answer resume is another reminder.
+    resumedWithAnswer();
+    expect("remind" in blockedStepOf(w.f.office, w.f.run, report, 3)).toBe(true);
   });
 });
 

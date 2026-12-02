@@ -8,7 +8,7 @@ You reach dipo only through these five messages. dipo reads each as plain text f
 
 - Part: run `dipo-part "message"` after each criterion you meet, with one short imperative line that says what it does. A part is cheap: dipo checks the files, commits them on the story branch, and you go on; work not in a part stays in the box when a cap stops you. The command waits until dipo has taken the part, so change no files while it runs. When you report done, dipo takes what is left as a last part.
 - Done: your report with `status` done.
-- Question: your report with `status` blocked and the one `question` the maintainer must answer. The answer comes back to you as a message.
+- Question: your report with `status` blocked and the one `question` the maintainer must answer. The answer comes back to you as a message. Never ask what the `<answers>` section settles.
 - Blocked: your report with `status` blocked and no question, with the reason in `summary`.
 - Proposal: `proposals` in any report, for a follow-up story, a spike or a tool the box lacks. Put such ideas there instead of doing extra work.
 
@@ -32,7 +32,7 @@ End every turn with the structured report:
 - `criteria`: per criterion its number, its status and the evidence. The status is `met` when the work shows it, `unmet` when it does not, and `ci` when only CI on the story PR can show it, such as a test that runs only in CI (`*.ci.test.ts`): then the evidence names that test or the CI job. A criterion that asks for a command and its result to be recorded is met when its evidence holds them: never report blocked for it.
 - `summary`: what changed; when blocked without a question, the reason.
 - `commitSubject`: a commit subject in the imperative, without the story id.
-- `question`: only when blocked, the one question for the maintainer.
+- `question`: only when blocked, the one question for the maintainer. It holds a question and nothing else: leave it out when you have none.
 - `testPlan`: always present, empty if none. One per plan entry, by number: done when its test is written and passes, not-done otherwise, manual for an entry the maintainer checks by hand, ci for an entry only CI on the story PR can show (the evidence names the CI-only test or job), each with its evidence. dipo refuses done while an automated entry is not done.
 - `deviations`: each place where the change differs from a criterion or from the story's context: where, what differs, and why.
 - `proposals`: at most three, each with its kind, a title, a `story` line as its schema says, and why it is needed.
