@@ -1390,6 +1390,19 @@ describe("the review task message of a running run (DIPO-150, the DIPO-303 revie
     expect(session.message).toContain("src/greet.ts");
   });
 
+  it("flags a story whose code tree equals the base's, and no other (DIPO-570)", async () => {
+    // The fake tree key of a commit nobody read as a head, the base here, is "tree-?".
+    const same = inReview("DIPO-1", "tree-?");
+    heads.set(same.run, "tree-?");
+    expect((await reviewStarts(same)).message).toContain("<no_code_change>");
+  });
+
+  it("does not flag a story whose code tree differs from the base's (DIPO-570)", async () => {
+    const s = inReview("DIPO-1", "tree-1");
+    heads.set(s.run, "tree-1");
+    expect((await reviewStarts(s)).message).not.toContain("no_code_change");
+  });
+
   it("refuses a contract over the limit the run started with", async () => {
     const s = inReview("DIPO-1", "tree-1");
     heads.set(s.run, "tree-1");

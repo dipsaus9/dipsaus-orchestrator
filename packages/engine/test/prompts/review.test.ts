@@ -276,7 +276,12 @@ describe("the review task message (L4)", () => {
 
   it("holds the review inputs in order, each in its tag", () => {
     const message = assembleReviewTaskMessage(
-      input({ previousFindings: FINDINGS, workerReport: WORKER_REPORT, safeChain: SAFE_CHAIN }),
+      input({
+        previousFindings: FINDINGS,
+        workerReport: WORKER_REPORT,
+        safeChain: SAFE_CHAIN,
+        noCodeChange: true,
+      }),
     );
     expect(names(message.text)).toEqual([...REVIEW_SECTION_ORDER]);
     expect(message.sections.map((section) => section.name)).toEqual([...REVIEW_SECTION_ORDER]);
@@ -423,6 +428,19 @@ describe("the review task message (L4)", () => {
       expect(again).not.toContain(word);
     }
     expect(again).toBe(assembleReviewTaskMessage(input()).text);
+  });
+
+  it("tells the reviewer a story with no code change has none, and says nothing otherwise (DIPO-570)", () => {
+    const flagged = assembleReviewTaskMessage(input({ changes: [], diff: "", noCodeChange: true }));
+    expect(flagged.sections.map((section) => section.name)).toContain("no_code_change");
+    expect(flagged.text).toContain(
+      `<no_code_change>\nThis story has no code change: its code tree is equal to the base ${BASE}`,
+    );
+    for (const plain of [input(), input({ noCodeChange: false })]) {
+      expect(
+        assembleReviewTaskMessage(plain).sections.map((section) => section.name),
+      ).not.toContain("no_code_change");
+    }
   });
 
   it("leaves out gate changes and previous findings when there are none", () => {
