@@ -3,10 +3,10 @@ id: DIPO-571
 title: >-
   A session that starts on another model than planned retries once and records
   why
-status: Parked
+status: In Review
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 22:08'
+updated_date: '2026-12-02 07:19'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -55,10 +55,6 @@ test_plan:
       check: "(unit) a rejected init records an init-rejected step with the init model, the argv model, the version, the settings and environment model and the carried accepted models"
     - kind: "automated"
       check: "(unit) a switch accepted in session 1 survives a daemon restart before session 2"
-park:
-  reason: "budget-exceeded"
-  from: "In Review"
-  note: "turn cap reached: 91 of 90 turns"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -80,4 +76,6 @@ Parked 2026-12-01 22:08 UTC: budget-exceeded
 - Review rounds: 1, failed 0 of 3
 - Budget used: 235,187 of 300,000 tokens; 91 of 90 turns; 9 of 45 minutes
 - Last good commit: 005fe31fd16269035ee81111ed037b6d59373358
+
+Resumed 2026-12-02 07:19 UTC; grants: budget +60,000 tokens, +18 turns, +9 minutes; note: Work is done; only the macOS CI runner failed and was rerun.
 <!-- SECTION:NOTES:END -->
