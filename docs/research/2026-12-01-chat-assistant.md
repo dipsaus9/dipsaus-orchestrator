@@ -217,3 +217,34 @@ The chat as a CLI-grade tool (requirements I1 to I4):
   - a CI job cancelled by a newer push;
   - no way to close a story already done;
   - the model switch from sonnet to opus.
+
+## 6. Test of dipo's chat (2026-12-02)
+
+After the m-5 fixes merged, the maintainer put eight questions from the two days before to dipo's chat, each in a new thread from the Desk, on the office's own model. This chat graded the answers against what it had found itself. Nothing was confirmed except, optionally, the S6 story.
+
+| # | Question | Result | What decided it |
+|---|---|---|---|
+| T1 | The project's status | Right | M0 to M6 Done, nothing running, DIPO-288 left, 28 drafts. It said it could not see the daemon's build. |
+| T2 | Why DIPO-569 and DIPO-570 were not runnable that morning | Wrong | It found the check (`planningHold`) and ruled out the other causes, then guessed a lane journal entry freed by a later flush. The cause was a ready-decision block that dipo's structural check (0010) recorded on the Ready PR #858, freed by #875 and `dipo ready`. It said the answer was unconfirmed. |
+| T3 | Why DIPO-571's PR went red and the story parked | Half | The park (turn cap, 91 of 90) was right and well explained from the task file. For the red CI it could not see GitHub, guessed the runner and asked the maintainer for two commands. It did not connect it to DIPO-569, merged that morning. |
+| T4 | Why `dipo update` refuses with the chat open | Partly graded | Only its end was pasted. It added that an open proposal card may not survive the restart. |
+| T5 | The park order after DIPO-567 | Right, deeper than this chat | It traced `blocked-park.ts`, found the code checks budget before the reminder (the story's order reversed, with the same behaviour) and an unconfirmed wrap-up edge. |
+| T6 | Why `content.test.ts` fails on macOS, and file it | Right | GNU-only `od -w20`, checked against the BSD manual; boxes run Debian; a portable fix with `fold`. It chose the tier and milestone without asking, and could not run the test. |
+| T7 | Check the ADR 0008 wording DIPO-571 added | Right, better than this chat | It found that a reviewer's mismatch has no row any more, that the evidence the story promised (settings model key, model variables) is not gathered, and a wording slip in the park reason. This chat had called the wording fine. |
+| T8 | A retro of the two days | Right, better than this chat | It used the retro view's data this chat lacks: 234 rejected ideas, file overlap between stories, conflict hand-offs per tier. It proposed routing review findings on unmerged code to that story's fix round instead of the idea pipeline. |
+
+### Where it fell short
+
+| Shortfall | Seen in | Requirement | Spike |
+|---|---|---|---|
+| It cannot read dipo's state: blocks, claims, run steps, journal entries | T2, T3 | B1, B2 | S1 |
+| It cannot see PRs, checks or CI logs | T3 | B1 | S1 |
+| It cannot run a check: a test file, a command, `git log` | T2, T6 | E1 | S1 |
+| Its copy of the repository does not show what merged since: `git log` would have shown #875 | T2, T3 | B4 | S1 |
+| It does not link a symptom to the story that just fixed it | T3 | B3, D1 | S1, S3 |
+| It chose a tier and milestone without asking | T6 | A2 | S2 |
+| `/copy` leaves out the question and proposal blocks (`visibleLines` in `packages/tui/src/transcript.ts`), so a copied answer ends at "Two choices are yours:" | T7 | I3 | a small story |
+
+### What already works
+
+Reasoning over the code is the chat's strength: it cites files and lines, checks a claim against the code before it repeats it (A3, A4, E3), says what it could not check, and asks the maintainer for a command when it is stuck. Its answers on the code, the ADR wording and the retro were better than this chat's. Every important gap is about reach, not reasoning, and all but one belong to S1. The test confirms the order of the plan: give the chat dipo's state, GitHub, a current repository and checks it can run first.
