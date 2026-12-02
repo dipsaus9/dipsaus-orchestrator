@@ -1100,8 +1100,9 @@ export class StoryPrs {
       watch.noCi = true;
       return;
     }
-    // Checks the host reports for another head than the one the engine pushed do not count.
-    const onHead = hostHead === "" || hostHead === stored.headSha;
+    // Checks the host reports for another head than the one the engine pushed do not count, and an
+    // empty head (not read back) is not known to be the pushed one: it waits for the next poll.
+    const onHead = hostHead === stored.headSha;
     const [names, reports] = await Promise.all([
       this.#requiredNames(officeId, state, watch, stored, repo),
       onHead ? this.#reports(officeId, stored, repo) : Promise.resolve([]),
@@ -1289,6 +1290,8 @@ export class StoryPrs {
   ): Promise<boolean> {
     const office = state.office;
     const watch = state.watch.get(run.runId) as Watch;
+    // A red read counts only for the PR's tip (DIPO-569): a head a newer push replaced counts nothing.
+    if (!(await this.#isTip(officeId, run, stored, repo))) return false;
     const recorded = runSteps(office, run.runId).some(
       (step) => step.kind === "ci" && step.value === stored.headSha,
     );
@@ -1342,6 +1345,28 @@ export class StoryPrs {
       const log = watch.parkWarned ? "debug" : "warn";
       watch.parkWarned = true;
       this.#deps.logger?.[log]("parking the story on red checks failed", {
+        office: officeId,
+        run: run.runId,
+        reason: messageOf(error),
+      });
+      return false;
+    }
+  }
+
+  /**
+   * True when the host's PR still has the pushed head as its tip (DIPO-569). A failed read, or an
+   * empty head, is not: the next poll asks again.
+   */
+  async #isTip(
+    officeId: OfficeId,
+    run: StoredRun,
+    stored: StoryPrRecord,
+    repo: string,
+  ): Promise<boolean> {
+    try {
+      return (await this.#deps.host.viewPr(repo, stored.number)).headSha === stored.headSha;
+    } catch (error) {
+      this.#deps.logger?.warn("reading the head of the story PR failed", {
         office: officeId,
         run: run.runId,
         reason: messageOf(error),
@@ -1505,6 +1530,24 @@ export class StoryPrs {
               link: check.link,
               log: null,
               noLog: `no log: it failed because other jobs of its workflow run failed (${explainedBy.join(", ")}).`,
+            },
+            options,
+          ),
+        );
+        continue;
+      }
+      // A cancelled job was stopped by GitHub or its timeout, not by the code (DIPO-569): no log
+      // is read, and its class is infrastructure, so a red head of cancellations is rerun.
+      if (check.bucket === "cancel") {
+        classes.set(check.name, "infra");
+        items.push(
+          ciFeedback(
+            {
+              check: check.name,
+              link: check.link,
+              log: null,
+              noLog:
+                "no log: GitHub cancelled the job (a newer push or its timeout), so it has no log to read.",
             },
             options,
           ),
