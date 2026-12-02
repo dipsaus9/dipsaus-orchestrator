@@ -1,10 +1,10 @@
 ---
 id: DIPO-569
 title: A CI job cancelled by a newer push never counts as a failed CI attempt
-status: Ready
+status: Refined
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 16:05'
+updated_date: '2026-12-02 09:32'
 labels:
   - 'tier:S'
   - 'role:developer'
