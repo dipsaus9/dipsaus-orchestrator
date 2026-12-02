@@ -136,19 +136,12 @@ import {
 } from "./feedback";
 import { Interventions } from "./intervene";
 import { sendWrapUps } from "./wrap-up";
-<<<<<<< db92c047e3da707cc7ba65a5e6e48c9c64e5cfd5
 import { outcomeOfIntent, resolveIntent, runIntents } from "../records/intents";
 import {
   INTENT_TAGS,
   initRejectedEnding,
   initRetryAct,
   intentTag,
-=======
-import { outcomeOfIntent, resolveIntent } from "../records/intents";
-import {
-  INTENT_TAGS,
-  initRejectedEnding,
->>>>>>> c787fb2d0fe9ac3b4ad08d7883102a4be4ca071a
   type RunAct,
   type RunEnder,
   startRefusedAct,

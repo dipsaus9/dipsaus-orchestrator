@@ -198,11 +198,8 @@ An adapter implements section 1. An Agent SDK adapter would share `interpret`, b
 
 ## Replaced
 
-<<<<<<< b202890c84c016f6b3e42603f1134ac21860495b
 - A model mismatch at init parked `worker-failed` at once, with one line of cause (2026-12-01, DIPO-571). Replaced by one retry of the developer session on the planned model, with the evidence kept as a run step, and a second mismatch parks with its cause, because a CLI choice of another model parked two runs of 2026-12-01 (DIPO-544, DIPO-547) that passed on their earlier sessions.
-=======
 - A blocked report that failed any open conflict hand-off in the tick it arrived, parking `conflict` at the cap with every path ever conflicted (2026-10-24). Replaced by a judgment of the hand-off on the branch tip after the turn's parts (2026-12-01, DIPO-566), because the worker's commit had resolved the conflict and the story still parked on the conflict cap.
->>>>>>> acf404721c1ddc98c8c61c717d9982f0166af10d
 - A blocked report parked by the adapter as `ambiguous-spec` with its question or summary, and a wrap-up that asked for done or blocked (2026-10-24, DIPO-534). Replaced by one engine builder that also parks `budget-exceeded` for a wrap-up sent and no question, and a wrap-up that asks for blocked with what is left (2026-12-01, DIPO-567), because a run short of its budget parked as a question nobody asked.
 - A blocked report with a question parked at once, also when the maintainer's answer already settled it (2026-10-24). Replaced by one feedback turn that quotes the answer before the first such report parks (2026-12-01, DIPO-568), because a worker asked the maintainer to confirm what the answer had decided.
 - A criterion reported as a boolean `met`, and a test-plan entry done, not done or manual (2026-10-24). Replaced by the status `met`, `unmet` or `ci` and the entry status `ci` (2026-12-01, DIPO-552), because a criterion only CI on the story PR can show had no true report: a worker reported blocked and the story parked with a question nobody could answer.
