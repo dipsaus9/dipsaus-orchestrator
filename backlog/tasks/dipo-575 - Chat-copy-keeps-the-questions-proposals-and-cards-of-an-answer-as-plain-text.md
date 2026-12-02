@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-02 15:05'
-updated_date: '2026-12-02 15:05'
+updated_date: '2026-12-02 15:12'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -15,11 +15,11 @@ dependencies: []
 references:
   - packages/tui/src/transcript.ts
   - packages/tui/src/chat-slash-state.ts
-  - packages/tui/src/question-dialog.ts
   - packages/tui/src/chat-cards.ts
+  - packages/tui/src/proposal-form.ts
   - packages/tui/src/transcript.test.ts
   - packages/tui/src/chat-slash.test.tsx
-  - docs/design/chat-cli/spec.md
+  - docs/design/chat-cli/screens/04-pickers.txt
 priority: medium
 type: bug
 ordinal: 532000
@@ -30,15 +30,16 @@ ordinal: 532000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Story: As maintainer I want a copied answer to keep the questions, proposals and cards Claude wrote in it, so that it is complete when I paste it somewhere else.
 
-Why (2026-12-02, maintainer): in the chat test (docs/research/2026-12-01-chat-assistant.md, section 6, T7) a copied answer ended at "Two choices are yours:" because the choices were a question block. /copy (DIPO-561) builds an answer from visibleLines in packages/tui/src/transcript.ts, which drops the dipo-questions, dipo-proposal and dipo-card blocks (BLOCK_FENCES) because the chat draws them as a dialog or a card. answerTexts (transcript.ts) uses it, so their content never reaches the clipboard.
+Why (2026-12-02, maintainer): in the chat test (docs/research/2026-12-01-chat-assistant.md, section 6, T7) a copied answer ended at "Two choices are yours:" because the choices were a question block. /copy (DIPO-561) builds an answer with answerTexts in packages/tui/src/transcript.ts, which uses visibleLines and so drops the dipo-questions, dipo-proposal and dipo-card blocks (BLOCK_FENCES). The screen draws them as a dialog or a card, so their content never reaches the clipboard. DIPO-561's rule that hidden blocks are left out (its first criterion, the answerTexts comment and docs/design/chat-cli/screens/04-pickers.txt) is replaced by this story's.
 
 Change:
 
-- An answer for /copy keeps each block in its place as plain text instead of the fenced JSON:
-  - a question block as each question's header and question, then its options numbered, the recommended one marked, each with its description;
-  - a proposal block as its kind and title, and a card as its number, its command line and its consequence, as the card shows them.
-- A block that does not parse is left out as today. The screen does not change: the dialog and the cards draw as before.
-- DIPO-561's rule that hidden blocks are left out is replaced by this one, in docs/design/chat-cli/spec.md where /copy is described.
+- answerTexts keeps each closed block that parses in its place, as plain text, built from the block's JSON alone by a new function that only answerTexts uses. visibleLines does not change, so the screen does not either.
+  - A question block: each question's header and question, then its options numbered, the recommended one marked, each with its description.
+  - A proposal block: the text proposalForm (packages/tui/src/proposal-form.ts) writes for it, which covers every proposal kind.
+  - A card block: its kind, then cardText and, when it has one, copyText (packages/tui/src/chat-cards.ts), so a command card shows its command line. The number and consequence a view card carries are not in the block and are not copied.
+- A block that does not parse, and a block still open while the answer streams, are left out as today.
+- The answerTexts comment and the /copy note in docs/design/chat-cli/screens/04-pickers.txt say blocks are kept as plain text; the mock still passes its screen test.
 
 ```dipo
 branch: "DIPO-575/chat-copy-blocks"
@@ -46,18 +47,20 @@ unknowns: []
 test_plan:
   entries:
     - kind: "automated"
-      check: "(unit) /copy of an answer with a question block holds each question and its numbered options, the recommended one marked, in the place the block had"
+      check: "(unit) /copy of an answer with text, a question block and more text keeps the order: the text, the questions with their numbered options and the recommended one marked, then the rest"
     - kind: "automated"
-      check: "(unit) /copy of an answer with a proposal block and a card holds the proposal's kind and title and the card's number, command line and consequence; a block that does not parse is left out"
+      check: "(unit) /copy keeps a proposal block as proposalForm writes it, and a card of each kind (steer, answer, resume, ready, command) as its kind, cardText and copyText"
+    - kind: "automated"
+      check: "(unit) a block that does not parse and a block still open while streaming are left out; visibleLines is unchanged and 04-pickers.txt passes expectScreen"
     - kind: "manual"
       check: "ask the chat something it answers with a question, run /copy and paste the clipboard into a text editor"
-      expect: "the pasted text holds the questions and their options after the answer's text"
+      expect: "the pasted text holds the questions and their options in the place the dialog took"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 /copy keeps a question block as its questions and numbered options, the recommended one marked, in the block's place
-- [ ] #2 /copy keeps a proposal block as its kind and title and a card as its number, command line and consequence; a block that does not parse is left out
-- [ ] #3 docs/design/chat-cli/spec.md says /copy keeps the blocks as plain text
+- [ ] #1 /copy keeps a question block in its place as its questions and numbered options, the recommended one marked
+- [ ] #2 /copy keeps a proposal block as proposalForm writes it and a card block as its kind, cardText and copyText; a block that does not parse or is still open is left out
+- [ ] #3 visibleLines and the screen are unchanged; the answerTexts comment and 04-pickers.txt say blocks are kept as plain text
 <!-- AC:END -->
