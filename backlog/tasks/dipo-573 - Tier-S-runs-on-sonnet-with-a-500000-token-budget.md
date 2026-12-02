@@ -1,10 +1,10 @@
 ---
 id: DIPO-573
 title: 'Tier S runs on sonnet with a 500,000-token budget'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-02 10:36'
-updated_date: '2026-12-02 10:59'
+updated_date: '2026-12-02 11:02'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -67,9 +67,9 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 OFFICE_DEFAULTS.tiers.S is model sonnet, effort low, budgetTokens 500000, maxTurns 90, maxMinutes 45 and loops 3
-- [ ] #2 The S row of ADR 0008 section 8 reads sonnet, low, 500,000, 90, 45, 3, and the section's Replaced list has one line for the old haiku row with the reason
-- [ ] #3 The S line of ADR 0017's sample office.yaml and of SAMPLE_0017 in load.test.ts carry the same values as the defaults
-- [ ] #4 The defaults test in schema.test.ts checks the whole tiers.S object against these values
-- [ ] #5 An office.yaml that sets tiers.S.model still overrides the new default model, and the other keys keep the new defaults
+- [x] #1 OFFICE_DEFAULTS.tiers.S is model sonnet, effort low, budgetTokens 500000, maxTurns 90, maxMinutes 45 and loops 3
+- [x] #2 The S row of ADR 0008 section 8 reads sonnet, low, 500,000, 90, 45, 3, and the section's Replaced list has one line for the old haiku row with the reason
+- [x] #3 The S line of ADR 0017's sample office.yaml and of SAMPLE_0017 in load.test.ts carry the same values as the defaults
+- [x] #4 The defaults test in schema.test.ts checks the whole tiers.S object against these values
+- [x] #5 An office.yaml that sets tiers.S.model still overrides the new default model, and the other keys keep the new defaults
 <!-- AC:END -->
