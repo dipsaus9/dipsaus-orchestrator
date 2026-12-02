@@ -1,10 +1,10 @@
 ---
 id: DIPO-570
 title: A story already done on main can close through its own PR
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-02 10:48'
+updated_date: '2026-12-02 10:59'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -84,11 +84,11 @@ test_plan:
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-12-02 10:29 UTC
+Closed 2026-12-02 10:59 UTC
 - Criteria met: 4 of 4 (as the worker reported them)
-- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 1, failed 0
-- Budget used: 153,209 of 800,000 tokens
+- Loops: 0; CI attempts: 1 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 0
+- Budget used: 184,080 of 800,000 tokens
 - Runs: 1; resumes: 0
 - Parks: none
 - Grants: none
