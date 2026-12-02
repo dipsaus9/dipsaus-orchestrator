@@ -1,10 +1,10 @@
 ---
 id: DIPO-572
 title: Shift-Tab opens Chat full screen and v switches Retro's tables
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-02 08:42'
-updated_date: '2026-12-02 08:48'
+updated_date: '2026-12-02 09:01'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -98,14 +98,14 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Shift-Tab in a room where the chat can show opens Chat full screen
-- [ ] #2 Shift-Tab with the panel or dock holding the keyboard opens Chat full screen and keeps the text in the input
-- [ ] #3 Shift-Tab in Chat full screen goes back to the room it was opened from
-- [ ] #4 Room key 5 still opens Chat full screen, and 1-4 and 6 on an empty input still leave it
-- [ ] #5 Tab keeps its DIPO-563 roles: room to chat, chat to room, and the links in Chat full screen
-- [ ] #6 In Retro, v switches the tier and type tables and t does nothing
-- [ ] #7 The dock and panel footer, the keys overlay and keymap.json name shift-tab for full screen, and Retro's footer names v
-- [ ] #8 keymap.json and the keys registry agree
-- [ ] #9 Every changed mock passes expectScreen
-- [ ] #10 ADR 0009 Replaced records 5 and t of DIPO-563 and what replaced them
+- [x] #1 Shift-Tab in a room where the chat can show opens Chat full screen
+- [x] #2 Shift-Tab with the panel or dock holding the keyboard opens Chat full screen and keeps the text in the input
+- [x] #3 Shift-Tab in Chat full screen goes back to the room it was opened from
+- [x] #4 Room key 5 still opens Chat full screen, and 1-4 and 6 on an empty input still leave it
+- [x] #5 Tab keeps its DIPO-563 roles: room to chat, chat to room, and the links in Chat full screen
+- [x] #6 In Retro, v switches the tier and type tables and t does nothing
+- [x] #7 The dock and panel footer, the keys overlay and keymap.json name shift-tab for full screen, and Retro's footer names v
+- [x] #8 keymap.json and the keys registry agree
+- [x] #9 Every changed mock passes expectScreen
+- [x] #10 ADR 0009 Replaced records 5 and t of DIPO-563 and what replaced them
 <!-- AC:END -->
