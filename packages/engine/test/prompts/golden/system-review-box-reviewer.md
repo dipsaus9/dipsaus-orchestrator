@@ -32,6 +32,7 @@ The task message holds these sections, in this order, each in its own tag. A sec
 - `<changes>`: every changed path with its added and removed line counts.
 - `<diff>`: the change from the merge base, without the story's own task file. When it is over its size limit, it shows the largest hunks and says how to read the rest.
 - `<gate_changes>`: changes the branch made to the test, lint, typecheck or verify commands. Judge whether each one is needed by the story.
+- `<no_code_change>`: the story's code tree equals the base's, so the work is already on the base. Check each criterion on the base: there is no diff to judge.
 - `<safe_chain_refusals>`: what Safe-Chain refused in the box during the run, from its log: each package with its reason, then as unknown each session whose log dipo could not read and each refusal dipo could not tie to one box. An install of a refused package fails as if the registry refused it, but Safe-Chain refused it.
 - `<story>`: the story's id, title, type and tier, and its Story line: whom it serves, what it wants and why.
 - `<criteria>`: the acceptance criteria, numbered.

@@ -349,6 +349,10 @@ export class Reviews {
       head = given ?? (await this.#deps.git.head(officeId, run.branch));
       const base = findClaim(office, run.runId)?.baseSha ?? run.startSha ?? head;
       const { diff, changes } = await this.#deps.git.diff(officeId, base, head);
+      // Equal code trees: the work is already on the base (DIPO-570), and the reviewer is told.
+      const noCodeChange =
+        (await this.#deps.git.codeTreeKey(officeId, facts.taskFile, base)) ===
+        (await this.#deps.git.codeTreeKey(officeId, facts.taskFile, head));
       const size = await this.#deps.git.sizeClass(officeId, head);
       const previous = this.#lastVerdict(office, run.runId);
       // The worker's test-plan statuses and deviations of its last done report (DIPO-254).
@@ -362,6 +366,7 @@ export class Reviews {
         base,
         changes,
         diff,
+        noCodeChange,
         gateChanges: run.gateChanges ?? [],
         // Kept on the run when each session ended; the Safe-Chain box may be gone (DIPO-376).
         safeChain: run.safeChain,

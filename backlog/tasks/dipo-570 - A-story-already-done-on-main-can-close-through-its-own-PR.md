@@ -1,10 +1,10 @@
 ---
 id: DIPO-570
 title: A story already done on main can close through its own PR
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-02 09:46'
+updated_date: '2026-12-02 10:59'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -19,6 +19,22 @@ references:
   - docs/decisions/0012-story-standard.md
   - docs/decisions/0010-backlog-and-git-integration.md
   - docs/decisions/0016-ci-release-and-versioning.md
+modified_files:
+  - docs/decisions/0010-backlog-and-git-integration.md
+  - docs/decisions/0016-ci-release-and-versioning.md
+  - packages/engine/src/backlog/pr/check.ts
+  - packages/engine/src/prompts/contract/review-box.md
+  - packages/engine/src/prompts/review.ts
+  - packages/engine/src/prompts/task/no-code-change.md
+  - packages/engine/src/prompts/templates.ts
+  - packages/engine/src/run/reviews.ts
+  - packages/engine/test/backlog/pr/story-pr.test.ts
+  - packages/engine/test/prompts/golden/system-review-box-reviewer.md
+  - packages/engine/test/prompts/review.test.ts
+  - packages/engine/test/prompts/task.test.ts
+  - packages/engine/test/run/reviews.test.ts
+  - scripts/check-backlog-pr.test.ts
+  - scripts/check-backlog-pr.ts
 priority: high
 type: feature
 ordinal: 527000
@@ -59,8 +75,23 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The structural check accepts a story PR's own task-only lifecycle changes from its frozen branch and refuses everything else, including missing facts
-- [ ] #2 Tests cover what the old check caught, the bypass forms and a fail-closed run of the real script
-- [ ] #3 A done report with no code change reaches the reviewer flagged as such
-- [ ] #4 ADRs 0010 and 0016 describe the story PR on the light path
+- [x] #1 The structural check accepts a story PR's own task-only lifecycle changes from its frozen branch and refuses everything else, including missing facts
+- [x] #2 Tests cover what the old check caught, the bypass forms and a fail-closed run of the real script
+- [x] #3 A done report with no code change reaches the reviewer flagged as such
+- [x] #4 ADRs 0010 and 0016 describe the story PR on the light path
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-02 10:59 UTC
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 0; CI attempts: 1 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 0
+- Budget used: 184,080 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->

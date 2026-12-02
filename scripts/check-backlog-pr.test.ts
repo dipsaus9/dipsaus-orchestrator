@@ -391,3 +391,68 @@ describe("Parked to Done in the structural check (DIPO-468)", () => {
     }
   }, 120_000);
 });
+
+// ---- A story PR's own task-only lifecycle changes (DIPO-570) -----------------------------------
+
+/** The script on a PR that moves DIPO-1 from Ready to In Review, with CI's environment. */
+async function runStoryPr(
+  headRef: string | undefined,
+  headRepo: string | null,
+  event: "file" | "missing" = "file",
+) {
+  return withTempRepo(async (repo) => {
+    await Bun.write(`${repo.dir}/backlog/config.yml`, CONFIG);
+    await Bun.write(`${repo.dir}/backlog/milestones/m-0 - m0-fixture.md`, MILESTONE.join("\n"));
+    await Bun.write(`${repo.dir}/${path(1)}`, taskFile(1, "Ready", CLEAN_PLAN));
+    await Bun.write(`${repo.dir}/.dipo/roles/developer.md`, DEVELOPER_ROLE);
+    const base = await repo.commitAll("base");
+    await Bun.write(`${repo.dir}/${path(1)}`, taskFile(1, "In Review", CLEAN_PLAN));
+    const head = await repo.commitAll("pr");
+    const eventPath = join(repo.root, event === "file" ? "event.json" : "none.json");
+    if (event === "file") {
+      await Bun.write(
+        eventPath,
+        JSON.stringify({ pull_request: { head: { repo: { full_name: headRepo } } } }),
+      );
+    }
+    const env: Record<string, string | undefined> = {
+      ...repo.env,
+      GITHUB_REPOSITORY: "o/r",
+      GITHUB_BASE_REF: "main",
+      GITHUB_EVENT_PATH: eventPath,
+      RUNNER_TEMP: repo.root,
+    };
+    if (headRef !== undefined) env["GITHUB_HEAD_REF"] = headRef;
+    const done = Bun.spawnSync(
+      [process.execPath, join(import.meta.dir, "check-backlog-pr.ts"), base, head, repo.dir],
+      { env, stdout: "pipe", stderr: "pipe" },
+    );
+    return { code: done.exitCode, err: done.stderr.toString() };
+  });
+}
+
+describe("a story PR in the script's own run (DIPO-570)", () => {
+  it("passes the story's frozen branch from this repository", async () => {
+    const result = await runStoryPr("DIPO-1/export-rows", "o/r");
+    expect(result.err).toBe("");
+    expect(result.code).toBe(0);
+  }, 60_000);
+
+  it("refuses a spoofed branch, a fork, and a missing or empty fact (fail closed)", async () => {
+    const refused = [
+      await runStoryPr("DIPO-1/export-row", "o/r"),
+      await runStoryPr("refs/heads/DIPO-1/export-rows", "o/r"),
+      await runStoryPr("DIPO-1/export-rows", "fork/r"),
+      await runStoryPr("DIPO-1/export-rows", null),
+      await runStoryPr("DIPO-1/export-rows", "o/r", "missing"),
+      await runStoryPr("", "o/r"),
+      await runStoryPr(undefined, "o/r"),
+    ];
+    for (const result of refused) {
+      expect(result.code).toBe(1);
+      expect(result.err).toContain(
+        "[transition] DIPO-1 moves from Ready to In Review, which a backlog PR may not do (0012)",
+      );
+    }
+  }, 120_000);
+});
