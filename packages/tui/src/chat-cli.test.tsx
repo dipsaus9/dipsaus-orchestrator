@@ -729,3 +729,41 @@ describe("Esc twice rewinds (DIPO-549, chat.rewind)", () => {
     expect(session.commands.filter((command) => command.name === "chat.rewind")).toHaveLength(0);
   });
 });
+
+describe("Shift-Tab and Chat full screen (DIPO-572)", () => {
+  it("opens Chat full screen from the Desk, and goes back to the Desk", async () => {
+    const { ui } = await openPanel(planningView({ state: "waiting" }));
+    await ui.press("shift-tab");
+    await ui.waitFor("? for shortcuts");
+    await ui.press("shift-tab");
+    await ui.waitFor("tab to type here");
+    expect(ui.frame()).toContain("DIPO-512");
+    expect(ui.frame()).not.toContain("? for shortcuts");
+  });
+
+  it("opens Chat full screen from the focused panel with the input's text, and goes back whatever the input holds", async () => {
+    const { ui } = await openPanel(planningView({ state: "waiting" }));
+    await ui.press("tab");
+    await ui.waitFor("? for shortcuts");
+    await ui.press("h");
+    await ui.press("i");
+    await ui.press("shift-tab");
+    await Bun.sleep(100);
+    expect(ui.frame()).toContain("> hi");
+    expect(ui.frame()).not.toContain("DIPO-512");
+    await ui.press("shift-tab");
+    await ui.waitFor("DIPO-512");
+  });
+
+  it("keeps Tab stepping and 5 opening Chat full screen", async () => {
+    const { ui } = await openPanel(planningView({ state: "waiting" }));
+    await ui.press("5");
+    await ui.waitFor("? for shortcuts");
+    await ui.press("1");
+    await ui.waitFor("DIPO-512");
+    await ui.press("tab");
+    await ui.waitFor("? for shortcuts");
+    await ui.press("tab");
+    await ui.waitFor("tab to type here");
+  });
+});

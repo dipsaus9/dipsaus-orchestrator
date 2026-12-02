@@ -719,7 +719,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
   { id: "helpPalette", key: "⏎", label: "in the palette", views: ["help"], priority: 60 },
   { id: "paletteClose", key: "esc", label: "close", views: ["palette", "help"], priority: 90 },
   { id: "retroPeriod", key: "←→", label: "period", views: ["retro"], priority: 60 },
-  { id: "retroTable", key: "t", label: "tier · type", views: ["retro"], priority: 40 },
+  { id: "retroTable", key: "v", label: "tier · type", views: ["retro"], priority: 40 },
   {
     id: "retroOpen",
     key: "⏎",
@@ -884,6 +884,15 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     views: CHAT_VIEWS,
     when: (ctx) => ctx.chat !== null,
     priority: 4,
+    side: "right",
+  },
+  {
+    id: "chatFullScreen",
+    key: "shift-tab",
+    label: "full screen",
+    views: [...CHAT_VIEWS, "dock"],
+    when: (ctx) => ctx.chat !== null,
+    priority: 1,
     side: "right",
   },
   {

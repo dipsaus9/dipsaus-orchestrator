@@ -4,6 +4,7 @@
 // confirmation) are `modes.tsx`; home, with the overview, the queue, the desk, the checklist, the
 // privacy settings and the agent detail, is `home.tsx`; the hints are `footer.ts`.
 //
+// Shift-Tab opens Chat full screen from a room or from the focused chat, and goes back from it (DIPO-572).
 // Global keys (keymap.json, DIPO-458): `1` Desk, `2` Floor, `3` Queue, `4` Retro (`retro.tsx`,
 // DIPO-453), `5` the planning view (`planning.tsx`, DIPO-449), `6` Roles (`roles.tsx`, DIPO-473), `O` Offices, `q` twice within 2 s
 // quits, Ctrl+C quits. `:` and Ctrl-K open the command palette (`palette.tsx`), which also lists
@@ -113,7 +114,7 @@ function chatRoomOf(
   return place.room === "chat" ? null : place.room;
 }
 
-/** The keys of every room: `!` and `'` of focus, Tab and `\\` of the chat; true when one took the key. */
+/** The keys of every room: `!` and `'` of focus, Tab, Shift-Tab and `\\` of the chat; true when one took the key. */
 function onFocusKey(
   input: string,
   key: Key,
@@ -400,7 +401,20 @@ function useRooms(options: {
     context: () => context.current(),
   });
   const { columns } = useWindowSize();
+  // The room Chat full screen was opened from, which Shift-Tab goes back to.
+  const cameFrom = useRef<"home" | "retro" | "roles">("home");
+  if (mode.kind === "home" || mode.kind === "retro" || mode.kind === "roles") {
+    cameFrom.current = mode.kind;
+  }
   const fullScreen = () => dispatch({ type: "planning" });
+  /** Shift-Tab: Chat full screen from a room or from the focused chat, and back from it. */
+  const shiftTab = () => {
+    if (mode.kind === "planning") dispatch({ type: cameFrom.current });
+    else {
+      chat.blur();
+      fullScreen();
+    }
+  };
   /** Tab: the chat takes the keyboard where it shows; where it cannot, Chat opens full screen. */
   const focusChat = () => {
     if (columns - 1 < STRIP_MIN_WIDTH) fullScreen();
@@ -435,7 +449,19 @@ function useRooms(options: {
     focused: chat.focused && room !== null,
   });
   const chatView: ChatView = { chat, place, room, placement };
-  return { chat, planning, retro, roles, place, room, screen, chatView, focusChat, fullScreen };
+  return {
+    chat,
+    planning,
+    retro,
+    roles,
+    place,
+    room,
+    screen,
+    chatView,
+    focusChat,
+    fullScreen,
+    shiftTab,
+  };
 }
 
 /** What the Desk calls to leave itself: the Offices switcher, the privacy confirmation, copy and the browser. */
@@ -487,17 +513,28 @@ function useOffice(args: OfficeArgs) {
     initialView: viewer.load().room,
     goBack: () => late.current.goBack(),
   });
-  const { chat, planning, retro, roles, place, room, screen, chatView, focusChat, fullScreen } =
-    useRooms({
-      shared,
-      mode,
-      dispatch,
-      home,
-      acts,
-      clock,
-      viewer,
-      openLink: (link) => late.current.openLink(link),
-    });
+  const {
+    chat,
+    planning,
+    retro,
+    roles,
+    place,
+    room,
+    screen,
+    chatView,
+    focusChat,
+    fullScreen,
+    shiftTab,
+  } = useRooms({
+    shared,
+    mode,
+    dispatch,
+    home,
+    acts,
+    clock,
+    viewer,
+    openLink: (link) => late.current.openLink(link),
+  });
   // The room is kept, so a restart opens it again (DIPO-529).
   const kept = roomKept(mode, home.view);
   useEffect(() => {
@@ -527,6 +564,7 @@ function useOffice(args: OfficeArgs) {
     chatView,
     focusChat,
     fullScreen,
+    shiftTab,
     focus,
   };
 }
@@ -599,6 +637,7 @@ export function App(props: AppProps) {
     chatView,
     focusChat,
     fullScreen,
+    shiftTab,
     focus,
   } = useOffice({ shared, mode, dispatch, acts, act, clock, display, ellipsis, viewer });
   useDeskMouse(state, mode.kind === "home" && acts.flow === null && !loading, home, planning);
@@ -612,6 +651,7 @@ export function App(props: AppProps) {
   const overlays = useOverlays({ state, home, dispatch, setMessage });
   /** Picks the handler of the mode, once no prompt or screen took the key. */
   const modeKey = (input: string, key: Key) => {
+    if (key.tab && key.shift && (mode.kind === "planning" || room !== null)) return shiftTab();
     if (mode.kind === "path") onPathKey(mode, input, key, modeKeys);
     else if (mode.kind === "confirm-privacy") onConfirmPrivacyKey(mode, input, modeKeys);
     else if (planning.keysIn(mode.kind)) planningKey({ planning, dispatch, home }, input, key);
@@ -630,7 +670,6 @@ export function App(props: AppProps) {
       } else (mode.kind === "retro" ? retro : roles).onKey(input, key);
     } else home.onKey(input, key);
   };
-
   /** Picks the handler of the key. */
   const handleKey = (input: string, key: Key) => {
     if (key.ctrl && input === "c") return props.onQuit();

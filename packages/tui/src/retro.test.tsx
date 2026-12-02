@@ -226,15 +226,15 @@ describe("the period", () => {
 });
 
 describe("the table", () => {
-  it("t switches between BY TIER and BY TYPE and back", async () => {
+  it("v switches between BY TIER and BY TYPE and back", async () => {
     const { ui } = await open();
     expect(ui.frame()).toContain("BY TIER");
-    await ui.press("t");
+    await ui.press("v");
     const frame = await ui.waitFor("BY TYPE");
     expect(frame).not.toContain("BY TIER");
     expect(frame).toContain("feature");
     expect(frame).toContain("$6.40");
-    await ui.press("t");
+    await ui.press("v");
     await ui.waitFor("BY TIER");
     expect(ui.frame()).not.toContain("BY TYPE");
   });
@@ -287,5 +287,15 @@ describe("discuss in a plan (DIPO-479)", () => {
     const frame = await ui.waitFor("in Retro");
     expect(frame).toContain("Period: the last 7d");
     expect(frame).toContain("9 merged_");
+  });
+});
+
+describe("the table key (DIPO-572)", () => {
+  it("leaves the table as it is on t", async () => {
+    const { ui } = await open();
+    await ui.press("t");
+    await Bun.sleep(50);
+    expect(ui.frame()).toContain("BY TIER");
+    expect(ui.frame()).not.toContain("BY TYPE");
   });
 });
