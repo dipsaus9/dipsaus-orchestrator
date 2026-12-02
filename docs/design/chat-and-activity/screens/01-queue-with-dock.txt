@@ -28,7 +28,7 @@
  [acc]>[/] And DIPO-288, is that worth keeping?_
 [dim]10:11 merged DIPO-519  ·  10:10 backlog PR #702 CI passed  ·  10:09 dipo answered in Chat[/]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-[acc]c[/] copy   [acc]X[/] drop   [acc]↑↓[/] card   [acc]esc[/] to the input                          [dim][acc]?[/] keys[/]
+[acc]c[/] copy   [acc]X[/] drop   [acc]↑↓[/] card   [acc]esc[/] to the input   [dim][acc]shift-tab[/] full screen   [acc]?[/] keys[/]
 --- notes ---
 Where the panel does not fit (spec.md P7) the chat is a strip (09-queue-chat-strip.txt); tab gives it the keyboard and grows it to this dock in the lower part of the body under a rule; esc shrinks it back. The dock shows one dim context line (room · item · its state; `/general` drops the item, `/here` brings it back), then the conversation exactly as the Plan view draws it (07-plan.txt, DIPO-487, DIPO-491): your message a block with ` > ` on the shade background (not drawn in this text form) with a blank row before and after; each answer starting with ` ● `, its fold line dim and its text indented 3; cards with the `▌` bar and sel background when focused; the input ` > ` at the foot.
 The room above keeps its rows; the Queue list is cut to the rows that fit. With an empty input ↑ moves to the last card, ↑↓ over cards. The footer shows the dock's keys while it has focus; `tab` gives focus back to the room and the footer shows the room's keys again.

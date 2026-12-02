@@ -3,7 +3,7 @@
 // time from Ready to merged of each, and the bars of why stories parked and where they came from.
 // A value twice the median of its table's rows is err. The engine counts every number from its
 // database (`office.retro`); the TUI only reads them and draws them. `←→` switches the period,
-// which sits on the rooms row, `tab` the table, `⏎` lists the stories behind the focused row and
+// which sits on the rooms row, `v` the table, `⏎` lists the stories behind the focused row and
 // `⏎` on one opens the story reader. `d` carries the period's numbers into a planning session (`5`),
 // until the chat takes them (DIPO-526); Esc goes back to home. The view reads again after the
 // events that change a number. Its footer keys come from the key registry (`FOOTER_KEYS`).
@@ -184,13 +184,13 @@ export function useRetro(options: {
     setFocus(0);
   };
 
-  /** The table: ←→ the period, t the table, `⏎` lists the focused row's stories. */
+  /** The table: ←→ the period, v the table, `⏎` lists the focused row's stories. */
   const onTableKey = (input: string, key: Key) => {
     if (key.escape) leave();
     else if (input === "d") talk();
     else if (key.leftArrow) switchPeriod(-1);
     else if (key.rightArrow) switchPeriod(1);
-    else if (input === "t") {
+    else if (input === "v") {
       setTable(table === "tier" ? "type" : "tier");
       setFocus(0);
     } else if (key.return) {

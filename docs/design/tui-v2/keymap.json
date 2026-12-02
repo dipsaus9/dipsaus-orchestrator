@@ -257,7 +257,7 @@
       "views": [
         "*"
       ],
-      "when": "gives the chat the keyboard (shows it first if hidden); esc or tab gives it back; below the strip width: Chat full screen",
+      "when": "gives the chat the keyboard (shows it first if hidden); esc or tab gives it back; below the strip width: Chat full screen (shift-tab opens it at any width)",
       "priority": 4,
       "side": "right"
     },
@@ -657,7 +657,7 @@
     },
     {
       "id": "tierType",
-      "key": "t",
+      "key": "v",
       "label": "tier · type",
       "views": [
         "retro"
@@ -1198,6 +1198,18 @@
       "priority": 2,
       "side": "right",
       "when": "the footer names the room: to the run, to the queue, to the desk"
+    },
+    {
+      "id": "chatFullScreen",
+      "key": "shift-tab",
+      "label": "full screen",
+      "views": [
+        "*",
+        "dock"
+      ],
+      "priority": 1,
+      "side": "right",
+      "when": "opens Chat full screen from a room, with the input's text kept from the panel or dock; shift-tab in Chat full screen goes back to the room it was opened from; the first hint to drop when the width is short"
     },
     {
       "id": "chatSend",

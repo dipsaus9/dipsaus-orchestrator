@@ -32,6 +32,7 @@ const KEYS: Readonly<Record<string, string>> = {
   escape: "\u001b",
   backspace: "\u007f",
   tab: "\t",
+  "shift-tab": "\u001b[Z",
   "ctrl-c": "\u0003",
   "ctrl-q": "\u0011",
   "ctrl-r": "\u0012",

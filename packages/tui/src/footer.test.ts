@@ -235,7 +235,7 @@ describe("the footer registry", () => {
   it("gives the retro room period, table, stories and discuss, as 06-retro.txt does (DIPO-531)", () => {
     expect(texts("retro")).toEqual([
       "←→ period",
-      "t tier · type",
+      "v tier · type",
       "⏎ stories behind a row",
       "d discuss in a plan",
       ": commands",
@@ -366,19 +366,26 @@ describe("no key is the backtick (DIPO-563)", () => {
       expect(String(entry.key).includes("`"), String(entry.key)).toBe(false);
     }
     expect(ASK_FIRST.key).toBe("tab");
-    expect(
-      keymap.global.concat(keymap.actions).some((entry) => entry.id === "chatFullScreen"),
-    ).toBe(false);
   });
 
   it("holds the registry ids of the chat keys in keymap.json", () => {
     const ids = new Set(keymap.global.concat(keymap.actions).map((entry) => entry.id));
-    for (const id of ["chat", "chatLeave", "askFirst", "tierType", "dockToRoom"]) {
+    for (const id of [
+      "chat",
+      "chatLeave",
+      "askFirst",
+      "tierType",
+      "dockToRoom",
+      "chatFullScreen",
+    ]) {
       expect(ids.has(id), id).toBe(true);
     }
     const keyOf = (id: string) =>
       keymap.global.concat(keymap.actions).find((e) => e.id === id)?.key;
     expect(keyOf("chat")).toBe("tab");
-    expect(keyOf("tierType")).toBe("t");
+    expect(keyOf("tierType")).toBe("v");
+    expect(keyOf("chatFullScreen")).toBe("shift-tab");
+    expect(FOOTER_KEYS.find((entry) => entry.id === "chatFullScreen")?.key).toBe("shift-tab");
+    expect(FOOTER_KEYS.find((entry) => entry.id === "retroTable")?.key).toBe("v");
   });
 });
