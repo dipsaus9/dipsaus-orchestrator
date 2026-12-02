@@ -1,10 +1,10 @@
 ---
 id: DIPO-568
 title: A question that my answer already settles gets one reminder before it parks
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 22:31'
+updated_date: '2026-12-02 07:17'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -81,11 +81,11 @@ test_plan:
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-12-01 21:58 UTC
+Closed 2026-12-02 07:17 UTC
 - Criteria met: 4 of 4 (as the worker reported them)
-- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 1, failed 0
-- Budget used: 85,728 of 800,000 tokens
+- Loops: 0; CI attempts: 1 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 3, failed 0
+- Budget used: 168,077 of 800,000 tokens
 - Runs: 1; resumes: 0
 - Parks: none
 - Grants: none
