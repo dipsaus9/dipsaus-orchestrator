@@ -214,6 +214,14 @@ describe("defaults", () => {
   });
 
   it("carry the ADR values", () => {
+    expect(OFFICE_DEFAULTS.tiers.S).toEqual({
+      model: "sonnet",
+      effort: "low",
+      budgetTokens: 500_000,
+      maxTurns: 90,
+      maxMinutes: 45,
+      loops: 3,
+    });
     expect(OFFICE_DEFAULTS.tiers.M).toEqual({
       model: "sonnet",
       effort: "medium",

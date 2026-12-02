@@ -1,10 +1,10 @@
 ---
 id: DIPO-573
 title: 'Tier S runs on sonnet with a 500,000-token budget'
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-02 10:36'
-updated_date: '2026-12-02 10:36'
+updated_date: '2026-12-02 11:34'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -16,6 +16,13 @@ references:
   - packages/engine/test/config/load.test.ts
   - docs/decisions/0008-worker-adapter.md
   - docs/decisions/0017-testing-strategy-and-configuration.md
+modified_files:
+  - docs/decisions/0008-worker-adapter.md
+  - docs/decisions/0017-testing-strategy-and-configuration.md
+  - packages/engine/src/config/schema.ts
+  - packages/engine/test/config/load.test.ts
+  - packages/engine/test/config/schema.test.ts
+  - packages/engine/test/run/run-office.ts
 type: enhancement
 ordinal: 530000
 ---
@@ -67,9 +74,24 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 OFFICE_DEFAULTS.tiers.S is model sonnet, effort low, budgetTokens 500000, maxTurns 90, maxMinutes 45 and loops 3
-- [ ] #2 The S row of ADR 0008 section 8 reads sonnet, low, 500,000, 90, 45, 3, and the section's Replaced list has one line for the old haiku row with the reason
-- [ ] #3 The S line of ADR 0017's sample office.yaml and of SAMPLE_0017 in load.test.ts carry the same values as the defaults
-- [ ] #4 The defaults test in schema.test.ts checks the whole tiers.S object against these values
-- [ ] #5 An office.yaml that sets tiers.S.model still overrides the new default model, and the other keys keep the new defaults
+- [x] #1 OFFICE_DEFAULTS.tiers.S is model sonnet, effort low, budgetTokens 500000, maxTurns 90, maxMinutes 45 and loops 3
+- [x] #2 The S row of ADR 0008 section 8 reads sonnet, low, 500,000, 90, 45, 3, and the section's Replaced list has one line for the old haiku row with the reason
+- [x] #3 The S line of ADR 0017's sample office.yaml and of SAMPLE_0017 in load.test.ts carry the same values as the defaults
+- [x] #4 The defaults test in schema.test.ts checks the whole tiers.S object against these values
+- [x] #5 An office.yaml that sets tiers.S.model still overrides the new default model, and the other keys keep the new defaults
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-02 11:34 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 0; CI attempts: 1 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 0
+- Budget used: 132,097 of 300,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 1
+<!-- SECTION:FINAL_SUMMARY:END -->
