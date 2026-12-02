@@ -1,10 +1,10 @@
 ---
 id: DIPO-572
 title: Shift-Tab opens Chat full screen and v switches Retro's tables
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-02 08:42'
-updated_date: '2026-12-02 09:01'
+updated_date: '2026-12-02 09:59'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -29,6 +29,23 @@ references:
   - docs/design/chat-and-activity/screens
   - docs/design/chat-cli/screens
   - docs/decisions/0009-tui.md
+modified_files:
+  - docs/decisions/0009-tui.md
+  - docs/design/chat-and-activity/screens/01-queue-with-dock.txt
+  - docs/design/chat-and-activity/screens/05-run-with-dock-wide.txt
+  - docs/design/chat-and-activity/spec.md
+  - docs/design/tui-v2/keymap.json
+  - docs/design/tui-v2/screens/02-floor.txt
+  - docs/design/tui-v2/screens/06-retro.txt
+  - docs/design/tui-v2/spec.md
+  - packages/tui/src/app.tsx
+  - packages/tui/src/chat-cli.test.tsx
+  - packages/tui/src/footer.test.ts
+  - packages/tui/src/keys.ts
+  - packages/tui/src/overview.test.tsx
+  - packages/tui/src/retro.test.tsx
+  - packages/tui/src/retro.tsx
+  - packages/tui/test/support/harness.ts
 type: enhancement
 ordinal: 529000
 ---
@@ -109,3 +126,18 @@ test_plan:
 - [x] #9 Every changed mock passes expectScreen
 - [x] #10 ADR 0009 Replaced records 5 and t of DIPO-563 and what replaced them
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-02 09:59 UTC
+- Criteria met: 10 of 10 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 155,440 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
