@@ -36,6 +36,7 @@ import gateChanges from "./task/gate-changes.md" with { type: "text" };
 import handoff from "./task/handoff.md" with { type: "text" };
 import inputs from "./task/inputs.md" with { type: "text" };
 import instructions from "./task/instructions.md" with { type: "text" };
+import noCodeChange from "./task/no-code-change.md" with { type: "text" };
 import safeChainRefusals from "./task/safe-chain-refusals.md" with { type: "text" };
 import previousFindings from "./task/previous-findings.md" with { type: "text" };
 import planning from "./task/planning.md" with { type: "text" };
@@ -117,6 +118,7 @@ export const TASK_TEMPLATES = {
   changes,
   diff,
   gateChanges,
+  noCodeChange,
   safeChainRefusals,
   reviewScope,
   reviewTestPlan,
@@ -208,6 +210,7 @@ export const PROMPT_TAGS: readonly string[] = [
   "changes",
   "diff",
   "gate_changes",
+  "no_code_change",
   "safe_chain_refusals",
   "previous_findings",
   "worker_report",

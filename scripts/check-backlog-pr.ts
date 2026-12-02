@@ -20,11 +20,16 @@
 // refuses it, by design: the last commit must be the story PR's own merge. The history must reach
 // that commit, so CI checks out the whole history.
 //
+// A story PR's own task-only lifecycle change passes (DIPO-570) when the PR's head ref is the story's
+// frozen branch and its head repository is the base repository: `GITHUB_HEAD_REF`, and
+// `pull_request.head.repo.full_name` in the event file at `GITHUB_EVENT_PATH`, both set in every step of
+// a pull request run, against `GITHUB_REPOSITORY`. A missing or empty fact refuses it (fail closed).
+//
 // Usage: bun scripts/check-backlog-pr.ts <base> <head> [repository]
 //   <base> is the PR's base commit, <head> the commit to check (in CI the checked-out merge commit).
 //   The diff runs from their merge base to <head>.
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -34,6 +39,7 @@ import {
   checkBacklogPr,
   type CheckResult,
   type PrFacts,
+  type StoryPrFacts,
 } from "../packages/engine/src/backlog/pr/check";
 import { collectPrDiff } from "../packages/engine/src/backlog/pr/diff";
 import { mergedWhileParkedFacts } from "../packages/engine/src/backlog/pr/merged";
@@ -71,6 +77,35 @@ export interface BacklogPrCheckOptions {
   readonly hostRepo?: string | null;
   /** The PR's base branch; none refuses every Parked to Done. */
   readonly prBase?: string | null;
+  /** The PR's head ref and repositories (DIPO-570); none refuses a story PR's own changes. */
+  readonly storyPr?: StoryPrFacts;
+}
+
+/**
+ * The story PR facts of a pull request run: the head ref from `GITHUB_HEAD_REF`, the head
+ * repository from `pull_request.head.repo.full_name` in the event file at `GITHUB_EVENT_PATH`, and
+ * the base repository from `GITHUB_REPOSITORY`. A fact that is missing or unreadable is null.
+ */
+export function storyPrFactsFromEnv(
+  env: Readonly<Record<string, string | undefined>>,
+): StoryPrFacts {
+  let headRepo: string | null = null;
+  const eventPath = env["GITHUB_EVENT_PATH"];
+  if (eventPath !== undefined && eventPath !== "") {
+    try {
+      const event: unknown = JSON.parse(readFileSync(eventPath, "utf8"));
+      const name = (event as { pull_request?: { head?: { repo?: { full_name?: unknown } } } })
+        .pull_request?.head?.repo?.full_name;
+      if (typeof name === "string" && name !== "") headRepo = name;
+    } catch {
+      headRepo = null;
+    }
+  }
+  return {
+    headRef: env["GITHUB_HEAD_REF"] || null,
+    headRepo,
+    baseRepo: env["GITHUB_REPOSITORY"] || null,
+  };
 }
 
 /** No repository hook runs: `worktree add` would run `post-checkout`. */
@@ -149,6 +184,7 @@ export async function checkBacklogPrIn(options: BacklogPrCheckOptions): Promise<
       passing,
       merged,
       prBase: options.prBase ?? null,
+      ...(options.storyPr === undefined ? {} : { storyPr: options.storyPr }),
     };
     return checkBacklogPr(diff, facts);
   } finally {
@@ -181,6 +217,7 @@ if (import.meta.main) {
       host: new GhHost({ spawn: systemSpawn }),
       hostRepo: process.env["GITHUB_REPOSITORY"] || null,
       prBase: process.env["GITHUB_BASE_REF"] || null,
+      storyPr: storyPrFactsFromEnv(process.env),
     });
     if (!result.passed) {
       for (const failure of result.failures) console.error(`[${failure.rule}] ${failure.message}`);

@@ -26,6 +26,7 @@ export const REVIEW_SECTION_ORDER = [
   "changes",
   "diff",
   "gate_changes",
+  "no_code_change",
   "safe_chain_refusals",
   "story",
   "criteria",
@@ -59,6 +60,11 @@ export interface ReviewTaskInput {
   readonly diff: string;
   /** The gate changes the run recorded (`runs.gate_changes`, 0013); empty for none. */
   readonly gateChanges: readonly string[];
+  /**
+   * The story's code tree equals the base's (DIPO-570): the work is already there, and the
+   * reviewer checks each criterion on the base. False by default.
+   */
+  readonly noCodeChange?: boolean;
   /**
    * What Safe-Chain refused in the run's box, kept on the run when each session ended (DIPO-376):
    * the box and its logs may be gone by now, so the stored record is the source. None by default.
@@ -335,6 +341,12 @@ export function assembleReviewTaskMessage(input: ReviewTaskInput): ReviewTaskMes
     renderTemplate(TASK_TEMPLATES.changes, { paths: bullets(changes.map(changeLine)) }),
   );
   sections.set("diff", renderTemplate(TASK_TEMPLATES.diff, { diff: diff.text }));
+  if (input.noCodeChange === true) {
+    sections.set(
+      "no_code_change",
+      renderTemplate(TASK_TEMPLATES.noCodeChange, { base: input.base }),
+    );
+  }
   const refusals = input.safeChain ? safeChainLines(input.safeChain) : [];
   if (refusals.length > 0) {
     sections.set(

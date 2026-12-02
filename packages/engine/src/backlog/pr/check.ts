@@ -18,6 +18,8 @@
 //   (`decideDone`) answers merged for the claim {branch: the task's field-block `branch` on the
 //   base side, base: the PR's base} and the story PR whose merge commit last touched the task file
 //   on the base (`merged.ts`, DIPO-468). Every other Parked to Done is refused.
+//   In CI only (`PrFacts.storyPr`, DIPO-570), a story PR's own task-only lifecycle change passes
+//   too: see `notOwnStoryPr`.
 // - `ready-decision`: each task that becomes `Ready` has a passing Ready gate decision stored for
 //   its content hash (DIPO-71): under its key, or, for a task dipo knows no key of yet (one the
 //   planning lane filed Ready before the base held it, DIPO-495), one the lane stored with no key
@@ -28,7 +30,7 @@ import type { StoryKey } from "@dipsaus-orchestrator/contract";
 
 import { gateStoryFromView } from "../../gate/input";
 import { gateContentHash } from "../../gate/hash";
-import { FieldBlockError, parseFieldBlock } from "../../story-store/fields/block";
+import { FieldBlockError, locateBlock, parseFieldBlock } from "../../story-store/fields/block";
 import type { PlainTask } from "../../story-store/story";
 import { decideDone } from "../../worktree/done-check";
 
@@ -126,6 +128,23 @@ export interface PrFacts {
   readonly merged?: Readonly<Record<string, MergedFact>>;
   /** The PR's base branch, the claim's base of that Done check; absent refuses each such change. */
   readonly prBase?: string | null;
+  /**
+   * What the CI run knows of the PR itself (DIPO-570): its head ref, its head repository and the
+   * base repository. Present only in CI's run, where it lets a story PR carry its own task-only
+   * lifecycle changes; absent (dipo's own check of planning-lane PRs) every status change is judged
+   * by the planning-lane rules. A null or empty fact refuses the story PR's changes.
+   */
+  readonly storyPr?: StoryPrFacts;
+}
+
+/** The facts CI reads from the environment and the event file of a pull request run. */
+export interface StoryPrFacts {
+  /** `GITHUB_HEAD_REF`, compared byte for byte with the story's frozen branch. */
+  readonly headRef: string | null;
+  /** `pull_request.head.repo.full_name` of the event file. */
+  readonly headRepo: string | null;
+  /** `GITHUB_REPOSITORY`. */
+  readonly baseRepo: string | null;
 }
 
 export interface CheckFailure {
@@ -227,6 +246,100 @@ function notMergedWhileParked(change: TaskChange, facts: PrFacts): string | null
     : `the PR #${fact.pr.number} that last touched its task file on the base is ${fact.pr.branch} into ${fact.pr.base}, not its branch ${branch} into ${base}`;
 }
 
+/** The statuses a story PR's own task file may go from and to (0012). */
+const STORY_FROM: readonly string[] = ["Ready", "In Progress", "In Review", "Parked"];
+const STORY_TO: readonly string[] = ["In Progress", "In Review", "Parked", "Done"];
+
+/** The field block of a description without its `park` entry, as a comparable string. */
+function withoutPark(description: string): string {
+  const { park: _park, ...rest } = parseFieldBlock(description).fields;
+  return JSON.stringify(rest);
+}
+
+/** The description with the field block's content cut out. */
+function aroundBlock(description: string): string {
+  const block = locateBlock(description);
+  return block === undefined
+    ? description
+    : `${description.slice(0, block.contentStart)}\0${description.slice(block.contentEnd)}`;
+}
+
+/** The task as a string, with everything a story PR may change left out. */
+function frozenPart(task: PlainTask): string {
+  const {
+    status: _status,
+    updated: _updated,
+    implementationNotes: _notes,
+    finalSummary: _summary,
+    acceptanceCriteria,
+    description,
+    ...rest
+  } = task;
+  return JSON.stringify({
+    ...rest,
+    criteria: acceptanceCriteria.map((item) => [item.index, item.text]),
+    around: aroundBlock(description),
+    fields: withoutPark(description),
+  });
+}
+
+/**
+ * Why a status change is not the story PR's own task-only lifecycle change (DIPO-570), or null
+ * when it is: the PR comes from the story's frozen branch of this very repository, changes that
+ * one task file under `backlog/tasks/` and nothing else, the transition is a story-lane one, and
+ * in the file only the status, the park entry, the Implementation Notes, the Final Summary and the
+ * criteria's check marks changed.
+ */
+function notOwnStoryPr(change: TaskChange, diff: PrDiff, facts: PrFacts): string | null {
+  const own = facts.storyPr;
+  if (own === undefined) return "no story PR facts were read";
+  if (own.headRef === null || own.headRef === "") return "the PR's head ref is not known";
+  if (own.headRepo === null || own.headRepo === "") return "the PR's head repository is not known";
+  if (own.baseRepo === null || own.baseRepo === "") return "the base repository is not known";
+  if (own.headRepo !== own.baseRepo) {
+    return `the PR comes from ${own.headRepo}, not from ${own.baseRepo}`;
+  }
+  const { before, after } = change;
+  if (before.where !== "task" || !before.view.ok || after.where !== "task" || !after.view.ok) {
+    return "its task file is not a readable task on both sides";
+  }
+  const file = diff.paths[0];
+  if (
+    diff.paths.length !== 1 ||
+    diff.tasks.length !== 1 ||
+    (diff.added ?? []).length > 0 ||
+    file === undefined ||
+    !/^backlog\/tasks\/[^/]+\.md$/.test(file)
+  ) {
+    return "the PR changes more than this one task file under backlog/tasks/";
+  }
+  const from = before.view.task.status;
+  const to = after.view.task.status;
+  if (!STORY_FROM.includes(from) || !STORY_TO.includes(to)) {
+    return `${from} to ${to} is not a story-lane transition`;
+  }
+  let branch: string | undefined;
+  try {
+    branch = parseFieldBlock(before.view.task.description).fields.branch;
+  } catch (error) {
+    if (!(error instanceof FieldBlockError)) throw error;
+    return `its field block on the base does not parse: ${error.message}`;
+  }
+  if (branch === undefined || !branch.startsWith(`${change.id}/`)) {
+    return `its field block on the base names no branch of ${change.id}`;
+  }
+  if (own.headRef !== branch) return `the PR's head ref is not its frozen branch ${branch}`;
+  try {
+    if (frozenPart(before.view.task) !== frozenPart(after.view.task)) {
+      return "the PR changes more than its status, park entry, Implementation Notes, Final Summary and criteria check marks";
+    }
+  } catch (error) {
+    if (!(error instanceof FieldBlockError)) throw error;
+    return `its field block does not parse: ${error.message}`;
+  }
+  return null;
+}
+
 function name(state: string | null): string {
   return state === null ? "no file" : state;
 }
@@ -283,11 +396,20 @@ export function checkBacklogPr(diff: PrDiff, facts: PrFacts): CheckResult {
     const beforeKnown = !(change.before.where === "task" && !change.before.view.ok);
     const afterKnown = !(after.where === "task" && !after.view.ok);
     if (beforeKnown && afterKnown && !allowed(from, to)) {
-      const why = from === "Parked" && to === "Done" ? notMergedWhileParked(change, facts) : "";
+      // A story PR's own task-only lifecycle change passes (DIPO-570), only in CI's run.
+      const notOwn = notOwnStoryPr(change, diff, facts);
+      const why =
+        notOwn === null
+          ? null
+          : from === "Parked" && to === "Done"
+            ? notMergedWhileParked(change, facts)
+            : "";
       if (why !== null) {
+        const ownNote =
+          facts.storyPr === undefined ? "" : `; nor is it its own story PR: ${notOwn}`;
         fail(
           "transition",
-          `${change.id} moves from ${name(from)} to ${name(to)}, which a backlog PR may not do (0012)${why === "" ? "" : `: only a story whose own PR merged while it was parked may, and ${why}`}`,
+          `${change.id} moves from ${name(from)} to ${name(to)}, which a backlog PR may not do (0012)${why === "" ? "" : `: only a story whose own PR merged while it was parked may, and ${why}`}${ownNote}`,
         );
       }
     }
