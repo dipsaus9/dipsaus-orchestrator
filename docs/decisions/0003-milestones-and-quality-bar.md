@@ -47,7 +47,7 @@ Until M3, stories are written by hand through the Backlog CLI to the 0012 standa
 
 ## Current state
 
-M0, M1 and M2 are done. M3 is next, and M6 runs alongside it. How this repository is built is in 0002.
+M0 to M6 are built: on 2026-12-02 every story of M3, M4, M5 and M6 is Done. No milestone after M6 is planned yet. How this repository is built is in 0002.
 
 ## Rationale
 

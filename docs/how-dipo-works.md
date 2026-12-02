@@ -96,4 +96,4 @@ Every term on this page, and the rest, is in [concepts](concepts.md), one meanin
 
 ## What is next
 
-The milestones, M3 rituals next, are in [0003](decisions/0003-milestones-and-quality-bar.md).
+The milestones are in [0003](decisions/0003-milestones-and-quality-bar.md). M0 to M6 are built. The next step is proposed in [the chat as an assistant](research/2026-12-01-chat-assistant.md) and is not planned yet.
