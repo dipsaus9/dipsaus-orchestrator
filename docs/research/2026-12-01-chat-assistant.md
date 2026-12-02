@@ -220,7 +220,7 @@ The chat as a CLI-grade tool (requirements I1 to I4):
 
 ## 6. Test of dipo's chat (2026-12-02)
 
-After the m-5 fixes merged, the maintainer put eight questions from the two days before to dipo's chat, each in a new thread from the Desk, on the office's own model. This chat graded the answers against what it had found itself. Nothing was confirmed except, optionally, the S6 story.
+After the m-5 fixes merged, the maintainer put eight questions from the two days before to dipo's chat, each in a new thread from the Desk, on the office's own model. This chat graded the answers against what it had found itself. Nothing was confirmed except, optionally, the story T6 asked for.
 
 | # | Question | Result | What decided it |
 |---|---|---|---|
@@ -247,4 +247,4 @@ After the m-5 fixes merged, the maintainer put eight questions from the two days
 
 ### What already works
 
-Reasoning over the code is the chat's strength: it cites files and lines, checks a claim against the code before it repeats it (A3, A4, E3), says what it could not check, and asks the maintainer for a command when it is stuck. Its answers on the code, the ADR wording and the retro were better than this chat's. Every important gap is about reach, not reasoning, and all but one belong to S1. The test confirms the order of the plan: give the chat dipo's state, GitHub, a current repository and checks it can run first.
+Reasoning over the code is the chat's strength: it cites files and lines, checks a claim against the code before it repeats it (A3, A4, E3), says what it could not check, and asks the maintainer for a command when it is stuck. Its answers on the code, the ADR wording and the retro were better than this chat's. Every important gap is about reach, not reasoning, and five of the seven rows in the table belong to S1. The test confirms the order of the plan: give the chat dipo's state, GitHub, a current repository and checks it can run first.
