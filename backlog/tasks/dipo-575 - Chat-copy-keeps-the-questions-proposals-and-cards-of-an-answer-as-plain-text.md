@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-02 15:05'
-updated_date: '2026-12-02 15:12'
+updated_date: '2026-12-02 15:16'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -36,8 +36,8 @@ Change:
 
 - answerTexts keeps each closed block that parses in its place, as plain text, built from the block's JSON alone by a new function that only answerTexts uses. visibleLines does not change, so the screen does not either.
   - A question block: each question's header and question, then its options numbered, the recommended one marked, each with its description.
-  - A proposal block: the text proposalForm (packages/tui/src/proposal-form.ts) writes for it, which covers every proposal kind.
-  - A card block: its kind, then cardText and, when it has one, copyText (packages/tui/src/chat-cards.ts), so a command card shows its command line. The number and consequence a view card carries are not in the block and are not copied.
+  - A proposal block: a first line `Proposal: <kind> <subject>` with the subject subjectOf gives (packages/tui/src/proposal-form.ts; the id for edit and split, the draft for refine and drop, none for the other kinds), then the field lines proposalForm writes, without its "edit the fields, then Enter" head; a split's `edit.` and `story.` prefixes stay, so each field says which half it belongs to.
+  - A card block: a first line `Card: <kind>` with its target from the block (the story of a steer or resume card, the question id of an answer card), then cardText and, when it has one, copyText (packages/tui/src/chat-cards.ts), so a command card shows its command line and a ready card its stories. The number and consequence a view card carries are not in the block and are not copied.
 - A block that does not parse, and a block still open while the answer streams, are left out as today.
 - The answerTexts comment and the /copy note in docs/design/chat-cli/screens/04-pickers.txt say blocks are kept as plain text; the mock still passes its screen test.
 
@@ -49,7 +49,7 @@ test_plan:
     - kind: "automated"
       check: "(unit) /copy of an answer with text, a question block and more text keeps the order: the text, the questions with their numbered options and the recommended one marked, then the rest"
     - kind: "automated"
-      check: "(unit) /copy keeps a proposal block as proposalForm writes it, and a card of each kind (steer, answer, resume, ready, command) as its kind, cardText and copyText"
+      check: "(unit) /copy keeps a proposal block as its Proposal line and field lines with no edit-form head, and a card of each kind (steer, answer, resume, ready, command) as its Card line with its target, cardText and copyText"
     - kind: "automated"
       check: "(unit) a block that does not parse and a block still open while streaming are left out; visibleLines is unchanged and 04-pickers.txt passes expectScreen"
     - kind: "manual"
@@ -61,6 +61,6 @@ test_plan:
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 /copy keeps a question block in its place as its questions and numbered options, the recommended one marked
-- [ ] #2 /copy keeps a proposal block as proposalForm writes it and a card block as its kind, cardText and copyText; a block that does not parse or is still open is left out
+- [ ] #2 /copy keeps a proposal block as a Proposal line with its kind and subject plus its field lines, without the edit form's head, and a card block as a Card line with its kind and target plus cardText and copyText; a block that does not parse or is still open is left out
 - [ ] #3 visibleLines and the screen are unchanged; the answerTexts comment and 04-pickers.txt say blocks are kept as plain text
 <!-- AC:END -->
