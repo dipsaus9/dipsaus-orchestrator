@@ -1,10 +1,10 @@
 ---
 id: DIPO-570
 title: A story already done on main can close through its own PR
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-02 09:50'
+updated_date: '2026-12-02 09:59'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -59,8 +59,8 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The structural check accepts a story PR's own task-only lifecycle changes from its frozen branch and refuses everything else, including missing facts
-- [ ] #2 Tests cover what the old check caught, the bypass forms and a fail-closed run of the real script
-- [ ] #3 A done report with no code change reaches the reviewer flagged as such
-- [ ] #4 ADRs 0010 and 0016 describe the story PR on the light path
+- [x] #1 The structural check accepts a story PR's own task-only lifecycle changes from its frozen branch and refuses everything else, including missing facts
+- [x] #2 Tests cover what the old check caught, the bypass forms and a fail-closed run of the real script
+- [x] #3 A done report with no code change reaches the reviewer flagged as such
+- [x] #4 ADRs 0010 and 0016 describe the story PR on the light path
 <!-- AC:END -->
