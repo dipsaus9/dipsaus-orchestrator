@@ -3,10 +3,10 @@ id: DIPO-571
 title: >-
   A session that starts on another model than planned retries once and records
   why
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-02 07:31'
+updated_date: '2026-12-02 07:39'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -22,6 +22,25 @@ references:
   - packages/engine/src/run/outcome-exits.ts
   - packages/engine/src/run/outcome-types.ts
   - docs/decisions/0008-worker-adapter.md
+modified_files:
+  - docs/decisions/0008-worker-adapter.md
+  - packages/engine/src/db/migrations/0025-init-rejected-steps.ts
+  - packages/engine/src/db/schema.ts
+  - packages/engine/src/ingest/ingestor.ts
+  - packages/engine/src/records/run-records.ts
+  - packages/engine/src/run/control.ts
+  - packages/engine/src/run/outcome-exits.ts
+  - packages/engine/src/run/outcome-types.ts
+  - packages/engine/src/workers/claude-cli/init-evidence.ts
+  - packages/engine/src/workers/claude-cli/interpret.ts
+  - packages/engine/src/workers/claude-cli/schema.ts
+  - packages/engine/src/workers/types.ts
+  - packages/engine/test/db/migrations.test.ts
+  - packages/engine/test/ingest/ingest.test.ts
+  - packages/engine/test/run/outcomes.test.ts
+  - packages/engine/test/workers/audit-tools.test.ts
+  - packages/engine/test/workers/interpret.test.ts
+  - packages/engine/test/workers/planning-tools.test.ts
 priority: high
 type: feature
 ordinal: 528000
@@ -79,3 +98,20 @@ Parked 2026-12-01 22:08 UTC: budget-exceeded
 
 Resumed 2026-12-02 07:19 UTC; grants: budget +60,000 tokens, +18 turns, +9 minutes; note: Work is done; only the macOS CI runner failed and was rerun.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-02 07:39 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 3, failed 1
+- Budget used: 273,642 of 360,000 tokens
+- Runs: 1; resumes: 1
+- Parks: 1
+  - 2026-12-01 22:08 UTC budget-exceeded: turn cap reached: 91 of 90 turns
+- Grants: 1
+  - 2026-12-02 07:19 UTC budget +60,000 tokens, +18 turns, +9 minutes
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 3
+<!-- SECTION:FINAL_SUMMARY:END -->
