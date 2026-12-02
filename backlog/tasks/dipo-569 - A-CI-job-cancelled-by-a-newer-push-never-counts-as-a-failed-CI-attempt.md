@@ -1,7 +1,7 @@
 ---
 id: DIPO-569
 title: A CI job cancelled by a newer push never counts as a failed CI attempt
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-01 15:14'
 updated_date: '2026-12-02 09:55'
@@ -14,6 +14,9 @@ references:
   - packages/engine/src/story-pr/prs.ts
   - packages/engine/src/story-pr/checks.ts
   - packages/engine/src/story-pr/ci-class.ts
+modified_files:
+  - packages/engine/src/story-pr/prs.ts
+  - packages/engine/test/story-pr/ci.test.ts
 priority: high
 type: feature
 ordinal: 526000
@@ -55,3 +58,18 @@ test_plan:
 - [x] #2 A red read for a head that is no longer the PR tip counts nothing, and an empty host head is not on head
 - [x] #3 A real failure beside a cancelled job still counts
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-02 09:55 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 78,859 of 300,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
