@@ -634,9 +634,9 @@ export const OFFICE_DEFAULTS: OfficeConfig = {
   // 0008.
   tiers: {
     S: {
-      model: "haiku",
+      model: "sonnet",
       effort: "low",
-      budgetTokens: 300_000,
+      budgetTokens: 500_000,
       maxTurns: 90,
       maxMinutes: 45,
       loops: 3,

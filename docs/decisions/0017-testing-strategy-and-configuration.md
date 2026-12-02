@@ -100,7 +100,7 @@ A sample `office.yaml`. Every key is optional and has a default; the keys and th
 # yaml-language-server: $schema=https://<release-url>/office.schema.json
 version: 16
 tiers:            # 0008
-  S: { model: haiku,  effort: low,    budgetTokens: 300000,  maxTurns: 90,  maxMinutes: 45,  loops: 3 }
+  S: { model: sonnet, effort: low,    budgetTokens: 500000,  maxTurns: 90,  maxMinutes: 45,  loops: 3 }
   M: { model: sonnet, effort: medium, budgetTokens: 800000,  maxTurns: 200, maxMinutes: 90,  loops: 5 }
   L: { model: opus,   effort: high,   budgetTokens: 2000000, maxTurns: 300, maxMinutes: 180, loops: 8 }
 review: { model: opus, effort: high, maxRounds: 3, maxTurns: 60, maxMinutes: 30, budgetTokens: 200000 }  # 0002

@@ -186,7 +186,7 @@ The task message is the first stdin line, never on argv. The box's environment h
 
 | Tier | Model | Effort | Budget tokens | Turns | Minutes | Loops |
 |---|---|---|---|---|---|---|
-| S | haiku | low | 300,000 | 90 | 45 | 3 |
+| S | sonnet | low | 500,000 | 90 | 45 | 3 |
 | M | sonnet | medium | 800,000 | 200 | 90 | 5 |
 | L | opus | high | 2,000,000 | 300 | 180 | 8 |
 
@@ -198,6 +198,7 @@ An adapter implements section 1. An Agent SDK adapter would share `interpret`, b
 
 ## Replaced
 
+- Tier S on haiku with 300,000 tokens. Replaced by sonnet with 500,000 tokens (2026-12-02), because tier S features parked about twice per story, five times the rate of tier M features.
 - A model mismatch at init parked `worker-failed` at once, with one line of cause (2026-12-01, DIPO-571). Replaced by one retry of the developer session on the planned model, with the evidence kept as a run step, and a second mismatch parks with its cause, because a CLI choice of another model parked two runs of 2026-12-01 (DIPO-544, DIPO-547) that passed on their earlier sessions.
 - A blocked report that failed any open conflict hand-off in the tick it arrived, parking `conflict` at the cap with every path ever conflicted (2026-10-24). Replaced by a judgment of the hand-off on the branch tip after the turn's parts (2026-12-01, DIPO-566), because the worker's commit had resolved the conflict and the story still parked on the conflict cap.
 - A blocked report parked by the adapter as `ambiguous-spec` with its question or summary, and a wrap-up that asked for done or blocked (2026-10-24, DIPO-534). Replaced by one engine builder that also parks `budget-exceeded` for a wrap-up sent and no question, and a wrap-up that asks for blocked with what is left (2026-12-01, DIPO-567), because a run short of its budget parked as a question nobody asked.
