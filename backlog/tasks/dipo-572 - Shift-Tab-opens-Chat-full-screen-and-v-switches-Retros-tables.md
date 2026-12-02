@@ -1,10 +1,10 @@
 ---
 id: DIPO-572
 title: Shift-Tab opens Chat full screen and v switches Retro's tables
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-02 08:42'
-updated_date: '2026-12-02 08:42'
+updated_date: '2026-12-02 08:48'
 labels:
   - 'tier:M'
   - 'role:developer'
