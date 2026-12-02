@@ -1,10 +1,10 @@
 ---
 id: DIPO-570
 title: A story already done on main can close through its own PR
-status: Ready
+status: Refined
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-01 16:05'
+updated_date: '2026-12-02 09:32'
 labels:
   - 'tier:M'
   - 'role:developer'
