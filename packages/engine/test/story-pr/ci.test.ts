@@ -1354,3 +1354,114 @@ describe("CI failures that are GitHub's, not the code's (DIPO-465)", () => {
     });
   });
 });
+
+// DIPO-569 (0002): a job GitHub cancelled, because a newer push replaced its run or its timeout
+// stopped it, is GitHub's, not the code's: its head is rerun and counts no CI attempt, and a real
+// failure beside it still counts. A red read for a head a newer push replaced counts nothing.
+/**
+ * The red head of a run whose only failure is a cancelled job (attempt `attempt`, new job ids):
+ * ci-ok fails because smoke was cancelled in the same run.
+ */
+function cancelledRed(w: World, attempt: number): void {
+  w.host.required = [report("ci-ok", "fail"), report("pr-title", "pass")];
+  w.host.all = [
+    { ...report("ci-ok", "fail"), link: link(10 * attempt + 1), workflow: "ci" },
+    { ...report("smoke", "cancel"), link: link(10 * attempt + 2), workflow: "ci" },
+    { ...report("pr-title", "pass"), link: link(1, 200), workflow: "pr-title" },
+  ];
+}
+
+describe("CI jobs cancelled by a newer push (DIPO-569)", () => {
+  it("reruns a red head whose only failures are cancelled jobs, and counts no CI attempt", async () => {
+    await inWorld(async (w) => {
+      const id = w.office.officeId;
+      await w.prs.sync(id, w.run);
+      cancelledRed(w, 1);
+      await w.prs.retry(id);
+
+      expect(w.host.reruns).toEqual(["100"]);
+      expect(rerunSteps(w).map((step) => step.value)).toEqual([HEAD_A]);
+      expect(ciSteps(w)).toEqual([]);
+      expect(runRoundCounts(w.office, w.run).ciAttempts).toBe(0);
+      expect(w.prs.ciItems(id, w.run)).toBeNull();
+    });
+  });
+
+  it("reads no log of a job cancelled with no runner and no steps, and reruns it", async () => {
+    await inWorld(async (w) => {
+      const id = w.office.officeId;
+      await w.prs.sync(id, w.run);
+      cancelledRed(w, 1);
+      // The job never got a runner: GitHub has no log for it.
+      w.host.logs.clear();
+      await w.prs.retry(id);
+
+      expect(w.host.calls.some((call) => call.startsWith("failedJobLog"))).toBe(false);
+      expect(w.host.reruns).toEqual(["100"]);
+      expect(ciSteps(w)).toEqual([]);
+      expect(runRoundCounts(w.office, w.run).ciAttempts).toBe(0);
+    });
+  });
+
+  it("counts nothing for a red read of a head a newer push replaced, and an empty head waits", async () => {
+    await inWorld(async (w) => {
+      const id = w.office.officeId;
+      await w.prs.sync(id, w.run);
+      // The host's PR already has a newer head than the pushed one.
+      w.host.head = HEAD_B;
+      actionlintRed(w, 1, ACTIONLINT_504);
+      await w.prs.retry(id);
+      expect(w.host.reruns).toEqual([]);
+      expect(ciSteps(w)).toEqual([]);
+      expect(runRoundCounts(w.office, w.run).ciAttempts).toBe(0);
+
+      // An empty head is not read back as the pushed one: the watch stays pending, reads no check.
+      w.host.head = "";
+      await w.prs.retry(id);
+      expect(w.host.reruns).toEqual([]);
+      expect(ciSteps(w)).toEqual([]);
+      expect(w.prs.ciState(id, w.run)).toEqual({ kind: "pending", head: HEAD_A });
+
+      // Once the host shows the pushed head again, the red head is read and rerun.
+      w.host.head = HEAD_A;
+      await w.prs.retry(id);
+      expect(w.host.reruns).toEqual(["100"]);
+    });
+  });
+
+  it("turns red and counts one CI attempt once the head was rerun the cap's times", async () => {
+    await inWorld(
+      async (w) => {
+        const id = w.office.officeId;
+        await w.prs.sync(id, w.run);
+        for (let attempt = 1; attempt <= CI_RERUNS_PER_HEAD + 1; attempt++) {
+          cancelledRed(w, attempt);
+          await w.prs.retry(id);
+        }
+        expect(w.host.reruns).toEqual(["100", "100"]);
+        expect(rerunSteps(w)).toHaveLength(CI_RERUNS_PER_HEAD);
+        expect(ciSteps(w).map((step) => step.value)).toEqual([HEAD_A]);
+        expect(runRoundCounts(w.office, w.run).ciAttempts).toBe(1);
+        expect(w.prs.ciState(id, w.run)).toMatchObject({ kind: "red", head: HEAD_A });
+      },
+      { ciCap: 5 },
+    );
+  });
+
+  it("is the code's when a real test failure runs beside a cancelled job", async () => {
+    await inWorld(async (w) => {
+      const id = w.office.officeId;
+      await w.prs.sync(id, w.run);
+      cancelledRed(w, 1);
+      w.host.all = [...w.host.all, { ...report("test", "fail"), link: link(3), workflow: "ci" }];
+      w.host.logs.set(link(3), TEST_FAILURE);
+      w.host.required = [report("ci-ok", "fail"), report("pr-title", "pass")];
+      await w.prs.retry(id);
+
+      expect(w.host.reruns).toEqual([]);
+      expect(ciSteps(w).map((step) => step.value)).toEqual([HEAD_A]);
+      expect(runRoundCounts(w.office, w.run).ciAttempts).toBe(1);
+      expect(w.prs.ciState(id, w.run)).toMatchObject({ kind: "red", head: HEAD_A });
+    });
+  });
+});
