@@ -283,10 +283,12 @@ describe("the planning session's system/init backstop (DIPO-447)", () => {
   it("rejects one that lists a writing, aliased or MCP tool", () => {
     for (const extra of ["Bash", "bash", "Edit", "Write", "Task", "mcp__fs__write_file"]) {
       const { events, state: next } = interpret(init([...PLANNING_TOOLS, extra]), state());
-      expect(events).toContainEqual({
-        t: "initRejected",
-        reason: `tools ${extra} are not a planning session's`,
-      });
+      expect(events).toContainEqual(
+        expect.objectContaining({
+          t: "initRejected",
+          reason: `tools ${extra} are not a planning session's`,
+        }),
+      );
       expect(next.initRejected).toBe(`tools ${extra} are not a planning session's`);
     }
   });

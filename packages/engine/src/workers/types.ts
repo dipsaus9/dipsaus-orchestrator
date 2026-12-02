@@ -264,6 +264,12 @@ export interface ReviewReport {
 
 export type WaitingOn = "question" | "plan-limit" | "retry" | "auth";
 
+/** The check a rejected `system/init` failed (0008): the key source, the model or the tools. */
+export type InitRejectKind = "model" | "api-key" | "tools";
+
+/** The `initRejected` event of a worker (0008). */
+export type InitRejectedEvent = Extract<WorkerEvent, { readonly t: "initRejected" }>;
+
 /** Facts an adapter reads from a worker's output (0008). */
 export type WorkerEvent =
   | {
@@ -425,7 +431,14 @@ export type WorkerEvent =
    * any `started` of that init, so the engine can stop the worker at once instead of treating it
    * as a live start; the result is `initRejected`.
    */
-  | { readonly t: "initRejected"; readonly reason: string }
+  | {
+      readonly t: "initRejected";
+      readonly reason: string;
+      /** What failed the check (0008); a model mismatch at init may be retried once (DIPO-571). */
+      readonly kind: InitRejectKind;
+      /** What the adapter saw at the init, as opaque text: the engine stores it as a run step. */
+      readonly evidence: string;
+    }
   /**
    * The worker started in a state it must not run in, and the start is refused without blaming the
    * story (0008: a plugin the office does not allow). Emitted

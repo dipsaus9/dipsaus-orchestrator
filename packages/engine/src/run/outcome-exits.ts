@@ -135,6 +135,18 @@ export class ExitOutcomes {
       });
       return;
     }
+    // A model mismatch at init, retried once (DIPO-571): the session ended before its first turn,
+    // so the next session starts with the planned model.
+    if (intent.kind === "new-session" && tag === INTENT_TAGS.initRetry) {
+      office.immediate(() => {
+        resolveIntent(office, view.runId, intent.intentId, "reassigned", at);
+        this.#s.endAgentIn(office, agent, "init-rejected");
+      });
+      await this.#sessions.next(office, run, view, {
+        why: "a session that started on another model than planned (retried once)",
+      });
+      return;
+    }
     if (intent.kind === "stop" && tag === INTENT_TAGS.startFailed) {
       this.#s.resolve(office, view.runId, intent, "startFailed", at);
       await this.#sessions.startFailed(office, run, view.work, intentRest(intent.detail), null);

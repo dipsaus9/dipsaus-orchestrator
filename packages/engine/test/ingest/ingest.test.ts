@@ -670,7 +670,7 @@ describe("init rejection", () => {
       const ingestor = new Ingestor({
         office: f.office,
         clock: f.t.clock,
-        hooks: { onInitRejected: (_run, _agent, reason) => rejected.push(reason) },
+        hooks: { onInitRejected: (_run, _agent, rejection) => rejected.push(rejection.reason) },
       });
       ingestor.track(target(f, claude, claudeState(NAME)));
       expect(rejected.length).toBe(1);

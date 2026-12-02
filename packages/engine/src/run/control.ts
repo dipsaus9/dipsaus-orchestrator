@@ -91,7 +91,7 @@ import type { OfficeHandle } from "../db/office";
 import type { IngestedExit, IngestHooks, StreamDriftCount } from "../ingest/ingestor";
 import { background } from "../platform/background";
 import { recordWorkerNotes } from "../prompts/notes";
-import type { WorkerEvent, WorkerReport } from "../workers/types";
+import type { InitRejectedEvent, WorkerEvent, WorkerReport } from "../workers/types";
 
 import {
   type CapName,
@@ -136,17 +136,19 @@ import {
 } from "./feedback";
 import { Interventions } from "./intervene";
 import { sendWrapUps } from "./wrap-up";
-import { outcomeOfIntent, resolveIntent } from "../records/intents";
+import { outcomeOfIntent, resolveIntent, runIntents } from "../records/intents";
 import {
   INTENT_TAGS,
   initRejectedEnding,
+  initRetryAct,
+  intentTag,
   type RunAct,
   type RunEnder,
   startRefusedAct,
 } from "./outcome-types";
 import type { RunEnd } from "../records/lifecycle";
 import { type ParkOutcome } from "./park";
-import { findRun, type StoredRun } from "../records/run-records";
+import { appendRunStep, findRun, type StoredRun } from "../records/run-records";
 
 /** The intent detail of the stop of a worker whose run ended before it was tracked (DIPO-411). */
 export const ENDED_BEFORE_START = "the run ended before its worker started";
@@ -225,7 +227,7 @@ export class RunControl implements RunEnder {
       onEventApplied: (run, _agent, event) => this.onEventApplied(run, event),
       onStreamDrift: (_run, _agent, event, count) => this.#noteDrift(event, count),
       onWorkerEvents: (run, agent, events) => this.onWorkerEvents(run, events, agent),
-      onInitRejected: (run, _agent, reason) => this.#initRejected(run, reason),
+      onInitRejected: (run, _agent, rejection) => this.#initRejected(run, rejection),
       onEnded: (run, agent, end) => this.onEnded(run, agent, end),
       onFileChanged: (report) => this.#fileChanged(report.run),
     };
@@ -391,7 +393,7 @@ export class RunControl implements RunEnder {
       }
       if (event.t === "initRejected") {
         // 0008: stop the worker before it does anything (DIPO-51).
-        this.#initRejected(run, event.reason);
+        this.#initRejected(run, event);
         return;
       }
       if (event.t === "startRefused") {
@@ -982,9 +984,34 @@ export class RunControl implements RunEnder {
   }
 
   /** A `system/init` that failed its checks: stop the worker and park `worker-failed`. */
-  #initRejected(run: string, reason: string): void {
+  #initRejected(run: string, rejection: InitRejectedEvent): void {
     const tracked = this.#tracked.get(run);
     if (tracked === undefined || tracked.ending !== null) return;
+    const office = this.#deps.offices.get(tracked.office);
+    if (office === undefined) {
+      this.#endings.begin(tracked, initRejectedEnding(tracked.work.story, rejection.reason));
+      return;
+    }
+    // The evidence is kept first, whatever the decision (DIPO-571).
+    const at = this.#deps.clock.now();
+    office.immediate(() =>
+      appendRunStep(office, tracked.runId, "init-rejected", rejection.evidence, at),
+    );
+    // A model mismatch of a developer session is retried once (0008, DIPO-571): the stop's exit
+    // starts the next session. A reviewer's is not: its session is not the run's developer's.
+    const retried = initRetried(office, tracked.runId);
+    if (
+      rejection.kind === "model" &&
+      !retried &&
+      !reviewing(tracked) &&
+      this.act(run, initRetryAct(rejection.reason))
+    ) {
+      return;
+    }
+    const reason =
+      rejection.kind === "model" && retried
+        ? `${rejection.reason}; dipo retried the session once and it started on the same model`
+        : rejection.reason;
     this.#endings.begin(tracked, initRejectedEnding(tracked.work.story, reason));
   }
 
@@ -1113,4 +1140,11 @@ export class RunControl implements RunEnder {
 /** True for a reviewer session (0002): its work names the reviewer role. */
 function reviewing(tracked: Tracked): boolean {
   return tracked.work.role === REVIEWER_ROLE;
+}
+
+/** True when the run already retried a model mismatch at init (DIPO-571). */
+function initRetried(office: OfficeHandle, runId: RunId): boolean {
+  return runIntents(office, runId).some(
+    (intent) => intentTag(intent.detail) === INTENT_TAGS.initRetry,
+  );
 }

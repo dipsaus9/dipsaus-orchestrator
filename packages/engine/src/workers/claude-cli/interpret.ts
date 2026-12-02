@@ -33,6 +33,7 @@
 
 import type {
   HostLine,
+  InitRejectKind,
   ModelUsageTotals,
   PlanLimitScope,
   ReportKind,
@@ -52,6 +53,7 @@ import { CHECKED_CLAUDE_VERSION, compareVersions } from "./probe";
 import { cleanDoorStrings } from "../../box/door";
 import { parseReviewReport, parseWorkerReport, WORKER_REPORT_MAX_CHARS } from "./report-schema";
 import { skillRefusal } from "./skills";
+import { initEvidence } from "./init-evidence";
 import {
   ApiRetryMessage,
   AssistantMessage,
@@ -127,6 +129,10 @@ export interface ClaudeParseState {
   readonly acceptedModels: readonly string[];
   /** Why `system/init` failed its checks (0008), or null. */
   readonly initRejected: string | null;
+  /** The last `rate_limit_event` line as received, JSON, or null (evidence of a rejected init). */
+  readonly lastRateLimit?: string | null;
+  /** The last `system/api_retry` line as received, JSON, or null (evidence of a rejected init). */
+  readonly lastRetry?: string | null;
   /**
    * The plugins a session may load (DIPO-108; none in a run, 0008): a `system/init` that lists
    * another plugin is a start failure. Absent or null skips the check (states stored before it
@@ -713,24 +719,9 @@ function readMessage(value: unknown, state: ClaudeParseState): Step {
       );
     }
     case "rate_limit_event":
-      return rateLimit(value, state);
-    case "system/api_retry": {
-      const parsed = parseWith(ApiRetryMessage, value, state);
-      if (!parsed.ok) return { events: [], state: parsed.state };
-      if (parsed.value.error === "rate_limit") {
-        return {
-          events: [
-            { t: "limit", status: "rate_limit" },
-            { t: "waiting", on: "plan-limit", detail: "api_retry rate_limit" },
-          ],
-          state,
-        };
-      }
-      return {
-        events: [{ t: "waiting", on: "retry", detail: `api_retry ${parsed.value.error}` }],
-        state,
-      };
-    }
+      return withLine(rateLimit(value, state), "lastRateLimit", value);
+    case "system/api_retry":
+      return withLine(apiRetry(value, state), "lastRetry", value);
     case "system/compact_boundary": {
       const parsed = parseWith(CompactBoundaryMessage, value, state);
       if (!parsed.ok) return { events: [], state: parsed.state };
@@ -795,6 +786,29 @@ function acceptSwitch(state: ClaudeParseState, model: string, from?: string): St
   };
 }
 
+/** A step that also keeps the line as received, for the evidence of a rejected init (DIPO-571). */
+function withLine(step: Step, key: "lastRateLimit" | "lastRetry", value: unknown): Step {
+  return { ...step, state: { ...step.state, [key]: JSON.stringify(value) } };
+}
+
+function apiRetry(value: unknown, state: ClaudeParseState): Step {
+  const parsed = parseWith(ApiRetryMessage, value, state);
+  if (!parsed.ok) return { events: [], state: parsed.state };
+  if (parsed.value.error === "rate_limit") {
+    return {
+      events: [
+        { t: "limit", status: "rate_limit" },
+        { t: "waiting", on: "plan-limit", detail: "api_retry rate_limit" },
+      ],
+      state,
+    };
+  }
+  return {
+    events: [{ t: "waiting", on: "retry", detail: `api_retry ${parsed.value.error}` }],
+    state,
+  };
+}
+
 function init(value: unknown, state: ClaudeParseState): Step {
   const parsed = parseWith(InitMessage, value, state);
   if (!parsed.ok) return { events: [], state: parsed.state };
@@ -812,10 +826,12 @@ function init(value: unknown, state: ClaudeParseState): Step {
   };
 
   // 0008: no API key, and the planned model or a recorded classifier switch.
+  let rejectKind: InitRejectKind | null = null;
   if (next.initRejected === null) {
     const placeholder = next.placeholderKey === true;
     if (msg.apiKeySource !== "none" && !placeholder) {
       next = { ...next, initRejected: `apiKeySource is ${msg.apiKeySource}, not none` };
+      rejectKind = "api-key";
     } else if (
       next.plannedModel !== null &&
       !modelMatches(next.plannedModel, msg.model) &&
@@ -823,8 +839,9 @@ function init(value: unknown, state: ClaudeParseState): Step {
     ) {
       next = {
         ...next,
-        initRejected: `model ${msg.model} is not the planned ${next.plannedModel}`,
+        initRejected: `Claude Code ${msg.claude_code_version} started model ${msg.model}, not the planned ${next.plannedModel}`,
       };
+      rejectKind = "model";
     }
     // A planning or audit session has only its read-only tools (DIPO-447, DIPO-452): a tool its
     // plan did not name, a writing one in any case or an MCP server's, means the plan did not
@@ -844,10 +861,19 @@ function init(value: unknown, state: ClaudeParseState): Step {
           ...next,
           initRejected: `tools ${foreign.join(", ")} are not ${whose} session's`,
         };
+        rejectKind = "tools";
       }
     }
-    // A neutral event, so the engine can stop the worker before it does anything (DIPO-45).
-    if (next.initRejected !== null) events.push({ t: "initRejected", reason: next.initRejected });
+    // A neutral event, so the engine can stop the worker before it does anything (DIPO-45), with
+    // what failed and the evidence of the init (DIPO-571).
+    if (next.initRejected !== null && rejectKind !== null) {
+      events.push({
+        t: "initRejected",
+        reason: next.initRejected,
+        kind: rejectKind,
+        evidence: initEvidence(value, state),
+      });
+    }
   }
 
   // 0008 (DIPO-108): a plugin the run settings did not switch off is a

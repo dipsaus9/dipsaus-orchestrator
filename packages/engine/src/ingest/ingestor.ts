@@ -42,7 +42,13 @@ import { clearSignals, LIVENESS_SIGNALS } from "../records/signals";
 import { endAgent, recordAgent, recordAgentStart, recordInitRejected } from "../records/agents";
 import { recordExitLine, setProcessedOffset } from "../records/worker-hosts";
 import { runProgress, withWorkViews } from "../views/work";
-import type { ExitRecord, HostLine, ParseState, WorkerEvent } from "../workers/types";
+import type {
+  ExitRecord,
+  HostLine,
+  InitRejectedEvent,
+  ParseState,
+  WorkerEvent,
+} from "../workers/types";
 import { readCompleteLines, readRange, statEventFile, type FileIdentity } from "./event-file";
 import { byteLength, DEFAULT_OUTPUT_PRIVACY, type OutputPrivacy, outputText } from "./output";
 import { HOST_EVENTS_SOURCE, pendingWorkerOutput, type StorylessEvents } from "./pending";
@@ -127,7 +133,7 @@ export interface IngestHooks {
   /** The host event file changed; ingestion for the run stopped (DIPO-57 parks it). */
   readonly onFileChanged?: (report: FileChangedReport) => void;
   /** The worker failed its start checks; the caller stops it at once. */
-  readonly onInitRejected?: (run: string, agent: string, reason: string) => void;
+  readonly onInitRejected?: (run: string, agent: string, rejection: InitRejectedEvent) => void;
   /**
    * Called inside the pass transaction right after a `usage` or `turn` event was folded into the
    * stored totals, so a reader sees the totals as of that event (DIPO-50 caps). It must not throw
@@ -446,7 +452,7 @@ export class Ingestor {
     const now = this.#clock.now();
     const privacy = this.#privacy();
     const events: WorkerEvent[] = [];
-    const rejected: string[] = [];
+    const rejected: InitRejectedEvent[] = [];
     let exited = false;
     let exit: ExitRecord = { code: null, signal: null };
     let endState: ParseState = {};
@@ -565,7 +571,7 @@ export class Ingestor {
               versionNotices.push(...this.#newerVersion(target, event, now));
               break;
             case "initRejected":
-              rejected.push(event.reason);
+              rejected.push(event);
               recordInitRejected(this.#office, agent, event.reason);
               break;
             default:
@@ -692,7 +698,7 @@ export class Ingestor {
     }
     this.#hooks.onLines?.(run, agent);
     if (events.length > 0) this.#hooks.onWorkerEvents?.(run, agent, events);
-    for (const reason of rejected) this.#hooks.onInitRejected?.(run, agent, reason);
+    for (const rejection of rejected) this.#hooks.onInitRejected?.(run, agent, rejection);
     // Logged only once the pass committed, so a rolled-back pass warns again when it is redone.
     if (driftAdded > 0) {
       this.#warn("worker stream lines could not be read", {
