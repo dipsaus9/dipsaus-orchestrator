@@ -1,10 +1,10 @@
 ---
 id: DIPO-573
 title: 'Tier S runs on sonnet with a 500,000-token budget'
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-02 10:36'
-updated_date: '2026-12-02 10:36'
+updated_date: '2026-12-02 10:59'
 labels:
   - 'tier:S'
   - 'role:developer'
