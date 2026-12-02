@@ -28,4 +28,4 @@ review-blocked   [acc]━━[/] 1                                    [faint]│[
                                                          [faint]│[/]
  [acc]>[/] [dim]ask about Retro[/]                                                                                      [dim][acc]tab[/] chat[/]
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-[acc]←→[/] period   [acc]t[/] tier · type   [acc]⏎[/] stories behind a row   [acc]d[/] discuss in a plan       [dim][acc]\[/] show chat   [acc]:[/] commands   [acc]?[/] keys[/]
+[acc]←→[/] period   [acc]v[/] tier · type   [acc]⏎[/] stories behind a row   [acc]d[/] discuss in a plan       [dim][acc]\[/] show chat   [acc]:[/] commands   [acc]?[/] keys[/]
