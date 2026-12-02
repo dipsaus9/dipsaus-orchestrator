@@ -309,3 +309,39 @@ export function heldParks(
       }))
   );
 }
+
+/** The resolved unknown a maintainer's answer resume added to its run (DIPO-568). */
+export interface ResumeAnswerOf {
+  /** The resume intent, which the answer's reminder is keyed on. */
+  readonly intentId: number;
+  readonly question: string;
+  readonly answer: string;
+}
+
+/**
+ * The answer of the run's newest maintainer resume, unless it failed; null when that resume carried
+ * no answer or the run has none. A later resume with no answer ends the session the answer was for.
+ */
+export function latestResumeAnswer(office: OfficeHandle, runId: string): ResumeAnswerOf | null {
+  const rows = office.all<{ intent_id: number; detail: string; outcome: string | null }>(
+    `select intent_id, detail, outcome from run_intents
+      where office_id = $office_id and run_id = $run and kind = 'answer' and detail like $tag
+      order by intent_id desc`,
+    { run: runId, tag: `${MAINTAINER_RESUME_TAG} %` },
+  );
+  for (const row of rows) {
+    if (row.outcome === "failed" || row.outcome === "abandoned") continue;
+    try {
+      const parsed = JSON.parse(row.detail.slice(MAINTAINER_RESUME_TAG.length + 1)) as {
+        answer?: { text?: unknown; answer?: unknown } | null;
+      };
+      const { text, answer } = parsed.answer ?? {};
+      return typeof text === "string" && typeof answer === "string"
+        ? { intentId: row.intent_id, question: text, answer }
+        : null;
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
