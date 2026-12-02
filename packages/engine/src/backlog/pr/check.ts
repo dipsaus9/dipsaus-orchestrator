@@ -344,6 +344,26 @@ function name(state: string | null): string {
   return state === null ? "no file" : state;
 }
 
+/**
+ * The failure message of a status change lane b may not write, or null when the change passes: a
+ * story PR's own task-only change in CI's run (DIPO-570), or a Parked to Done of a story whose own
+ * PR merged while it was parked (DIPO-468).
+ */
+function transitionFailure(
+  change: TaskChange,
+  diff: PrDiff,
+  facts: PrFacts,
+  from: string | null,
+  to: string | null,
+): string | null {
+  const notOwn = notOwnStoryPr(change, diff, facts);
+  if (notOwn === null) return null;
+  const why = from === "Parked" && to === "Done" ? notMergedWhileParked(change, facts) : "";
+  if (why === null) return null;
+  const ownNote = facts.storyPr === undefined ? "" : `; nor is it its own story PR: ${notOwn}`;
+  return `${change.id} moves from ${name(from)} to ${name(to)}, which a backlog PR may not do (0012)${why === "" ? "" : `: only a story whose own PR merged while it was parked may, and ${why}`}${ownNote}`;
+}
+
 /** Checks the PR. Every failure is reported, not only the first. */
 export function checkBacklogPr(diff: PrDiff, facts: PrFacts): CheckResult {
   const failures: CheckFailure[] = [];
@@ -396,22 +416,8 @@ export function checkBacklogPr(diff: PrDiff, facts: PrFacts): CheckResult {
     const beforeKnown = !(change.before.where === "task" && !change.before.view.ok);
     const afterKnown = !(after.where === "task" && !after.view.ok);
     if (beforeKnown && afterKnown && !allowed(from, to)) {
-      // A story PR's own task-only lifecycle change passes (DIPO-570), only in CI's run.
-      const notOwn = notOwnStoryPr(change, diff, facts);
-      const why =
-        notOwn === null
-          ? null
-          : from === "Parked" && to === "Done"
-            ? notMergedWhileParked(change, facts)
-            : "";
-      if (why !== null) {
-        const ownNote =
-          facts.storyPr === undefined ? "" : `; nor is it its own story PR: ${notOwn}`;
-        fail(
-          "transition",
-          `${change.id} moves from ${name(from)} to ${name(to)}, which a backlog PR may not do (0012)${why === "" ? "" : `: only a story whose own PR merged while it was parked may, and ${why}`}${ownNote}`,
-        );
-      }
+      const message = transitionFailure(change, diff, facts, from, to);
+      if (message !== null) fail("transition", message);
     }
 
     if (to === "Ready" && from !== "Ready" && after.where === "task" && after.view.ok) {
