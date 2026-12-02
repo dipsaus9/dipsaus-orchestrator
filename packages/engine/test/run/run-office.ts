@@ -584,7 +584,16 @@ export async function withRunOffice(
       const workRun = new WorkRun({
         offices: {
           get: (office) => loaded().manager.get(office),
-          config: (office) => loaded().manager.config(office),
+          config: (office) => {
+            // The recordings were captured on haiku. A replayed session must start the model its
+            // run planned (0008), so these replays keep tier S on haiku.
+            const config = loaded().manager.config(office);
+            if (config === undefined) return config;
+            return {
+              ...config,
+              tiers: { ...config.tiers, S: { ...config.tiers.S, model: "haiku" } },
+            };
+          },
           configHash: (office) => loaded().manager.configHash(office),
           configBlocksRuns: (office) => loaded().manager.configBlocksRuns(office),
         },
