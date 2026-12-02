@@ -1,10 +1,10 @@
 ---
 id: DIPO-569
 title: A CI job cancelled by a newer push never counts as a failed CI attempt
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-01 15:14'
-updated_date: '2026-12-02 09:50'
+updated_date: '2026-12-02 09:55'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -51,7 +51,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A red head whose failures are all cancellations, also without a runner or by timeout, is rerun and counts no CI attempt, within the rerun cap
-- [ ] #2 A red read for a head that is no longer the PR tip counts nothing, and an empty host head is not on head
-- [ ] #3 A real failure beside a cancelled job still counts
+- [x] #1 A red head whose failures are all cancellations, also without a runner or by timeout, is rerun and counts no CI attempt, within the rerun cap
+- [x] #2 A red read for a head that is no longer the PR tip counts nothing, and an empty host head is not on head
+- [x] #3 A real failure beside a cancelled job still counts
 <!-- AC:END -->
