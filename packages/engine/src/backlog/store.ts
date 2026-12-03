@@ -14,7 +14,12 @@ import { readOnBranch } from "./branch-read";
 import { backlogStoryFolders, isBacklogProject } from "./folder";
 import { appendImplementationNotes, setFinalSummary } from "./fields/summary";
 import { failedHold, journaledPark, pendingLaneOp } from "./lane/journal";
-import { backlogCheckBlocked } from "./pr/records";
+import {
+  backlogCheckBlocked,
+  clearReadyDecisionBlocks,
+  openPrsTouching,
+  readyDecisionBlocked,
+} from "./pr/records";
 import { type StoryTarget, viewStory, writeFields } from "./fields/write";
 import { listAll } from "./list";
 import { parseMilestones } from "./plain";
@@ -124,6 +129,12 @@ export function backlogStoryStore(cli: BacklogCli): StoryStore {
       if (failedHold(office, key) !== null) return "holdFailed";
       return backlogCheckBlocked(office, key) === null ? null : "checkFailed";
     },
+    readyBlock: (office, key) => ({
+      blocked: readyDecisionBlocked(office, key),
+      openPrs: openPrsTouching(office, key),
+      pending: pendingLaneOp(office, key) !== null,
+    }),
+    clearReadyBlock: clearReadyDecisionBlocks,
     plannedPark: journaledPark,
   };
 }

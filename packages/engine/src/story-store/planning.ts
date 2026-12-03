@@ -347,6 +347,13 @@ export type PlannedFiling = PlannedOutcome &
   );
 
 /** Why the planning lane holds a story from pickup (0010: a pending change always wins). */
+/** What `StoryStore.readyBlock` reports. */
+export interface ReadyBlock {
+  readonly blocked: boolean;
+  readonly openPrs: readonly number[];
+  readonly pending: boolean;
+}
+
 export type PlanningHold =
   /** A change of the story is journaled and not on the base yet. */
   | "pending"

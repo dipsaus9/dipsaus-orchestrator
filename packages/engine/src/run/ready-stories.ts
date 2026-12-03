@@ -111,3 +111,15 @@ export async function readyStories(
   }
   return { queued, refused, last };
 }
+
+/**
+ * The Ready gate on a Ready story a structural check blocked (DIPO-577), on the story as the base
+ * holds it; the decision is stored. The messages are the gate's failures, empty when it passes.
+ */
+export async function recheckReadyStory(
+  deps: Pick<ReadyStoriesDeps, "office" | "gate">,
+  key: StoryKey,
+): Promise<string[]> {
+  const decision = await deps.gate.recordGateDecision(deps.office.officeId, key, "ready");
+  return decision.result.failures.map((failure) => `${failure.rule}: ${failure.message}`);
+}
