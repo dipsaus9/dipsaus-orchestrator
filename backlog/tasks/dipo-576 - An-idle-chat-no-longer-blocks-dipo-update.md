@@ -1,10 +1,10 @@
 ---
 id: DIPO-576
 title: An idle chat no longer blocks dipo update
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-03 08:44'
-updated_date: '2026-12-03 12:23'
+updated_date: '2026-12-03 12:25'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -17,6 +17,14 @@ references:
   - packages/engine/src/run/planning-session.ts
   - packages/engine/test/update/self-update.test.ts
   - packages/cli/src/update-command.test.ts
+modified_files:
+  - packages/engine/src/create/steps.ts
+  - packages/engine/src/create/update-service.ts
+  - packages/engine/src/overview/summary.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/engine/test/run-state/places.test.ts
+  - packages/engine/test/run/chat.test.ts
+  - packages/engine/test/update/self-update.test.ts
 priority: medium
 type: bug
 ordinal: 533000
@@ -57,3 +65,18 @@ test_plan:
 - [x] #2 dipo update still refuses with "not while anything runs: N session" while a chat thread starts, answers or closes, and while a scan or audit session runs
 - [x] #3 the session count the desk and the overview show is unchanged
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-03 12:25 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 1; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 59,040 of 500,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
