@@ -3,10 +3,10 @@ id: DIPO-575
 title: >-
   Chat: /copy keeps the questions, proposals and cards of an answer as plain
   text
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-02 15:05'
-updated_date: '2026-12-03 08:03'
+updated_date: '2026-12-03 08:08'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -60,7 +60,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 /copy keeps a question block in its place as its questions and numbered options, the recommended one marked
-- [ ] #2 /copy keeps a proposal block as a Proposal line with its kind and subject plus its field lines, without the edit form's head, and a card block as a Card line with its kind and target plus cardText and copyText; a block that does not parse or is still open is left out
-- [ ] #3 visibleLines and the screen are unchanged; the answerTexts comment and 04-pickers.txt say blocks are kept as plain text
+- [x] #1 /copy keeps a question block in its place as its questions and numbered options, the recommended one marked
+- [x] #2 /copy keeps a proposal block as a Proposal line with its kind and subject plus its field lines, without the edit form's head, and a card block as a Card line with its kind and target plus cardText and copyText; a block that does not parse or is still open is left out
+- [x] #3 visibleLines and the screen are unchanged; the answerTexts comment and 04-pickers.txt say blocks are kept as plain text
 <!-- AC:END -->
