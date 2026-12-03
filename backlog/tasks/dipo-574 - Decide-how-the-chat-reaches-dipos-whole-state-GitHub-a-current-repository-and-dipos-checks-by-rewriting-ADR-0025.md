@@ -3,10 +3,10 @@ id: DIPO-574
 title: >-
   Decide in ADR 0025 how the chat reaches dipo's whole state, GitHub, a current
   repo and checks
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-02 15:05'
-updated_date: '2026-12-03 07:25'
+updated_date: '2026-12-03 08:19'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -25,6 +25,8 @@ references:
   - packages/engine/src/workers/claude-cli/box-plan.ts
   - packages/engine/src/context/secrets.ts
   - tools/box-probe/model-proxy.ts
+modified_files:
+  - docs/decisions/0025-chat-dipo-tools.md
 priority: high
 type: spike
 ordinal: 531000
@@ -61,8 +63,23 @@ unknowns: []
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 docs/decisions/0025-chat-dipo-tools.md is rewritten with status proposed and answers each question of the story (state, digests, GitHub, a current repository, checks, what stays impossible), each with the options weighed and one recommended
-- [ ] #2 0025 names what keeps every new read and every check from writing dipo's state, the backlog or a branch, and the probe that shows it
-- [ ] #3 0025's Probes section covers the new reads, git, GitHub and a check, each with its steps and expected result, and every claim about Claude Code that no recorded probe measured is marked unmeasured and names its probe
-- [ ] #4 0025 lists the lines of 0022, 0024, 0008, 0021 and 0014 the decision would change, and none of those files changes in this story
+- [x] #1 docs/decisions/0025-chat-dipo-tools.md is rewritten with status proposed and answers each question of the story (state, digests, GitHub, a current repository, checks, what stays impossible), each with the options weighed and one recommended
+- [x] #2 0025 names what keeps every new read and every check from writing dipo's state, the backlog or a branch, and the probe that shows it
+- [x] #3 0025's Probes section covers the new reads, git, GitHub and a check, each with its steps and expected result, and every claim about Claude Code that no recorded probe measured is marked unmeasured and names its probe
+- [x] #4 0025 lists the lines of 0022, 0024, 0008, 0021 and 0014 the decision would change, and none of those files changes in this story
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-03 08:19 UTC
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 139,456 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
