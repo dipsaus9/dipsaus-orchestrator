@@ -1,10 +1,10 @@
 ---
 id: DIPO-580
 title: Probe that the chat's box can call an MCP server of dipo's and loads no other
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-12-03 14:29'
-updated_date: '2026-12-03 15:22'
+updated_date: '2026-12-03 17:18'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -47,6 +47,10 @@ test_plan:
     - kind: "manual"
       check: "run the probe script on the Mac with Apple container and a Claude login"
       expect: "P1, P5 steps 1 to 3 and P7 step 1 print each expected line as matched, or name the line that differed"
+park:
+  reason: "budget-exceeded"
+  from: "In Progress"
+  note: "no part handed; time cap reached: 116 of 90 minutes since the worker started"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -56,3 +60,16 @@ test_plan:
 - [ ] #2 a script builds 0025's scratch setup and runs P1, P5 steps 1 to 3 and P7 step 1, printing each expected line and whether it matched
 - [ ] #3 the story says the maintainer runs the script at its test-before-merge gate and the builder records the result in tools/box-probe/RESULTS.md
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-03 17:18 UTC: budget-exceeded
+- Detail: no part handed; time cap reached: 116 of 90 minutes since the worker started
+- Run: run_01M8Y7YRH6Z2MS34PN54GV9K84
+- Criteria met: 0 of 3 (as the worker reported them)
+- Loops: 0 of 5; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 63,406 of 800,000 tokens; 16 of 200 turns; 116 of 90 minutes
+- Last good commit: 9f525b6c019c2512cb779f0a441642a3c9e5caf6
+<!-- SECTION:NOTES:END -->
