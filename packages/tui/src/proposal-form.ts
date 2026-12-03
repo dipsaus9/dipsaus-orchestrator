@@ -79,7 +79,7 @@ function fieldLines(fields: Fields, prefix: string): string[] {
 }
 
 /** The proposal's own subject, kept from the form: the task an edit or split names, the draft a refine or drop names (DIPO-454). */
-function subjectOf(
+export function subjectOf(
   proposal: PlanningProposal,
 ): { readonly key: "id" | "draft"; readonly value: string } | null {
   switch (proposal.kind) {

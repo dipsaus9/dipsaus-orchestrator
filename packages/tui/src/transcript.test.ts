@@ -489,3 +489,63 @@ describe("answerTexts (DIPO-561)", () => {
     expect(answerTexts(parts)).toEqual(["**Because**\nit is.", "Half"]);
   });
 });
+
+const fence = (name: string, json: unknown) => `\`\`\`${name}\n${JSON.stringify(json)}\n\`\`\`\n`;
+const answer = (body: string) => answerTexts([{ kind: "model", text: body }]);
+
+describe("answerTexts keeps blocks as plain text (DIPO-575)", () => {
+  it("keeps a question block in its place with numbered options and the recommended one marked", () => {
+    const block = fence("dipo-questions", {
+      questions: [
+        {
+          header: "Scope",
+          question: "Which one?",
+          purpose: "to pick",
+          options: [
+            { label: "A", description: "first", recommended: true },
+            { label: "B", description: "second" },
+          ],
+        },
+      ],
+    });
+    expect(answer(`Two choices are yours:\n${block}Then more.\n`)).toEqual([
+      "Two choices are yours:\nScope: Which one?\n  1. A (recommended): first\n  2. B: second\nThen more.",
+    ]);
+  });
+
+  it("keeps a proposal as a Proposal line and fields, and each kind of card as a Card line", () => {
+    const proposal = fence("dipo-proposal", {
+      kind: "drop",
+      draft: "DRAFT-1",
+      why: "no longer needed",
+    });
+    const [plain = ""] = answer(proposal);
+    expect(plain.split("\n")[0]).toBe("Proposal: drop DRAFT-1");
+    expect(plain).not.toContain("edit the fields");
+    const cards = [
+      [{ kind: "steer", story: "DIPO-1", text: "go on" }, "Card: steer DIPO-1\ngo on\ngo on"],
+      [
+        { kind: "answer", question: "qst_01J9ZK5Q8W3V4X6Y7Z8A9B0P01", text: "yes" },
+        "Card: answer qst_01J9ZK5Q8W3V4X6Y7Z8A9B0P01\nyes\nyes",
+      ],
+      [{ kind: "resume", story: "DIPO-2" }, "Card: resume DIPO-2\nresumes the story with no note"],
+      [
+        { kind: "command", line: "dipo status", effect: "shows it" },
+        "Card: command\nshows it\ndipo status",
+      ],
+    ] as const;
+    for (const [card, expected] of cards)
+      expect(answer(fence("dipo-card", card))).toEqual([expected]);
+    const [ready = ""] = answer(
+      fence("dipo-card", { kind: "ready", stories: ["DIPO-3", "DIPO-4"] }),
+    );
+    expect(ready.split("\n")[0]).toBe("Card: ready");
+    expect(ready.endsWith("DIPO-3 DIPO-4")).toBe(true);
+  });
+
+  it("leaves out a block that does not parse and one still open; visibleLines still hides them", () => {
+    expect(answer("a\n```dipo-card\nnot json\n```\nb\n")).toEqual(["a\nb"]);
+    expect(answer('a\n```dipo-questions\n{"questions":')).toEqual(["a"]);
+    expect(visibleLines("a\n```dipo-card\n{}\n```\nb\n")).toEqual(["a", "b"]);
+  });
+});
