@@ -1,10 +1,10 @@
 ---
 id: DIPO-578
 title: 'Chat: Yes on a command card runs the command'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-03 14:09'
-updated_date: '2026-12-03 15:20'
+updated_date: '2026-12-03 21:28'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -21,6 +21,23 @@ references:
   - packages/tui/src/planning.test.tsx
   - docs/decisions/0024-office-chat.md
   - docs/design/chat-cli/spec.md
+modified_files:
+  - docs/decisions/0024-office-chat.md
+  - docs/design/chat-cli/screens/02-chat-card.txt
+  - docs/design/chat-cli/spec.md
+  - packages/contract/schema/commands.schema.json
+  - packages/contract/schema/events.schema.json
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/schema/work.schema.json
+  - packages/contract/src/work.ts
+  - packages/engine/src/run/chat-cards.ts
+  - packages/engine/test/run/chat-cards.test.ts
+  - packages/tui/src/chat-card-state.ts
+  - packages/tui/src/chat-cards.test.tsx
+  - packages/tui/src/chat-cards.ts
+  - packages/tui/src/chat-talk.ts
+  - packages/tui/src/chat.test.tsx
+  - packages/tui/src/planning.tsx
 priority: medium
 type: bug
 ordinal: 535000
@@ -71,3 +88,18 @@ test_plan:
 - [x] #3 approve, reject, test pass, test fail and every line outside the table ask to copy, not to run, with two choices; drop and discard still open their own prompt
 - [x] #4 ADR 0024 and docs/design/chat-cli/spec.md describe this, with one line in 0024's Replaced list
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-03 21:28 UTC
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 112,248 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
