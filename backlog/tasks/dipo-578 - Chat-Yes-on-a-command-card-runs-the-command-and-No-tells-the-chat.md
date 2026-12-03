@@ -4,7 +4,7 @@ title: 'Chat: Yes on a command card runs the command'
 status: Refined
 assignee: []
 created_date: '2026-12-03 14:09'
-updated_date: '2026-12-03 14:14'
+updated_date: '2026-12-03 14:18'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -41,7 +41,7 @@ Change:
   - `dipo ready <ID>...`: the ready, as a ready card sends it;
   - `dipo next confirm <ID>` and `dipo next decline <ID>`: the commands of the Desk's next-up start and decline;
   - `dipo idea accept <idea>`, `dipo idea dismiss <idea>` and `dipo note dismiss <note>`: the Desk's accept, dismiss and note dismiss.
-  A story or id the office does not know refuses the card as today.
+  A note is one argument: a double-quoted string, which may hold spaces, or one word; anything after the last form's arguments leaves the line copy-only. A story or id the office does not know refuses the card as today.
 - Approve, reject, `dipo test pass` and `dipo test fail` are the maintainer's own verdicts (0002), and drop and discard ask again at their own prompt: none of them runs from a card. Their lines, and every line the table does not take, stay copy-only.
 - 1 Yes on a card with `run` sends that command as the maintainer's own, with origin `chat`, and the card turns into its sent line, as a steer card does; deliveredWords and sendLine say what was sent, not "copied". The command's own checks still decide and a refusal shows in place.
 - A copy-only card asks "Do you want to copy it?" with 1 Copy the command and 2 No, and tell dipo what to do differently (esc). Its question says what Yes does. A drop or discard line keeps 1 opening its prompt.
@@ -55,7 +55,7 @@ unknowns: []
 test_plan:
   entries:
     - kind: "automated"
-      check: "(unit) the engine resolves dipo park DIPO-1 --note x, dipo resume DIPO-1 --note x, dipo ready DIPO-1 DIPO-2, dipo next confirm DIPO-1 and dipo idea accept 3 to their commands and args, and leaves dipo approve DIPO-1, dipo test pass DIPO-1, dipo drop DIPO-1, dipo office rescan and a line with an unknown flag without run"
+      check: "(unit) the engine resolves dipo park DIPO-1 --note x, dipo park DIPO-1 --note \"two words\" (note: two words), dipo resume DIPO-1 --note x, dipo ready DIPO-1 DIPO-2, dipo next confirm DIPO-1 and dipo idea accept 3 to their commands and args, and leaves dipo approve DIPO-1, dipo test pass DIPO-1, dipo drop DIPO-1, dipo office rescan and a line with an unknown flag without run"
     - kind: "automated"
       check: "(unit) 1 on a card with run sends its command with origin chat and shows the sent line; on a copy-only card the ask reads Do you want to copy it? with two choices and 1 copies; on dipo drop DIPO-1 1 opens the drop prompt"
     - kind: "manual"
