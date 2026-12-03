@@ -1,10 +1,10 @@
 ---
 id: DIPO-577
 title: dipo ready checks a Ready story again when a structural check blocked it
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-03 08:44'
-updated_date: '2026-12-03 12:08'
+updated_date: '2026-12-03 12:19'
 labels:
   - 'tier:S'
   - 'role:developer'
