@@ -131,7 +131,7 @@ gh attestation verify <file> --repo dipsaus9/dipsaus-orchestrator \
 - Fix rounds from a merge-time sync counted against the review round cap (2026-10-10). Replaced by one cap per source (0002).
 - Lockfile maintenance automerge (2026-10-10). Turned off (2026-10-23).
 - The full CI on every PR, backlog-only ones included (2026-10-10). Replaced by the light path for backlog-only PRs (2026-10-24).
-- A Homebrew tap after the first stable minor. Moved to Later (0003).
+- A Homebrew tap after the first stable minor. Moved to Later (0003), then into M10 for `v0.1.0` (2026-12-03).
 - The PR title scope `main` for release-please only (2026-10-10). Also used by repository chores with no story (2026-11-03).
 - `setup-bun` with its cache in the release build (2026-10-10). Replaced by a Bun checked against a pinned SHA-256 (2026-10-23).
 - `verify-macos`, the test suite in four shards on `macos-26` (2026-10-23). Removed (2026-11-04): its shards queued for runners and were cancelled at the time limit when PRs ran in parallel; the smoke job alone stays on macOS.
