@@ -4,7 +4,7 @@ Status: accepted. First written 2026-11-28 from the maintainer's answers to the 
 
 ## Decision in short
 
-The chat is dipo's voice in the office: the one place the maintainer talks to dipo about whatever is in front of them. Each office has one standing chat, held in threads. Every message carries the place it is written from, a room and a focused item, and code builds the facts for that place; no kind is chosen. The chat explains and helps the maintainer decide, fix, plan and improve the process. It never acts. It may offer action cards, and the maintainer's `c` sends one of them as the maintainer's own command.
+The chat is dipo's voice in the office: the one place the maintainer talks to dipo about whatever is in front of them. Each office has one standing chat, held in threads. Every message carries the place it is written from, a room and a focused item, and code builds the facts for that place; no kind is chosen. The chat explains and helps the maintainer decide, fix, plan and improve the process. It never acts. It may offer action cards, and the maintainer's yes sends one of them as the maintainer's own command.
 
 ## 1. Purpose
 
@@ -18,7 +18,7 @@ The chat is for:
 
 What it is not:
 
-- **Not an actor.** It sends no command by itself. Every action is a card the maintainer confirms with `c`, or a proposal confirmed as 0022 says.
+- **Not an actor.** It sends no command by itself. Every action is a card or a proposal (0022) that asks the maintainer in the chat, as the CLI asks before a tool runs.
 - **Not a second dashboard.** State lives in the rooms. The chat explains it and never repeats it as a feed.
 - **Not a replacement for keys.** Every verb keeps its key in its room. The chat adds a way to understand, not a second way to act.
 - **Not a guesser.** It answers from facts code built and from the repository. It says when it does not know, and it gives no estimated times.
@@ -63,11 +63,14 @@ An answer may carry five kinds of action card besides the story and role proposa
 
 The rules:
 
-- **Validated.** The engine validates each card against the command's schema and the current state, when the answer is read and again when `c` is pressed, as proposals are. An invalid card is refused with the reason in place of the card.
-- **Sent by the maintainer.** `c` on a card sends the command as the maintainer's own command with origin `chat`, which the events and the run record. The card shows `◌ …ing…`, then `✓` or the refusal with its reason. The chat never sends one on its own.
-- **Drop and discard never run from a card.** A `command` card that names drop or discard does not run: `c` copies its command line to the input, and the maintainer sends it there, or uses `X` or `D` to open the existing prompt, which asks again.
+- **Asked as the CLI asks.** Every proposal that waits for a decision asks first, then the open cards, one at a time and each in the order it came, in the place of the input: the card's kind, its command or text, the engine's one line on what it does, a question and three numbered choices, 1 Yes, 2 Copy (Edit for a proposal) and 3 No, and tell dipo what to do differently (esc), which puts the cursor in the input. 3 on a proposal declines it (0022); 3 on a card only puts it away in the TUI and tells the engine nothing. 2 on a card with no text to copy, such as a resume with no note, copies nothing and the card stays.
+- **Validated.** The engine validates each card against the command's schema and the current state, when the answer is read, and again when 1 is chosen by the command's own checks, as proposals are. An invalid card is refused with the reason in place of the card.
+- **Sent by the maintainer.** 1 on a steer, answer, resume or ready card sends the command as the maintainer's own command with origin `chat`, which the events and the run record. The card turns into one line in place, `◌ steer · DIPO-n · sending…`, then `✓ sent` with the time or `✗ … not sent:` with the reason and `^R` to try again; a steer to a story that no longer runs is tried again with `^R` as the note of a resume. The chat never sends one on its own.
+- **A command card is copied.** 1 or 2 on a `command` card copies its `dipo` line for the maintainer's own shell; it does not run. A line that names drop or discard opens, on 1, the existing prompt for that story, which asks again, so drop and discard never run from a card.
 - **Nothing else acts.** No tool in the chat's box calls dipo (0022), so a card is the only way an answer reaches the engine.
 
 ## Replaced
 
 The planning sessions and their rules that this ADR changes are in 0022's Replaced list.
+
+- A card confirmed with the key `c` (2026-11-28). Replaced by the card that asks as the CLI asks, with numbered choices (2026-12-01, DIPO-546, `docs/design/chat-cli/`).
