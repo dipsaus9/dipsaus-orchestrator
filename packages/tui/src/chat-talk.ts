@@ -4,7 +4,7 @@
 
 import type { ChatCardView, PlanningProposalView } from "@dipsaus-orchestrator/contract";
 
-import { cardText, dropTarget } from "./chat-cards";
+import { cardChoices, cardText, dropTarget } from "./chat-cards";
 import { composerRows } from "./composer";
 import { wrapSpans } from "./markdown";
 import type { MentionMenu } from "./mentions";
@@ -69,16 +69,26 @@ interface AskText {
   readonly effect: string;
   readonly question: string;
   readonly second: string;
+  /** The first choice's words; `Yes` unless the card only copies. */
+  readonly first?: string;
 }
 
 function cardAsk(view: ChatCardView): AskText {
   const { card } = view;
   if (card.kind === "command") {
+    const prompt = dropTarget(card);
+    const copyOnly = cardChoices(view) === 2;
     return {
       title: "dipo command",
       body: [card.line],
       effect: card.effect,
-      question: "Do you want to run it?",
+      question:
+        view.run !== undefined
+          ? "Do you want to run it?"
+          : prompt !== null
+            ? `Do you want to open its ${prompt.action} prompt?`
+            : "Do you want to copy it?",
+      ...(copyOnly ? { first: "Copy the command" } : {}),
       second: "Copy the command",
     };
   }
@@ -147,11 +157,14 @@ export function askSpans(options: {
           (row): Span[] => [{ text: "   " }, ...row],
         );
   const cursor = ascii ? ">" : "❯";
-  const choices: readonly (readonly Span[])[] = [
-    [{ text: "1. Yes" }],
-    [{ text: `2. ${ask.second}` }],
-    [{ text: "3. No, and tell dipo what to do differently " }, { text: "(esc)", role: "subtle" }],
+  const no: Span[] = [
+    { text: `${ask.first === undefined ? 3 : 2}. No, and tell dipo what to do differently ` },
+    { text: "(esc)", role: "subtle" },
   ];
+  const choices: readonly (readonly Span[])[] =
+    ask.first === undefined
+      ? [[{ text: "1. Yes" }], [{ text: `2. ${ask.second}` }], no]
+      : [[{ text: `1. ${ask.first}` }], no];
   return [
     [{ text: (ascii ? "-" : "─").repeat(Math.max(0, width)), role: "suggest" }],
     [{ text: ` ${ask.title}`, role: "suggest", bold: true }],

@@ -19,7 +19,7 @@
    dipo drop DIPO-116
 [subtle]   Archives DIPO-116 and releases its claim. It has no branch or PR, so nothing is lost.[/]
 
- Do you want to run it?
+ Do you want to open its drop prompt?
 [suggest] ❯ 1. Yes[/]
    2. Copy the command
    3. No, and tell dipo what to do differently [subtle](esc)[/]
@@ -31,5 +31,5 @@
 
 --- notes ---
 A card (DIPO-525) is asked as the CLI asks before a tool runs: a rule in suggest, the card's kind bold (`dipo command`, `steer DIPO-512`, `answer DIPO-512's question`, `resume DIPO-514`, `ready DIPO-437`), the exact command or text indented, the engine's one subtle line on what it does, the question, and three numbered choices.
-While a card asks, it takes the place of the input: ↑↓ or the digit picks, ⏎ confirms. 1 sends the command as the maintainer's own (origin `chat`), as `c` did. 2 copies it (DIPO-537). 3 or esc declines it and puts the cursor in the input, so the next message says why. A capital (a drop or discard) keeps its asks-first step after 1, as the Desk's `X`.
+While a card asks, it takes the place of the input: ↑↓ or the digit picks, ⏎ confirms. 1 Yes sends the command as the maintainer's own (origin `chat`) when dipo resolved the line (park, resume, ready, next-up, idea and note forms); any other line asks "Do you want to copy it?" with two choices, 1 Copy the command and 2 No (0024). A drop or discard line asks to open its prompt. 2 copies it (DIPO-537). 3 or esc declines it and puts the cursor in the input, so the next message says why. A capital (a drop or discard) keeps its asks-first step after 1, as the Desk's `X`.
 Several cards in one answer ask one after the other, in the answer's order.

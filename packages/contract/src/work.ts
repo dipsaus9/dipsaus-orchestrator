@@ -841,11 +841,16 @@ export type ChatCard = z.infer<typeof ChatCard>;
 // A card of a thread as the engine shows it: its number in the thread, the card, what it aims at
 // (`target`: a story id, or the command's line) and what sending it does (`consequence`), both
 // worked out by the engine from the office's state.
+//
+// `run` is on a `command` card whose line the engine resolved by its fixed table of line forms
+// (DIPO-578): the contract command and args that Yes sends as the maintainer's own. A card without
+// it is copy-only.
 export const ChatCardView = z.object({
   n: z.int().positive(),
   card: ChatCard,
   target: z.string(),
   consequence: z.string(),
+  run: z.object({ command: z.string(), args: z.record(z.string(), z.unknown()) }).optional(),
   at: Timestamp,
 });
 export type ChatCardView = z.infer<typeof ChatCardView>;

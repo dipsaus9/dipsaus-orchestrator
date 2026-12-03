@@ -7,9 +7,11 @@
 // running, parked or done. A block that fails is refused with its problems, which go back to the
 // session as one message (`cardRefusalMessage`).
 //
-// A card never sends anything: the maintainer's `c` sends the matching command as their own (origin
-// `chat`). Drop and discard have no card of their own: they are `command` cards, whose `c` copies
-// the line, so a card that would drop or discard is refused unless it is a command card.
+// A card never sends anything: the maintainer's Yes sends the matching command as their own (origin
+// `chat`). A `command` card's line is resolved here by a fixed table of line forms (`resolveLine`)
+// into the command and args its view carries as `run`; any other line is copy-only. Drop and discard
+// have no card of their own: they are `command` cards that never run, whose Yes opens their prompt,
+// so a card that would drop or discard is refused unless it is a command card.
 
 import {
   CHAT_CARD_FENCE,
@@ -23,6 +25,9 @@ import { fencedBlocks } from "./planning-proposals";
 
 /** The largest card block, in characters of JSON, before it is parsed. */
 export const CARD_BLOCK_MAX_CHARS = 8_000;
+
+/** The contract command and args a command card's line resolved to. */
+export type ChatCardRun = NonNullable<ChatCardView["run"]>;
 
 /** What a card is checked against: the office's stories and open questions. */
 export interface CardFacts {
@@ -39,6 +44,7 @@ export type CardRead =
       readonly card: ChatCard;
       readonly target: string;
       readonly consequence: string;
+      readonly run?: ChatCardRun;
     }
   | { readonly ok: false; readonly problems: readonly string[] };
 
@@ -62,11 +68,90 @@ export function commandLineProblems(line: string): string[] {
   return [];
 }
 
+/** The words of a line: a double-quoted string (spaces allowed) or one word; null if malformed. */
+function lineWords(line: string): string[] | null {
+  const words: string[] = [];
+  const pattern = /(?:"([^"]*)"|([^\s"]+))(?:\s+|$)/y;
+  const rest = line.trim();
+  let at = 0;
+  while (at < rest.length) {
+    pattern.lastIndex = at;
+    const match = pattern.exec(rest);
+    if (match === null) return null;
+    words.push(match[1] ?? (match[2] as string));
+    at = pattern.lastIndex;
+  }
+  return words;
+}
+
+const HEX_REF = /^[0-9a-f]{8,64}$/;
+const STORY_ID = /^[A-Za-z][A-Za-z0-9]*-[0-9]+$/;
+
+type Resolved = { readonly run: ChatCardRun } | { readonly problems: string[] } | null;
+
+/** A hex ref (an idea or a note) as the run of `command`; null when it is not one. */
+function refRun(command: string, key: string, value: string | undefined): Resolved {
+  return value !== undefined && HEX_REF.test(value)
+    ? { run: { command, args: { [key]: value } } }
+    : null;
+}
+
+/** The `--note <text>` flag and its text as args; null when the words are not that. */
+function noteOf(flag: string | undefined, text: string | undefined): { note: string } | null {
+  return flag === "--note" && text !== undefined && text !== "" ? { note: text } : null;
+}
+
+/**
+ * The fixed table of line forms a command card may run (DIPO-578): park, resume, ready, next-up,
+ * idea and note, each with exactly its flags. Null leaves the line copy-only: approve, reject and
+ * test pass and fail are the maintainer's own verdicts (0002), drop and discard ask at their own
+ * prompt, and any other line or flag is not in the table. Problems refuse the card: a story the
+ * office does not know. An idea or note id the office does not know is refused by its command.
+ */
+export function resolveLine(line: string, facts: CardFacts): Resolved {
+  const words = lineWords(line);
+  if (words === null || words[0] !== "dipo") return null;
+  const [, verb, a, b, c] = words;
+  const note = noteOf(b, c);
+  const withIds = (command: string, ids: readonly string[], extra: object): Resolved => {
+    const found: string[] = [];
+    for (const id of ids) {
+      if (!STORY_ID.test(id)) return null;
+      const story = facts.story(id);
+      if (story === null) return { problems: [`line: this office has no story ${id}`] };
+      found.push(story.id);
+    }
+    const args = command === "story.ready" ? { stories: found } : { story: found[0], ...extra };
+    return { run: { command, args } };
+  };
+  switch (`${verb} ${words.length}`) {
+    case "park 5":
+      return note === null ? null : withIds("story.park", [a as string], note);
+    case "resume 3":
+      return withIds("work.resume", [a as string], {});
+    case "resume 5":
+      return note === null ? null : withIds("work.resume", [a as string], note);
+    case "next 4":
+      if (a !== "confirm" && a !== "decline") return null;
+      return withIds(`nextUp.${a}`, [b as string], {});
+    case "idea 4":
+      return a === "accept" || a === "dismiss" ? refRun(`idea.${a}`, "idea", b) : null;
+    case "note 4":
+      return a === "dismiss" ? refRun("note.dismiss", "note", b) : null;
+    default:
+      return verb === "ready" && words.length >= 3
+        ? withIds("story.ready", words.slice(2), {})
+        : null;
+  }
+}
+
 /** The engine's checks of a valid card against the office's state: its problems, or its words. */
 export function cardProblems(
   card: ChatCard,
   facts: CardFacts,
-): { readonly problems: string[] } | { readonly target: string; readonly consequence: string } {
+):
+  | { readonly problems: string[] }
+  | { readonly target: string; readonly consequence: string; readonly run?: ChatCardRun } {
   switch (card.kind) {
     case "steer": {
       const story = facts.story(card.story);
@@ -115,7 +200,14 @@ export function cardProblems(
     }
     case "command": {
       const problems = commandLineProblems(card.line);
-      return problems.length > 0 ? { problems } : { target: card.line, consequence: "" };
+      if (problems.length > 0) return { problems };
+      const resolved = resolveLine(card.line, facts);
+      if (resolved !== null && "problems" in resolved) return resolved;
+      return {
+        target: card.line,
+        consequence: "",
+        ...(resolved === null ? {} : { run: resolved.run }),
+      };
     }
   }
 }
@@ -188,5 +280,12 @@ export function cardView(
   read: Extract<CardRead, { ok: true }>,
   at: string,
 ): ChatCardView {
-  return { n, card: read.card, target: read.target, consequence: read.consequence, at };
+  return {
+    n,
+    card: read.card,
+    target: read.target,
+    consequence: read.consequence,
+    ...(read.run === undefined ? {} : { run: read.run }),
+    at,
+  };
 }

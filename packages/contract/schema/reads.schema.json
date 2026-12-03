@@ -2938,6 +2938,22 @@
                   "consequence": {
                     "type": "string"
                   },
+                  "run": {
+                    "type": "object",
+                    "properties": {
+                      "command": {
+                        "type": "string"
+                      },
+                      "args": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    },
+                    "required": ["command", "args"]
+                  },
                   "at": {
                     "type": "string",
                     "format": "date-time",

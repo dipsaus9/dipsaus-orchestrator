@@ -481,7 +481,7 @@ describe("the chat dock (DIPO-526)", () => {
     expect(frame).toContain("in Queue · on DIPO-116 · Refined, gate ✗ R15");
     expect(frame).toContain("dipo drop DIPO-116");
     expect(frame).toContain("Archives DIPO-116 and releases its claim.");
-    expect(frame).toContain("Do you want to run it?");
+    expect(frame).toContain("Do you want to open its drop prompt?");
     expect(frame).not.toContain("ask about this");
   });
 });

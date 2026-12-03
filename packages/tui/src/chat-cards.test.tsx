@@ -250,19 +250,61 @@ describe("the cards of the chat view", () => {
 
   it("opens the existing drop prompt with 1 on a drop card, and copies the line with 2, sending nothing itself", async () => {
     const first = await open([drop]);
-    expect(first.ui.frame()).toContain("Do you want to run it?");
+    expect(first.ui.frame()).toContain("Do you want to open its drop prompt?");
     await first.ui.press("1");
     await first.ui.waitFor("Drop DIPO-116");
     await Bun.sleep(50);
     // The prompt asks first: no drop was sent, and the card does not ask again.
     expect(first.session.commands.filter((c) => c.name === "story.drop")).toEqual([]);
-    expect(first.ui.frame()).not.toContain("Do you want to run it?");
+    expect(first.ui.frame()).not.toContain("Do you want to open its drop prompt?");
 
     const second = await open([drop]);
     await second.ui.press("2");
     await second.ui.waitFor("copied: dipo drop DIPO-116");
     expect(second.copied).toEqual(["dipo drop DIPO-116"]);
     expect(second.session.commands.filter((c) => c.name === "story.drop")).toEqual([]);
+  });
+
+  it("sends a command card's resolved command with 1, as the maintainer's own with origin chat (DIPO-578)", async () => {
+    const park: ChatCardView = {
+      ...drop,
+      n: 6,
+      card: { kind: "command", line: 'dipo park DIPO-512 --note "two words"', effect: "Parks it." },
+      target: 'dipo park DIPO-512 --note "two words"',
+      run: { command: "story.park", args: { story: "DIPO-512", note: "two words" } },
+    };
+    const { ui, session } = await open([park]);
+    expect(ui.frame()).toContain("Do you want to run it?");
+    session.commandReply = (name) =>
+      name === "story.park"
+        ? { ok: true, result: { story: "DIPO-512", key: "DIPO-512" }, changed: true }
+        : undefined;
+    await ui.press("1");
+    const [parked] = await sentOf(session, "story.park");
+    expect(parked?.args).toEqual({ story: "DIPO-512", note: "two words" });
+    expect((parked as { options?: { origin?: string } }).options?.origin).toBe("chat");
+    const frame = await ui.waitFor("✓ sent");
+    expect(frame).toContain("parked");
+    expect(frame).not.toContain("copied");
+  });
+
+  it("asks to copy a copy-only command card with two choices, and 1 copies (DIPO-578)", async () => {
+    const approve: ChatCardView = {
+      ...drop,
+      n: 7,
+      card: { kind: "command", line: "dipo approve DIPO-512", effect: "Approves it." },
+      target: "dipo approve DIPO-512",
+    };
+    const { ui, session, copied } = await open([approve]);
+    const frame = ui.frame();
+    expect(frame).toContain("Do you want to copy it?");
+    expect(frame).toContain("1. Copy the command");
+    expect(frame).toContain("2. No, and tell dipo what to do differently");
+    expect(frame).not.toContain("3. ");
+    await ui.press("1");
+    await ui.waitFor("copied: dipo approve DIPO-512");
+    expect(copied).toEqual(["dipo approve DIPO-512"]);
+    expect(session.commands.filter((c) => c.name.startsWith("gate."))).toEqual([]);
   });
 
   it("copies a card's text with 2 and sends nothing (DIPO-537); a resume with no note stays and says so", async () => {
