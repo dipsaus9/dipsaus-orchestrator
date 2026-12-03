@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-03 14:30'
-updated_date: '2026-12-03 14:36'
+updated_date: '2026-12-03 15:01'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -71,7 +71,7 @@ test_plan:
     - kind: "automated"
       check: "(unit) story returns its facts with a first line and as-of time, no such story in this office for an unknown id, story text fenced as data; a result over 8,000 characters is cut with its count; a fixture secret built at run time from the pattern list is redacted with its kind; a mostly-secret result is withheld; a secret path shows without content"
     - kind: "automated"
-      check: "(unit) an insert through the read-only connection fails with SQLite's readonly error; a lint fixture in the tool module that imports the command bus fails bun run lint; the 31st call in a minute and the 13th in a turn get the rate-limit tool error; a handler past 5 seconds returns timed out"
+      check: "(unit) an insert through the read-only connection fails with SQLite's readonly error; a lint fixture in the tool module that imports the command bus fails bun run lint; the 31st call in a minute and the 13th in a turn get the rate-limit tool error; a third call while 2 are in flight gets the in-flight tool error; a 10,000-byte body is refused before it is parsed; a handler past 5 seconds returns timed out"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -83,4 +83,5 @@ test_plan:
 - [ ] #4 handlers read through a second, read-only connection with busy_timeout 1000, and a lint rule proven in test/lint-boundaries forbids the tool module every write module 0025 names
 - [ ] #5 every result passes one emit that cuts and scrubs as 0025 says, and the rate, in-flight, time and body limits are named constants with tests
 - [ ] #6 the ADR lines the story lists, 0007's included, describe what this story runs, each with its Replaced line
+- [ ] #7 a fail-closed test against the real path: the real plan builder refuses each bypass form and a real SQLite file refuses a write through the handlers' connection
 <!-- AC:END -->

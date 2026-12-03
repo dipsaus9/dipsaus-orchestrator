@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-03 14:57'
-updated_date: '2026-12-03 14:57'
+updated_date: '2026-12-03 15:01'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -40,7 +40,7 @@ Change, as 0025 sections 1.1, 3 and 1.5 say:
 - Each call is recorded on the run as an event: tool, input, size, duration, ok or refused, and the secret kinds a scrub found, never text.
 - The chat shows each call as the CLI shows a tool line, `dipo - <tool> (MCP)` with its input, and under it the result's size or its error (`chat.activity`, the chat's transcript; docs/design/chat-cli/screens/01-chat-working.txt gains the line). The result text stays in the stored thread.
 - 0024's lines that 0025 section 10 names (7, 13, 21, 24, 38 to 47 and 69), worded for the state reads this wave runs, each with its Replaced line.
-- The maintainer runs 0025's probes P2, P3, P4 and P6 for the four tools of wave 1 by hand at this story's test-before-merge gate, with DIPO-580's script extended for them; the builder records the results in tools/box-probe/RESULTS.md.
+- The maintainer runs 0025's probes P2, P3, P4 and P6 (steps 1 for `story` only, 2, 4 and 5, U5) for the four tools of wave 1 by hand at this story's test-before-merge gate, with DIPO-580's script extended for them; the builder records the results in tools/box-probe/RESULTS.md in a follow-up `chore(main)` PR after this story merges.
 
 ```dipo
 branch: "DIPO-582/chat-tools-state"
