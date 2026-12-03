@@ -1,10 +1,10 @@
 ---
 id: DIPO-577
 title: dipo ready checks a Ready story again when a structural check blocked it
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-03 08:44'
-updated_date: '2026-12-03 12:19'
+updated_date: '2026-12-03 12:25'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -49,7 +49,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 dipo ready on a Ready story held by an open ready-decision block runs the Ready gate on its task as the base holds it and, when it passes, stores the decision and clears the block rows whose failures are all ready-decision
-- [ ] #2 when the gate fails the block stays and dipo ready names the failing rules; a block row that also names another rule stays
-- [ ] #3 a Ready story without an open ready-decision block is refused as before, and so is one an open backlog PR or a pending lane operation touches
+- [x] #1 dipo ready on a Ready story held by an open ready-decision block runs the Ready gate on its task as the base holds it and, when it passes, stores the decision and clears the block rows whose failures are all ready-decision
+- [x] #2 when the gate fails the block stays and dipo ready names the failing rules; a block row that also names another rule stays
+- [x] #3 a Ready story without an open ready-decision block is refused as before, and so is one an open backlog PR or a pending lane operation touches
 <!-- AC:END -->
