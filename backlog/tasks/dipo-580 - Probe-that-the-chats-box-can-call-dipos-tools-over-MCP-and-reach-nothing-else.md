@@ -1,10 +1,10 @@
 ---
 id: DIPO-580
 title: Probe that the chat's box can call an MCP server of dipo's and loads no other
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-03 14:29'
-updated_date: '2026-12-03 15:09'
+updated_date: '2026-12-03 15:18'
 labels:
   - 'tier:M'
   - 'role:developer'
