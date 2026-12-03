@@ -250,3 +250,44 @@ export function backlogCheckBlocked(office: OfficeHandle, key: StoryKey): Backlo
     failures: rows.flatMap((row) => JSON.parse(row.failures) as CheckFailure[]),
   };
 }
+
+/** True when an open block of the story names the `ready-decision` rule (DIPO-577). */
+export function readyDecisionBlocked(office: OfficeHandle, key: StoryKey): boolean {
+  return (
+    backlogCheckBlocked(office, key)?.failures.some(
+      (failure) => failure.rule === "ready-decision",
+    ) === true
+  );
+}
+
+/** The open backlog PRs whose last check saw the story changed. */
+export function openPrsTouching(office: OfficeHandle, key: StoryKey): number[] {
+  return openPrs(office)
+    .filter((pr) => pr.touched.includes(key))
+    .map((pr) => pr.number);
+}
+
+/**
+ * Clears the story's open block rows whose failures are all `ready-decision`, after a passing Ready
+ * gate decision covers the content on the base (DIPO-577). A row that names another rule stays.
+ */
+export function clearReadyDecisionBlocks(office: OfficeHandle, key: StoryKey, now: number): number {
+  const rows = office.all<{ pr_number: number; failures: string }>(
+    `select pr_number, failures from backlog_pr_blocks
+     where office_id = $office_id and key = $key and cleared_at is null`,
+    { key },
+  );
+  let cleared = 0;
+  for (const row of rows) {
+    const failures = JSON.parse(row.failures) as CheckFailure[];
+    if (failures.length === 0 || failures.some((failure) => failure.rule !== "ready-decision")) {
+      continue;
+    }
+    cleared += office.run(
+      `update backlog_pr_blocks set cleared_at = $now, cleared_by = null
+       where office_id = $office_id and key = $key and pr_number = $number and cleared_at is null`,
+      { key, number: row.pr_number, now },
+    ).changes;
+  }
+  return cleared;
+}

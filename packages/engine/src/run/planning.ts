@@ -56,10 +56,16 @@ import { finishedPrEntries } from "../views/background";
 import type { GitSession, OfficeGit } from "../git/office";
 import { type CodeHost, CodeHostError } from "../platform/host";
 import type { ProcessProbe, SignalProcess } from "../platform/process";
-import { type PlanningGate, readyStories, type ReadyIdentity } from "./ready-stories";
+import {
+  type PlanningGate,
+  readyStories,
+  recheckReadyStory,
+  type ReadyIdentity,
+} from "./ready-stories";
 import { openPark, openParkIds, parkActions, resolvePark } from "./park";
 import { insertPark } from "../run-state/park-records";
 import type { ParkStore } from "../records/park-state";
+import type { StoryStore } from "../story-store/store";
 import { activeRuns } from "../records/run-records";
 import { liveRunHostsText, stopHostsOfEndedRun } from "../records/worker-hosts";
 import { isProvisionalId, resolveStoryRef, type StoryIdentity } from "../records/story-keys";
@@ -88,7 +94,7 @@ export const PLANNING_NOTICES = {
 
 export interface StoryPlanningDeps {
   /** The story store: the park a pending planning change writes (`plannedPark`, 0010). */
-  readonly stories: ParkStore;
+  readonly stories: ParkStore & Pick<StoryStore, "readyBlock" | "clearReadyBlock">;
   /** The office's planning lane (0010), through the StoryStore seam. */
   readonly lane: (office: OfficeHandle["officeId"]) => PlanningLane | undefined;
   readonly git: (office: OfficeHandle["officeId"]) => OfficeGit | undefined;
@@ -242,6 +248,7 @@ export class StoryPlanning {
     }
     const chosen: ReadyIdentity[] = [];
     const refused: ReadyResult["refused"] = [];
+    const rechecked: string[] = [];
     for (const ref of args.stories) {
       const id = ref.startsWith("sto_") ? ref : ref.toUpperCase();
       if (isProvisionalId(id)) {
@@ -261,7 +268,36 @@ export class StoryPlanning {
       }
       if (chosen.some((other) => other.story === found.story)) continue;
       if (refused.some((other) => other.story === found.story)) continue;
-      if (view.lifecycle !== "Refined") {
+      const block =
+        view.lifecycle === "Ready" ? this.#deps.stories.readyBlock(office, found.key) : null;
+      if (block?.blocked === true) {
+        // DIPO-577: a Ready story a structural check blocked is checked again on the base.
+        const touching = block.openPrs;
+        if (touching.length > 0 || block.pending) {
+          const why =
+            touching.length > 0
+              ? `the open backlog PR ${touching.map((pr) => `#${pr}`).join(", ")} touches it`
+              : "a backlog change of it is pending";
+          refused.push({
+            story: found.story,
+            messages: [
+              `${found.story} is held by a structural check, but ${why}; try again once that settled.`,
+            ],
+          });
+          continue;
+        }
+        const messages = await recheckReadyStory({ office, gate }, found.key);
+        if (messages.length > 0) {
+          refused.push({ story: found.story, messages });
+        } else {
+          const key = found.key;
+          ctx.commit((): NewEntry[] => {
+            this.#deps.stories.clearReadyBlock(office, key, ctx.clock.now());
+            return [];
+          });
+          rechecked.push(found.story);
+        }
+      } else if (view.lifecycle !== "Refined") {
         refused.push({
           story: found.story,
           messages: [`${found.story} is ${view.lifecycle}; only a Refined story is set Ready.`],
@@ -274,11 +310,11 @@ export class StoryPlanning {
     const flush = batch.last === undefined ? null : await lane.flush(batch.last);
     return {
       result: {
-        queued: batch.queued,
+        queued: [...rechecked, ...batch.queued],
         refused: [...refused, ...batch.refused],
         ...(flush === null ? {} : { flush }),
       },
-      changed: batch.queued.length > 0,
+      changed: rechecked.length + batch.queued.length > 0,
     };
   }
 

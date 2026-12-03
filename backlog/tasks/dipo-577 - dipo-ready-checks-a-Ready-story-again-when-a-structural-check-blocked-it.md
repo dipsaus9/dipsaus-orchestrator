@@ -1,10 +1,10 @@
 ---
 id: DIPO-577
 title: dipo ready checks a Ready story again when a structural check blocked it
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-03 08:44'
-updated_date: '2026-12-03 12:08'
+updated_date: '2026-12-03 12:26'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -16,6 +16,15 @@ references:
   - packages/engine/src/backlog/pr/check.ts
   - packages/engine/test/run/planning-ready.test.ts
   - docs/decisions/0010-backlog-and-git-integration.md
+modified_files:
+  - packages/engine/src/backlog/pr/records.ts
+  - packages/engine/src/backlog/store.ts
+  - packages/engine/src/run/planning.ts
+  - packages/engine/src/run/ready-stories.ts
+  - packages/engine/src/story-store/planning.ts
+  - packages/engine/src/story-store/store.ts
+  - packages/engine/test/run/planning-ready-block.test.ts
+  - packages/engine/test/story-store/fake.ts
 priority: medium
 type: bug
 ordinal: 534000
@@ -49,7 +58,22 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 dipo ready on a Ready story held by an open ready-decision block runs the Ready gate on its task as the base holds it and, when it passes, stores the decision and clears the block rows whose failures are all ready-decision
-- [ ] #2 when the gate fails the block stays and dipo ready names the failing rules; a block row that also names another rule stays
-- [ ] #3 a Ready story without an open ready-decision block is refused as before, and so is one an open backlog PR or a pending lane operation touches
+- [x] #1 dipo ready on a Ready story held by an open ready-decision block runs the Ready gate on its task as the base holds it and, when it passes, stores the decision and clears the block rows whose failures are all ready-decision
+- [x] #2 when the gate fails the block stays and dipo ready names the failing rules; a block row that also names another rule stays
+- [x] #3 a Ready story without an open ready-decision block is refused as before, and so is one an open backlog PR or a pending lane operation touches
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-03 12:26 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 67,559 of 500,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->

@@ -260,6 +260,14 @@ export class FakeStoryStore implements StoryStore {
     return this.checkFailed.has(key) ? "checkFailed" : null;
   }
 
+  readyBlock(): { blocked: boolean; openPrs: number[]; pending: boolean } {
+    return { blocked: false, openPrs: [], pending: false };
+  }
+
+  clearReadyBlock(): number {
+    return 0;
+  }
+
   /** The park a journaled change writes (`planned`); undefined while none is journaled. */
   plannedPark(_office: unknown, key: string): PlannedPark | null | undefined {
     return this.planned.get(key);

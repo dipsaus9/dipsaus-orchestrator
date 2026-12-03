@@ -15,7 +15,7 @@ import type { GitLocation } from "../git/hardened";
 import type { GitSession, OfficeGit } from "../git/office";
 
 import type { RepoFileRead } from "./folder";
-import type { PlannedPark, PlanningHold } from "./planning";
+import type { PlannedPark, PlanningHold, ReadyBlock } from "./planning";
 import type { PlainList, PlainTask, StoryKind, TaskFacts } from "./story";
 
 /** A story's id, title and status as its list printed them. */
@@ -190,6 +190,14 @@ export interface StoryStore {
    * then a failed check of the office's backlog PR.
    */
   planningHold(office: OfficeHandle, key: StoryKey): PlanningHold | null;
+  /**
+   * What holds a Ready story whose backlog PR check blocked it (DIPO-577): `blocked` when an open
+   * block names the `ready-decision` rule, the open backlog PRs that touch the story, and whether a
+   * lane operation of it is pending.
+   */
+  readyBlock(office: OfficeHandle, key: StoryKey): ReadyBlock;
+  /** Clears the story's open block rows whose failures are all `ready-decision`; the count cleared. */
+  clearReadyBlock(office: OfficeHandle, key: StoryKey, now: number): number;
   /**
    * The park the planning lane's newest journaled change of the story `key` writes, while it is
    * not on the base yet (0010: a pending change wins): `undefined` when no such change sets the
