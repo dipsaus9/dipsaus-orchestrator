@@ -44,10 +44,15 @@ export function runningStoryCount(office: OfficeHandle): number {
 
 /**
  * The session runs of the office that have not ended (scan sessions). They hold no run slot, so
- * they are shown apart from the running stories (DIPO-446).
+ * they are shown apart from the running stories (DIPO-446). `leaving` are runs left out: the update
+ * does not count an idle chat thread (DIPO-576).
  */
-export function sessionRunCount(office: OfficeHandle): number {
-  return activeRuns(office).filter((run) => run.kind === "session").length;
+export function sessionRunCount(
+  office: OfficeHandle,
+  leaving: ReadonlySet<RunId> = new Set(),
+): number {
+  return activeRuns(office).filter((run) => run.kind === "session" && !leaving.has(run.runId))
+    .length;
 }
 
 interface OpenGateRow {

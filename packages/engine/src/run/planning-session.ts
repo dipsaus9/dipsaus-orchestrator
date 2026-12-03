@@ -854,6 +854,21 @@ export class PlanningSessions {
     });
   }
 
+  /**
+   * The runs of the office's chat that wait for the maintainer and whose thread is not closing
+   * (DIPO-576): a restart loses nothing of them, the thread continues by handover.
+   */
+  idleRuns(office: OfficeId): ReadonlySet<RunId> {
+    const open = this.#open.get(office);
+    const idle =
+      open !== undefined &&
+      !open.settled &&
+      open.ending === null &&
+      open.state === "waiting" &&
+      !closing(open);
+    return new Set(idle ? [open.run] : []);
+  }
+
   /** `chat.message` and the planning commands on the waiting command path. */
   get feature(): FeatureModule {
     return {

@@ -17,6 +17,8 @@ import { addPlanningEntry, readPlanningRecord } from "../../src/records/planning
 import { fileTargetOf, storyFieldsOf } from "../../src/run/planning-proposals";
 import { chatCommandOf, threadTitle } from "../../src/run/planning-session";
 import { FILE_KIND, type PlannedFiling, type PlanningLane } from "../../src/story-store/planning";
+import { sessionRun } from "./rounds-helpers";
+import { sessionRunCount } from "../../src/overview/summary";
 import { openTestState } from "../commands/helpers";
 import { entriesAfter } from "../stories/helpers";
 import {
@@ -483,4 +485,35 @@ describe("the planning commands, aliases for one release (DIPO-523)", () => {
       },
       { lane: laneWith(GATES) },
     ));
+});
+
+/** The session count `dipo update` sees: the shown count less the chat runs that wait. */
+const counted = (w: PlanningWorld) => sessionRunCount(w.office, w.sessions.idleRuns(officeOf(w)));
+
+describe("the sessions the update counts (DIPO-576)", () => {
+  it("counts a chat thread that starts, answers or closes, and not one that waits", () =>
+    withWorld(async (w) => {
+      const thread = (await chat(w, "Plan the export")).result.thread as RunId;
+      await waiting(w);
+      expect(counted(w)).toBe(0);
+      expect(w.sessions.idleRuns(officeOf(w))).toEqual(new Set([thread]));
+      // The count the desk and the overview show is unchanged.
+      expect(sessionRunCount(w.office)).toBe(1);
+      w.holdAnswers = true;
+      await chat(w, "And the docs?");
+      await until(() => viewOf(w)?.state === "working");
+      expect(counted(w)).toBe(1);
+      w.holdAnswers = false;
+      w.release();
+      await waiting(w);
+      expect(counted(w)).toBe(0);
+      await chat(w, "/end");
+      expect(counted(w)).toBe(1);
+    }));
+
+  it("counts a session run that is not the chat", () =>
+    withWorld(async (w) => {
+      sessionRun(w as never);
+      expect(counted(w)).toBe(1);
+    }));
 });
