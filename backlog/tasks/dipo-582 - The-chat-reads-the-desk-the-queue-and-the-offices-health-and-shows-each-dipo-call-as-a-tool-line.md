@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-03 14:57'
-updated_date: '2026-12-03 15:01'
+updated_date: '2026-12-03 15:09'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -32,7 +32,7 @@ ordinal: 539000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Story: As maintainer I want the chat to read the desk, the queue and the office's health itself and show me each call it makes, so that I see what its answer rests on.
 
-Why (2026-12-03, maintainer): the second half of wave 1 of ADR 0025 (accepted 2026-12-03). DIPO-581 builds the endpoint, the plan check, the read path and the `story` tool. The maintainer answered that each call shows in the chat as the CLI shows a tool line (0025, the maintainer's answers).
+Why (2026-12-03, maintainer, who set test-before-merge on this story so the probes run on the Mac before merge): the second half of wave 1 of ADR 0025 (accepted 2026-12-03). DIPO-581 builds the endpoint, the plan check, the read path and the `story` tool. The maintainer answered that each call shows in the chat as the CLI shows a tool line (0025, the maintainer's answers).
 
 Change, as 0025 sections 1.1, 3 and 1.5 say:
 

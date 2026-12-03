@@ -4,7 +4,7 @@ title: Probe that the chat's box can call an MCP server of dipo's and loads no o
 status: Refined
 assignee: []
 created_date: '2026-12-03 14:29'
-updated_date: '2026-12-03 15:01'
+updated_date: '2026-12-03 15:09'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -28,7 +28,7 @@ ordinal: 537000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Story: As maintainer I want the probes of ADR 0025 that need no engine change run before the chat's tools are built, so that we know Claude Code calls dipo's server from the read-only box and loads no other server.
 
-Why (2026-12-03, maintainer): ADR 0025 was accepted with its claims about Claude Code's MCP client unmeasured. If U1 or U2 fails, the ADR is rewritten (0025, section 11), so these probes go first. The probes that need the engine's new plan check (P5 step 4, the stop of P7) and the wave's state probes (P2, P3, P4, P6) belong to DIPO-581 and DIPO-582.
+Why (2026-12-03, maintainer, who set test-before-merge on this story so the probes run on the Mac before merge): ADR 0025 was accepted with its claims about Claude Code's MCP client unmeasured. If U1 or U2 fails, the ADR is rewritten (0025, section 11), so these probes go first. The probes that need the engine's new plan check (P5 step 4, the stop of P7) and the wave's state probes (P2, P3, P4, P6) belong to DIPO-581 and DIPO-582.
 
 Change:
 
