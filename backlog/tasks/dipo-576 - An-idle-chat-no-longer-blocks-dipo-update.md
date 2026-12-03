@@ -1,10 +1,10 @@
 ---
 id: DIPO-576
 title: An idle chat no longer blocks dipo update
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-03 08:44'
-updated_date: '2026-12-03 12:19'
+updated_date: '2026-12-03 12:23'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -53,7 +53,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 dipo update goes through while the office chat has an open thread that waits for the maintainer
-- [ ] #2 dipo update still refuses with "not while anything runs: N session" while a chat thread starts, answers or closes, and while a scan or audit session runs
-- [ ] #3 the session count the desk and the overview show is unchanged
+- [x] #1 dipo update goes through while the office chat has an open thread that waits for the maintainer
+- [x] #2 dipo update still refuses with "not while anything runs: N session" while a chat thread starts, answers or closes, and while a scan or audit session runs
+- [x] #3 the session count the desk and the overview show is unchanged
 <!-- AC:END -->
