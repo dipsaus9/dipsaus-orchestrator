@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-03 21:29'
-updated_date: '2026-12-03 21:29'
+updated_date: '2026-12-03 21:34'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -35,7 +35,7 @@ Why (2026-12-03, maintainer): spike S3 of M7 (0003, docs/research/2026-12-01-cha
 
 Questions the new ADR 0027 answers, each with the options weighed and one recommended:
 - What the map holds (D1): packages, modules and their purpose, the ADRs each follows, key symbols and their callers; built by code, never by a model, and from what.
-- Which story built what: story to commit to files, from git and the backlog.
+- Which story built what: story to commit to files, from git and the backlog, and what this adds beyond 0025's `git_log`, which already names the PR of a squash title. The plan (D3: milestones, open stories, dependencies, ADRs) is read through 0025's state tools and the base copy; the map does not hold it.
 - How the chat queries it: as tools on 0025's endpoint, with their inputs, results and sizes.
 - When it is refreshed, what it costs, and its size against the chat's prompt budget; whether 0014 governs the chat's budget too.
 - When the chat still reads the source (D2).
