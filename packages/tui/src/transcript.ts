@@ -6,22 +6,28 @@
 
 import {
   CHAT_CARD_FENCE,
+  ChatCard,
   PLANNING_PROPOSAL_FENCE,
+  PlanningProposal,
   PLANNING_QUESTIONS_FENCE,
+  PlanningQuestions,
   type PlanningMessageView,
   type PlanningView,
 } from "@dipsaus-orchestrator/contract";
 
 import type { ToolCall } from "./chat-activity";
+import { cardText, copyText } from "./chat-cards";
 import { type Link, linkSpans } from "./links";
 import { markdownRows, wrapSpans } from "./markdown";
 import { splitLines } from "./output";
 import type { Span } from "./spans";
+import { proposalForm, subjectOf } from "./proposal-form";
 import { isFoldLine, type StreamEntry, streamEntries } from "./stream";
 import { clockTime } from "./views";
 
 const BLOCK_FENCES = [PLANNING_PROPOSAL_FENCE, PLANNING_QUESTIONS_FENCE, CHAT_CARD_FENCE];
 const OPEN = new RegExp(`^\\s*\`\`\`(?:${BLOCK_FENCES.join("|")})\\s*$`);
+const OPEN_FENCE = new RegExp(`^\\s*\`\`\`(${BLOCK_FENCES.join("|")})\\s*$`);
 const CLOSE = /^\s*```\s*$/;
 
 /**
@@ -583,16 +589,85 @@ function textRows(
   });
 }
 
+/** A closed block's JSON as plain text, or null when it does not parse (DIPO-575). */
+function blockText(fence: string, body: string): string | null {
+  let json: unknown;
+  try {
+    json = JSON.parse(body);
+  } catch {
+    return null;
+  }
+  if (fence === PLANNING_QUESTIONS_FENCE) {
+    const parsed = PlanningQuestions.safeParse(json);
+    if (!parsed.success) return null;
+    return parsed.data.questions
+      .map((q) =>
+        [
+          `${q.header}: ${q.question}`,
+          ...q.options.map(
+            (o, i) =>
+              `  ${i + 1}. ${o.label}${o.recommended === true ? " (recommended)" : ""}: ${o.description}`,
+          ),
+        ].join("\n"),
+      )
+      .join("\n");
+  }
+  if (fence === PLANNING_PROPOSAL_FENCE) {
+    const parsed = PlanningProposal.safeParse(json);
+    if (!parsed.success) return null;
+    const subject = subjectOf(parsed.data);
+    const head = `Proposal: ${parsed.data.kind}${subject === null ? "" : ` ${subject.value}`}`;
+    return [head, ...proposalForm(parsed.data).split("\n").slice(1)].join("\n");
+  }
+  const parsed = ChatCard.safeParse(json);
+  if (!parsed.success) return null;
+  const card = parsed.data;
+  const target =
+    card.kind === "steer" || card.kind === "resume"
+      ? ` ${card.story}`
+      : card.kind === "answer"
+        ? ` ${card.question}`
+        : "";
+  const copy = copyText(card);
+  return [`Card: ${card.kind}${target}`, cardText(card), ...(copy === null ? [] : [copy])].join(
+    "\n",
+  );
+}
+
+/** `text` as lines with each closed block that parses kept as plain text; other blocks are left out. */
+function answerLines(text: string): string[] {
+  const lines = splitLines(text);
+  if (!text.endsWith("\n") && startsBlock(lines.at(-1) ?? "")) lines.pop();
+  const shown: string[] = [];
+  let open: { fence: string; body: string[] } | null = null;
+  for (const line of lines) {
+    if (open !== null) {
+      if (!CLOSE.test(line)) open.body.push(line);
+      else {
+        const kept = blockText(open.fence, open.body.join("\n"));
+        if (kept !== null) shown.push(...kept.split("\n"));
+        open = null;
+      }
+      continue;
+    }
+    const fence = OPEN_FENCE.exec(line)?.[1];
+    if (fence === undefined) shown.push(line);
+    else open = { fence, body: [] };
+  }
+  return shown;
+}
+
 /**
  * The answers of a conversation, oldest first (DIPO-561): each model part's visible text as the model
- * wrote it, without tool and thinking lines or the hidden blocks. A part with no text left is no
+ * wrote it, without tool and thinking lines; the question, proposal and card blocks stay in place as
+ * plain text (DIPO-575), one that does not parse or is still open is left out. A part with no text left is no
  * answer; one still streaming counts as far as it has come.
  */
 export function answerTexts(parts: readonly TranscriptPart[]): string[] {
   const answers: string[] = [];
   for (const part of parts) {
     if (part.kind !== "model") continue;
-    const text = visibleLines(part.text)
+    const text = answerLines(part.text)
       .filter((line) => !isFoldLine(line))
       .join("\n")
       .trim();
