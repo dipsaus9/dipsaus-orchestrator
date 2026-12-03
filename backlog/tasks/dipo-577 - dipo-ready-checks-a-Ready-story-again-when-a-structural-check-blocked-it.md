@@ -4,7 +4,7 @@ title: dipo ready checks a Ready story again when a structural check blocked it
 status: Refined
 assignee: []
 created_date: '2026-12-03 08:44'
-updated_date: '2026-12-03 08:45'
+updated_date: '2026-12-03 08:50'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -30,9 +30,10 @@ Why (2026-12-02, maintainer): DIPO-569 and DIPO-570 were Ready but not runnable.
 
 Change:
 
-- `dipo ready <ID>` on a Ready story that an open `ready-decision` block holds runs the Ready gate on the story's content on the base. When it passes, dipo stores the decision for that content and clears the story's `ready-decision` blocks, so the story is runnable again. No backlog PR is needed: the content on the base does not change, and the block's cause, a Ready content no passing decision covers, is gone.
+- `dipo ready <ID>` on a Ready story that an open `ready-decision` block holds runs the Ready gate on the story's task as the base holds it, not the lane's pending view. When it passes, dipo stores the decision for that content and clears each of the story's block rows whose failures are all `ready-decision`, so the story is runnable again when no other row holds it. A row is one backlog PR's failures for the story (packages/engine/src/backlog/pr/records.ts blockStories), and a row that also names another rule stays. No backlog PR is needed: the content on the base does not change, and the block's cause, a Ready content no passing decision covers, is gone.
 - When the gate fails, nothing changes and the answer names the failing rules.
-- A Ready story with no open block is refused as today. A block of another rule is not cleared this way.
+- A Ready story with no open block is refused as today. A block row with another rule is not cleared this way.
+- While an open backlog PR or a pending lane operation touches the story, it is refused and the answer says which; the check runs once that settled.
 
 ```dipo
 branch: "DIPO-577/ready-recheck-blocked"
@@ -42,13 +43,13 @@ test_plan:
     - kind: "automated"
       check: "(unit) dipo ready on a Ready story with an open ready-decision block whose content passes the gate stores the decision, clears the block, and the story is no longer notRunnable"
     - kind: "automated"
-      check: "(unit) dipo ready on such a story whose content fails the gate keeps the block and names the failing rules; on a Ready story with no block, or a block of another rule, it is refused as today"
+      check: "(unit) dipo ready on such a story whose content fails the gate keeps the block and names the failing rules; a block row that mixes ready-decision and transition stays; a Ready story with no block is refused as today; an open backlog PR or pending lane operation on the story refuses it"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 dipo ready on a Ready story held by an open ready-decision block runs the Ready gate on its content and, when it passes, stores the decision and clears that block so the story can run
-- [ ] #2 when the gate fails the block stays and dipo ready names the failing rules
-- [ ] #3 a Ready story without an open ready-decision block is refused as before, and blocks of other rules stay
+- [ ] #1 dipo ready on a Ready story held by an open ready-decision block runs the Ready gate on its task as the base holds it and, when it passes, stores the decision and clears the block rows whose failures are all ready-decision
+- [ ] #2 when the gate fails the block stays and dipo ready names the failing rules; a block row that also names another rule stays
+- [ ] #3 a Ready story without an open ready-decision block is refused as before, and so is one an open backlog PR or a pending lane operation touches
 <!-- AC:END -->

@@ -4,7 +4,7 @@ title: An idle chat no longer blocks dipo update
 status: Refined
 assignee: []
 created_date: '2026-12-03 08:44'
-updated_date: '2026-12-03 08:45'
+updated_date: '2026-12-03 08:50'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -31,7 +31,8 @@ Why (2026-12-02, maintainer): `dipo update` refused with "not while anything run
 
 Change:
 
-- The update's busy check counts a session only while its model session answers (state `working`, as the chat's interrupt reads it in planning-session.ts) or while its thread closes. An open thread that waits for the maintainer does not count.
+- The update's busy check leaves out only a planning session (a chat thread) in state `waiting` (PlanningState in packages/contract/src/work.ts) whose thread is not closing. A planning session in `starting` or `working`, one whose thread closes, and every other run of kind session (the scan and audit sessions, packages/engine/src/run/session-run.ts and packages/engine/src/run/audit-session.ts) still count.
+- The state lives in the planning-session service's memory, not in the runs rows: `running` in update-service.ts asks that service which of its session runs wait, and leaves those out.
 - An answering chat still refuses the update with the same message. The count the desk and the overview show (summary.ts) does not change.
 - After the update's restart the idle thread continues by handover, as after any daemon stop.
 
@@ -41,7 +42,7 @@ unknowns: []
 test_plan:
   entries:
     - kind: "automated"
-      check: "(unit) the update's running count is 0 sessions for an open chat thread that waits, and 1 for a thread whose model session answers"
+      check: "(unit) the update's running count is 0 sessions for a chat thread that waits, and 1 for a thread that starts, answers or closes, and 1 for a scan or audit session"
     - kind: "automated"
       check: "(unit) self-update refuses with \"not while anything runs: 1 session\" while a chat answers, and starts while the chat waits"
     - kind: "manual"
@@ -53,6 +54,6 @@ test_plan:
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 dipo update goes through while the office chat has an open thread that waits for the maintainer
-- [ ] #2 dipo update still refuses with "not while anything runs: N session" while a chat thread answers or closes
+- [ ] #2 dipo update still refuses with "not while anything runs: N session" while a chat thread starts, answers or closes, and while a scan or audit session runs
 - [ ] #3 the session count the desk and the overview show is unchanged
 <!-- AC:END -->
