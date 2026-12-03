@@ -3,10 +3,10 @@ id: DIPO-575
 title: >-
   Chat: /copy keeps the questions, proposals and cards of an answer as plain
   text
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-02 15:05'
-updated_date: '2026-12-03 08:08'
+updated_date: '2026-12-03 08:10'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -20,6 +20,11 @@ references:
   - packages/tui/src/transcript.test.ts
   - packages/tui/src/chat-slash.test.tsx
   - docs/design/chat-cli/screens/04-pickers.txt
+modified_files:
+  - docs/design/chat-cli/screens/04-pickers.txt
+  - packages/tui/src/proposal-form.ts
+  - packages/tui/src/transcript.test.ts
+  - packages/tui/src/transcript.ts
 priority: medium
 type: bug
 ordinal: 532000
@@ -64,3 +69,18 @@ test_plan:
 - [x] #2 /copy keeps a proposal block as a Proposal line with its kind and subject plus its field lines, without the edit form's head, and a card block as a Card line with its kind and target plus cardText and copyText; a block that does not parse or is still open is left out
 - [x] #3 visibleLines and the screen are unchanged; the answerTexts comment and 04-pickers.txt say blocks are kept as plain text
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-03 08:10 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 48,290 of 500,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
