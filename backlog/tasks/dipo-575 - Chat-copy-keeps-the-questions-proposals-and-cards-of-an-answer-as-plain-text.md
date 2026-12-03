@@ -3,10 +3,10 @@ id: DIPO-575
 title: >-
   Chat: /copy keeps the questions, proposals and cards of an answer as plain
   text
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-02 15:05'
-updated_date: '2026-12-02 15:16'
+updated_date: '2026-12-03 07:25'
 labels:
   - 'tier:S'
   - 'role:developer'
