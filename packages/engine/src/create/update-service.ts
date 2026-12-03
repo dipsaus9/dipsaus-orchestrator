@@ -11,6 +11,7 @@ import { systemSpawnDetached } from "../platform/process";
 import { runningStoryCount, sessionRunCount } from "../overview/summary";
 import type { OfficeHandItem } from "../overview/desk";
 import { SelfUpdate, type UpdateWorktrees } from "../update/self-update";
+import type { PlanningSessions } from "../run/planning-session";
 import type { Core } from "./core";
 import type { OfficeServices } from "./office-services";
 
@@ -40,7 +41,11 @@ function worktreesOf(core: Core): UpdateWorktrees {
 }
 
 /** The update service, or null when this daemon has no build commit to compare with. */
-export function selfUpdateOf(core: Core, office: OfficeServices): SelfUpdate | null {
+export function selfUpdateOf(
+  core: Core,
+  office: OfficeServices,
+  planning: Pick<PlanningSessions, "idleRuns">,
+): SelfUpdate | null {
   const { daemon } = core.deps;
   const behind = office.engineBehind;
   if (daemon.buildCommit === undefined || behind === null) return null;
@@ -68,7 +73,7 @@ export function selfUpdateOf(core: Core, office: OfficeServices): SelfUpdate | n
         const handle = core.offices.get(id);
         if (handle === undefined) continue;
         stories += runningStoryCount(handle);
-        sessions += sessionRunCount(handle);
+        sessions += sessionRunCount(handle, planning.idleRuns(id));
       }
       return { stories, sessions };
     },

@@ -238,6 +238,9 @@ describe("SelfUpdate.run (DIPO-485)", () => {
         expect(error.error.code).toBe("update.refused");
         expect(error.error.details).toEqual({ reason: "busy" });
         expect(error.error.message).toMatch(/story run|session/);
+        if (running.sessions === 1) {
+          expect(error.error.message).toContain("not while anything runs: 1 session");
+        }
         expect(readFileSync(f.binary, "utf8")).toBe(OLD);
         expect(f.lifecycle.updating).toBe(false);
         expect(f.added).toEqual([]);

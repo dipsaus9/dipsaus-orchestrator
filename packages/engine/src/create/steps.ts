@@ -113,7 +113,7 @@ function processFeatures(
  */
 export function featureList(core: Core, services: Services): FeatureModule[] {
   const { story, commands, office } = services;
-  const selfUpdate = selfUpdateOf(core, office);
+  const selfUpdate = selfUpdateOf(core, office, commands.runs.planning);
   const { runs } = commands;
   commands.nextUp.holdForUpdate((id) => selfUpdate?.offer(id) ?? null);
   return [

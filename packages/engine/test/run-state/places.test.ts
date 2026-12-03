@@ -103,9 +103,11 @@ describe("counting (0002)", () => {
     const reviewing = storyRun(w, { story: "DIPO-3", reviewRoundCap: 3 });
     addAgent(w, reviewing.run, "developer", false);
     write(() => stopAtInReview(w.office, reviewing.run, now()));
-    sessionRun(w);
+    const session = sessionRun(w);
     expect(runningStoryCount(w.office)).toBe(3);
     expect(sessionRunCount(w.office)).toBe(1);
+    // The update leaves out an idle chat thread (DIPO-576); the shown count is unchanged.
+    expect(sessionRunCount(w.office, new Set([session]))).toBe(0);
   });
 
   it("holds three worker places and three reviewer places at limit 3; a fourth pickup waits, naming the limit", () => {
