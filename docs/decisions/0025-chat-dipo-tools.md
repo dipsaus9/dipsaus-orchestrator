@@ -1,6 +1,6 @@
 # 0025 The chat reaches dipo's state, GitHub, the repository and dipo's checks
 
-Status: proposed. First written 2026-12-01 (spike DIPO-544) as six read-only tools; rewritten 2026-12-03 (spike DIPO-574) from the test of `docs/research/2026-12-01-chat-assistant.md` (section 6), which showed where the chat guessed: T2 (a ready-decision block that dipo's structural check recorded on a backlog PR, held in the office database), T3 (a PR's checks and a cancelled job, on GitHub), T2 and T6 (a test result, `git log`, a PR merged that morning: the base copy is made once per session). Until the implementation stories land and the maintainer accepts this text, the code and the other ADRs stand as they are: the chat session has Read, Glob, Grep and the web, and no tool that reaches dipo (0022, 0024).
+Status: accepted on 2026-12-03 from the maintainer's answers to its open questions (at the end). First written 2026-12-01 (spike DIPO-544) as six read-only tools; rewritten 2026-12-03 (spike DIPO-574) from the test of `docs/research/2026-12-01-chat-assistant.md` (section 6), which showed where the chat guessed: T2 (a ready-decision block that dipo's structural check recorded on a backlog PR, held in the office database), T3 (a PR's checks and a cancelled job, on GitHub), T2 and T6 (a test result, `git log`, a PR merged that morning: the base copy is made once per session). Until the implementation stories land, the code and the other ADRs stand as they are: the chat session has Read, Glob, Grep and the web, and no tool that reaches dipo (0022, 0024).
 
 ## Decision in short
 
@@ -110,14 +110,14 @@ Recommended: B. The copy stays unrefreshed. Instead each message's facts carry o
 
 | Tool | Input | Returns |
 |---|---|---|
-| `git_refs` | none | the base branch and each story branch the engine knows: tip sha, its subject, its age, ahead and behind the base, and the time the engine last fetched it |
+| `git_refs` | none | the base branch, each story branch the engine knows and the other branches of the remote as the engine's last fetch holds them: tip sha, its subject, its age, ahead and behind the base, and the time the engine last fetched it |
 | `git_log` | `ref`, `path` (optional), `lines` (1 to 60, default 30) | one line per commit: short sha, date, author name, subject, and the PR number from a squash title |
 | `git_show` | `ref`, `path`, `from`, `lines` (1 to 200) | the file at a ref (by object), or with no `path` the commit's message and its changed file names; binary files, submodules and links as one line |
 | `git_diff` | `base`, `head` (refs), `path` (optional) | the changed files with their status and counts, then the diff of each remaining file within the size |
 
 **Rules.**
 
-- A ref is `main` (the office's base branch), `story:<DIPO-n>` (the tip of that story's branch as the engine has it), or a 40-hex sha that `merge-base --is-ancestor` finds reachable from the base branch or a known story branch. No other ref and no ref pattern, range or option reaches git.
+- A ref is `main` (the office's base branch), `story:<DIPO-n>` (the tip of that story's branch as the engine has it), the name of any branch of the remote, or a 40-hex sha that `merge-base --is-ancestor` finds reachable from one of those branches. A branch name is looked up by exact string match in the list `for-each-ref` gives of the remote's branches as the engine last fetched them, and only the sha it resolves to reaches git, never the name. No ref pattern, range or option reaches git.
 - The read runs in the office's repository by the engine's hardened git (`HARDENED_CONFIG`, `GIT_DIR` and `GIT_COMMON_DIR` from paths the engine recorded, `packages/engine/src/git/hardened.ts`), with the argv fixed in code and the input only in its argument slots after `--` where git takes it. `--no-textconv`, `--no-ext-diff`, no pager, no pathspec magic. It runs on objects: a file is read with `cat-file`, never by opening a worktree, so a file a worker wrote is never read.
 - **No fetch.** A tool never fetches or writes a ref. The engine's own fetches keep the refs current; each result says `as of the engine's last fetch at T`, and a story branch that has moved on GitHub shows through `pr` (its head sha, live), so the chat can say the engine's copy is behind.
 - A path is repository-relative, at most 300 characters, with no `..`, no leading `-`, no NUL. A path that `isSecretPath` names is listed by path and its content is never shown (`secret path: content not shown`); a diff leaves such a file out and says so.
@@ -156,7 +156,7 @@ A check takes minutes and a tool call ends in 5 seconds, so it is two calls. `ch
 
 **The command is dipo's, never the input's.** `test` runs the office's configured test command with the file as its one argument, passed in an argv slot, never through a shell string (the field of the office configuration that names the command is read, as `runBoxVerify` reads the verify's); `verify` runs the office's verify commands. `file` must be in the ref's tree and match the test-file pattern of the office. If the office configures no per-file test command, `test` is refused with that reason.
 
-**Does it need a card.** Options: a card the maintainer confirms with `c` (0024), or free. **Free (recommended)**: C2 of the research says reads and checks run freely; a check changes nothing the maintainer owns (section 6), and a card for a read would make the maintainer press `c` for what they would have run themselves. The limits stand in for the confirm:
+**Does it need a card.** Options: a card the maintainer confirms (0024), or free. **Free (recommended)**: C2 of the research says reads and checks run freely; a check changes nothing the maintainer owns (section 6), and a card for a read would make the maintainer answer yes for what they would have run themselves. The limits stand in for the confirm:
 
 - one check at a time per office, one queued behind it; two across the daemon; a third gets `checks busy: N running`;
 - at most 6 `check_start` per thread per hour, and one for the same ref and check while it runs returns that check's id;
@@ -214,7 +214,7 @@ However many reads and checks there are, these hold, and each has a probe:
 - It **cannot write the backlog**: no tool reaches the Backlog CLI, a task file or the store; a check reads the backlog's files from objects and records nothing (P2, P10).
 - It **cannot write a branch or the repository**: no tool runs a git command that writes (no fetch, commit, push, checkout, reset or `gc`), and a check box has its own repository, no remote and no door to take parts out (P9, P10).
 - It **cannot write GitHub**: no comment, label, PR, merge, rerun or approval (P11).
-- It **cannot send a command** and has no way to make the maintainer's `c` on a card do more than the card says (0024). Everything it learns from a tool is data; the only thing an answer can carry to the engine is a card or a proposal, which the engine validates and the maintainer confirms.
+- It **cannot send a command** and has no way to make the maintainer's yes on a card do more than the card says (0024). Everything it learns from a tool is data; the only thing an answer can carry to the engine is a card or a proposal, which the engine validates and the maintainer confirms.
 - A check **cannot change the repository it runs on**: it runs in a copy made by `git archive`, in a box with its own local git repository, and what the command writes dies with the box (P10).
 - It cannot read another office, a secret path's content, or a credential (P3, P4).
 
@@ -233,7 +233,7 @@ The aim is that a write is impossible, not unlikely: a model that is told to wri
   4. **GitHub by a read-only interface.** `GithubReads` has four methods and `gh` is run by the engine's existing host, with fixed argv and an integer input.
   5. **A fixed registry.** `tools/list` and `tools/call` answer from a frozen list of names. An unknown name is the JSON-RPC error `-32602`. The input schema is strict (`additionalProperties: false`), ids match their pattern, and the only free text inputs are a repository path and a check name, both validated (section 1.4, 1.3).
   6. **The plan check of section 3** keeps every other server and tool out, so the endpoint is the only thing the session can call that is not a built-in read tool.
-  7. **Results are data.** Text that reaches a result from the backlog, a log, a PR or a review is quoted as data in a fenced block with the source named. It may try to steer the model, but the model has no tool that acts: an answer can only carry a card, which the maintainer confirms with `c` (0024).
+  7. **Results are data.** Text that reaches a result from the backlog, a log, a PR or a review is quoted as data in a fenced block with the source named. It may try to steer the model, but the model has no tool that acts: an answer can only carry a card, which the maintainer confirms (0024).
   8. **A check is not a write path.** The only thing a handler can do for a check is `CheckPort.start(spec)`, which takes the validated `{check, ref, file?}` and nothing else. The runner behind the port is outside the read module. It makes the check box from `git archive` of the ref, runs dipo's fixed command in it, and returns text. It holds no door for parts, no remote, no credential and no mount; the box's firewall is the developer's. The runner writes no row of the office database, no task file and no ref; its state is in memory and a temp file (section 2). A check on the base branch cannot change the base branch, because the copy is made by reading objects and the box's repository is its own.
 
 **Why the probe is credible.** P2 compares the office database, every ref and every worktree before and after hostile calls; P9 and P10 do the same for git and for a check that tries to write; P11 shows GitHub's write methods are unreachable; and the lint rule fails the build when the module imports a write path.
@@ -414,7 +414,7 @@ The implementation stories run these by hand in the manner of `tools/box-probe/p
 
 **P12: a check is a read: no card, bounded** (section 2).
 
-1. Run P10 step 5 with the planning box's session and check that no card is produced and `c` is not asked for.
+1. Run P10 step 5 with the planning box's session and check that no card is produced and nothing asks the maintainer.
 2. Start `verify` and, while it runs, ask for `office` and `background`.
 3. Start six checks in a thread in an hour.
 4. Kill the daemon while a check runs, and start it again.
@@ -437,13 +437,13 @@ The implementation stories run these by hand in the manner of `tools/box-probe/p
 
 If U1 or U2 fails, the decision changes before it is accepted: section 3 says how for U1, and section 4 says what for U2.
 
-## Open questions for the maintainer
+## The maintainer's answers (2026-12-03)
 
-- Whether the audit session gets the same read tools (recommended: no; it judges one idea and the place's facts are not its job).
-- Whether live GitHub is on from the first wave (recommended: yes, after the stored view, as section 1.3 says; it adds a route out of the daemon only through `GithubReads`, the daemon's own `gh`, which the engine already uses).
-- Whether a check runs freely (recommended, section 2) or behind a card in the first wave, to learn the cost before it is free. A card changes only the tool: the check tools would return a card in place of a check id.
-- Whether a call's input and size are shown in the chat as the CLI shows a tool line (recommended: yes, as in the mock `01-chat-working.txt`; the result text stays in the stored thread).
-- Whether the git tools may name a story branch only through `story:<DIPO-n>` (recommended, so a ref pattern never reaches git), or also a remote branch name.
+- The audit session gets no dipo tools; only the chat's planning kind does.
+- Live GitHub is on from the first wave, after the stored view (section 1.3).
+- A check runs freely, bounded by the limits of section 2.
+- Each call shows in the chat as the CLI shows a tool line, with its input and size; the result text stays in the stored thread.
+- The git tools take any branch of the remote by name as well as `main`, `story:<DIPO-n>` and a reachable sha, resolved as section 1.4 says.
 
 ## Replaced
 
