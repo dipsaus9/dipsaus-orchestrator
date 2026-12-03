@@ -1,10 +1,10 @@
 ---
 id: DIPO-578
 title: 'Chat: Yes on a command card runs the command'
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-03 14:09'
-updated_date: '2026-12-03 14:18'
+updated_date: '2026-12-03 15:09'
 labels:
   - 'tier:M'
   - 'role:developer'
