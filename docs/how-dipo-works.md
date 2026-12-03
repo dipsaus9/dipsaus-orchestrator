@@ -96,4 +96,4 @@ Every term on this page, and the rest, is in [concepts](concepts.md), one meanin
 
 ## What is next
 
-The milestones are in [0003](decisions/0003-milestones-and-quality-bar.md). M0 to M6 are built. M7 is next: [the chat as an assistant](research/2026-12-01-chat-assistant.md).
+The milestones are in [0003](decisions/0003-milestones-and-quality-bar.md). M0 to M6 are built. M7 is next: [the chat as an assistant](research/2026-12-01-chat-assistant.md). Then onboarding, a field test and the first release: [the road to v0.1.0](research/2026-12-03-road-to-v0.1.md).

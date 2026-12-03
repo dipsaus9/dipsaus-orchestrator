@@ -32,6 +32,10 @@ The project grew to about 137k source lines in 15 days, with up to 40 amendments
 - **M5, conversation.** The office chat (0024): dipo's voice in every room, one standing chat per office in threads, which explains, helps decide and fix, plans and improves the process. It maps the maintainer's words to commands only as cards the maintainer confirms with `c`.
 - **M6, TUI v2.** The TUI restyled to the maintainer's design in `docs/design/tui-v2/`: colour roles, one frame, one action registry, quieter main screens, the Desk with a preview, one pipeline line per story, the run stream as a table, the story reader, a command palette, the Plan view and the Retro room. It runs alongside M3 to M5: next up offers its stories after those of earlier milestones (0010), and the maintainer may start one at any time.
 - **M7, assistant.** The office chat becomes the maintainer's assistant (`docs/research/2026-12-01-chat-assistant.md`). It reads dipo's state, GitHub and a current repository through dipo, runs dipo's checks, explains, plans, files and runs retros, and fixes small things in a box of its own. Every change still goes through a card the maintainer confirms. Four spikes decide how, each ending in an ADR: the chat's dipo tools, the assistant role and its box, what dipo knows about its code, and memory across threads. The implementation stories of each follow its ADR.
+- **M8, onboarding.** dipo sets up a project, each step through a card the maintainer confirms (`docs/research/2026-12-03-road-to-v0.1.md`). It runs `backlog init` where no backlog exists, proposes and creates milestones, shows the instructions of its built-in roles and lets the maintainer change them, and takes over an existing backlog: it converts the statuses, and rewrites a story to the story standard (0012) when the maintainer refines it. The folders the Ready gate reads for ADRs and designs are office settings. dipo checks the repository settings the maintainer makes by hand. The retro becomes a ritual in the chat that ends in cards: a tech-debt story, a role or config change, or nothing. A getting-started guide covers an empty folder and an existing backlog. It starts with a spike after M7's ADRs.
+- **M9, field test.** The last test before the release, three weeks at most: dipo on a new repository for the maintainer's talks, then on slaydoku, which has its own backlog, and on itself throughout. Every task goes to dipo's chat first, and each gap is fixed or filed. It is done when a milestone planned with dipo closes through dipo alone in both projects, the assistant's graded test is at most one point below Claude Code on each question and never wrong without saying so, and the last retro finds no new blocking gap.
+- **M10, release.** `v0.1.0` for the maintainer and a few people: the release path of 0016 from dry run to real, `install.sh` and a Homebrew tap, a README, an install guide, the getting-started guide and a page on daily use. Nothing new is built; anything else goes to tech debt.
+- **Tech debt.** A standing milestone in every office that never closes, for small bugs and improvements that need no milestone of their own. Its stories do not wait for the milestone order: next up may offer them in any free slot.
 
 Until M3, stories are written by hand through the Backlog CLI to the 0012 standard. Until M4 there is one developer role plus the reviewer.
 
@@ -42,13 +46,12 @@ Until M3, stories are written by hand through the Backlog CLI to the 0012 standa
 - a declared "online" presence for live questions;
 - a web or desktop client;
 - another story tracker, such as Jira, behind the `StoryStore` seam (0010);
-- a Homebrew tap, after the first stable minor (0016);
 - an experiment: a full plan written in the story, against a planning session by the worker before Build, measured against each other.
 - a personal library of tuned roles to copy into a new office as a starting template (deferred from M4, 2026-11-26).
 
 ## Current state
 
-M0 to M6 are built: on 2026-12-02 every story of M3, M4, M5 and M6 is Done. M7 is next. How this repository is built is in 0002.
+M0 to M6 are built: on 2026-12-02 every story of M3, M4, M5 and M6 is Done. M7 is next, then M8 to M10 and the first release. How this repository is built is in 0002.
 
 ## Rationale
 
