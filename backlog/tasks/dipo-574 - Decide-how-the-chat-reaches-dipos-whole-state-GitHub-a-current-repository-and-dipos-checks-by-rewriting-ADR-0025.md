@@ -3,10 +3,10 @@ id: DIPO-574
 title: >-
   Decide in ADR 0025 how the chat reaches dipo's whole state, GitHub, a current
   repo and checks
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-02 15:05'
-updated_date: '2026-12-03 07:25'
+updated_date: '2026-12-03 08:03'
 labels:
   - 'tier:M'
   - 'role:developer'
