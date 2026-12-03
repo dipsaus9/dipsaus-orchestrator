@@ -1,10 +1,10 @@
 ---
 id: DIPO-578
 title: 'Chat: Yes on a command card runs the command'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-03 14:09'
-updated_date: '2026-12-03 15:13'
+updated_date: '2026-12-03 15:20'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -66,8 +66,8 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The engine resolves a command card's line by the fixed table of line forms and puts the command and args on the card's view; the TUI parses no line
-- [ ] #2 1 Yes on a card with a resolved command sends it as the maintainer's own command with origin chat, and the card shows what was sent
-- [ ] #3 approve, reject, test pass, test fail and every line outside the table ask to copy, not to run, with two choices; drop and discard still open their own prompt
-- [ ] #4 ADR 0024 and docs/design/chat-cli/spec.md describe this, with one line in 0024's Replaced list
+- [x] #1 The engine resolves a command card's line by the fixed table of line forms and puts the command and args on the card's view; the TUI parses no line
+- [x] #2 1 Yes on a card with a resolved command sends it as the maintainer's own command with origin chat, and the card shows what was sent
+- [x] #3 approve, reject, test pass, test fail and every line outside the table ask to copy, not to run, with two choices; drop and discard still open their own prompt
+- [x] #4 ADR 0024 and docs/design/chat-cli/spec.md describe this, with one line in 0024's Replaced list
 <!-- AC:END -->
