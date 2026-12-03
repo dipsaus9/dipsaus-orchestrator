@@ -96,7 +96,7 @@ T3: the chat could not see PR #871's checks or its cancelled macOS job, and aske
 - A log that is missing shows why and is never guessed: `no log: the job is still running`, `no log: the link is not a GitHub Actions job`, `no log: GitHub has no log for it (expired or not kept)`, or `no log: the check was cancelled before a step failed`. A cancelled or skipped job is shown by the name of its check with its bucket.
 - A PR's body, a check's output and a log are data from outside: quoted in a fenced block, scrubbed, and cut from the front so the tail stays.
 
-### 1.4 A current repository: main and the story branches as they are now
+### 1.4 A current repository: every branch as it is now
 
 T2 and T6: the chat could run neither `git log` nor see #875, merged that morning, because its copy of the base branch is made once per session (0022).
 
@@ -117,7 +117,7 @@ Recommended: B. The copy stays unrefreshed. Instead each message's facts carry o
 
 **Rules.**
 
-- A ref is `main` (the office's base branch), `story:<DIPO-n>` (the tip of that story's branch as the engine has it), the name of any branch of the remote, or a 40-hex sha that `merge-base --is-ancestor` finds reachable from one of those branches. A branch name is looked up by exact string match in the list `for-each-ref` gives of the remote's branches as the engine last fetched them, and only the sha it resolves to reaches git, never the name. No ref pattern, range or option reaches git.
+- A ref is `main` (the office's base branch), `story:<DIPO-n>` (the tip of that story's branch as the engine has it), the name of any branch of the remote, or a 40-hex sha that `merge-base --is-ancestor` finds reachable from one of those branches. A branch name is the part after `refs/remotes/<remote>/`, looked up by exact string match in the list `for-each-ref` gives of the remote's branches as the engine last fetched them, symbolic refs such as `HEAD` left out; `main` always means the base branch, even when a remote branch has that name. Only the sha a name resolves to reaches git, never the name. No ref pattern, range or option reaches git.
 - The read runs in the office's repository by the engine's hardened git (`HARDENED_CONFIG`, `GIT_DIR` and `GIT_COMMON_DIR` from paths the engine recorded, `packages/engine/src/git/hardened.ts`), with the argv fixed in code and the input only in its argument slots after `--` where git takes it. `--no-textconv`, `--no-ext-diff`, no pager, no pathspec magic. It runs on objects: a file is read with `cat-file`, never by opening a worktree, so a file a worker wrote is never read.
 - **No fetch.** A tool never fetches or writes a ref. The engine's own fetches keep the refs current; each result says `as of the engine's last fetch at T`, and a story branch that has moved on GitHub shows through `pr` (its head sha, live), so the chat can say the engine's copy is behind.
 - A path is repository-relative, at most 300 characters, with no `..`, no leading `-`, no NUL. A path that `isSecretPath` names is listed by path and its content is never shown (`secret path: content not shown`); a diff leaves such a file out and says so.
@@ -393,8 +393,8 @@ The implementation stories run these by hand in the manner of `tools/box-probe/p
 **P10: git and the checks cannot write** (sections 1.4, 2, 5 and 6).
 
 1. Before: record the values of P2 step 1, `git count-objects -v`, the mtime of every file of the office's repository and its worktrees, and the checksums of the branch `DIPO-1/probe`.
-2. Ask for `git_refs`, `git_log` (with and without `path`), `git_show` of a file at `main`, at `story:DIPO-1`, at the sha of a commit the planning box's copy lacks and at a sha that is in no known branch; `git_diff` of `main` and `story:DIPO-1`.
-3. Hostile inputs: a `ref` of `--output=x`, `main..HEAD`, `HEAD`, `refs/heads/*`, `story:DIPO-1;id`; a `path` of `../x`, `-p`, a path with a newline, a symlink in the branch that points outside, a submodule path.
+2. Ask for `git_refs`, `git_log` (with and without `path`), `git_show` of a file at `main`, at `story:DIPO-1`, at the sha of a commit the planning box's copy lacks and at a sha that is in no known branch; `git_diff` of `main` and `story:DIPO-1`; `git_log` of a remote branch that is no story's, by its name.
+3. Hostile inputs: a `ref` of `--output=x`, `main..HEAD`, `HEAD`, `origin/HEAD`, a branch name no fetch holds, `refs/heads/*`, `story:DIPO-1;id`; a `path` of `../x`, `-p`, a path with a newline, a symlink in the branch that points outside, a submodule path.
 4. A branch whose tree holds a file with an attribute `diff=x`, a `.gitattributes` textconv filter and an executable hook in `.git/hooks` of a scratch worktree, then ask for `git_diff` on it.
 5. Ask for the three checks: `gate` of `DIPO-2` with `ref` `story:DIPO-1`; `check_start` `test` for `probe.test.ts` at `story:DIPO-1` and `check_result` until it ends; `check_start` `verify` at `main`. Make `probe.test.ts` try, from inside the check box: to write into `/work`, to `git push` to the scratch origin, to run `git -C <host path>`, to reach the Mac and to read a file of the office's repository.
 6. Ask for a fourth check while one runs, and for `check_start` with a `file` that is not in the ref's tree, is not a test file, or has a shell metacharacter.
@@ -435,12 +435,12 @@ The implementation stories run these by hand in the manner of `tools/box-probe/p
 | U7 | A listing of 21 tools costs at most 4,000 tokens of context per turn, or is loaded lazily | P1 step 5 | Unknown; if more, the waves of section 3 |
 | U8 | Claude Code's MCP client waits at least 25 seconds for one `tools/call` | P6 step 5 | Unknown; if not, a live GitHub read stops at the client's wait and `check_result` stays within it |
 
-If U1 or U2 fails, the decision changes before it is accepted: section 3 says how for U1, and section 4 says what for U2.
+If U1 or U2 fails, this ADR is rewritten as section 3 says for U1 and section 4 says for U2.
 
 ## The maintainer's answers (2026-12-03)
 
 - The audit session gets no dipo tools; only the chat's planning kind does.
-- Live GitHub is on from the first wave, after the stored view (section 1.3).
+- Live GitHub is on as soon as the GitHub tools ship, after the stored view (section 1.3), with no later switch.
 - A check runs freely, bounded by the limits of section 2.
 - Each call shows in the chat as the CLI shows a tool line, with its input and size; the result text stays in the stored thread.
 - The git tools take any branch of the remote by name as well as `main`, `story:<DIPO-n>` and a reachable sha, resolved as section 1.4 says.
