@@ -31,6 +31,7 @@ The project grew to about 137k source lines in 15 days, with up to 40 amendments
 - **M4, roster.** Roles as stored definitions, hiring, a role chosen per story, non-code roles, and the skills and plugins each role brings to its sessions.
 - **M5, conversation.** The office chat (0024): dipo's voice in every room, one standing chat per office in threads, which explains, helps decide and fix, plans and improves the process. It maps the maintainer's words to commands only as cards the maintainer confirms with `c`.
 - **M6, TUI v2.** The TUI restyled to the maintainer's design in `docs/design/tui-v2/`: colour roles, one frame, one action registry, quieter main screens, the Desk with a preview, one pipeline line per story, the run stream as a table, the story reader, a command palette, the Plan view and the Retro room. It runs alongside M3 to M5: next up offers its stories after those of earlier milestones (0010), and the maintainer may start one at any time.
+- **M7, assistant.** The office chat becomes the maintainer's assistant (`docs/research/2026-12-01-chat-assistant.md`). It reads dipo's state, GitHub and a current repository through dipo, runs dipo's checks, explains, plans, files and runs retros, and fixes small things in a box of its own. Every change still goes through a card the maintainer confirms. Four spikes decide how, each ending in an ADR: the chat's dipo tools, the assistant role and its box, what dipo knows about its code, and memory across threads. The implementation stories of each follow its ADR.
 
 Until M3, stories are written by hand through the Backlog CLI to the 0012 standard. Until M4 there is one developer role plus the reviewer.
 
@@ -47,7 +48,7 @@ Until M3, stories are written by hand through the Backlog CLI to the 0012 standa
 
 ## Current state
 
-M0 to M6 are built: on 2026-12-02 every story of M3, M4, M5 and M6 is Done. No milestone after M6 is planned yet. How this repository is built is in 0002.
+M0 to M6 are built: on 2026-12-02 every story of M3, M4, M5 and M6 is Done. M7 is next. How this repository is built is in 0002.
 
 ## Rationale
 
