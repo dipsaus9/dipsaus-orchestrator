@@ -14,6 +14,7 @@ import {
   CARD_BLOCK_MAX_CHARS,
   type CardFacts,
   readCards,
+  resolveLine,
 } from "../../src/run/chat-cards";
 import { openTestState } from "../commands/helpers";
 import { commandContext, planningWorld, type PlanningWorld, until } from "./planning-world";
@@ -39,6 +40,83 @@ const block = (value: unknown) => `\`\`\`dipo-card\n${JSON.stringify(value)}\n\`
 
 const problemsOf = (value: unknown): string =>
   JSON.stringify((checkCard(value, facts) as { problems?: string[] }).problems ?? []);
+
+const run = (line: string) => (resolveLine(line, facts) as { run?: unknown } | null)?.run;
+
+describe("a command card's line resolved to a command (DIPO-578)", () => {
+  const IDEA = "0123456789abcdef";
+
+  it("resolves each form of the table to its contract command and args", () => {
+    expect(run("dipo park DIPO-512 --note x")).toEqual({
+      command: "story.park",
+      args: { story: "DIPO-512", note: "x" },
+    });
+    expect(run('dipo park DIPO-512 --note "two words"')).toEqual({
+      command: "story.park",
+      args: { story: "DIPO-512", note: "two words" },
+    });
+    expect(run("dipo resume DIPO-300 --note x")).toEqual({
+      command: "work.resume",
+      args: { story: "DIPO-300", note: "x" },
+    });
+    expect(run("dipo resume DIPO-300")).toEqual({
+      command: "work.resume",
+      args: { story: "DIPO-300" },
+    });
+    expect(run("dipo ready DIPO-116 DIPO-512")).toEqual({
+      command: "story.ready",
+      args: { stories: ["DIPO-116", "DIPO-512"] },
+    });
+    expect(run("dipo next confirm DIPO-116")).toEqual({
+      command: "nextUp.confirm",
+      args: { story: "DIPO-116" },
+    });
+    expect(run("dipo next decline DIPO-116")?.valueOf()).toMatchObject({
+      command: "nextUp.decline",
+    });
+    expect(run(`dipo idea accept ${IDEA}`)).toEqual({
+      command: "idea.accept",
+      args: { idea: IDEA },
+    });
+    expect(run(`dipo idea dismiss ${IDEA}`)?.valueOf()).toMatchObject({ command: "idea.dismiss" });
+    expect(run(`dipo note dismiss ${IDEA}`)).toEqual({
+      command: "note.dismiss",
+      args: { note: IDEA },
+    });
+  });
+
+  it("leaves verdicts, drop, discard, other commands and unknown flags copy-only", () => {
+    for (const line of [
+      "dipo approve DIPO-116",
+      "dipo reject DIPO-116 --note x",
+      "dipo test pass DIPO-116",
+      "dipo test fail DIPO-116 --note x",
+      "dipo drop DIPO-116",
+      "dipo discard DIPO-116 --note x",
+      "dipo office rescan",
+      "dipo park DIPO-512 --note x --force",
+      "dipo park DIPO-512 --reason x",
+      "dipo park DIPO-512",
+      "dipo resume DIPO-300 --budget +50%",
+      "dipo next confirm DIPO-116 now",
+      'dipo park DIPO-512 --note "open',
+    ]) {
+      expect(resolveLine(line, facts)).toBeNull();
+    }
+  });
+
+  it("refuses a card whose resolved line names a story the office does not know, and attaches run to the view", () => {
+    expect(
+      checkCard({ kind: "command", line: "dipo park DIPO-77 --note x", effect: "x" }, facts),
+    ).toMatchObject({ ok: false });
+    expect(
+      checkCard({ kind: "command", line: "dipo resume DIPO-300", effect: "x" }, facts),
+    ).toMatchObject({ ok: true, run: { command: "work.resume" } });
+    expect(
+      checkCard({ kind: "command", line: "dipo office rescan", effect: "x" }, facts),
+    ).not.toHaveProperty("run");
+  });
+});
 
 describe("the cards of an answer (DIPO-525)", () => {
   it("reads each of the five kinds with its target and consequence", () => {

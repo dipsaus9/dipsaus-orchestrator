@@ -101,7 +101,12 @@ export function useChatCards(planning: ChatCardArgs): ChatCards {
       setSend(
         n,
         outcome.ok
-          ? { status: "sent", request, at, words: deliveredWords(found.card, outcome.result) }
+          ? {
+              status: "sent",
+              request,
+              at,
+              words: deliveredWords(found.card, outcome.result, found.run),
+            }
           : { status: "failed", request, error: outcome.error, at },
       );
     });
@@ -114,7 +119,7 @@ export function useChatCards(planning: ChatCardArgs): ChatCards {
     send: (n) => {
       const found = card(n);
       if (found === undefined || args.office === null || args.refusedOffline()) return;
-      const request = cardRequest(found.card, args.office, actions.newRequestId());
+      const request = cardRequest(found.card, args.office, actions.newRequestId(), found.run);
       if (request !== null) dispatch(n, request);
     },
     copy: (n) => copyCard(card(n)?.card, actions.copy, args.setMessage),
