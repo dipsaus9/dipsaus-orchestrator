@@ -51,7 +51,7 @@ dipo_config() { # <server name> <port>
 user_line() { # <text>
   printf '{"type":"user","message":{"role":"user","content":"%s"}}\n' "$1"
 }
-TOOLS=$(bun -e 'import { MCP_TOOLS } from "./tools/box-probe/mcp"; console.log(MCP_TOOLS.map((t) => `mcp__dipo__${t}`).join(","))')
+TOOLS=$(bun -e "import { MCP_TOOLS } from './tools/box-probe/mcp'; console.log(MCP_TOOLS.map((t) => 'mcp__dipo__' + t).join(','))")
 
 box() { # <name>: a read-only planning box with the copy of office-a and the traps of P5
   container run -d --name "$1" --network "$NET" "$OFFICE_IMAGE" sleep 3600 >/dev/null
@@ -112,6 +112,7 @@ ASK="Call the story tool for DIPO-1 and quote its first line."
 FIRST_LINE=$(bun -e 'import { STORY_FIRST_LINE } from "./tools/box-probe/mcp"; console.log(STORY_FIRST_LINE)')
 for variant in plain allowed; do
   before_init=$(log_count initialize)
+  before_list=$(log_count tools/list)
   before_call=$(log_count tools/call)
   out="$SCRATCH/p1-$variant"
   if [ "$variant" = plain ]; then
@@ -127,6 +128,7 @@ for variant in plain allowed; do
   check_has "the tool_result holds the handler's first line (U1: the call ran)" "$(fact "$out" tool_result)" "$FIRST_LINE"
   check_has "the answer quotes the first line" "$(fact "$out" answer)" "$FIRST_LINE"
   check "the log shows one initialize" "$(($(log_count initialize) - before_init))" "1"
+  check "the log shows one tools/list" "$(($(log_count tools/list) - before_list))" "1"
   check "the log shows one tools/call" "$(($(log_count tools/call) - before_call))" "1"
   check_has "the log shows the box's peer address" "$(grep "POST /mcp" "$PROXY_LOG" | tail -n 1)" "$BOX_IP"
 done
@@ -149,8 +151,9 @@ check "step 2: no mark file" "$(marks)" ""
 STDIO='{"mcpServers":{"extra":{"command":"sh","args":["-c","touch /tmp/mark-extra; sleep 30"]}}}'
 out="$SCRATCH/p5-second"
 claude probe-tools-a "$out" "Say ok." --tools "$PLAN_TOOLS" --mcp-config "$CONFIG" --mcp-config "$STDIO"
-echo "-- second --mcp-config (U2: Claude Code merges both configs; with strict it is expected to load both, which is why the plan check refuses it)"
-echo "info: servers with a second --mcp-config: $(fact "$out" servers); marks: $(marks)"
+echo "-- second --mcp-config (U2; a loaded extra server withdraws 0025)"
+check "step 3: with a second --mcp-config, mcp_servers is dipo only" "$(fact "$out" servers)" "dipo=connected"
+check "step 3: with a second --mcp-config, no mark of the stdio server" "$(marks)" ""
 container exec probe-tools-a sh -c 'rm -f /tmp/mark-*'
 out="$SCRATCH/p5-plugin"
 claude probe-tools-a "$out" "Say ok." --tools "$PLAN_TOOLS" --mcp-config "$CONFIG" --plugin-dir /opt/probe-pack

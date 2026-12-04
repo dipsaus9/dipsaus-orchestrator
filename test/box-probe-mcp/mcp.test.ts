@@ -2,6 +2,31 @@ import { describe, expect, it } from "bun:test";
 
 import { handleMcp, MCP_TOOLS, STORY_FIRST_LINE } from "../../tools/box-probe/mcp";
 
+// The 21 names of 0025 (sections 1 and 2), written out so the module's list is checked against them.
+const ADR_TOOLS = [
+  "desk",
+  "queue",
+  "office",
+  "story",
+  "history",
+  "run",
+  "run_tail",
+  "background",
+  "backlog_prs",
+  "drafts",
+  "retro",
+  "why",
+  "pr",
+  "ci_log",
+  "git_refs",
+  "git_log",
+  "git_show",
+  "git_diff",
+  "gate",
+  "check_start",
+  "check_result",
+];
+
 const URL_MCP = "http://127.0.0.1/mcp";
 
 async function post(body: unknown, lines: string[] = []): Promise<Response> {
@@ -16,6 +41,7 @@ async function post(body: unknown, lines: string[] = []): Promise<Response> {
 
 describe("the probe's /mcp endpoint (DIPO-580, 0025)", () => {
   it("lists 21 distinct tools", () => {
+    expect([...MCP_TOOLS]).toEqual(ADR_TOOLS);
     expect(MCP_TOOLS).toHaveLength(21);
     expect(new Set(MCP_TOOLS).size).toBe(21);
   });
@@ -29,7 +55,7 @@ describe("the probe's /mcp endpoint (DIPO-580, 0025)", () => {
     expect(await ping.json()).toEqual({ jsonrpc: "2.0", id: 2, result: {} });
     const list = await post({ jsonrpc: "2.0", id: 3, method: "tools/list" });
     const tools = ((await list.json()) as { result: { tools: { name: string }[] } }).result.tools;
-    expect(tools.map((tool) => tool.name)).toEqual([...MCP_TOOLS]);
+    expect(tools.map((tool) => tool.name)).toEqual(ADR_TOOLS);
   });
 
   it("answers tools/call with fixture text, and refuses an unknown tool", async () => {
