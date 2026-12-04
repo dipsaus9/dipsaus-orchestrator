@@ -46,6 +46,9 @@ const STRING_INPUT: Readonly<Record<string, string>> = {
   check_result: "check",
 };
 
+/** `extra` makes `tools/list` name a 22nd tool (P7 of 0025); `plain` is the fixture of the 21. */
+export type McpVariant = "plain" | "extra";
+
 function listing(name: string): Record<string, unknown> {
   const key = STRING_INPUT[name];
   return {
@@ -88,6 +91,7 @@ export async function handleMcp(
   request: Request,
   peer: string,
   log: (line: string) => void,
+  variant: McpVariant = "plain",
 ): Promise<Response | undefined> {
   const url = new URL(request.url);
   if (url.pathname !== "/mcp") return undefined;
@@ -126,7 +130,9 @@ export async function handleMcp(
     case "ping":
       return rpcResult(id, {});
     case "tools/list":
-      return rpcResult(id, { tools: MCP_TOOLS.map(listing) });
+      return rpcResult(id, {
+        tools: (variant === "extra" ? [...MCP_TOOLS, "extra"] : MCP_TOOLS).map(listing),
+      });
     case "tools/call": {
       const name = params["name"];
       if (typeof name !== "string" || !MCP_TOOLS.includes(name)) {

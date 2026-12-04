@@ -86,4 +86,21 @@ describe("the probe's /mcp endpoint (DIPO-580, 0025)", () => {
     );
     expect(other).toBeUndefined();
   });
+
+  it("lists a 22nd tool in the extra variant only", async () => {
+    const response = await handleMcp(
+      new Request(URL_MCP, {
+        method: "POST",
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      }),
+      "x",
+      () => {},
+      "extra",
+    );
+    if (response === undefined) throw new Error("not handled");
+    const tools = ((await response.json()) as { result: { tools: { name: string }[] } }).result
+      .tools;
+    expect(tools).toHaveLength(22);
+    expect(tools[21]?.name).toBe("extra");
+  });
 });

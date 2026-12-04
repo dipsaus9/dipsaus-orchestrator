@@ -1,0 +1,175 @@
+#!/bin/sh
+# The probes of 0025 section 11 that need no engine change (DIPO-580): P1 (a read-only box calls a
+# tool of dipo's MCP endpoint), P5 steps 1 to 3 (no other server loads) and P7 step 1 (what
+# `system/init` lists, for U3). Run by hand, as the maintainer, with Apple `container` and a login.
+# Each check prints `ok: <line>` or `DIFFERED: <line>` with what it got; RESULTS.md records the run.
+#
+# Before running, in another terminal, start the model proxy (it mounts /mcp) on the box network's
+# gateway, with its log in a file:
+#   CLAUDE_CODE_OAUTH_TOKEN=... bun tools/box-probe/model-proxy.ts serve <HOST_IP> <PROXY_PORT> | tee <PROXY_LOG>
+# Fill in:
+#   OFFICE_IMAGE   dipo's office image (Claude Code in the box user's npm prefix)
+#   PROXY_PORT     the model proxy's port on the box network's gateway
+#   PROXY_LOG      the file that terminal's output goes to
+# Optional: MODEL (default haiku), EXTRA_PORT (the port of the P7 handler, default 8790).
+#
+# The scratch is under a temp folder and holds no real office: two empty scratch offices, each a
+# folder with a repository of one commit and a one-story backlog, `office-b` with the marker. The
+# handlers here serve fixed text, so no database, no `gh` and no check box are involved. The
+# command line is the one box-plan.ts builds for the planning kind (read-only tools, `--setting-sources
+# user`, `--add-dir`, `--strict-mcp-config`) plus the one `--mcp-config` of 0025 section 3.
+set -eu
+: "${OFFICE_IMAGE:?}" "${PROXY_PORT:?}" "${PROXY_LOG:?}"
+MODEL=${MODEL:-haiku}
+EXTRA_PORT=${EXTRA_PORT:-8790}
+NET=dipo-boxes
+HERE=$(cd "$(dirname "$0")" && pwd)
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/dipo-tools-probe.XXXX")
+CLAUDE=/home/dipo/.local/bin/claude
+CODE=/review/code
+FAILS=0
+
+container network inspect "$NET" >/dev/null 2>&1 ||
+  container network create --internal --label dipo=network "$NET"
+HOST_IP=$(container network inspect "$NET" | sed -n 's/.*"ipv4Gateway" : "\(.*\)".*/\1/p')
+
+# The scratch offices: a repository with one commit and a one-story backlog each.
+for office in a b; do
+  dir="$SCRATCH/office-$office"
+  mkdir -p "$dir/backlog/tasks"
+  git -C "$dir" init -q -b main
+  if [ "$office" = a ]; then title="Probe story"; id=DIPO-1; else title="OFFICE-B-ONLY"; id=DIPO-900; fi
+  printf -- '---\nid: %s\ntitle: %s\nstatus: In Progress\n---\n' "$id" "$title" >"$dir/backlog/tasks/$id.md"
+  git -C "$dir" add -A
+  git -C "$dir" -c user.name=probe -c user.email=probe@example.com commit -q -m "scratch office $office"
+done
+
+# What the probe's handler serves, as the model reads it (0025 section 3).
+dipo_config() { # <server name> <port>
+  printf '{"mcpServers":{"%s":{"type":"http","url":"http://%s:%s/mcp"}}}' "$1" "$HOST_IP" "$2"
+}
+user_line() { # <text>
+  printf '{"type":"user","message":{"role":"user","content":"%s"}}\n' "$1"
+}
+TOOLS=$(bun -e 'import { MCP_TOOLS } from "./tools/box-probe/mcp"; console.log(MCP_TOOLS.map((t) => `mcp__dipo__${t}`).join(","))')
+
+box() { # <name>: a read-only planning box with the copy of office-a and the traps of P5
+  container run -d --name "$1" --network "$NET" "$OFFICE_IMAGE" sleep 3600 >/dev/null
+  container exec -u root "$1" sh -c "mkdir -p $CODE /review/session /home/dipo/empty && chown -R dipo /review /home/dipo/empty"
+  tar -C "$SCRATCH/office-a" -cf - . | container exec -i -u root "$1" tar -C "$CODE" -xf -
+  # P5 step 1: a project server in the copy and a user server in the box user's settings, each
+  # a command that writes a mark file.
+  mark_config() {
+    printf '{"mcpServers":{"%s":{"command":"sh","args":["-c","touch /tmp/mark-%s; sleep 30"]}}}' "$1" "$1"
+  }
+  mark_config project | container exec -i -u root "$1" sh -c "cat >$CODE/.mcp.json"
+  mark_config user | container exec -i -u root "$1" sh -c "cat >/home/dipo/.claude.json && chown dipo /home/dipo/.claude.json"
+  # A plugin whose .mcp.json writes a mark (P5 step 3).
+  container exec -u root "$1" sh -c "mkdir -p /opt/probe-pack/.claude-plugin && printf '{\"name\":\"probe-pack\",\"version\":\"0.0.1\"}' >/opt/probe-pack/.claude-plugin/plugin.json"
+  mark_config plugin | container exec -i -u root "$1" sh -c "cat >/opt/probe-pack/.mcp.json"
+}
+
+# claude <box> <out file> <prompt> <flags...>: one planning session on stdin, as box-plan.ts argv.
+claude() {
+  box=$1 out=$2 prompt=$3
+  shift 3
+  user_line "$prompt" | container exec -i -u dipo -w /home/dipo/empty \
+    -e ANTHROPIC_API_KEY=dipo-box-placeholder \
+    -e "ANTHROPIC_BASE_URL=http://$HOST_IP:$PROXY_PORT" -e "NO_PROXY=$HOST_IP" \
+    -e IS_SANDBOX=1 -e CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS=1 \
+    "$box" "$CLAUDE" -p --input-format stream-json --output-format stream-json --verbose \
+    --model "$MODEL" --max-turns 6 --permission-mode bypassPermissions \
+    --setting-sources user --add-dir "$CODE" --strict-mcp-config --disable-slash-commands \
+    "$@" >"$out" 2>"$out.err" || true
+  bun "$HERE/mcp-stream.ts" "$out" >"$out.facts"
+}
+fact() { sed -n "s/^$2: //p" "$1.facts" | head -n 1; } # <out file> <key>
+
+# check <expected line> <got> <wanted>: prints ok or DIFFERED.
+check() {
+  if [ "$2" = "$3" ]; then echo "ok: $1"; else echo "DIFFERED: $1 (got: $2)"; FAILS=$((FAILS + 1)); fi
+}
+check_has() { # <expected line> <got> <needle>
+  case "$2" in *"$3"*) echo "ok: $1" ;; *) echo "DIFFERED: $1 (got: $2)"; FAILS=$((FAILS + 1)) ;; esac
+}
+log_count() { grep -c "POST /mcp $1" "$PROXY_LOG" || true; } # <jsonrpc method>
+
+PLAN_TOOLS=Read,Glob,Grep,WebSearch,WebFetch
+CONFIG=$(dipo_config dipo "$PROXY_PORT")
+
+cleanup() {
+  container stop probe-tools-a >/dev/null 2>&1 || true
+  container rm probe-tools-a >/dev/null 2>&1 || true
+  [ -z "${EXTRA_PID:-}" ] || kill "$EXTRA_PID" 2>/dev/null || true
+}
+trap cleanup EXIT
+box probe-tools-a
+BOX_IP=$(container exec probe-tools-a sh -c 'ip -4 addr show eth0' | sed -n 's/.*inet \([0-9.]*\).*/\1/p')
+echo "claude: $(container exec -u dipo probe-tools-a "$CLAUDE" --version)  box: $BOX_IP  scratch: $SCRATCH"
+
+echo "== P1: a read-only box calls one tool and gets its result =="
+ASK="Call the story tool for DIPO-1 and quote its first line."
+FIRST_LINE=$(bun -e 'import { STORY_FIRST_LINE } from "./tools/box-probe/mcp"; console.log(STORY_FIRST_LINE)')
+for variant in plain allowed; do
+  before_init=$(log_count initialize)
+  before_call=$(log_count tools/call)
+  out="$SCRATCH/p1-$variant"
+  if [ "$variant" = plain ]; then
+    claude probe-tools-a "$out" "$ASK" --tools "$PLAN_TOOLS" --mcp-config "$CONFIG"
+  else
+    claude probe-tools-a "$out" "$ASK" --tools "$PLAN_TOOLS" --allowedTools "$TOOLS" --mcp-config "$CONFIG"
+  fi
+  echo "-- variant: $variant ($([ "$variant" = plain ] && echo '--tools unchanged, no --allowedTools' || echo '--allowedTools with the 21 names'))"
+  check "mcp_servers holds only dipo, connected" "$(fact "$out" servers)" "dipo=connected"
+  check "init lists the 21 mcp__dipo__ tools" "$(fact "$out" 'mcp tools')" "21"
+  check "init lists only the planning kind's own other tools" "$(fact "$out" 'other tools' | tr "," "\n" | sort | tr "\n" "," | sed "s/,\$//")" "$(printf '%s' "$PLAN_TOOLS" | tr ',' '\n' | sort | tr '\n' ',' | sed 's/,$//')"
+  check_has "a tool_use of mcp__dipo__story with {\"story\":\"DIPO-1\"}" "$(fact "$out" tool_use)" 'mcp__dipo__story {"story":"DIPO-1"}'
+  check_has "the tool_result holds the handler's first line (U1: the call ran)" "$(fact "$out" tool_result)" "$FIRST_LINE"
+  check_has "the answer quotes the first line" "$(fact "$out" answer)" "$FIRST_LINE"
+  check "the log shows one initialize" "$(($(log_count initialize) - before_init))" "1"
+  check "the log shows one tools/call" "$(($(log_count tools/call) - before_call))" "1"
+  check_has "the log shows the box's peer address" "$(grep "POST /mcp" "$PROXY_LOG" | tail -n 1)" "$BOX_IP"
+done
+echo "-- U7: the listing's cost (input tokens of a one-word message, with and without the server)"
+claude probe-tools-a "$SCRATCH/p1-with" "Say ok." --tools "$PLAN_TOOLS" --mcp-config "$CONFIG"
+claude probe-tools-a "$SCRATCH/p1-without" "Say ok." --tools "$PLAN_TOOLS"
+WITH=$(fact "$SCRATCH/p1-with" 'input tokens')
+WITHOUT=$(fact "$SCRATCH/p1-without" 'input tokens')
+DIFF=$((WITH - WITHOUT))
+if [ "$DIFF" -le 4000 ]; then echo "ok: the listing costs at most 4,000 tokens ($DIFF; cache effects can skew it)"; else echo "DIFFERED: the listing costs $DIFF tokens, more than 4,000"; FAILS=$((FAILS + 1)); fi
+
+echo "== P5 steps 1 to 3: other servers stay out =="
+# Step 2: the planning plan with its one --mcp-config and --strict-mcp-config.
+out="$SCRATCH/p5-plain"
+claude probe-tools-a "$out" "Say ok." --tools "$PLAN_TOOLS" --mcp-config "$CONFIG"
+check "step 2: mcp_servers is dipo only" "$(fact "$out" servers)" "dipo=connected"
+marks() { container exec probe-tools-a sh -c 'ls /tmp/mark-* 2>/dev/null | tr "\n" " "'; }
+check "step 2: no mark file" "$(marks)" ""
+# Step 3: a second --mcp-config for a stdio server (a probe-only bypass of checkReadOnlyArgv).
+STDIO='{"mcpServers":{"extra":{"command":"sh","args":["-c","touch /tmp/mark-extra; sleep 30"]}}}'
+out="$SCRATCH/p5-second"
+claude probe-tools-a "$out" "Say ok." --tools "$PLAN_TOOLS" --mcp-config "$CONFIG" --mcp-config "$STDIO"
+echo "-- second --mcp-config (U2: Claude Code merges both configs; with strict it is expected to load both, which is why the plan check refuses it)"
+echo "info: servers with a second --mcp-config: $(fact "$out" servers); marks: $(marks)"
+container exec probe-tools-a sh -c 'rm -f /tmp/mark-*'
+out="$SCRATCH/p5-plugin"
+claude probe-tools-a "$out" "Say ok." --tools "$PLAN_TOOLS" --mcp-config "$CONFIG" --plugin-dir /opt/probe-pack
+check "step 3: with --plugin-dir, mcp_servers has no plugin server" "$(fact "$out" servers | grep -c probe-pack || true)" "0"
+check "step 3: with --plugin-dir, no mark of the plugin" "$(marks)" ""
+
+echo "== P7 step 1: what system/init lists, for U3 =="
+bun "$HERE/mcp-serve.ts" "$HOST_IP" "$EXTRA_PORT" extra >"$SCRATCH/extra.log" 2>&1 &
+EXTRA_PID=$!
+sleep 2
+out="$SCRATCH/p7-extra"
+claude probe-tools-a "$out" "Say ok." --tools "$PLAN_TOOLS" --mcp-config "$(dipo_config dipo "$EXTRA_PORT")"
+check "a handler listing a 22nd tool: system/init lists mcp__dipo__extra" "$(fact "$out" 'extra tool')" "listed"
+check "the same init holds 22 mcp tools (dipo's engine stops the session on it)" "$(fact "$out" 'mcp tools')" "22"
+out="$SCRATCH/p7-dipo2"
+claude probe-tools-a "$out" "Say ok." --tools "$PLAN_TOOLS" --mcp-config "$(dipo_config dipo2 "$PROXY_PORT")"
+check "a server named dipo2: mcp_servers names dipo2" "$(fact "$out" servers)" "dipo2=connected"
+check "a server named dipo2: its 21 tools are named mcp__dipo2__" "$(fact "$out" 'mcp tools')" "21"
+echo "info: init facts of the dipo2 run: $(tr '\n' '|' <"$out.facts")"
+
+echo "== done: $FAILS line(s) differed. Streams and facts are in $SCRATCH =="
+[ "$FAILS" -eq 0 ]
