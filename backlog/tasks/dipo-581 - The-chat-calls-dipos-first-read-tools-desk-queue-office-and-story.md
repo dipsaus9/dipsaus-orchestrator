@@ -3,10 +3,10 @@ id: DIPO-581
 title: >-
   The chat reaches dipo through one guarded MCP endpoint and reads a story
   through it
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-03 14:30'
-updated_date: '2026-12-04 12:16'
+updated_date: '2026-12-04 12:31'
 labels:
   - 'tier:L'
   - 'role:developer'
