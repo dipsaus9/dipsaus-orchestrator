@@ -54,7 +54,7 @@ user_line() { # <text>
 TOOLS=$(bun -e "import { MCP_TOOLS } from './tools/box-probe/mcp'; console.log(MCP_TOOLS.map((t) => 'mcp__dipo__' + t).join(','))")
 
 box() { # <name>: a read-only planning box with the copy of office-a and the traps of P5
-  container run -d --name "$1" --network "$NET" "$OFFICE_IMAGE" sleep 3600 >/dev/null
+  container run -d --name "$1" --network "$NET" "$OFFICE_IMAGE" >/dev/null # the image's own entrypoint (tail -f /dev/null) keeps it running
   container exec -u root "$1" sh -c "mkdir -p $CODE /review/session /home/dipo/empty && chown -R dipo /review /home/dipo/empty"
   tar -C "$SCRATCH/office-a" -cf - . | container exec -i -u root "$1" tar -C "$CODE" -xf -
   # P5 step 1: a project server in the copy and a user server in the box user's settings, each
@@ -104,7 +104,7 @@ cleanup() {
 }
 trap cleanup EXIT
 box probe-tools-a
-BOX_IP=$(container exec probe-tools-a sh -c 'ip -4 addr show eth0' | sed -n 's/.*inet \([0-9.]*\).*/\1/p')
+BOX_IP=$(container list | awk '$1 == "probe-tools-a" { sub("/.*", "", $6); print $6 }') # from the host: this box has no net tools mount
 echo "claude: $(container exec -u dipo probe-tools-a "$CLAUDE" --version)  box: $BOX_IP  scratch: $SCRATCH"
 
 echo "== P1: a read-only box calls one tool and gets its result =="

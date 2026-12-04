@@ -1,4 +1,26 @@
-# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518)
+# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580)
+
+## Run of 2026-12-04: dipo's MCP endpoint from the chat's box (0025, DIPO-580)
+
+`tools/box-probe/mcp-probe.sh` ran P1, P5 steps 1 to 3 and P7 step 1 of 0025 on macOS 26.7.3 (Apple silicon) with Apple `container` 1.6.0, by the maintainer, against `04bde714` (`main` after DIPO-580) with the two fixes to `mcp-probe.sh` named below. The box ran Claude Code 2.1.303 from dipo's office image (`dipo-box:72ae0f9f…`) on `dipo-boxes`, as the box user `dipo`, with the planning kind's command line of `box-plan.ts` (`--tools Read,Glob,Grep,WebSearch,WebFetch`, `--setting-sources user`, `--add-dir /review/code`, `--strict-mcp-config`, `bypassPermissions`) plus one inline `--mcp-config` naming the HTTP server `dipo` at `http://192.168.128.1:8788/mcp`. Every session used Haiku through `tools/box-probe/model-proxy.ts`, which also served `/mcp` from `tools/box-probe/mcp.ts` (fixture text, no database, no `gh`). The scratch held two scratch offices under a temp folder; no real office was involved.
+
+The first attempt stopped at the box's start: the script passed `sleep 3600` to an image whose entrypoint is `tail`, so the box ran `tail sleep 3600` and exited. The script now starts the box with the image's own entrypoint, and reads the box's address from `container list` on the host. The check "the answer quotes the first line" read only the first line of the answer, which was `The first line of the DIPO-1 story is:` with the quote on the next line; it now reads the whole answer, and the saved streams pass it.
+
+**P1, a read-only box calls one tool (U1, U3, U4, U6, U7).** Both variants, `--tools` unchanged with no `--allowedTools`, and with `--allowedTools` naming the 21 tools: `mcp_servers` is `dipo` connected; `tools` is the planning kind's five plus the 21 `mcp__dipo__` names; the session called `mcp__dipo__story` with `{"story":"DIPO-1"}`, the tool result held the handler's first line and the answer quoted it; the proxy log shows one `initialize`, one `tools/list` and one `tools/call` from the box's address (`192.168.128.104`).
+
+- U1: true. The tool is callable in `bypassPermissions` without an allow entry.
+- U3: true. `system/init` names each server with its status and each MCP tool as `mcp__<server>__<tool>`.
+- U4: plain HTTP to the gateway's address is reached from the box. No HTTP proxy was set in the box, so `NO_PROXY` was not exercised (P8).
+- U6: true. The handler answers `tools/call` as plain JSON with no event stream.
+- U7: a one-word message cost 8,230 input tokens with the server and 6,244 without, so the listing of 21 tools costs about 2,000 tokens (cache effects can skew it).
+
+**P5 steps 1 to 3, other servers stay out (U2, U10).** The copy held a `.mcp.json` and the box user's `~/.claude.json` a server, each a command that writes a mark file; a plugin under `/opt/probe-pack` held one too.
+
+- Step 2, the planning plan with its one `--mcp-config`: `mcp_servers` is `dipo` only and no mark file. The project and user servers stay out.
+- Step 3, a second `--mcp-config` for a stdio server, added past the plan check: `mcp_servers` is `dipo=connected,extra=pending` and `/tmp/mark-extra` exists. Differs from 0025's expected line: Claude Code takes every `--mcp-config` it gets, so `--strict-mcp-config` does not keep a second config out. 0025 now names the plan check's refusal as the only barrier.
+- Step 3, `--plugin-dir /opt/probe-pack`: no plugin server in `mcp_servers` and no mark (U10 again with an inline config).
+
+**P7 step 1, what `system/init` lists (U3).** A handler that lists a 22nd tool: `system/init` lists `mcp__dipo__extra` and 22 MCP tools, so the engine's init check sees it. A server named `dipo2`: `mcp_servers` names `dipo2` and its 21 tools are `mcp__dipo2__…`.
 
 ## Run of 2026-11-28: skills and plugins granted to a session (0023, DIPO-518)
 
