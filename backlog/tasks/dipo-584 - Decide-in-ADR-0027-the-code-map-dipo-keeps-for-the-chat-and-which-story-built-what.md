@@ -3,10 +3,10 @@ id: DIPO-584
 title: >-
   Decide in ADR 0027 the code map dipo keeps for the chat and which story built
   what
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-03 21:29'
-updated_date: '2026-12-03 21:34'
+updated_date: '2026-12-04 07:23'
 labels:
   - 'tier:M'
   - 'role:developer'
