@@ -3,10 +3,10 @@ id: DIPO-584
 title: >-
   Decide in ADR 0027 the code map dipo keeps for the chat and which story built
   what
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-03 21:29'
-updated_date: '2026-12-04 07:28'
+updated_date: '2026-12-04 07:32'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -51,7 +51,7 @@ unknowns: []
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 docs/decisions/0027-code-map.md is written with status proposed and answers each question of the story, each with the options weighed and one recommended
-- [ ] #2 0027 records the map's size and build time measured on this repository
-- [ ] #3 0027 lists the lines of 0003, 0014 and 0025 the decision would change, and none of those files changes in this story
+- [x] #1 docs/decisions/0027-code-map.md is written with status proposed and answers each question of the story, each with the options weighed and one recommended
+- [x] #2 0027 records the map's size and build time measured on this repository
+- [x] #3 0027 lists the lines of 0003, 0014 and 0025 the decision would change, and none of those files changes in this story
 <!-- AC:END -->
