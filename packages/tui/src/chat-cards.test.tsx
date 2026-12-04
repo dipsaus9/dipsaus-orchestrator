@@ -341,12 +341,34 @@ describe("the cards of the chat view", () => {
     ).toEqual([]);
   });
 
-  it("declines a card with 3 without sending anything, and the next message can say why", async () => {
-    const { ui, session } = await open([steer]);
-    await ui.press("3");
-    await ui.waitFor("? for shortcuts");
-    expect(ui.frame()).not.toContain("Do you want to");
-    expect(session.commands.filter((c) => c.name === "work.steer")).toEqual([]);
+  it("declines a card with 3, or esc, and tells the engine with chat.cardDecline (DIPO-579)", async () => {
+    for (const key of ["3", "escape"] as const) {
+      const { ui, session } = await open([steer]);
+      await ui.press(key);
+      await ui.waitFor("? for shortcuts");
+      expect(ui.frame()).not.toContain("Do you want to");
+      expect(session.commands.filter((c) => c.name === "work.steer")).toEqual([]);
+      const [sent] = await sentOf(session, "chat.cardDecline");
+      expect(sent?.args).toEqual({ thread: RUN, card: 1, kind: "steer", target: "DIPO-512" });
+    }
+  });
+
+  it("declines a copy-only card with 2 and tells the engine (DIPO-579)", async () => {
+    const approve: ChatCardView = {
+      ...drop,
+      n: 7,
+      card: { kind: "command", line: "dipo approve DIPO-512", effect: "Approves it." },
+      target: "dipo approve DIPO-512",
+    };
+    const { ui, session } = await open([approve]);
+    await ui.press("2");
+    const [sent] = await sentOf(session, "chat.cardDecline");
+    expect(sent?.args).toEqual({
+      thread: RUN,
+      card: 7,
+      kind: "command",
+      target: "dipo approve DIPO-512",
+    });
   });
 });
 

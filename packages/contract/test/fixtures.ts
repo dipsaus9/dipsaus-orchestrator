@@ -348,6 +348,10 @@ const officeCommandFixtures: Record<string, { args: unknown; result: unknown }> 
     args: { thread: ids.run, message: 4 },
     result: { thread: ids.run, text: "Can we fix 116 already?" },
   },
+  "chat.cardDecline": {
+    args: { thread: ids.run, card: 2, kind: "steer", target: "DIPO-512" },
+    result: { thread: ids.run, card: 2 },
+  },
   "chat.settings": {
     args: { thread: ids.run, model: "sonnet", effort: "medium" },
     result: { thread: ids.run, model: "sonnet", effort: "medium" },

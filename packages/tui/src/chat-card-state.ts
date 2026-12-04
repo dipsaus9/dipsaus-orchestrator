@@ -12,6 +12,7 @@ import type { CommandOutcome, CommandRequest } from "./actions";
 import {
   type CardSend,
   cardRequest,
+  declineRequest,
   copyCard,
   deliveredWords,
   dropTarget,
@@ -46,7 +47,9 @@ export interface ChatCards {
   send(n: number): void;
   /** 2: copies the card's text or a command card's line; true when something was copied. */
   copy(n: number): boolean;
-  /** 3: takes the card out of the view; nothing is sent. */
+  /** 3, or 2 on a copy-only card, and esc: takes the card out of the view and tells the engine (`chat.cardDecline`). */
+  decline(n: number): void;
+  /** Takes the card out of the view; nothing is sent (a copied card, a drop or discard prompt). */
   hide(n: number): void;
   /** 1 on a command card that names a story: the existing drop or discard prompt opens. */
   startPrompt(n: number, action: "drop" | "discard"): void;
@@ -123,6 +126,19 @@ export function useChatCards(planning: ChatCardArgs): ChatCards {
       if (request !== null) dispatch(n, request);
     },
     copy: (n) => copyCard(card(n)?.card, actions.copy, args.setMessage),
+    decline: (n) => {
+      const found = card(n);
+      if (found === undefined || args.office === null || session === null) return;
+      if (args.refusedOffline()) return;
+      const request = declineRequest(found, session, args.office, actions.newRequestId());
+      update((base) => ({ hidden: [...base.hidden, n] }));
+      void actions.sendCommand(request).then((outcome) => {
+        if (!outcome.ok)
+          args.setMessage(
+            `card ${n} declined here, but dipo did not hear it: ${outcome.error.message}`,
+          );
+      });
+    },
     hide: (n) => update((base) => ({ hidden: [...base.hidden, n] })),
     startPrompt: (n, action) => {
       const found = card(n);

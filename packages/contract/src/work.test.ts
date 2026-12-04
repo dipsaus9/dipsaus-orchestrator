@@ -256,6 +256,7 @@ describe("office commands and reads", () => {
         "chat.message",
         "chat.interrupt",
         "chat.rewind",
+        "chat.cardDecline",
         "chat.settings",
         "chat.compact",
         "chat.resume",

@@ -574,9 +574,9 @@ function useCards(
     const prompt = dropTarget(card.card);
     if (cardChoices(card) === 2) {
       // A copy-only command card: 1 copies its line, 2 declines.
-      if (pick === 1) chat.hide(n);
+      if (pick === 1) chat.decline(n);
       else if (chat.copy(n)) chat.hide(n);
-    } else if (pick === 2) chat.hide(n);
+    } else if (pick === 2) chat.decline(n);
     else if (pick === 1) {
       if (chat.copy(n)) chat.hide(n);
     } else if (card.card.kind === "command" && card.run === undefined && prompt !== null) {

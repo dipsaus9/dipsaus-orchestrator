@@ -108,6 +108,7 @@ import {
   chatCompact,
   chatInterrupt,
   chatResume,
+  chatCardDecline,
   chatRewind,
   chatSettings,
   chatThreads,
@@ -199,6 +200,8 @@ import {
   messageSubject,
   openBlocks,
   outputEndOf,
+  pendingDeclines,
+  declineLine,
   planningRecordText,
   liveEntries,
   liveMessageCount,
@@ -282,6 +285,8 @@ type ChatArgs = z.output<typeof chatMessage.args>;
 type ChatResult = z.input<typeof chatMessage.result>;
 type InterruptArgs = z.output<typeof chatInterrupt.args>;
 type InterruptResult = z.input<typeof chatInterrupt.result>;
+type CardDeclineArgs = z.output<typeof chatCardDecline.args>;
+type CardDeclineResult = z.input<typeof chatCardDecline.result>;
 type RewindArgs = z.output<typeof chatRewind.args>;
 type RewindResult = z.input<typeof chatRewind.result>;
 type SettingsArgs = z.output<typeof chatSettings.args>;
@@ -887,6 +892,10 @@ export class PlanningSessions {
           handle: (ctx, args) => this.rewind(ctx, args),
         });
         registry.addAsyncOfficeCommand({
+          definition: chatCardDecline,
+          handle: (ctx, args) => Promise.resolve(this.cardDecline(ctx, args)),
+        });
+        registry.addAsyncOfficeCommand({
           definition: chatSettings,
           handle: (ctx, args) => Promise.resolve(this.settings(ctx, args)),
         });
@@ -1148,6 +1157,36 @@ export class PlanningSessions {
     });
     this.#deps.onChanged?.(office);
     return { result: { thread, text: picked.text }, changed: true };
+  }
+
+  /**
+   * `chat.cardDecline` (DIPO-579): the maintainer said No to a card. Kept as a `declined` entry of
+   * the thread's record, with the card's number, kind and target, and carried by the thread's next
+   * message as one line (`#deliver`, or the handover's first message). The same decline again, with
+   * no message between, is the same entry.
+   */
+  cardDecline(ctx: AsyncCommandContext, args: CardDeclineArgs): CommandOutcome<CardDeclineResult> {
+    const office = ctx.office.officeId as OfficeId;
+    const handle = ctx.office;
+    const thread = this.#threadOf(office, handle, args.thread);
+    const result: CardDeclineResult = { thread, card: args.card };
+    const seen = pendingDeclines(handle.deferred(() => readPlanningRecord(handle, thread))).some(
+      (decline) =>
+        decline.n === args.card && decline.kind === args.kind && decline.target === args.target,
+    );
+    if (seen) return { result, changed: false };
+    const at = this.#deps.clock.now();
+    handle.immediate(() =>
+      addPlanningEntry(handle, thread, {
+        kind: "declined",
+        subject: args.kind,
+        proposal: args.card,
+        text: args.target,
+        at,
+      }),
+    );
+    this.#deps.onChanged?.(office);
+    return { result, changed: true };
   }
 
   /** The open thread a command of the chat names, else the current one; `planning.notOpen` for none. */
@@ -1894,6 +1933,9 @@ export class PlanningSessions {
     if (open.ending !== null || open.settled) throw notOpen(`${open.run} is ending`);
     const notes = open.notes;
     const filing = await this.#filingNote(open);
+    const declines = pendingDeclines(
+      open.handle.deferred(() => readPlanningRecord(open.handle, open.session)),
+    ).map(declineLine);
     // The facts of the place go once per change of place (DIPO-524).
     const placed = contexts.findLast((context) => context !== undefined);
     const facts = placed === undefined ? null : this.#placeFacts(open, placed);
@@ -1902,6 +1944,7 @@ export class PlanningSessions {
         open,
         [
           ...notes,
+          ...declines,
           ...(filing === null ? [] : [filing.note]),
           ...(facts === null ? [] : [facts.text]),
           ...texts,
