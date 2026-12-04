@@ -1,10 +1,10 @@
 ---
 id: DIPO-579
 title: 'Chat: No on a card reaches the engine, and the chat hears it'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-03 14:14'
-updated_date: '2026-12-04 07:28'
+updated_date: '2026-12-04 07:36'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -58,8 +58,8 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 No or esc on a chat card sends chat.cardDecline with the thread, the card's number, kind and target, idempotent by request id
-- [ ] #2 the decline is kept with its kind and target in the thread's record and survives a daemon restart and a handover
-- [ ] #3 the next message of that thread carries one line naming the declined card, once, whether or not the place changed
-- [ ] #4 ADR 0024 says what No on a card does, with one line in its Replaced list
+- [x] #1 No or esc on a chat card sends chat.cardDecline with the thread, the card's number, kind and target, idempotent by request id
+- [x] #2 the decline is kept with its kind and target in the thread's record and survives a daemon restart and a handover
+- [x] #3 the next message of that thread carries one line naming the declined card, once, whether or not the place changed
+- [x] #4 ADR 0024 says what No on a card does, with one line in its Replaced list
 <!-- AC:END -->
