@@ -1,10 +1,10 @@
 ---
 id: DIPO-580
 title: Probe that the chat's box can call an MCP server of dipo's and loads no other
-status: Parked
+status: In Review
 assignee: []
 created_date: '2026-12-03 14:29'
-updated_date: '2026-12-04 07:42'
+updated_date: '2026-12-04 09:01'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -47,10 +47,6 @@ test_plan:
     - kind: "manual"
       check: "run the probe script on the Mac with Apple container and a Claude login"
       expect: "P1, P5 steps 1 to 3 and P7 step 1 print each expected line as matched, or name the line that differed"
-park:
-  reason: "worker-failed"
-  from: "In Review"
-  note: "the worker failed its start checks: Claude Code 2.1.303 started model claude-opus-5-5, not the planned sonnet"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -83,4 +79,6 @@ Parked 2026-12-04 07:42 UTC: worker-failed
 - Review rounds: 1, failed 0 of 3
 - Budget used: 192,494 of 1,200,000 tokens; 42 of 300 turns; 126 of 135 minutes
 - Last good commit: 0c843f8f77462bf738b219a0e465ab6aef3cb8d2
+
+Resumed 2026-12-04 09:01 UTC; grants: budget +400,000 tokens, +100 turns, +45 minutes; note: Do not run probe.sh or the new probe script: the box has no Apple container and no token, you only write it. Build and commit in this order: 1) tools/box-probe/mcp.ts and its unit test, green in bun…
 <!-- SECTION:NOTES:END -->
