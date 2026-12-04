@@ -3,10 +3,10 @@ id: DIPO-583
 title: >-
   Decide in ADR 0026 the assistant role and the writable box the chat fixes
   small things in
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-03 21:29'
-updated_date: '2026-12-04 07:23'
+updated_date: '2026-12-04 07:28'
 labels:
   - 'tier:L'
   - 'role:developer'
