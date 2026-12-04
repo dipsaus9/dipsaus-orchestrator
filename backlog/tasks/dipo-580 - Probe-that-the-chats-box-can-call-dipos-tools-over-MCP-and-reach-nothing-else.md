@@ -1,10 +1,10 @@
 ---
 id: DIPO-580
 title: Probe that the chat's box can call an MCP server of dipo's and loads no other
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-03 14:29'
-updated_date: '2026-12-04 07:28'
+updated_date: '2026-12-04 07:41'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -52,9 +52,9 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 tools/box-probe/mcp.ts serves /mcp with the 21 tool names of 0025 from fixtures, answers a notification with 202 and refuses every other method, with a test that bun run verify runs
-- [ ] #2 a script builds 0025's scratch setup and runs P1, P5 steps 1 to 3 and P7 step 1, printing each expected line and whether it matched
-- [ ] #3 the story says the maintainer runs the script at its test-before-merge gate and the builder records the result in tools/box-probe/RESULTS.md
+- [x] #1 tools/box-probe/mcp.ts serves /mcp with the 21 tool names of 0025 from fixtures, answers a notification with 202 and refuses every other method, with a test that bun run verify runs
+- [x] #2 a script builds 0025's scratch setup and runs P1, P5 steps 1 to 3 and P7 step 1, printing each expected line and whether it matched
+- [x] #3 the story says the maintainer runs the script at its test-before-merge gate and the builder records the result in tools/box-probe/RESULTS.md
 <!-- AC:END -->
 
 ## Implementation Notes
