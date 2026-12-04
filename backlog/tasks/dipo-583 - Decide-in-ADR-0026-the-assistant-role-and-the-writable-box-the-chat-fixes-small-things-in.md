@@ -3,10 +3,10 @@ id: DIPO-583
 title: >-
   Decide in ADR 0026 the assistant role and the writable box the chat fixes
   small things in
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-03 21:29'
-updated_date: '2026-12-04 07:28'
+updated_date: '2026-12-04 07:40'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -52,7 +52,7 @@ unknowns: []
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 docs/decisions/0026-assistant-role.md is written with status proposed and answers each question of the story, each with the options weighed and one recommended
-- [ ] #2 0026 lists the lines of 0022, 0024, 0025, 0008, 0002, 0010, 0009, 0014, 0023 and 0016 the decision would change, and none of those files changes in this story
-- [ ] #3 0026's probes cover each claim about Claude Code or the box it makes, each with steps and an expected result
+- [x] #1 docs/decisions/0026-assistant-role.md is written with status proposed and answers each question of the story, each with the options weighed and one recommended
+- [x] #2 0026 lists the lines of 0022, 0024, 0025, 0008, 0002, 0010, 0009, 0014, 0023 and 0016 the decision would change, and none of those files changes in this story
+- [x] #3 0026's probes cover each claim about Claude Code or the box it makes, each with steps and an expected result
 <!-- AC:END -->
