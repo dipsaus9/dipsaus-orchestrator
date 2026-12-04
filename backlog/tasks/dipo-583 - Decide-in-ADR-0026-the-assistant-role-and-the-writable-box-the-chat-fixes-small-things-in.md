@@ -3,10 +3,10 @@ id: DIPO-583
 title: >-
   Decide in ADR 0026 the assistant role and the writable box the chat fixes
   small things in
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-03 21:29'
-updated_date: '2026-12-04 07:40'
+updated_date: '2026-12-04 08:26'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -21,6 +21,9 @@ references:
   - docs/decisions/0025-chat-dipo-tools.md
   - docs/decisions/0008-worker-adapter.md
   - docs/decisions/0002-review-and-testing.md
+modified_files:
+  - docs/decisions/0026-assistant-role.md
+  - docs/research/2026-12-01-chat-assistant.md
 priority: high
 type: spike
 ordinal: 540000
@@ -56,3 +59,18 @@ unknowns: []
 - [x] #2 0026 lists the lines of 0022, 0024, 0025, 0008, 0002, 0010, 0009, 0014, 0023 and 0016 the decision would change, and none of those files changes in this story
 - [x] #3 0026's probes cover each claim about Claude Code or the box it makes, each with steps and an expected result
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-04 08:26 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 259,035 of 2,000,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 1
+<!-- SECTION:FINAL_SUMMARY:END -->
