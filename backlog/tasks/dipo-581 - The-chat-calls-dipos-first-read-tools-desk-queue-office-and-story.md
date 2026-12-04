@@ -3,10 +3,10 @@ id: DIPO-581
 title: >-
   The chat reaches dipo through one guarded MCP endpoint and reads a story
   through it
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-03 14:30'
-updated_date: '2026-12-04 12:50'
+updated_date: '2026-12-04 13:15'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -78,11 +78,11 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 a planning session's box calls story through /mcp on the model proxy's listener, bound by the registry's kind and thread; any other address, kind, method, tool or input key is refused as 0025 says
-- [ ] #2 the plan check takes exactly dipo's one --mcp-config and the dipo tool list for the planning kind only, every bypass form of the story is refused, and a system/init with any other server or tool stops the session
-- [ ] #3 the old barrier still refuses every --mcp-config and mcp__ tool for the reviewer and the audit, each with a test
-- [ ] #4 handlers read through a second, read-only connection with busy_timeout 1000, and a lint rule proven in test/lint-boundaries forbids the tool module every write module 0025 names
-- [ ] #5 every result passes one emit that cuts and scrubs as 0025 says, and the rate, in-flight, time and body limits are named constants with tests
-- [ ] #6 the ADR lines the story lists, 0007's included, describe what this story runs, each with its Replaced line
-- [ ] #7 a fail-closed test against the real path: the real plan builder refuses each bypass form and a real SQLite file refuses a write through the handlers' connection
+- [x] #1 a planning session's box calls story through /mcp on the model proxy's listener, bound by the registry's kind and thread; any other address, kind, method, tool or input key is refused as 0025 says
+- [x] #2 the plan check takes exactly dipo's one --mcp-config and the dipo tool list for the planning kind only, every bypass form of the story is refused, and a system/init with any other server or tool stops the session
+- [x] #3 the old barrier still refuses every --mcp-config and mcp__ tool for the reviewer and the audit, each with a test
+- [x] #4 handlers read through a second, read-only connection with busy_timeout 1000, and a lint rule proven in test/lint-boundaries forbids the tool module every write module 0025 names
+- [x] #5 every result passes one emit that cuts and scrubs as 0025 says, and the rate, in-flight, time and body limits are named constants with tests
+- [x] #6 the ADR lines the story lists, 0007's included, describe what this story runs, each with its Replaced line
+- [x] #7 a fail-closed test against the real path: the real plan builder refuses each bypass form and a real SQLite file refuses a write through the handlers' connection
 <!-- AC:END -->
