@@ -1,10 +1,10 @@
 ---
 id: DIPO-585
 title: Decide in ADR 0028 the chat's memory of decisions and gaps across threads
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-03 21:29'
-updated_date: '2026-12-04 07:23'
+updated_date: '2026-12-04 09:16'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -19,6 +19,8 @@ references:
   - docs/decisions/0022-planning-sessions.md
   - docs/decisions/0025-chat-dipo-tools.md
   - docs/decisions/0007-state-database.md
+modified_files:
+  - docs/decisions/0028-chat-memory.md
 priority: medium
 type: spike
 ordinal: 542000
@@ -49,6 +51,21 @@ unknowns: []
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 docs/decisions/0028-chat-memory.md is written with status proposed and answers each question of the story, each with the options weighed and one recommended
-- [ ] #2 0028 lists the lines of 0022, 0024, 0007, 0014 and 0025 the decision would change, and none of those files changes in this story
+- [x] #1 docs/decisions/0028-chat-memory.md is written with status proposed and answers each question of the story, each with the options weighed and one recommended
+- [x] #2 0028 lists the lines of 0022, 0024, 0007, 0014 and 0025 the decision would change, and none of those files changes in this story
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-04 09:16 UTC
+- Criteria met: 2 of 2 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 61,014 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
