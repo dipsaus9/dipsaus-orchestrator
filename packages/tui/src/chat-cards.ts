@@ -44,6 +44,7 @@ const COMMANDS = {
   answer: "work.answer",
   resume: "work.resume",
   ready: "story.ready",
+  decline: "chat.cardDecline",
 } as const;
 
 /** The text a card holds: what it sends, or the line it copies. */
@@ -128,6 +129,23 @@ export function cardRequest(
     case "command":
       return run === undefined ? null : { ...base, command: run.command, args: run.args };
   }
+}
+
+/** The command No sends (DIPO-579): the card's number, kind and target, with the thread, as the maintainer's own. */
+export function declineRequest(
+  view: ChatCardView,
+  thread: string,
+  office: OfficeId,
+  requestId: RequestId,
+): CommandRequest {
+  return {
+    office,
+    requestId,
+    confirmed: false,
+    origin: "chat",
+    command: COMMANDS.decline,
+    args: { thread, card: view.n, kind: view.card.kind, target: view.target },
+  };
 }
 
 /** How many choices a card asks: a copy-only command card has two, 1 Copy and 2 No; every other has three. */

@@ -533,6 +533,25 @@ export const chatRewind = defineCommand({
   irreversible: false,
 });
 
+// The maintainer's No on a chat card (DIPO-579, 0024): the TUI sends it on No and on esc. Cards live in
+// the memory of a model session and their numbers restart with each one, so the command carries the
+// card's `kind` and `target` itself and the engine checks only that the thread is open. The decline
+// is kept in the thread's record and the thread's next message carries one line that names it, once.
+// `thread` defaults to the open thread. Errors: `chat.threadUnknown` and `planning.notOpen`.
+export const chatCardDecline = defineCommand({
+  name: "chat.cardDecline",
+  level: "office",
+  args: z.object({
+    thread: RunId.optional(),
+    card: z.int().positive(),
+    kind: z.string().trim().min(1).max(40),
+    target: z.string().trim().min(1).max(400),
+  }),
+  result: z.object({ thread: RunId, card: z.int().positive() }),
+  confirm: false,
+  irreversible: false,
+});
+
 // Sets the model and the effort of one thread (DIPO-547, chat-cli): `/model` and `/effort`. Each is
 // stored with the thread, a key left out keeps what the thread had, and they apply from the thread's
 // next answer, which starts a fresh model session when they differ from the running one's.
@@ -2038,6 +2057,7 @@ export const officeCommands = [
   chatMessage,
   chatInterrupt,
   chatRewind,
+  chatCardDecline,
   chatSettings,
   chatCompact,
   chatResume,
