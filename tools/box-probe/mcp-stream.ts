@@ -44,4 +44,8 @@ const usage = result?.["usage"] ?? {};
 console.log(
   `input tokens: ${(usage["input_tokens"] ?? 0) + (usage["cache_creation_input_tokens"] ?? 0) + (usage["cache_read_input_tokens"] ?? 0)}`,
 );
-console.log(`answer: ${String(result?.["result"] ?? "").split("\n")[0]}`);
+console.log(
+  `answer: ${String(result?.["result"] ?? "")
+    .replace(/\s+/g, " ")
+    .trim()}`,
+);
