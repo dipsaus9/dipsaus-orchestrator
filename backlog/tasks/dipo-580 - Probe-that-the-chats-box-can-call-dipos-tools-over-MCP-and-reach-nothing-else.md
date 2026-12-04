@@ -1,10 +1,10 @@
 ---
 id: DIPO-580
 title: Probe that the chat's box can call an MCP server of dipo's and loads no other
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-03 14:29'
-updated_date: '2026-12-03 15:18'
+updated_date: '2026-12-04 09:33'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -18,6 +18,13 @@ references:
   - tools/box-probe/RESULTS.md
   - packages/engine/src/workers/claude-cli/box-plan.ts
   - tsconfig.json
+modified_files:
+  - test/box-probe-mcp/mcp.test.ts
+  - tools/box-probe/mcp-probe.sh
+  - tools/box-probe/mcp-serve.ts
+  - tools/box-probe/mcp-stream.ts
+  - tools/box-probe/mcp.ts
+  - tools/box-probe/model-proxy.ts
 priority: high
 type: task
 ordinal: 537000
@@ -52,7 +59,52 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 tools/box-probe/mcp.ts serves /mcp with the 21 tool names of 0025 from fixtures, answers a notification with 202 and refuses every other method, with a test that bun run verify runs
-- [ ] #2 a script builds 0025's scratch setup and runs P1, P5 steps 1 to 3 and P7 step 1, printing each expected line and whether it matched
-- [ ] #3 the story says the maintainer runs the script at its test-before-merge gate and the builder records the result in tools/box-probe/RESULTS.md
+- [x] #1 tools/box-probe/mcp.ts serves /mcp with the 21 tool names of 0025 from fixtures, answers a notification with 202 and refuses every other method, with a test that bun run verify runs
+- [x] #2 a script builds 0025's scratch setup and runs P1, P5 steps 1 to 3 and P7 step 1, printing each expected line and whether it matched
+- [x] #3 the story says the maintainer runs the script at its test-before-merge gate and the builder records the result in tools/box-probe/RESULTS.md
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-03 17:18 UTC: budget-exceeded
+- Detail: no part handed; time cap reached: 116 of 90 minutes since the worker started
+- Run: run_01M8Y7YRH6Z2MS34PN54GV9K84
+- Criteria met: 0 of 3 (as the worker reported them)
+- Loops: 0 of 5; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 63,406 of 800,000 tokens; 16 of 200 turns; 116 of 90 minutes
+- Last good commit: 9f525b6c019c2512cb779f0a441642a3c9e5caf6
+
+Resumed 2026-12-04 07:28 UTC; grants: budget +400,000 tokens, +100 turns, +45 minutes; note: Do not run probe.sh or the new probe script: the box has no Apple container and no token, you only write it. Build and commit in this order: 1) tools/box-probe/mcp.ts and its unit test, green in bun…
+
+Parked 2026-12-04 07:42 UTC: worker-failed
+- Detail: the worker failed its start checks: Claude Code 2.1.303 started model claude-opus-5-5, not the planned sonnet
+- Run: run_01M8Y7YRH6Z2MS34PN54GV9K84
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0 of 5; CI attempts: 0 of 2
+- Review rounds: 1, failed 0 of 3
+- Budget used: 192,494 of 1,200,000 tokens; 42 of 300 turns; 126 of 135 minutes
+- Last good commit: 0c843f8f77462bf738b219a0e465ab6aef3cb8d2
+
+Resumed 2026-12-04 09:01 UTC; grants: budget +400,000 tokens, +100 turns, +45 minutes; note: Do not run probe.sh or the new probe script: the box has no Apple container and no token, you only write it. Build and commit in this order: 1) tools/box-probe/mcp.ts and its unit test, green in bun…
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-04 09:33 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 1 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 1
+- Budget used: 230,589 of 1,600,000 tokens
+- Runs: 1; resumes: 2
+- Parks: 2
+  - 2026-12-03 17:18 UTC budget-exceeded: no part handed; time cap reached: 116 of 90 minutes since the worker started
+  - 2026-12-04 07:42 UTC worker-failed: the worker failed its start checks: Claude Code 2.1.303 started model claude-opus-5-5, not the planned sonnet
+- Grants: 2
+  - 2026-12-04 07:28 UTC budget +400,000 tokens, +100 turns, +45 minutes
+  - 2026-12-04 09:01 UTC budget +400,000 tokens, +100 turns, +45 minutes
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
