@@ -12,6 +12,8 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { handleMcp } from "./mcp";
+
 const UPSTREAM = "https://api.anthropic.com";
 /** Request headers that are never passed on: the box's own credentials and hop-by-hop headers. */
 const DROPPED = new Set(["host", "x-api-key", "authorization", "content-length", "connection"]);
@@ -34,7 +36,14 @@ if (mode === "serve" && first !== undefined && second !== undefined) {
   Bun.serve({
     hostname: first,
     port: Number(second),
-    async fetch(request) {
+    async fetch(request, server) {
+      // The tools' route (0025 section 3): answered here, never passed on to the upstream.
+      const mcp = await handleMcp(
+        request,
+        server.requestIP(request)?.address ?? "unknown",
+        console.log,
+      );
+      if (mcp !== undefined) return mcp;
       const url = new URL(request.url);
       if (!MODEL_PATH.test(url.pathname)) {
         console.log(`${request.method} ${url.pathname} -> refused (not a model path)`);
