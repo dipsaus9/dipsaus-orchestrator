@@ -38,7 +38,7 @@ const TOKEN = new SecretToken(TOKEN_TEXT);
 const HOST = "192.0.2.1";
 /** A box's address on the box network, and the session the registry says owns it. */
 const PEER = "192.0.2.20";
-const OWNER: ProxyOwner = { office: "off-1", run: "run-1", agent: "agt-1" };
+const OWNER: ProxyOwner = { office: "off-1", run: "run-1", agent: "agt-1", kind: "planning" };
 
 /** A ledger that knows `owners` by address and keeps what each account was given. */
 function ledgerOf(

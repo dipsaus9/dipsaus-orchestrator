@@ -259,8 +259,8 @@ beforeEach(async () => {
   addRun(f.run, f.agent, "DIPO-1");
   addRun(runB, agentB, "DIPO-2");
   owners = new Map([
-    [BOX_A, { office: f.office.officeId, run: f.run, agent: f.agent }],
-    [BOX_B, { office: f.office.officeId, run: runB, agent: agentB }],
+    [BOX_A, { office: f.office.officeId, run: f.run, agent: f.agent, kind: "implement" as const }],
+    [BOX_B, { office: f.office.officeId, run: runB, agent: agentB, kind: "implement" as const }],
   ]);
 });
 
@@ -564,7 +564,7 @@ describe("the old barrier (criterion 5)", () => {
   it("refuses count_tokens too when the run's office is not loaded", async () => {
     const upstream = upstreamOf(() => jsonAnswer({ input_tokens: 1 }));
     const handle = await realProxy(ledger(), upstream.fetch);
-    owners.set(BOX_A, { office: "off_not_loaded", run: f.run, agent: f.agent });
+    owners.set(BOX_A, { office: "off_not_loaded", run: f.run, agent: f.agent, kind: "implement" });
     expect((await handle(boxRequest("/v1/messages/count_tokens"), BOX_A)).status).toBe(503);
     expect(upstream.calls).toEqual([]);
   });
@@ -607,15 +607,20 @@ describe("fail closed (criterion 7)", () => {
     const upstream = upstreamOf(() => jsonAnswer({ input_tokens: 1 }));
     const handle = await realProxy(ledger(), upstream.fetch);
     // The registry names a run the office does not know, then an agent its run does not have.
-    owners.set(BOX_A, { office: f.office.officeId, run: "run_unknown", agent: f.agent });
+    owners.set(BOX_A, {
+      office: f.office.officeId,
+      run: "run_unknown",
+      agent: f.agent,
+      kind: "implement",
+    });
     expect((await handle(boxRequest("/v1/messages"), BOX_A)).status).toBe(503);
-    owners.set(BOX_A, { office: f.office.officeId, run: f.run, agent: agentB });
+    owners.set(BOX_A, { office: f.office.officeId, run: f.run, agent: agentB, kind: "implement" });
     expect((await handle(boxRequest("/v1/messages"), BOX_A)).status).toBe(503);
     // An office that is not loaded.
-    owners.set(BOX_A, { office: "off_not_loaded", run: f.run, agent: f.agent });
+    owners.set(BOX_A, { office: "off_not_loaded", run: f.run, agent: f.agent, kind: "implement" });
     expect((await handle(boxRequest("/v1/messages"), BOX_A)).status).toBe(503);
     // The database itself refuses the write.
-    owners.set(BOX_A, { office: f.office.officeId, run: f.run, agent: f.agent });
+    owners.set(BOX_A, { office: f.office.officeId, run: f.run, agent: f.agent, kind: "implement" });
     f.t.state.close();
     const refused = await handle(boxRequest("/v1/messages"), BOX_A);
     expect(refused.status).toBe(503);
@@ -761,7 +766,12 @@ describe("session runs and the caps of a run (DIPO-470)", () => {
     const audit = RunId.parse(f.t.ids.next("run"));
     const auditAgent = AgentId.parse(f.t.ids.next("agt"));
     addRunOf(audit, auditAgent, { kind: "session", role: "auditor", budgetLimit: 0 });
-    owners.set(AUDIT_BOX, { office: f.office.officeId, run: audit, agent: auditAgent });
+    owners.set(AUDIT_BOX, {
+      office: f.office.officeId,
+      run: audit,
+      agent: auditAgent,
+      kind: "audit",
+    });
     const upstream = upstreamOf(() => jsonAnswer({ input_tokens: BUDGET, output_tokens: 1 }));
     const handle = await realProxy(ledger(), upstream.fetch);
     for (let i = 0; i < 3; i++) {
@@ -779,7 +789,12 @@ describe("session runs and the caps of a run (DIPO-470)", () => {
     const scan = RunId.parse(f.t.ids.next("run"));
     const scanAgent = AgentId.parse(f.t.ids.next("agt"));
     addRunOf(scan, scanAgent, { kind: "session", role: "scanner", budgetLimit: BUDGET });
-    owners.set(AUDIT_BOX, { office: f.office.officeId, run: scan, agent: scanAgent });
+    owners.set(AUDIT_BOX, {
+      office: f.office.officeId,
+      run: scan,
+      agent: scanAgent,
+      kind: "audit",
+    });
     const upstream = upstreamOf(() => jsonAnswer({ input_tokens: BUDGET, output_tokens: 1 }));
     const handle = await realProxy(ledger(), upstream.fetch);
     expect((await handle(boxRequest("/v1/messages"), AUDIT_BOX)).status).toBe(200);
@@ -796,7 +811,7 @@ describe("session runs and the caps of a run (DIPO-470)", () => {
       budgetLimit: BUDGET,
       reviewMaxTokens: 500,
     });
-    owners.set(AUDIT_BOX, { office: f.office.officeId, run, agent: reviewer });
+    owners.set(AUDIT_BOX, { office: f.office.officeId, run, agent: reviewer, kind: "review" });
     const upstream = upstreamOf(() => jsonAnswer({ input_tokens: 600, output_tokens: 1 }));
     const handle = await realProxy(ledger(), upstream.fetch);
     expect((await handle(boxRequest("/v1/messages"), AUDIT_BOX)).status).toBe(200);
@@ -825,7 +840,7 @@ describe("session runs and the caps of a run (DIPO-470)", () => {
       const run = RunId.parse(f.t.ids.next("run"));
       const agent = AgentId.parse(f.t.ids.next("agt"));
       addRunOf(run, agent, of);
-      owners.set(AUDIT_BOX, { office: f.office.officeId, run, agent });
+      owners.set(AUDIT_BOX, { office: f.office.officeId, run, agent, kind: "implement" });
       const upstream = upstreamOf(() => jsonAnswer({ input_tokens: BUDGET, output_tokens: 1 }));
       const handle = await realProxy(ledger(), upstream.fetch);
       if (of.budgetLimit === 0) {

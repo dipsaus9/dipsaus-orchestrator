@@ -129,6 +129,41 @@ export function redactSecretText(text: string): string {
   return out;
 }
 
+/**
+ * A result is withheld when its scrub would leave less than this share of its text (0025): what is
+ * left of a text made mostly of secrets says nothing, and the gaps say where they were.
+ */
+export const WITHHELD_BELOW_SHARE = 0.1;
+
+/** The text a withheld result becomes, before the kinds it held. */
+export const WITHHELD_TEXT = "result withheld: secrets";
+
+/** A text on its way out of the daemon, scrubbed: the text, and the kinds of secret it held. */
+export interface ScrubbedText {
+  readonly text: string;
+  /** The `SECRET_PATTERNS` kinds found, in their order; empty when none was. */
+  readonly kinds: readonly string[];
+  /** True when the text was replaced by `WITHHELD_TEXT`. */
+  readonly withheld: boolean;
+}
+
+/**
+ * `text` scrubbed for a result of the chat's tools (0025): every secret value redacted as
+ * `redactSecretText` does, and the kinds `secretMatches` names in a last line; the whole text
+ * withheld, with its kinds, when less than `WITHHELD_BELOW_SHARE` of it would stay.
+ */
+export function scrubResultText(text: string): ScrubbedText {
+  const kinds = secretMatches(text).map((match) => match.kind);
+  const redacted = redactSecretText(text);
+  if (redacted === text) return { text, kinds, withheld: false };
+  const named = kinds.length === 0 ? "a credential URL" : kinds.join(", ");
+  const stays = redacted.split(REDACTED_TEXT).join("").length;
+  if (stays < text.length * WITHHELD_BELOW_SHARE) {
+    return { text: `${WITHHELD_TEXT} (${named})`, kinds, withheld: true };
+  }
+  return { text: `${redacted}\n[redacted: ${named}]`, kinds, withheld: false };
+}
+
 /** One kind of secret content found, with the matched texts (never shown, only compared). */
 export interface SecretMatch {
   readonly kind: string;

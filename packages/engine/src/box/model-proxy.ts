@@ -34,10 +34,16 @@
 //
 // A box gets only `boxModelEnvironment`: a placeholder key, the proxy's URL and NO_PROXY for its
 // address, so Claude Code sends model requests here rather than to the web proxy.
+//
+// The same listener serves dipo's MCP endpoint on `/mcp` (0025, `mcp.ts`), which is never passed on
+// and counts no tokens: an address no running session owns, and a session whose kind is not
+// `planning`, get 403 before the body is read.
 
 import { isIP } from "node:net";
 
 import { peerAddress } from "../platform/peer";
+
+import { MCP_METHOD, MCP_PATH, mcpRefusal, serveMcp, type McpTools } from "./mcp";
 
 import type { BoxNetwork } from "./port";
 import { BoxError } from "./port";
@@ -113,11 +119,18 @@ export type ListenHttp = (options: {
   readonly fetch: ProxyHandler;
 }) => ListeningHttp;
 
+/** The kind of session a box runs (0025): only a `planning` session's box reaches `/mcp`. */
+export type BoxSessionKind = "implement" | "review" | "planning" | "audit";
+
 /** Who sent a model request: the run and agent of the session whose box has the address. */
 export interface ProxyOwner {
   readonly office: string;
   readonly run: string;
   readonly agent: string;
+  /** The session's kind, as its box was made for it (0025). */
+  readonly kind: BoxSessionKind;
+  /** A chat session's thread: the run of its first model session (0024, 0025). */
+  readonly thread?: string;
 }
 
 /** The tokens of one model answer, as the proxy read them from its `usage`. */
@@ -365,6 +378,8 @@ export interface ModelProxyHandlerOptions {
   /** A model answer whose usage could not be read or recorded (DIPO-425). */
   readonly warn?: (line: string) => void;
   readonly maxBodyBytes?: number;
+  /** dipo's tools on `/mcp` (0025); without them the path is no model path, as any other. */
+  readonly mcp?: McpTools;
 }
 
 /** The proxy's request handler, holding `token` and counting into `ledger`. */
@@ -383,6 +398,9 @@ export function createModelProxyHandler(
     // is sent on, to the fixed upstream; the host the box named is never used.
     const url = new URL(request.url);
     const shown = JSON.stringify(url.pathname.slice(0, 200));
+    if (url.pathname === MCP_PATH && options.mcp !== undefined) {
+      return mcpRoute(request, peer, { ledger, tools: options.mcp, log });
+    }
     if (!MODEL_PATHS.has(url.pathname)) {
       log(`${request.method} ${shown} -> 404 (not a model path)`);
       return refusal(404, "not a model path");
@@ -438,6 +456,47 @@ export function createModelProxyHandler(
   };
 }
 
+/** The owner of the box at `peer` in the registry; null when none, or when it cannot be told. */
+function ownerOf(ledger: ModelUsageLedger, peer: string | null): ProxyOwner | null {
+  const address = peerAddress(peer);
+  try {
+    return address === null ? null : ledger.owner(address);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * dipo's MCP endpoint (0025): bound to the session the registry names for the peer address, and
+ * refused with 403 before the body is read for an address no running session owns and for a
+ * session whose kind is not `planning`; 405 for any method but POST.
+ */
+async function mcpRoute(
+  request: Request,
+  peer: string | null,
+  how: {
+    readonly ledger: ModelUsageLedger;
+    readonly tools: McpTools;
+    readonly log: (line: string) => void;
+  },
+): Promise<Response> {
+  const { log } = how;
+  const owner = ownerOf(how.ledger, peer);
+  if (owner === null) {
+    log(`${request.method} ${MCP_PATH} -> 403 (no running session owns the sender)`);
+    return refusal(403, "this address runs no session dipo counts");
+  }
+  if (owner.kind !== "planning") {
+    log(`${request.method} ${MCP_PATH} -> 403 (a ${owner.kind} session)`);
+    return refusal(403, "only a chat session reaches dipo's tools");
+  }
+  if (request.method !== MCP_METHOD) {
+    log(`${request.method.slice(0, 20)} ${MCP_PATH} -> 405`);
+    return mcpRefusal(405, `only ${MCP_METHOD}`);
+  }
+  return serveMcp(request, owner, how.tools, log);
+}
+
 /**
  * Who sent a request, by the peer address through the registry (DIPO-425), and its owner's
  * account, opened before anything is spent; a refusal when either cannot be had.
@@ -447,13 +506,7 @@ function openAccount(
   peer: string | null,
   model: string,
 ): Response | { readonly account: ProxyAccount } {
-  const address = peerAddress(peer);
-  let owner: ProxyOwner | null = null;
-  try {
-    owner = address === null ? null : ledger.owner(address);
-  } catch {
-    owner = null;
-  }
+  const owner = ownerOf(ledger, peer);
   if (owner === null) {
     return refusal(
       403,
@@ -605,6 +658,8 @@ export interface ModelProxyDeps {
   readonly log?: (line: string) => void;
   /** A model answer whose usage could not be read or recorded; `log` without it. */
   readonly warn?: (line: string) => void;
+  /** dipo's tools, served on `/mcp` to a chat session's box (0025). */
+  readonly mcp?: McpTools;
 }
 
 /** A running model proxy. It looks for its token on request, but never hands it out. */
@@ -635,6 +690,7 @@ export async function startModelProxy(deps: ModelProxyDeps): Promise<RunningMode
     ...(deps.upstream === undefined ? {} : { upstream: deps.upstream }),
     ...(deps.log === undefined ? {} : { log: deps.log }),
     ...(deps.warn === undefined ? {} : { warn: deps.warn }),
+    ...(deps.mcp === undefined ? {} : { mcp: deps.mcp }),
   });
   const listening = deps.listen({
     hostname: hostAddress,

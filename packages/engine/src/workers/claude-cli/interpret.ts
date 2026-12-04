@@ -45,7 +45,7 @@ import type {
   WorkerReport,
 } from "../types";
 import { WEB_LINE_PREFIX } from "../types";
-import { foreignTools, WEB_TOOLS, webCallOf } from "./tools";
+import { initToolsProblem, WEB_TOOLS, webCallOf } from "./tools";
 import { cleanDoorText } from "../../box/door";
 import { flatInput } from "../../ingest/output";
 import { pluginRefusal, refusedPlugins } from "./plugins";
@@ -844,8 +844,9 @@ function init(value: unknown, state: ClaudeParseState): Step {
       rejectKind = "model";
     }
     // A planning or audit session has only its read-only tools (DIPO-447, DIPO-452): a tool its
-    // plan did not name, a writing one in any case or an MCP server's, means the plan did not
-    // hold, so it is stopped before it does anything.
+    // plan did not name, a writing one in any case or another MCP server's, means the plan did not
+    // hold, so it is stopped before it does anything. A planning session also lists exactly dipo's
+    // tools and only the server `dipo`, connected (0025).
     if (
       next.initRejected === null &&
       (next.reportKind === "planning" || next.reportKind === "audit")
@@ -854,13 +855,9 @@ function init(value: unknown, state: ClaudeParseState): Step {
       // is allowed exactly when the plan passed the schema (DIPO-469).
       const listed =
         next.reportBySchema === true ? msg.tools.filter((tool) => tool !== REPORT_TOOL) : msg.tools;
-      const foreign = foreignTools(next.reportKind, listed);
-      if (foreign.length > 0) {
-        const whose = next.reportKind === "audit" ? "an audit" : "a planning";
-        next = {
-          ...next,
-          initRejected: `tools ${foreign.join(", ")} are not ${whose} session's`,
-        };
+      const refused = initToolsProblem(next.reportKind, listed, msg.mcp_servers);
+      if (refused !== null) {
+        next = { ...next, initRejected: refused };
         rejectKind = "tools";
       }
     }

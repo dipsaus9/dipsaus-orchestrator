@@ -303,6 +303,38 @@ export function openImmutableSqlite(path: string): SqliteConnection {
 }
 
 /**
+ * How long the read-only second connection waits for the daemon's write lock (0007, 0025): a long
+ * write by the daemon never holds the chat's tools.
+ */
+export const READ_ONLY_BUSY_TIMEOUT_MS = 1000;
+
+/**
+ * Opens the state database at `path` a second time, read-only (0007, 0025): the connection the
+ * chat's tool handlers read through. SQLite opens the file without write access and `query_only`
+ * refuses every write on top, so a handler that tried one fails in SQLite with its "readonly"
+ * error. The file is the daemon's, already in WAL, which a reader shares; it waits
+ * `READ_ONLY_BUSY_TIMEOUT_MS` for a lock. Its close only closes: the checkpoint is the writer's.
+ */
+export function openReadOnlySqlite(path: string): SqliteConnection {
+  const db = new Database(path, { readonly: true, strict: true });
+  try {
+    const one = <T>(sql: string) => db.query(sql).get() as T | null;
+    db.run(`pragma busy_timeout = ${READ_ONLY_BUSY_TIMEOUT_MS}`);
+    db.run("pragma query_only = ON");
+    const mode = one<{ journal_mode: string }>("pragma journal_mode")?.journal_mode;
+    if (mode !== "wal") throw new Error(`${path} is not in WAL (journal_mode ${mode})`);
+    const version = one<{ v: string }>("select sqlite_version() as v")?.v ?? "unknown";
+    return {
+      ...createConnection(db, path, version, false),
+      shutdown: () => db.close(),
+    };
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
+
+/**
  * An in-memory connection with the file connection's foreign keys and statement surface: where the
  * migrations build the schema a state database must have (DIPO-426).
  */

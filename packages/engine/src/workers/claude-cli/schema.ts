@@ -36,6 +36,14 @@ export const InitMessage = z.object({
    * run, Claude Code 2.1.301). Recordings redact the names.
    */
   skills: z.array(z.string()).optional().default([]),
+  /**
+   * The MCP servers the session configured, each with its status (0025, U3, measured with Claude
+   * Code 2.1.303 by DIPO-580): `dipo` and `connected` for a chat session, none for any other kind.
+   */
+  mcp_servers: z
+    .array(z.looseObject({ name: z.string(), status: z.string() }))
+    .optional()
+    .default([]),
 });
 
 const ContentBlock = z.looseObject({ type: z.string() });

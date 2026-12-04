@@ -28,12 +28,26 @@
 // plugins or MCP servers, and `--strict-mcp-config`. Text the maintainer writes (the goal, each
 // message) reaches the session only on stdin, never on argv.
 //
+// A planning session, the chat (0025), also gets dipo's tools: exactly one `--mcp-config`, an
+// inline JSON naming the one HTTP server `dipo` at the model proxy's `/mcp` (`dipoMcpConfig`). Its
+// check takes that flag only as its own argument followed by the value byte-equal to the string
+// built for the session, because Claude Code loads the server of every `--mcp-config` it gets,
+// `--strict-mcp-config` or not (measured by DIPO-580): the check is the only barrier. A reviewer
+// or audit plan gets no `--mcp-config` and its check refuses any.
+//
 // An audit session (DIPO-452) is its own kind with the planning session's tools, in a planning box
 // of its own: the same read-only plan and check, plus the audit answer's schema, since it answers
 // once in structured output. The ideas it audits reach it only on stdin, as quoted data.
 
-import { allowedTools, AUDIT_KIND, checkReadOnlyTools, isReadOnlyKind } from "./tools";
+import {
+  allowedTools,
+  AUDIT_KIND,
+  checkReadOnlyTools,
+  DIPO_MCP_SERVER,
+  isReadOnlyKind,
+} from "./tools";
 import { BOX_NPM_PREFIX } from "../../box/firewall";
+import { MCP_PATH } from "../../box/mcp";
 import { REVIEW_CODE_DIR } from "../../box/review-box";
 import type { BoxSession } from "../../box/workers";
 import type { LaunchPlan, WorkerSpec } from "../types";
@@ -55,6 +69,21 @@ export const BOX_CLAUDE_ENV: Readonly<Record<string, string>> = {
 
 /** The flag that makes Claude Code echo each user message as it reads it (DIPO-412). */
 export const REPLAY_USER_MESSAGES = "--replay-user-messages";
+
+/**
+ * The one `--mcp-config` of a planning session (0025): an inline JSON naming the HTTP server `dipo`
+ * at the model proxy's `/mcp`, from the box's own `ANTHROPIC_BASE_URL`. No header: the box's peer
+ * address is its credential. Throws a `PlanError` when the box has no model proxy address.
+ */
+export function dipoMcpConfig(session: Pick<BoxSession, "env">): string {
+  const base = session.env["ANTHROPIC_BASE_URL"];
+  if (base === undefined || base === "") {
+    throw new PlanError("a planning session's box has no model proxy address for dipo's tools");
+  }
+  return JSON.stringify({
+    mcpServers: { [DIPO_MCP_SERVER]: { type: "http", url: `${base}${MCP_PATH}` } },
+  });
+}
 
 /** The argv of Claude Code inside the box for one session. */
 export function boxClaudeArgv(spec: WorkerSpec, session: BoxSession): [string, ...string[]] {
@@ -89,6 +118,8 @@ export function boxClaudeArgv(spec: WorkerSpec, session: BoxSession): [string, .
       ? ["--setting-sources", "user", "--add-dir", REVIEW_CODE_DIR]
       : []),
     "--strict-mcp-config",
+    // The chat reaches dipo's tools through one server; no other kind gets one (0025).
+    ...(spec.kind === "planning" ? ["--mcp-config", dipoMcpConfig(session)] : []),
     "--append-system-prompt-file",
     session.systemFile,
     "--exclude-dynamic-system-prompt-sections",
@@ -118,13 +149,44 @@ export const READ_ONLY_REFUSED_FLAGS: readonly string[] = [
 ];
 
 /**
+ * Where the planning kind's one `--mcp-config` stands in `argv` (0025): exactly one, as its own
+ * argument in that case, followed by `dipoMcp` byte for byte (compared exactly, never parsed).
+ * Throws a `PlanError` for anything else: none, two, the `=` form, another case, another value.
+ */
+function dipoMcpAt(
+  argv: readonly string[],
+  flags: readonly string[],
+  dipoMcp: string | null,
+): number {
+  const at = flags.flatMap((flag, index) => (flag === "--mcp-config" ? [index] : []));
+  const index = at[0];
+  if (at.length !== 1 || index === undefined || argv[index] !== "--mcp-config") {
+    throw new PlanError(
+      `a planning session's plan passes exactly one --mcp-config, dipo's, as its own argument (${at.length} found)`,
+    );
+  }
+  if (dipoMcp === null || argv[index + 1] !== dipoMcp) {
+    throw new PlanError("a planning session's --mcp-config is not exactly dipo's");
+  }
+  return index;
+}
+
+/**
  * Throws a `PlanError` unless the argv of a read-only session (`review`, `planning`, `audit`) holds
  * exactly one `--tools` with only the kind's own tools, none of `READ_ONLY_REFUSED_FLAGS` and
- * `--strict-mcp-config`.
+ * `--strict-mcp-config`. A planning session's argv holds dipo's one `--mcp-config` too, whose value
+ * is `dipoMcp`, the string built for its session (0025); every other kind's holds none.
  */
-export function checkReadOnlyArgv(kind: string, argv: readonly string[]): void {
+export function checkReadOnlyArgv(
+  kind: string,
+  argv: readonly string[],
+  dipoMcp: string | null = null,
+): void {
   const flags = argv.map((arg) => arg.toLowerCase().split("=", 1)[0] ?? "");
-  const refused = flags.filter((flag) => READ_ONLY_REFUSED_FLAGS.includes(flag));
+  const mcp = kind === "planning" ? dipoMcpAt(argv, flags, dipoMcp) : -1;
+  const refused = flags.filter(
+    (flag, index) => READ_ONLY_REFUSED_FLAGS.includes(flag) && index !== mcp,
+  );
   if (refused.length > 0) {
     throw new PlanError(`a ${kind} session's plan may not pass ${refused.join(", ")}`);
   }
@@ -168,7 +230,9 @@ export function planInBox(spec: WorkerSpec, session: BoxSession, runDir: string)
   if (!runDir.startsWith("/")) throw new PlanError(`runDir must be an absolute path: ${runDir}`);
   const env = { ...session.env, ...BOX_CLAUDE_ENV };
   const argv = boxClaudeArgv(spec, session);
-  if (isReadOnlyKind(spec.kind)) checkReadOnlyArgv(spec.kind, argv);
+  if (isReadOnlyKind(spec.kind)) {
+    checkReadOnlyArgv(spec.kind, argv, spec.kind === "planning" ? dipoMcpConfig(session) : null);
+  }
   const client = session.exec(argv, env);
   return {
     argv: client.argv,

@@ -415,7 +415,7 @@ describe("the caps on a box worker's stream (criterion 3)", () => {
       clock: f.t.clock,
     });
     const account = ledger.open(
-      { office: f.office.officeId, run: f.run, agent: f.agent },
+      { office: f.office.officeId, run: f.run, agent: f.agent, kind: "implement" },
       "claude-haiku-5-5",
     );
     account({

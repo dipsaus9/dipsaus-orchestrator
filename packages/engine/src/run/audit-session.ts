@@ -286,6 +286,8 @@ export class AuditSessions implements AuditSessionRunner {
         git: audit.git,
         commit,
         systemFile: spec.systemFile,
+        // An audit reaches none of dipo's tools (0025).
+        kind: AUDIT_WORKER_KIND,
       });
     } catch (error) {
       throw new Error(`its box could not be made: ${messageOf(error)}`, { cause: error });
