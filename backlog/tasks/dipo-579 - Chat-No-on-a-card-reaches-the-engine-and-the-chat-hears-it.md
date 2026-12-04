@@ -1,10 +1,10 @@
 ---
 id: DIPO-579
 title: 'Chat: No on a card reaches the engine, and the chat hears it'
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-03 14:14'
-updated_date: '2026-12-03 15:09'
+updated_date: '2026-12-04 07:28'
 labels:
   - 'tier:M'
   - 'role:developer'
