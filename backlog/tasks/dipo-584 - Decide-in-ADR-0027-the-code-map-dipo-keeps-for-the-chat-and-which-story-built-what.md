@@ -3,10 +3,10 @@ id: DIPO-584
 title: >-
   Decide in ADR 0027 the code map dipo keeps for the chat and which story built
   what
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-03 21:29'
-updated_date: '2026-12-04 07:32'
+updated_date: '2026-12-04 07:46'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -21,6 +21,8 @@ references:
   - docs/decisions/0025-chat-dipo-tools.md
   - docs/decisions/0014-worker-prompt-assembly.md
   - docs/decisions/0003-milestones-and-quality-bar.md
+modified_files:
+  - docs/decisions/0027-code-map.md
 priority: medium
 type: spike
 ordinal: 541000
@@ -55,3 +57,18 @@ unknowns: []
 - [x] #2 0027 records the map's size and build time measured on this repository
 - [x] #3 0027 lists the lines of 0003, 0014 and 0025 the decision would change, and none of those files changes in this story
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-04 07:46 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 70,942 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
