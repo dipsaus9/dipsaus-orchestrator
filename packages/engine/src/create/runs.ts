@@ -78,6 +78,7 @@ import {
   sweepBoxTokenChecks,
 } from "../run/box-runs";
 import { composeRuns, type ComposedRuns, type RunPorts } from "./compose";
+import { createChatTools } from "../run/chat-tools";
 import { startedSessionState } from "../run/started-session";
 import type { RunSteering } from "../run/control";
 import { Partner } from "../wiring/partner";
@@ -500,6 +501,12 @@ function engineBoxWorkers(
         listen: options.listenHttp,
         log: (line) => options.logger.debug("model proxy", { line }),
         warn: (line) => options.logger.warn("model proxy", { line }),
+        // The chat's box reads dipo's state on `/mcp`, through the read-only connection (0025).
+        mcp: createChatTools({
+          read: (office) => options.database()?.readOffice(office) ?? null,
+          clock,
+          warn: (message, fields) => options.logger.warn(message, fields),
+        }),
       }),
     readBaseBox: (git) => readBaseBox(git),
     code: { spawn: options.spawn, clock },

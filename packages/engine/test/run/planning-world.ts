@@ -55,11 +55,13 @@ export const initLine = line({
   model: PLANNING_MODEL,
   claude_code_version: "2.1.301",
   permissionMode: "bypassPermissions",
-  tools: ["Read", "Glob", "Grep", "WebSearch", "WebFetch"],
+  // The planning tools and dipo's, from its one server (0025).
+  tools: ["Read", "Glob", "Grep", "WebSearch", "WebFetch", "mcp__dipo__story"],
   apiKeySource: "none",
   cwd: REVIEW_SESSION_DIR,
   plugins: [],
   skills: [],
+  mcp_servers: [{ name: "dipo", status: "connected" }],
 });
 
 /** The tokens of answer `n` (from 1), as the proxy reads them from the answer's usage. */
@@ -288,7 +290,7 @@ export function planningWorld(
     const usage = w.answerUsage(w.answers);
     const { input, output } = usage ?? answerTokens(w.answers);
     ledger.open(
-      { office: officeId, run, agent },
+      { office: officeId, run, agent, kind: "planning" },
       "opus",
     )({
       model: PLANNING_MODEL,

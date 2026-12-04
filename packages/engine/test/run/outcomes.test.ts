@@ -1039,7 +1039,14 @@ describe("a 429 the model proxy did not send (fail closed, DIPO-484)", () => {
       network: { hostAddress: "192.0.2.1" },
       ledger: proxiedUsageLedger({
         owner: (address) =>
-          address === BOX ? { office: w.f.office.officeId, run: w.f.run, agent: w.f.agent } : null,
+          address === BOX
+            ? {
+                office: w.f.office.officeId,
+                run: w.f.run,
+                agent: w.f.agent,
+                kind: "implement" as const,
+              }
+            : null,
         office: (office) => (office === w.f.office.officeId ? w.f.office : undefined),
         clock: w.f.t.clock,
       }),

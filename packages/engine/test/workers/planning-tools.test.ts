@@ -24,6 +24,7 @@ import { claudeWorkerPort } from "../../src/workers/claude-cli/adapter";
 import {
   BOX_CLAUDE,
   checkReadOnlyArgv,
+  dipoMcpConfig,
   planInBox,
   READ_ONLY_REFUSED_FLAGS,
 } from "../../src/workers/claude-cli/box-plan";
@@ -34,6 +35,7 @@ import {
   checkReadOnlyTools,
   DEVELOPER_TOOLS,
   foreignTools,
+  PLANNING_DIPO_TOOLS,
   PLANNING_TOOLS,
   REVIEW_TOOLS,
   WEB_TOOLS,
@@ -128,7 +130,9 @@ describe("the planning session's tool set (DIPO-447)", () => {
     expect(flag(argv, "--permission-mode")).toBe("bypassPermissions");
     expect(argv).toContain("--strict-mcp-config");
     expect(argv).not.toContain("--json-schema");
-    expect(argv).not.toContain("--mcp-config");
+    // Its one MCP server is dipo's (0025).
+    expect(argv.filter((arg) => arg === "--mcp-config")).toHaveLength(1);
+    expect(flag(argv, "--mcp-config")).toBe(dipoMcpConfig(planningBox()));
     expect(launch.files).toEqual([]);
     expect(launch.stdin).toHaveLength(1);
     expect(launch.stdin[0]).toContain(GOAL);
@@ -201,7 +205,8 @@ describe("bypass forms of the planning tools (DIPO-447)", () => {
 
   it("refuses a plan that adds tools, permissions, settings or an MCP server through a flag", () => {
     const argv = planned();
-    expect(() => checkReadOnlyArgv("planning", argv)).not.toThrow();
+    const mcp = dipoMcpConfig(planningBox());
+    expect(() => checkReadOnlyArgv("planning", argv, mcp)).not.toThrow();
     const variants: string[][] = [
       [...argv, "--allowedTools", "Bash"],
       [...argv, "--ALLOWEDTOOLS=Bash,Edit"],
@@ -217,9 +222,12 @@ describe("bypass forms of the planning tools (DIPO-447)", () => {
       argv.filter((arg) => arg !== "--strict-mcp-config"),
     ];
     for (const variant of variants) {
-      expect(() => checkReadOnlyArgv("planning", variant)).toThrow(PlanError);
+      expect(() => checkReadOnlyArgv("planning", variant, mcp)).toThrow(PlanError);
     }
-    for (const refused of READ_ONLY_REFUSED_FLAGS) expect(argv).not.toContain(refused);
+    // dipo's one --mcp-config is the only refused flag its plan holds (0025).
+    for (const refused of READ_ONLY_REFUSED_FLAGS.filter((name) => name !== "--mcp-config")) {
+      expect(argv).not.toContain(refused);
+    }
   });
 
   it("keeps allowed-tools text injected through the goal on stdin, never on argv", () => {
@@ -234,7 +242,10 @@ describe("bypass forms of the planning tools (DIPO-447)", () => {
     expect(argv.filter((arg) => arg.toLowerCase().startsWith("--tools"))).toEqual(["--tools"]);
     expect(flag(argv, "--tools")).toBe(PLANNING_TOOLS.join(","));
     expect(argv.join(" ")).not.toContain("--allowedTools");
-    expect(argv.join(" ")).not.toContain("--mcp-config");
+    expect(argv.filter((arg) => arg.toLowerCase().includes("--mcp-config"))).toEqual([
+      "--mcp-config",
+    ]);
+    expect(flag(argv, "--mcp-config")).toBe(dipoMcpConfig(planningBox()));
     expect(argv.join(" ")).not.toContain("evil.json");
     expect(JSON.parse(launch.stdin[0] ?? "{}")).toMatchObject({
       type: "user",
@@ -252,8 +263,11 @@ describe("bypass forms of the planning tools (DIPO-447)", () => {
   });
 });
 
-/** A `system/init` line that lists `tools`. */
-const init = (tools: readonly string[]) => ({
+/** A `system/init` line that lists `tools` and the MCP `servers`, dipo's connected by default. */
+const init = (
+  tools: readonly string[],
+  servers: readonly { name: string; status: string }[] = [{ name: "dipo", status: "connected" }],
+) => ({
   t: 1,
   ch: "stdout" as const,
   data: `${JSON.stringify({
@@ -267,6 +281,7 @@ const init = (tools: readonly string[]) => ({
     apiKeySource: "none",
     skills: [],
     plugins: [],
+    mcp_servers: servers,
   })}\n`,
 });
 
@@ -274,15 +289,18 @@ const init = (tools: readonly string[]) => ({
 const state = () => initialState({ reportKind: "planning", placeholderKey: true });
 
 describe("the planning session's system/init backstop (DIPO-447)", () => {
-  it("starts a session that lists only its own tools", () => {
-    const { events } = interpret(init(PLANNING_TOOLS), state());
+  it("starts a session that lists only its own tools and dipo's (0025)", () => {
+    const { events } = interpret(init([...PLANNING_TOOLS, ...PLANNING_DIPO_TOOLS]), state());
     expect(events.map((event) => event.t)).not.toContain("initRejected");
     expect(events.map((event) => event.t)).toContain("started");
   });
 
   it("rejects one that lists a writing, aliased or MCP tool", () => {
     for (const extra of ["Bash", "bash", "Edit", "Write", "Task", "mcp__fs__write_file"]) {
-      const { events, state: next } = interpret(init([...PLANNING_TOOLS, extra]), state());
+      const { events, state: next } = interpret(
+        init([...PLANNING_TOOLS, ...PLANNING_DIPO_TOOLS, extra]),
+        state(),
+      );
       expect(events).toContainEqual(
         expect.objectContaining({
           t: "initRejected",

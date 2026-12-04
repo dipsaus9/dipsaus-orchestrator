@@ -90,8 +90,15 @@ export function storyLines(
   view: StoryView,
   chain: ReadonlyMap<string, readonly string[]>,
 ): string[] {
+  return [`${view.story}: ${view.title}`, ...storyStateLines(view, chain)];
+}
+
+/** Pure: `storyLines` without the title line, for a reader that quotes the title as data. */
+export function storyStateLines(
+  view: StoryView,
+  chain: ReadonlyMap<string, readonly string[]>,
+): string[] {
   const lines = [
-    `${view.story}: ${view.title}`,
     `state: ${view.lifecycle}${view.tier === undefined ? "" : `, tier ${view.tier}`}, column ${view.column}`,
   ];
   if (view.lifecycle === "Refined") {
@@ -215,13 +222,26 @@ function runFacts(office: OfficeHandle, context: ChatContext): string[] {
   ];
 }
 
-function storyFacts(office: OfficeHandle, context: ChatContext): string[] {
+/** One story's facts: its view, and its lines after the title, as the Story room's facts hold them. */
+export interface StoryFacts {
+  readonly view: StoryView;
+  /** State, gate, chain, park, PR, criteria and rounds, and its runs. */
+  readonly lines: readonly string[];
+  /** The newest run of the story, for its findings; null before any. */
+  readonly latestRun: string | null;
+}
+
+/**
+ * The facts of `story` from the office's rows, or null when the office has no such story: the
+ * Story room's and the chat's `story` tool's (0025), from the same reads.
+ */
+export function storyFactsOf(office: OfficeHandle, story: string): StoryFacts | null {
   const views = activeStoryViews(office);
-  const view = views.find((candidate) => candidate.story === context.item);
-  if (view === undefined) return ["No story is focused."];
+  const view = views.find((candidate) => candidate.story === story);
+  if (view === undefined) return null;
   const work = activeWorkViews(office).find((candidate) => candidate.work.story === view.story);
-  const runs = office.all<{ end_kind: string | null; tokens: number }>(
-    `select r.end_kind,
+  const runs = office.all<{ run_id: string; end_kind: string | null; tokens: number }>(
+    `select r.run_id, r.end_kind,
        coalesce((select sum(u.input + u.output + u.cache_create) from usage_totals u
                   where u.office_id = r.office_id and u.run_id = r.run_id), 0) as tokens
      from runs r
@@ -229,8 +249,8 @@ function storyFacts(office: OfficeHandle, context: ChatContext): string[] {
      order by r.started_at desc, r.rowid desc limit 20`,
     { story: view.story },
   );
-  return [
-    ...storyLines(view, dependenciesOf(office)),
+  const lines = [
+    ...storyStateLines(view, dependenciesOf(office)),
     ...(work === undefined
       ? ["criteria and rounds: no run is active"]
       : [
@@ -245,6 +265,13 @@ function storyFacts(office: OfficeHandle, context: ChatContext): string[] {
       "none",
     ),
   ];
+  return { view, lines, latestRun: runs[0]?.run_id ?? null };
+}
+
+function storyFacts(office: OfficeHandle, context: ChatContext): string[] {
+  const facts = context.item === undefined ? null : storyFactsOf(office, context.item);
+  if (facts === null) return ["No story is focused."];
+  return [`${facts.view.story}: ${facts.view.title}`, ...facts.lines];
 }
 
 function backgroundFacts(office: OfficeHandle, context: ChatContext, now: number): string[] {

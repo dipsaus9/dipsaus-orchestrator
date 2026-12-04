@@ -3,7 +3,12 @@
 
 import type { Clock, OfficeId } from "@dipsaus-orchestrator/contract";
 
-import { openSqlite, type OpenSqliteOptions, type SqliteConnection } from "../platform/sqlite";
+import {
+  openReadOnlySqlite,
+  openSqlite,
+  type OpenSqliteOptions,
+  type SqliteConnection,
+} from "../platform/sqlite";
 
 import { migrate, type MigrateResult, type Migration, refuseBeforeSquash } from "./migrations";
 import { OfficeHandle } from "./office";
@@ -23,6 +28,11 @@ export interface StateDatabase {
   readonly migration: MigrateResult;
   /** A handle for one office's engine instance. */
   office(officeId: OfficeId): OfficeHandle;
+  /**
+   * A handle for one office on the second, read-only connection (0007, 0025), opened at the first
+   * call: what the chat's tool handlers read through, so none of them can write.
+   */
+  readOffice(officeId: OfficeId): OfficeHandle;
   close(): void;
   /**
    * The daemon's exit close (DIPO-87), run on every exit path that reaches the daemon's final
@@ -47,12 +57,27 @@ export async function openStateDatabase(options: OpenStateDatabaseOptions): Prom
       logger: options.logger,
       engineVersion: options.engineVersion,
     });
+    let reader: SqliteConnection | null = null;
+    const closeReader = (): void => {
+      reader?.shutdown(options.logger);
+      reader = null;
+    };
     return {
       connection,
       migration,
       office: (officeId) => new OfficeHandle(connection, officeId),
-      close: () => connection.close(),
-      shutdown: () => connection.shutdown(options.logger),
+      readOffice: (officeId) => {
+        reader ??= openReadOnlySqlite(connection.path);
+        return new OfficeHandle(reader, officeId);
+      },
+      close: () => {
+        closeReader();
+        connection.close();
+      },
+      shutdown: () => {
+        closeReader();
+        connection.shutdown(options.logger);
+      },
     };
   } catch (error) {
     connection.close();

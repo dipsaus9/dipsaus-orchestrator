@@ -3139,6 +3139,9 @@ export class PlanningSessions {
         git,
         commit,
         systemFile: spec.systemFile,
+        // The chat's box reaches dipo's tools, bound to this thread (0025).
+        kind: "planning",
+        thread: open.session,
       });
     } catch (error) {
       throw new Error(`its box could not be made: ${messageOf(error)}`, { cause: error });

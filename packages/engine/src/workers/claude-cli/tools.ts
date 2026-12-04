@@ -6,6 +6,8 @@
 // where they come back: `checkReadOnlyTools` refuses any name that is not exactly one of the kind's
 // own, so a writing tool asked for in another case (`bash`), as a rule (`Bash(*)`), under an alias
 // (`MultiEdit`, `NotebookEdit`, `Task`) or from an MCP server (`mcp__<server>__<tool>`) never runs.
+// The one exception is the planning kind's second exact list, dipo's own tools (0025): a name
+// `mcp__dipo__<tool>` on `PLANNING_DIPO_TOOLS`, for that kind only, in that exact case.
 
 import { PlanError, type WorkerSpec } from "../types";
 
@@ -38,12 +40,29 @@ export const PLANNING_TOOLS: readonly string[] = ["Read", "Glob", "Grep", ...WEB
  */
 export const AUDIT_KIND = "audit";
 
+/** The one MCP server a session may have: dipo's endpoint on the model proxy (0025). */
+export const DIPO_MCP_SERVER = "dipo";
+
+/**
+ * The second exact list of the planning kind (0025): dipo's read tools as Claude Code names them,
+ * `mcp__dipo__<tool>`, the tools built so far. Each wave of 0025 adds its own. No other kind has
+ * them: a reviewer's or an audit's plan or `system/init` that names one is refused.
+ */
+export const PLANNING_DIPO_TOOLS: readonly string[] = [`mcp__${DIPO_MCP_SERVER}__story`];
+
 /** The kinds whose sessions only read, with their tool sets. */
 const READ_ONLY_TOOLS: Readonly<Record<string, readonly string[]>> = {
   review: REVIEW_TOOLS,
   planning: PLANNING_TOOLS,
   [AUDIT_KIND]: PLANNING_TOOLS,
 };
+
+/** The tools a read-only kind may name: its own, and for the planning kind dipo's (0025). */
+function permittedTools(kind: string): readonly string[] | undefined {
+  const own = READ_ONLY_TOOLS[kind];
+  if (own === undefined || kind !== "planning") return own;
+  return [...own, ...PLANNING_DIPO_TOOLS];
+}
 
 /** True for a kind whose sessions only read (`review`, `planning`, `audit`). */
 export function isReadOnlyKind(kind: string): boolean {
@@ -74,11 +93,49 @@ export function allowedTools(spec: Pick<WorkerSpec, "kind" | "web">): readonly s
 
 /**
  * The tool names of `tools` a read-only `kind` may not have: every name that is not exactly one of
- * the kind's own. An empty list when all are its own; every name for a kind that is not read-only.
+ * the kind's own, or of dipo's for the planning kind. An empty list when all are its own; every
+ * name for a kind that is not read-only.
  */
 export function foreignTools(kind: string, tools: readonly string[]): string[] {
-  const own = READ_ONLY_TOOLS[kind];
+  const own = permittedTools(kind);
   return tools.filter((tool) => own === undefined || !own.includes(tool));
+}
+
+/** One MCP server as `system/init` names it, with its status (0025, measured U3). */
+export interface InitServer {
+  readonly name: string;
+  readonly status: string;
+}
+
+/**
+ * Why the `system/init` of a planning or audit session shows more than its plan gave it, or null
+ * (DIPO-447, DIPO-452, 0025). `tools` are the listed ones without the report tool. A planning
+ * session lists its own tools plus exactly `PLANNING_DIPO_TOOLS`, and its only server is `dipo`,
+ * connected; an audit lists its own tools and no server.
+ */
+export function initToolsProblem(
+  kind: "planning" | typeof AUDIT_KIND,
+  tools: readonly string[],
+  servers: readonly InitServer[],
+): string | null {
+  const whose = kind === AUDIT_KIND ? "an audit" : "a planning";
+  const foreign = foreignTools(kind, tools);
+  if (foreign.length > 0) return `tools ${foreign.join(", ")} are not ${whose} session's`;
+  const dipo = kind === "planning";
+  const missing = dipo ? PLANNING_DIPO_TOOLS.filter((tool) => !tools.includes(tool)) : [];
+  if (missing.length > 0) return `dipo's tools ${missing.join(", ")} are missing`;
+  const other = servers.filter((server) => !dipo || server.name !== DIPO_MCP_SERVER);
+  if (other.length > 0) {
+    return `MCP servers ${other.map((server) => server.name).join(", ")} are not ${whose} session's`;
+  }
+  if (!dipo) return null;
+  const own = servers.filter((server) => server.name === DIPO_MCP_SERVER);
+  if (own.length !== 1)
+    return `the MCP server ${DIPO_MCP_SERVER} is listed ${own.length} times, not once`;
+  const status = own[0]?.status;
+  return status === "connected"
+    ? null
+    : `the MCP server ${DIPO_MCP_SERVER} is ${status}, not connected`;
 }
 
 /** Throws a `PlanError` unless every tool of `tools` is one of read-only `kind`'s own. */
@@ -86,7 +143,7 @@ export function checkReadOnlyTools(kind: string, tools: readonly string[]): void
   const foreign = foreignTools(kind, tools);
   if (foreign.length > 0) {
     throw new PlanError(
-      `a ${kind} session only reads: ${foreign.map((tool) => JSON.stringify(tool)).join(", ")} is not one of its tools (${(READ_ONLY_TOOLS[kind] ?? []).join(", ")})`,
+      `a ${kind} session only reads: ${foreign.map((tool) => JSON.stringify(tool)).join(", ")} is not one of its tools (${(permittedTools(kind) ?? []).join(", ")})`,
     );
   }
 }

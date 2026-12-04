@@ -672,6 +672,68 @@
         ]
       }
     },
+    // The chat's tool handlers (0025): a write is impossible by construction. The tool module reads
+    // through the read-only connection and the read views only; it may not import the command bus,
+    // the Backlog CLI runner, the process runner, the code host or the git write module. Proven in
+    // test/lint-boundaries/lint-chat-tools.test.ts. The sync process entries of the engine block are
+    // repeated, because an override replaces the rule's options.
+    {
+      "files": ["packages/engine/src/run/chat-tools.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "node:child_process",
+                "message": "The chat's tool handlers start no process (0025): they read through the read-only connection and the read views only."
+              },
+              {
+                "name": "child_process",
+                "message": "The chat's tool handlers start no process (0025): they read through the read-only connection and the read views only."
+              },
+              {
+                "name": "bun",
+                "message": "The chat's tool handlers start no process (0025): they read through the read-only connection and the read views only."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["**/commands", "**/commands/**"],
+                "message": "The chat's tool handlers send no command (0025): the command bus is a write path."
+              },
+              {
+                "group": ["**/backlog", "**/backlog/**", "**/story-store", "**/story-store/**"],
+                "message": "The chat's tool handlers never reach the Backlog CLI or the story store (0025): both write the backlog."
+              },
+              {
+                "group": [
+                  "**/platform/process",
+                  "**/platform/box-host",
+                  "**/platform/background",
+                  "**/platform/supervisor"
+                ],
+                "message": "The chat's tool handlers start no process (0025): they read through the read-only connection and the read views only."
+              },
+              {
+                "group": ["**/platform/host"],
+                "message": "The chat's tool handlers never get the code host (0025): CodeHost writes GitHub. A GitHub read goes through its own read-only interface."
+              },
+              {
+                "group": [
+                  "**/git",
+                  "**/git/write",
+                  "**/git/runner",
+                  "**/worktree",
+                  "**/worktree/**"
+                ],
+                "message": "The chat's tool handlers never reach the git writer or a worktree (0025)."
+              }
+            ]
+          }
+        ]
+      }
+    },
     {
       "files": ["packages/engine/src/platform/**"],
       "rules": {

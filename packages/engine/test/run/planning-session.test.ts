@@ -261,7 +261,7 @@ describe("a planning session (DIPO-447)", () => {
       });
       for (let i = 0; i < 3; i++) {
         ledger.open(
-          { office: w.office.officeId, run, agent },
+          { office: w.office.officeId, run, agent, kind: "planning" },
           "opus",
         )({
           model: "claude-opus-5-5",

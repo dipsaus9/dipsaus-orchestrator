@@ -1082,6 +1082,7 @@ export class BoxWorkers {
       runId: `${REVIEW_BOX_RUN_PREFIX}${input.agent}`,
       name: reviewBoxName(input.agent),
       label: "reviewer",
+      owner: { kind: "review" },
       end: () => this.endReview(input.agent),
     });
   }
@@ -1091,7 +1092,9 @@ export class BoxWorkers {
    * image, nothing mounted, a read-only copy of `commit` (the base branch's tip, which holds the
    * backlog) at `REVIEW_ROOT`, the box firewall set to dipo's web route and model proxy, and no
    * local port of the Mac. The model proxy counts what it sends against the planning run.
-   * `endPlanning` deletes it when the session ends.
+   * `endPlanning` deletes it when the session ends. An idea's audit (DIPO-452) runs in one too;
+   * `kind` says which, and only a `planning` session's box reaches dipo's tools (0025), bound to
+   * its `thread`.
    */
   async planning(input: {
     readonly office: string;
@@ -1100,11 +1103,18 @@ export class BoxWorkers {
     readonly git: OfficeGit;
     readonly commit: string;
     readonly systemFile: string;
+    readonly kind: "planning" | "audit";
+    /** A chat session's thread (0024): the run of its first model session. */
+    readonly thread?: string;
   }): Promise<BoxSession> {
     return this.#readOnlyBox(input, {
       runId: `${PLANNING_BOX_RUN_PREFIX}${input.agent}`,
       name: planningBoxName(input.agent),
       label: "planning",
+      owner: {
+        kind: input.kind,
+        ...(input.thread === undefined ? {} : { thread: input.thread }),
+      },
       end: () => this.endPlanning(input.agent),
     });
   }
@@ -1123,6 +1133,8 @@ export class BoxWorkers {
       readonly runId: string;
       readonly name: string;
       readonly label: "reviewer" | "planning";
+      /** What the box-address registry keeps of the session beside its run (0025). */
+      readonly owner: Pick<ProxyOwner, "kind" | "thread">;
       readonly end: () => Promise<void>;
     },
   ): Promise<BoxSession> {
@@ -1167,7 +1179,12 @@ export class BoxWorkers {
       await this.#copyDipoFiles(name, input.systemFile, web.caFile);
       // The model proxy counts what this box sends against the reviewer, or the planning run
       // (DIPO-425, DIPO-447).
-      await this.#register(name, { office: input.office, run: input.runId, agent: input.agent });
+      await this.#register(name, {
+        office: input.office,
+        run: input.runId,
+        agent: input.agent,
+        ...kind.owner,
+      });
       // No local port of the Mac: a reviewer or planner reaches no service of the Mac.
       const proxy = web.admit(name, []);
       const modelEnv = boxModelEnvironment(model);
@@ -1302,7 +1319,12 @@ export class BoxWorkers {
     });
     await this.#copyDipoFiles(name, input.systemFile, web.caFile);
     // The model proxy counts what this box sends against this session (DIPO-425).
-    await this.#register(name, { office: record.office, run: input.runId, agent: input.agent });
+    await this.#register(name, {
+      office: record.office,
+      run: input.runId,
+      agent: input.agent,
+      kind: "implement",
+    });
     // The part queue is read while the session runs (DIPO-272).
     this.#door?.start(input.runId, name, input.runDir);
     const proxy = web.admit(name, record.localPorts ?? []);

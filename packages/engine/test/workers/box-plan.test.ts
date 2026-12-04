@@ -26,6 +26,7 @@ import {
   BOX_CLAUDE,
   BOX_CLAUDE_ENV,
   checkReadOnlyArgv,
+  dipoMcpConfig,
   planInBox,
 } from "../../src/workers/claude-cli/box-plan";
 import { userMessageLine } from "../../src/workers/claude-cli/encode";
@@ -437,8 +438,9 @@ describe("the report schema flag has one owner (DIPO-469)", () => {
 
   it("refuses a planning plan with --json-schema added, which its check did not look at before (DIPO-469)", () => {
     const argv = inBox(planInBox(spec({ kind: "planning" }), session(), RUN_DIR).argv);
-    expect(() => checkReadOnlyArgv("planning", argv)).not.toThrow();
-    expect(() => checkReadOnlyArgv("planning", [...argv, "--json-schema", "{}"])).toThrow(
+    const mcp = dipoMcpConfig(session());
+    expect(() => checkReadOnlyArgv("planning", argv, mcp)).not.toThrow();
+    expect(() => checkReadOnlyArgv("planning", [...argv, "--json-schema", "{}"], mcp)).toThrow(
       PlanError,
     );
   });

@@ -2413,6 +2413,8 @@ function planningOf(w: World, agent = PLANNER) {
     git: w.git,
     commit: w.commit,
     systemFile: w.systemFile,
+    kind: "planning",
+    thread: "run_01J9ZK5Q8W3V4X6Y7Z0000P447",
   });
 }
 
@@ -2446,6 +2448,9 @@ describe("the planning session's box (DIPO-447)", () => {
         office: "off-test",
         run: "run_01J9ZK5Q8W3V4X6Y7Z0000P447",
         agent: PLANNER,
+        // Bound to its kind and thread, which only the planning kind reaches dipo's tools by (0025).
+        kind: "planning",
+        thread: "run_01J9ZK5Q8W3V4X6Y7Z0000P447",
       });
       // No reviewer box and no developer box were made, and nothing went into the index.
       expect(w.boxes.boxes.has(REVIEW_BOX)).toBe(false);
@@ -2766,7 +2771,7 @@ describe("the box-address registry the model proxy counts by (DIPO-425)", () => 
         runDir: w.runDir,
         systemFile: w.systemFile,
       });
-      const owner = { office: OFFICE, run: RUN, agent: AGENT };
+      const owner = { office: OFFICE, run: RUN, agent: AGENT, kind: "implement" as const };
       expect(w.workers.owner(DEV_ADDRESS)).toEqual(owner);
       // The proxy reads this registry, and nothing else.
       expect(w.proxyOwner()?.(DEV_ADDRESS)).toEqual(owner);
@@ -2807,6 +2812,7 @@ describe("the box-address registry the model proxy counts by (DIPO-425)", () => 
         office: OFFICE,
         run: RUN,
         agent: REVIEWER,
+        kind: "review",
       });
       await w.workers.endReview(REVIEWER);
       expect(w.workers.owner(REVIEW_ADDRESS)).toBeNull();
