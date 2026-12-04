@@ -1,10 +1,10 @@
 ---
 id: DIPO-585
 title: Decide in ADR 0028 the chat's memory of decisions and gaps across threads
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-03 21:29'
-updated_date: '2026-12-04 09:02'
+updated_date: '2026-12-04 09:06'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -49,6 +49,6 @@ unknowns: []
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 docs/decisions/0028-chat-memory.md is written with status proposed and answers each question of the story, each with the options weighed and one recommended
-- [ ] #2 0028 lists the lines of 0022, 0024, 0007, 0014 and 0025 the decision would change, and none of those files changes in this story
+- [x] #1 docs/decisions/0028-chat-memory.md is written with status proposed and answers each question of the story, each with the options weighed and one recommended
+- [x] #2 0028 lists the lines of 0022, 0024, 0007, 0014 and 0025 the decision would change, and none of those files changes in this story
 <!-- AC:END -->
