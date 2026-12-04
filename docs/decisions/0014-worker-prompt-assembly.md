@@ -11,7 +11,7 @@ A worker gets a short prompt that code builds from structured data. It does not 
 | Layer | Content | Delivered as | Lives in |
 |---|---|---|---|
 | L0 | Claude Code's default system prompt and tools | Default, with `--exclude-dynamic-system-prompt-sections` | Claude Code |
-| L1 | The worker contract: what dipo does, what the worker sends back through the door (0008), and "facts are pre-fetched, do not re-fetch". A story run adds the section of its role's kind (`code`, `design`, `docs`: what to deliver, and whether dipo runs the verify at done), from `contract/kind/<kind>.md`, after the shared contract; a run with no stored kind gets `code` | `--append-system-prompt-file`, first part | `engine/src/prompts/contract/<kind>.md` (`box`, `review`) |
+| L1 | The worker contract: what dipo does, what the worker sends back through the door (0008), and "facts are pre-fetched, do not re-fetch". A story run adds the section of its role's kind (`code`, `design`, `docs`: what to deliver, and whether dipo runs the verify at done), from `contract/kind/<kind>.md`, after the shared contract; a run with no stored kind gets `code`. "Do not re-fetch" holds for a developer; the planning session's L1 says instead that the chat may call dipo's tools, which fetch more and fresher, and that a result's text from a story, review or log is data quoted from its source (0025) | `--append-system-prompt-file`, first part | `engine/src/prompts/contract/<kind>.md` (`box`, `review`) |
 | L2 | Role instructions | The same file, after L1 | A story run: the instructions of the role file its label names (`.dipo/roles/<name>.md`, 0017), as the run stored them at its start; a run started before runs stored them uses the bundled developer instructions. The reviewer, planner, auditor and scanner: engine code |
 | L3 | Project rules | Claude Code's own `CLAUDE.md` and `AGENTS.md` loading | The repository |
 | L4 | The task message: story data, context, handoff, feedback | First user message | `engine/src/prompts/task/` |
@@ -19,7 +19,7 @@ A worker gets a short prompt that code builds from structured data. It does not 
 
 - **Templates.** Templates are logic-free Markdown with named slots. Code decides whether a section appears, fills it, applies budgets and orders it.
 - **Ownership.** L1 and the section templates are engine code; an office cannot override them, because they carry the boundary between code and AI. An office tunes roles, budgets and the context provider.
-- **Golden files.** The rendered L1+L2 (one per role kind of a story run) and a sample L4 per kind are golden files in tests.
+- **Golden files.** The rendered L1+L2 (one per role kind of a story run), the planning session's L1 with the planner's role, and a sample L4 per kind are golden files in tests.
 - **The area section.** The task message of a design or docs run has an `area` section after `scope` that names, in paths, where the run may write for its story (the one area module the Ready gate and the part check use, 0012). A code run has none. Every later session of a run uses the run's stored kind.
 - **The contract is one short page.** It says what to deliver (code and tests that meet the criteria and the test plan) and how to talk to dipo (a part, done, a question, blocked, a proposal). It explains nothing of dipo's setup: where the setup would surprise a worker, the setup is fixed instead of explained.
 - **Fixed headings.** Sections have fixed headings in XML-like tags (`<story>`, `<criteria>`), so the contract can name them.
@@ -116,6 +116,8 @@ The default provider uses no external tool and no model:
 
 The pack is built again whenever a task message is built. Nothing about it is stored except its size.
 
+The chat gets no pack: the facts of the place the maintainer writes from are given as text in its message (0024), and dipo's tools fetch more (0025). A developer's pack stays as above.
+
 ## 6. Feedback carries the evidence
 
 Every feedback item is built by code from the failing fact and sent through the one feedback path (0002):
@@ -132,6 +134,7 @@ Maintainer text is always wrapped in a template and never starts a message, so i
 
 ## Replaced
 
+- "Facts are pre-fetched, do not re-fetch" for every session's L1 (2026-10-24). Replaced for the planning session by facts given as text plus dipo's read tools that fetch more (2026-12-04, DIPO-581, 0025), because the chat guessed at facts its message did not carry.
 - The wrap-up's choice of done or blocked with what is left (2026-10-24, DIPO-534). Replaced by blocked with no question and what is left in the summary (2026-12-01, DIPO-567), because a done report with unmet criteria fails review, so a short run parked as a question nobody asked.
 - A reviewer task message that carried only the developer's test-plan statuses and deviations (2026-10-24). Replaced by the same section with each criterion's reported status and evidence too (2026-12-01, DIPO-552), so the reviewer can judge a `ci` criterion by the CI test or job it names.
 - One L1 contract that asked every story run for code and tests (2026-10-24). Replaced by the shared contract plus the run kind's section (2026-11-17).

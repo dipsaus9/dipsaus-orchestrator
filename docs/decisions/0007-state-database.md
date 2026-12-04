@@ -9,10 +9,11 @@ One SQLite file holds the run detail and dipo's own state of every office, keyed
 ## 1. One file, one writer
 
 - **The file.** `bun:sqlite` behind `engine/src/platform`, on `<state>/dipo.db` with its `-wal` and `-shm` sidecars. `<state>` is `0700` and the files are `0600`. No SQLite extensions.
-- **One connection,** opened by the daemon once it holds its lock (0005) and closed last on a clean stop, after a `wal_checkpoint(TRUNCATE)`.
+- **One writing connection,** opened by the daemon once it holds its lock (0005) and closed last on a clean stop, after a `wal_checkpoint(TRUNCATE)`.
   - Each office's engine instance gets an office-scoped handle on that connection. Every statement it runs binds its own `office_id`, and it has no way to name another office.
   - Writes run as immediate transactions. A read that must match a cursor runs in one deferred transaction.
   - Nothing else writes the file. A maintainer may open it read-only to debug.
+- **A second, read-only connection** for the chat's tool handlers (0025), opened by the daemon at their first call and closed before the writing one. SQLite opens it without write access and with `query_only`, so a handler that tried a write fails in SQLite; it shares the file's WAL and waits at most 1 second (`busy_timeout=1000`), so a long write by the daemon never holds the chat. Its office handle binds `office_id` as the writer's does.
 - **Pragmas:** `journal_mode=WAL`, `synchronous=FULL`, `foreign_keys=ON`, `busy_timeout=5000`, `journal_size_limit=64 MiB`, and `auto_vacuum=INCREMENTAL` on a new file.
 - **Column conventions.** Tables are `STRICT`. Ids are `TEXT`, times are `INTEGER` milliseconds UTC, and money is `INTEGER` micro-USD.
 - **Refused locations.** The daemon refuses a `<state>` on a network filesystem.
@@ -125,6 +126,7 @@ The worker host appends the session's stream to `events.ndjson`. The engine read
 
 ## Replaced
 
+- One connection for every read and write of the daemon (2026-10-10). Replaced by the writing connection plus a read-only second one for the chat's tool handlers (2026-12-04, DIPO-581, 0025), so no handler can write, whatever it is told.
 - Five retention tiers (D, R, T, S, P) with their own periods (2026-10-10). Replaced by one rule plus the kept outcome and rollup (2026-10-24).
 - Daily `VACUUM INTO` backups, a `quick_check` after unclean exits, `dipo restore` with a new epoch, and `office purge` (2026-10-10, 2026-10-12). Replaced by the pre-migration backup only (2026-10-24), since losing the file loses only history.
 - The per-office epoch and replay floor (2026-10-10). Replaced by the oldest stored row (2026-10-24).

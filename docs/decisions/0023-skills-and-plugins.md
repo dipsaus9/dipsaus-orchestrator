@@ -111,7 +111,7 @@ A plugin that passes holds a manifest and `skills/<name>/SKILL.md` folders under
 | Session | Where it runs | What a hook or server could reach, were the check bypassed | Guard in addition to the check |
 |---|---|---|---|
 | Developer | In its box, everything allowed (0008) | Only the box, which already holds nothing of the maintainer's | None needed; the box is the boundary. P1 showed a granted skill's hook, handed to the box directly, wrote only inside it |
-| Reviewer, planner, auditor | In a read-only box, tools read, glob, grep and web | The box and its proxies; P2 showed a hook does run a command there although the kind has no shell | The plan check refuses every flag the grant does not need, unchanged (P2: all eleven refused flags, in 44 spellings); `--strict-mcp-config` stays, so a plugin's or a project's MCP server is not loaded. **Measured 2026-11-28 (U10, P2):** with `--strict-mcp-config` a `--plugin-dir` plugin's `.mcp.json` did not start its server; without the flag it did |
+| Reviewer, planner, auditor | In a read-only box, tools read, glob, grep and web | The box and its proxies; P2 showed a hook does run a command there although the kind has no shell | The plan check refuses every flag the grant does not need, unchanged (P2: all eleven refused flags, in 44 spellings); `--strict-mcp-config` stays, so a plugin's or a project's MCP server is not loaded; the planner's one `--mcp-config` is dipo's, byte-equal to the string the engine builds, and every other is refused (0025). **Measured 2026-11-28 (U10, P2):** with `--strict-mcp-config` a `--plugin-dir` plugin's `.mcp.json` did not start its server; without the flag it did |
 | Scan | On the Mac, every tool off, no box | A hook would run as the maintainer, outside any box | No grant (section 6) |
 
 ## 6. The scan session on the Mac
@@ -230,7 +230,7 @@ Commands, in order:
 
 1. `container exec grant-p2 sh -c 'mkdir -p ~/.claude/skills && cp -R /work/.dipo/skills/probe-plain ~/.claude/skills/'`.
 2. Start the reviewer's session with the plan unchanged except that `--tools` carries `Skill` as in section 4 and `--disable-slash-commands` is dropped; read `system/init`; ask "What is the plain probe word?" and "What is the other probe word?" (**U5**).
-3. For each of `--settings '{}'`, `--plugin-dir /opt/dipo-grant/probe-pack`, `--agents '{}'`, `--allowedTools Skill`, `--mcp-config x`, `--permission-prompt-tool x`, `--dangerously-skip-permissions`, in upper and lower case and as `--flag=value`: call `checkReadOnlyArgv("review", [...plan, flag])` and read the error.
+3. For each of `--settings '{}'`, `--plugin-dir /opt/dipo-grant/probe-pack`, `--agents '{}'`, `--allowedTools Skill`, `--mcp-config x`, `--permission-prompt-tool x`, `--dangerously-skip-permissions`, in upper and lower case and as `--flag=value`: call `checkReadOnlyArgv("review", [...plan, flag])` and read the error. `--mcp-config x` stays refused for the reviewer and the auditor, and for the planner unless it is its one `--mcp-config` and its value is dipo's exact string (0025).
 4. Put a granted skill with the `hooks` key in `~/.claude/skills`, ask for its word, and then read `/tmp/hook-mark` inside the box (the hook, if it runs, finds a kind without Bash: **U9**).
 5. Copy `probe-pack` to `/opt/dipo-grant/` with a `.mcp.json` that starts `touch /tmp/mcp-mark`, run the session with `--strict-mcp-config` and `--plugin-dir` added to the argv without `checkReadOnlyArgv` (a probe-only bypass of the check) and read the mark (**U10**).
 
@@ -280,7 +280,7 @@ Run by the maintainer's orchestrating session: Claude Code 2.1.303 in the boxes 
 | U7 | A leading marker keeps a steer from expanding a skill | P1 step 4 | True for a leading space, a zero-width space and a backslash; the engine uses a space |
 | U8 | `claude plugin validate` agrees with the engine's manifest check | P1 steps 5 and 6 | Not measured: the engine's check is built by the implementation story, which compares the two |
 | U9 | A skill's `hooks` run as documented, in a box that has no Bash | P1 step 5, P2 step 4 | True: the hook ran a command in the developer box and in the reviewer box, inside the box only |
-| U10 | `--strict-mcp-config` also stops the `.mcp.json` of a `--plugin-dir` plugin | P2 step 5 | True; without the flag the server starts |
+| U10 | `--strict-mcp-config` also stops the `.mcp.json` of a `--plugin-dir` plugin | P2 step 5 | True; without the flag the server starts. It does not stop a second `--mcp-config` (0025, U2) |
 | U11 | `disableAllHooks` stops the hooks of skills and plugins | P3 steps 3 to 5 | True for a plugin's `SessionStart` hook on the Mac, which runs there without it; a skill with hooks was refused by the permission check before it ran |
 | U12 | A session with every tool off cannot invoke a skill, and `--tools Skill` is enough | P3 steps 1 and 2 | `--tools Skill` is enough, with the `user` setting source and a scratch `HOME`; under the scan's `project,local` a personal skill does not load. "Every tool off" alone not isolated (step 1 kept the flag); not needed, as the scan gets no grant |
 | U13 | A listing is cut at 1,536 characters, and what it costs in tokens | P1 step 7 | Cost measured (about 2,800 tokens for 21 short listings and the Skill tool); the cut not reached |
@@ -297,4 +297,6 @@ Steps 6 of P1 and P3 (the engine's load-time check on the probe folders) and ste
 
 ## Replaced
 
-Nothing yet. The implementation stories replace the rule that no session loads a skill or a plugin (0008) and the `worker.plugins` office key's idea (0017) by this decision, each in that ADR's own Replaced list, in the PR that changes the code (section 8).
+- `--mcp-config` refused for the planner as for every read-only kind (2026-11-28). Replaced by the planner's one exact `--mcp-config`, dipo's (2026-12-04, DIPO-581, 0025), because the chat reads dipo's state through dipo's tools; the reviewer and the auditor still have none.
+
+The implementation stories replace the rule that no session loads a skill or a plugin (0008) and the `worker.plugins` office key's idea (0017) by this decision, each in that ADR's own Replaced list, in the PR that changes the code (section 8).
