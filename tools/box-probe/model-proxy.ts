@@ -37,7 +37,7 @@ if (mode === "serve" && first !== undefined && second !== undefined) {
     hostname: first,
     port: Number(second),
     async fetch(request, server) {
-      // The tools' route (0025 section 3): answered here, never passed on to the upstream.
+      // The tools' route (0025): answered here, never passed on to the upstream.
       const mcp = await handleMcp(
         request,
         server.requestIP(request)?.address ?? "unknown",

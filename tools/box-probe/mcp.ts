@@ -1,9 +1,9 @@
-// The probe's MCP endpoint (DIPO-580, decision 0025 section 3): `POST /mcp` as the decision says,
+// The probe's MCP endpoint (DIPO-580, 0025): `POST /mcp`,
 // stateless JSON-RPC with plain JSON replies, the 21 tool names answering fixed text from
 // fixtures. Probe code: no office, no database, no model token. `model-proxy.ts` mounts it on its
-// listener; `mcp-probe.ts` and the test use it alone.
+// listener; the test uses it alone.
 
-/** The 21 tools of 0025 sections 1 and 2: state, digest, GitHub, git and checks. */
+/** The 21 tools of 0025: state, digest, GitHub, git and checks. */
 export const MCP_TOOLS: readonly string[] = [
   "desk",
   "queue",
