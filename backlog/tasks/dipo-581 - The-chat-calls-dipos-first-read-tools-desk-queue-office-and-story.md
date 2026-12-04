@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-03 14:30'
-updated_date: '2026-12-03 15:01'
+updated_date: '2026-12-04 12:16'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -46,14 +46,14 @@ Change, as 0025 sections 1.1, 1.5, 3, 6, 7, 8 and 9 say:
 
 - **Endpoint.** The daemon serves `POST /mcp` on the model proxy's listener (packages/engine/src/box/model-proxy.ts): stateless JSON-RPC with initialize, ping, tools/list and tools/call as plain JSON; a notification gets 202; -32601 or 405 for every other method and for GET and DELETE; -32602 for an unknown tool or an extra input key; a body over 4,096 bytes refused. It refuses with 403, before reading the body, an address no running session owns and a session whose kind is not planning.
 - **Registry.** The box registry's owner record (`ProxyOwner`, model-proxy.ts; the record in packages/engine/src/box/workers.ts) gains the run's kind and, for a chat session, its thread. The handler takes office, run and thread from that record, never from the request.
-- **Plan check.** For the planning kind only: exactly one `--mcp-config`, byte-equal to the string the engine builds for the session; `--strict-mcp-config` kept; a second exact list `PLANNING_DIPO_TOOLS` in packages/engine/src/workers/claude-cli/tools.ts that `checkReadOnlyTools` accepts only for that kind (box-plan.ts `checkReadOnlyArgv`); `--allowedTools` as DIPO-580's U1 answer says. The session's `system/init` must list the kind's tools plus exactly the dipo list and only the server `dipo`, connected, or the session is stopped (adapter.ts). The list holds the tools built so far; each wave adds its own.
+- **Plan check.** For the planning kind only: exactly one `--mcp-config`, byte-equal to the string the engine builds for the session; `--strict-mcp-config` kept; a second exact list `PLANNING_DIPO_TOOLS` in packages/engine/src/workers/claude-cli/tools.ts that `checkReadOnlyTools` accepts only for that kind (box-plan.ts `checkReadOnlyArgv`); `--allowedTools` stays refused: DIPO-580's probe measured that the dipo tools are callable without it (0025 U1). The session's `system/init` must list the kind's tools plus exactly the dipo list and only the server `dipo`, connected, or the session is stopped (adapter.ts). The list holds the tools built so far; each wave adds its own.
 - **Read path.** A new module under packages/engine/src/run/ holds the handlers and gets only a `ReadContext`: the rooms' read views over an office handle built on a second, read-only connection of dipo.db (a new opener in packages/engine/src/platform/sqlite.ts: read-only, WAL, `busy_timeout` 1000; the handle binds its `office_id` as today). The read-only connection is what keeps a handler from writing. An oxlint rule in .oxlintrc.json, proven in test/lint-boundaries/, forbids the module to import the command bus, the Backlog CLI runner, the process runner, `CodeHost` and the git write module.
 - **Results.** One `emit` ends every handler: a first line that says what the result is and as of when; text from a story, PR or review fenced as data with its source; a path `isSecretPath` names listed without content; cut to 8,000 characters at a line with `[cut: N more lines]` (lists at `CHAT_LIST_MAX`); then `redactSecretText` with the kinds from `secretMatches` (packages/engine/src/context/secrets.ts), withheld when less than a tenth would stay. An unknown story is `no such story in this office`; an error is a tool error (`isError`).
 - **Limits** as named constants: 30 calls a minute and 12 per answer-turn, 2 in flight, 5 seconds per call (`timed out`); a limit is a tool error.
 - **The tool `story`** of 0025 section 1.1.
 - **Decisions:** the lines 0025 section 10 names for the endpoint and the read path, worded for what this story runs: 0008 lines 40, 52 to 53, 60 to 68 and 148; 0022 lines 11, 12 and 15; 0014 lines 14 and 107 to 117 with the planning L1 golden file; 0023 lines 114, 233 and 283; and 0007's "One connection" (the read-only second connection, which 0025 did not list), each with its Replaced line.
 
-Guard proof (R30). What the old barrier caught: `checkReadOnlyArgv` refused every `--mcp-config` for every read-only kind, and `checkReadOnlyTools` every `mcp__*` name. Each stays caught for the reviewer and the audit, with a test. Bypass forms tested for the planning kind: `--mcp-config=<value>` in one argument, a value that differs by one byte, a second `--mcp-config`, `--strict-mcp-config` missing, `MCP__dipo__story`, `mcp__other__story`, `mcp__dipo__` plus a name not on the list. Fail-closed tests run against the real plan builder and a real SQLite file.
+Guard proof (R30). What the old barrier caught: `checkReadOnlyArgv` refused every `--mcp-config` for every read-only kind, and `checkReadOnlyTools` every `mcp__*` name. Each stays caught for the reviewer and the audit, with a test. DIPO-580's probe measured that Claude Code loads the server of a second `--mcp-config` despite `--strict-mcp-config`, so the plan check's refusal is the only barrier against it (0025). Bypass forms tested for the planning kind: `--mcp-config=<value>` in one argument, a value that differs by one byte, a second `--mcp-config`, `--strict-mcp-config` missing, `MCP__dipo__story`, `mcp__other__story`, `mcp__dipo__` plus a name not on the list. Fail-closed tests run against the real plan builder and a real SQLite file.
 
 The probes P5 step 4 and P7's stop run as tests here.
 
@@ -61,7 +61,8 @@ The probes P5 step 4 and P7's stop run as tests here.
 branch: "DIPO-581/chat-tools-endpoint"
 unknowns:
   - q: "Does an MCP tool of the configured server need --allowedTools in bypassPermissions, or is it callable with --tools as today (0025 U1)? DIPO-580's probe answers it."
-    status: "open"
+    status: "resolved"
+    answer: "Callable without --allowedTools: DIPO-580's probe (2026-12-04, Claude Code 2.1.303, tools/box-probe/RESULTS.md) called mcp__dipo__story in bypassPermissions with --tools as today and no allow entry. --allowedTools stays refused."
 test_plan:
   entries:
     - kind: "automated"
