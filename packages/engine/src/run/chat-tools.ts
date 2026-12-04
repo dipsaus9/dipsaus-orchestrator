@@ -160,7 +160,7 @@ export function emit(text: ToolText): Emitted {
 /** The pattern of a story id in a tool input: the contract's `StoryId`, as a JSON schema names it. */
 const STORY_PATTERN = "^[A-Za-z][A-Za-z0-9]*-[0-9]+(\\.[0-9]+)*$";
 
-/** The `story` tool of 0025 */
+/** The `story` tool (0025): one story's facts, as the Story room's. */
 export const STORY_TOOL: ChatTool = {
   name: "story",
   description:
@@ -195,7 +195,6 @@ export const STORY_TOOL: ChatTool = {
 };
 
 /** The tools built so far (0025), in the order `tools/list` names them. */
-
 export const CHAT_TOOLS: readonly ChatTool[] = [STORY_TOOL];
 
 /** Pure: a tool as `tools/list` names it, with its strict schema. */
