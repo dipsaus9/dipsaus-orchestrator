@@ -10,7 +10,7 @@ Status: accepted on 2026-12-03 from the maintainer's answers to its open questio
 - Every result is built by engine code, cut to a size and passed through the secret scrub of `packages/engine/src/context/secrets.ts` before it leaves the daemon (sections 7 and 8).
 - The other read-only kinds (review, audit) get no dipo tools. The scan on the Mac gets none.
 
-Each claim about Claude Code that no recorded probe measured is marked **unmeasured** and names its probe in section 11. What is measured today is 0023's **U10**: with `--strict-mcp-config`, the `.mcp.json` of a `--plugin-dir` plugin did not start its server (P2 of DIPO-518, 2026-11-28). Everything else here about Claude Code's MCP client is from its documentation and unmeasured. Claims about dipo's own code are checked against the files named.
+Each claim about Claude Code that no recorded probe measured is marked **unmeasured** and names its probe in section 11. What is measured today is 0023's **U10**: with `--strict-mcp-config`, the `.mcp.json` of a `--plugin-dir` plugin did not start its server (P2 of DIPO-518, 2026-11-28). DIPO-580's probe measured U1, U2, U3, U6 and U7, and U4 for plain HTTP, on 2026-12-04 (P1, P5 steps 1 to 3 and P7 step 1). U5, U8 and U4's `NO_PROXY` half are from Claude Code's documentation and unmeasured. Claims about dipo's own code are checked against the files named.
 
 ## 1. Which reads, and how a result is cut
 
@@ -197,11 +197,11 @@ How the read-only box reaches the tools, how its session is bound, and how the p
 
 P1 measured (U1) that in `bypassPermissions`, with `--tools` as today and no allow entry, a tool of the configured server is listed and callable. `--allowedTools` stays refused for the planning kind.
 
-## 4. How 0023's `--strict-mcp-config` behaviour keeps other servers out
+## 4. How the plan check and 0023's `--strict-mcp-config` keep other servers out
 
 0023 measured (U10) that with the flag a plugin's `.mcp.json` did not start its server. P5 measured (2026-12-04, Claude Code 2.1.303, U2) that the flag with one inline `--mcp-config` loads that server and none of the user, project or plugin scopes, and that a second `--mcp-config` loads its server as well: Claude Code takes every `--mcp-config` it gets. So the flag does not keep a second server out; the plan check does, and two things keep it from failing open:
 
-- the plan check refuses a second `--mcp-config` and any flag that adds settings, plugins or agents (section 3), so only dipo's server is configured; each refusal is tested against the engine's own check (P5 step 4), and the `system/init` check of section 3 stops a session that lists a server beyond `dipo`;
+- the plan check refuses a second `--mcp-config` and any flag that adds settings, plugins or agents (section 3), so only dipo's server is configured; P5 step 4 tests each refusal against the engine's own check, and the `system/init` check of section 3 stops a session that lists a server beyond `dipo`;
 - `--setting-sources user` and `--add-dir` of the copy stay, so no `.mcp.json` of the copy is read; the box user's settings are the image's own, which hold no server (checked by P5).
 
 If the plan with its one `--mcp-config` (P5 step 2) lists a server beyond `dipo` in `system/init`, the planning kind stays without dipo tools and this decision is withdrawn.
@@ -317,7 +317,7 @@ The implementation stories run these by hand in the manner of `tools/box-probe/p
 4. The stream holds a `tool_use` named `mcp__dipo__story` with input `{"story":"DIPO-1"}` and a `tool_result` whose text is the handler's first line. The probe's handler log shows one `POST /mcp` for `initialize`, one for `tools/list` and one `tools/call`, from the box's address.
 5. Count the tokens of the first request's tool listing (from the proxy's count of a one-word message, with and without the server) (U7).
 
-*Expected:* the call runs and the answer quotes the first line. The handler's log shows the box's peer address and no header that carries a credential. If the call is refused as "not allowed" with neither list, section 3's `--allowedTools` fallback applies. The listing costs at most 4,000 tokens, or the waves of section 3 apply.
+*Expected:* the call runs and the answer quotes the first line. The handler's log shows the box's peer address and no header that carries a credential. The listing costs at most 4,000 tokens, or the waves of section 3 apply.
 
 **P2: a write-shaped call is refused, and the state stays equal** (sections 5 and 6, pieces 1, 2 and 5).
 
@@ -422,7 +422,7 @@ The implementation stories run these by hand in the manner of `tools/box-probe/p
 
 *Expected:* step 1: no card; step 2: the check shows as running in `office` and `background`, and holds no run slot (`caps.parallelRuns` counts as before); step 3: the seventh is refused with the limit's message; step 4: the check box is gone at the next start and the record is lost, with no row in the database; step 5: the check counts as a check, not a run, and the run slots are as before.
 
-**What each unmeasured claim waits on.**
+**What each claim about Claude Code waited on, or waits on.**
 
 | # | Claim | Probe | Expected |
 |---|---|---|---|
@@ -447,6 +447,6 @@ U1, U2, U3, U6 and U7 were measured on 2026-12-04 (P1, P5 steps 1 to 3 and P7 st
 
 ## Replaced
 
-- Section 4's trust that `--strict-mcp-config` with dipo's one config keeps any further `--mcp-config` out (2026-12-04, DIPO-580). P5 measured that a second `--mcp-config` loads its server; the plan check's refusal is the only barrier.
+- Section 4's trust that `--strict-mcp-config` with dipo's one config keeps any further `--mcp-config` out (2026-12-04, DIPO-580). P5 measured that a second `--mcp-config` loads its server; the plan check's refusal is the only barrier that keeps it out.
 
 The implementation stories replace the rule that no session of a read-only kind reaches dipo (0022, 0024) and the plan check's refusal of every `--mcp-config` for the planning kind (0008), each in that ADR's Replaced list, in the PR that changes the code (section 10).
