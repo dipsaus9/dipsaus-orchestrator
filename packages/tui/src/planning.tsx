@@ -47,7 +47,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { TuiActions } from "./app";
 import { type ActivityState, applyActivity, NO_ACTIVITY } from "./chat-activity";
 import { type ChatCards, useChatCards } from "./chat-card-state";
-import { dropTarget, sendLine } from "./chat-cards";
+import { cardChoices, dropTarget, sendLine } from "./chat-cards";
 import { useSlash } from "./chat-slash-state";
 import {
   type ChoicePicker,
@@ -572,14 +572,17 @@ function useCards(
     const card = chat.views.find((item) => item.n === n);
     if (card === undefined) return;
     const prompt = dropTarget(card.card);
-    if (pick === 2) chat.hide(n);
-    else if (pick === 1 || card.card.kind === "command") {
-      // A command card's line is for the maintainer's own shell: 1 on it copies, as 2 does,
-      // except a drop or a discard, which asks again at its own prompt.
-      if (pick === 0 && prompt !== null) {
-        chat.startPrompt(n, prompt.action);
-        chat.hide(n);
-      } else if (chat.copy(n)) chat.hide(n);
+    if (cardChoices(card) === 2) {
+      // A copy-only command card: 1 copies its line, 2 declines.
+      if (pick === 1) chat.hide(n);
+      else if (chat.copy(n)) chat.hide(n);
+    } else if (pick === 2) chat.hide(n);
+    else if (pick === 1) {
+      if (chat.copy(n)) chat.hide(n);
+    } else if (card.card.kind === "command" && card.run === undefined && prompt !== null) {
+      // A drop or a discard line asks again at its own prompt.
+      chat.startPrompt(n, prompt.action);
+      chat.hide(n);
     } else chat.send(n);
   };
   const onKey = (text: string, key: Key): boolean => {
@@ -591,7 +594,10 @@ function useCards(
       return true;
     }
     if (asking === null) return false;
-    const move = (to: number) => setMoved({ name, choice: Math.max(0, Math.min(CHOICES - 1, to)) });
+    const shown =
+      asking.kind === "card" ? chat.views.find((item) => item.n === asking.n) : undefined;
+    const choices = shown === undefined ? CHOICES : cardChoices(shown);
+    const move = (to: number) => setMoved({ name, choice: Math.max(0, Math.min(choices - 1, to)) });
     const pick = (at: number) =>
       asking.kind === "proposal" ? pickProposal(at, asking.n) : pickCard(at, asking.n);
     // Tab and the page keys are the view's; the other keys do nothing while the ask has the input.
@@ -599,8 +605,8 @@ function useCards(
     if (key.upArrow) move(choice - 1);
     else if (key.downArrow) move(choice + 1);
     else if (key.return) pick(choice);
-    else if (key.escape) pick(CHOICES - 1);
-    else if (/^[1-3]$/.test(text)) pick(Number(text) - 1);
+    else if (key.escape) pick(choices - 1);
+    else if (/^[1-3]$/.test(text) && Number(text) <= choices) pick(Number(text) - 1);
     return true;
   };
   return { asking, editing: edits.editing, onKey, saveEdit: edits.save };

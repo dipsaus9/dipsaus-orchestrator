@@ -3,7 +3,8 @@
 // office's state (`PlanningView.cards`). A card asks as numbered choices (DIPO-546): 1 sends the
 // matching command as the maintainer's own, with origin `chat`, and the card turns into one line in
 // place: pending, sent or failed, the failed one with `^R` to try again; 2 copies; 3 declines. A
-// command card holds a `dipo` line, which is copied; a drop or a discard line opens the existing
+// command card whose line the engine resolved (`ChatCardView.run`, DIPO-578) sends that command the
+// same way; any other `dipo` line is copy-only, and a drop or a discard line opens the existing
 // prompt for the story it names, so a drop or a discard is never sent from a card.
 
 import { type CopyResult, copyVerb } from "./clipboard";
@@ -94,11 +95,12 @@ export function copyCard(
   return true;
 }
 
-/** The command a card sends with `c`, as the maintainer's own (origin `chat`); null for a command card. */
+/** The command Yes sends for a card, as the maintainer's own (origin `chat`); null for a copy-only command card. */
 export function cardRequest(
   card: ChatCard,
   office: OfficeId,
   requestId: RequestId,
+  run?: ChatCardView["run"],
 ): CommandRequest | null {
   const base = { office, requestId, confirmed: false, origin: "chat" } as const;
   switch (card.kind) {
@@ -124,8 +126,15 @@ export function cardRequest(
     case "ready":
       return { ...base, command: COMMANDS.ready, args: { stories: card.stories } };
     case "command":
-      return null;
+      return run === undefined ? null : { ...base, command: run.command, args: run.args };
   }
+}
+
+/** How many choices a card asks: a copy-only command card has two, 1 Copy and 2 No; every other has three. */
+export function cardChoices(view: ChatCardView): number {
+  return view.card.kind === "command" && view.run === undefined && dropTarget(view.card) === null
+    ? 2
+    : 3;
 }
 
 /** A steer that failed because its story no longer runs: the text goes on as a resume note. */
@@ -170,8 +179,20 @@ export function dropTarget(
 /** The verb a card's lines call it by. */
 const verbOf = (card: ChatCard): string => card.kind;
 
+/** What a resolved command card's command did, as words. */
+const RUN_WORDS: Readonly<Record<string, string>> = {
+  "story.park": "parked",
+  "work.resume": "resumed",
+  "story.ready": "set Ready",
+  "nextUp.confirm": "started",
+  "nextUp.decline": "declined",
+  "idea.accept": "accepted",
+  "idea.dismiss": "dismissed",
+  "note.dismiss": "dismissed",
+};
+
 /** What the reply of the card's command says, as words after the story. */
-export function deliveredWords(card: ChatCard, result: unknown): string {
+export function deliveredWords(card: ChatCard, result: unknown, run?: ChatCardView["run"]): string {
   const reply = (result ?? {}) as { delivered?: unknown; queued?: unknown; refused?: unknown };
   switch (card.kind) {
     case "steer":
@@ -185,7 +206,7 @@ export function deliveredWords(card: ChatCard, result: unknown): string {
       return refused === 0 ? "set Ready" : `${refused} refused by the Ready gate`;
     }
     case "command":
-      return "copied";
+      return run === undefined ? "copied" : (RUN_WORDS[run.command] ?? "done");
   }
 }
 
@@ -193,7 +214,7 @@ export function deliveredWords(card: ChatCard, result: unknown): string {
 const aimOf = (view: ChatCardView): string => view.target;
 
 /**
- * The one line a card shows once `c` sent it (07-states, C5): `◌ steer · DIPO-512 · sending…`, then
+ * The one line a card shows once Yes sent it (07-states, C5): `◌ steer · DIPO-512 · sending…`, then
  * `✓ sent 11:03 · steer · DIPO-512 · delivered next turn` or `✗ steer not sent: <why> · ^R retry`.
  */
 export function sendLine(view: ChatCardView, send: CardSend, ascii: boolean): Span[] {
