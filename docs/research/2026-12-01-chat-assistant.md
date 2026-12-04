@@ -197,6 +197,7 @@ The chat as a CLI-grade tool (requirements I1 to I4):
      - filing as 0022 does today, Ready when the gate passes (F1);
      - the review of what the chat files before it lands (F2).
    - **Settles:** how a chat fix shows on the Desk, in the retro and in the caps, when a fix must become a story, and how 0024's "not an actor" changes now that starting a fix is a card.
+   - **ADR:** 0026, proposed on 2026-12-04 (DIPO-583).
 3. **S3 · What dipo knows about its code.** A new ADR. It takes up the codegraph item from ADR 0003's Later list. That item is a context backend for workers (0014), so S3 says how a map for the chat changes what it means.
    - **Covers:** a code map built by code (packages, modules and their purpose, the ADRs, key symbols and their callers), plus a history of which story built what (story, then commit, then files) (D1, D2, D3).
    - **Settles:** when the map is refreshed, its size against the chat's prompt budget (0014 governs workers' prompts; S3 checks whether it also governs the chat's), and when reading the source is still allowed.

@@ -28,7 +28,8 @@ export type PlanningEntryKind =
   | "answer"
   | "rewound"
   | "settings"
-  | "failed";
+  | "failed"
+  | "declined";
 
 /** One entry as stored. */
 export interface PlanningEntry {
@@ -208,6 +209,42 @@ export function liveEntries(entries: readonly PlanningEntry[]): PlanningEntry[] 
       !rewound.has(entry.seq) &&
       !(entry.kind === "message" && failed.has(messageIdOf(entry.subject) ?? "")),
   );
+}
+
+/** A card the maintainer declined (DIPO-579): its number, kind and target as the engine showed them. */
+export interface CardDecline {
+  readonly seq: number;
+  readonly n: number;
+  readonly kind: string;
+  readonly target: string;
+  readonly at: number;
+}
+
+/** Pure: the declines in the record, in order. A `declined` entry holds the kind as subject and the target as text. */
+export function cardDeclines(entries: readonly PlanningEntry[]): CardDecline[] {
+  return entries
+    .filter((entry) => entry.kind === "declined")
+    .map((entry) => ({
+      seq: entry.seq,
+      n: entry.proposal ?? 0,
+      kind: entry.subject ?? "",
+      target: entry.text,
+      at: entry.at,
+    }));
+}
+
+/** Pure: the line a decline gives the model (DIPO-579). */
+export function declineLine(decline: CardDecline): string {
+  return `[dipo] The maintainer declined card ${decline.n} (${decline.kind}: ${decline.target}) at ${new Date(decline.at).toISOString()}; nothing was sent. Do not offer it again unless they ask.`;
+}
+
+/**
+ * Pure: the declines no message carried yet: those after the last message of the thread. A message
+ * is recorded once it was sent, so each decline goes with exactly one.
+ */
+export function pendingDeclines(entries: readonly PlanningEntry[]): CardDecline[] {
+  const last = liveEntries(entries).findLast((entry) => entry.kind === "message");
+  return cardDeclines(entries).filter((decline) => decline.seq > (last?.seq ?? 0));
 }
 
 /** One maintainer message of the office's chat, from any thread (DIPO-545). */
@@ -567,6 +604,13 @@ export function planningRecordText(
       ? []
       : entries.filter((entry) => entry.kind === "message" && entry.seq > answer.seq);
   const last = unread.length > 0 ? unread : message === undefined ? [] : [message];
+  // The declines no model session read: those after the last message before the last answer.
+  const read = entries.findLast(
+    (entry) => entry.kind === "message" && answer !== undefined && entry.seq < answer.seq,
+  );
+  const declines = cardDeclines(entries)
+    .filter((decline) => decline.seq > (read?.seq ?? 0))
+    .map(declineLine);
   const messages = last.map(
     (entry) =>
       `The maintainer's ${last.length === 1 ? "last message" : "message"} (${new Date(entry.at).toISOString()}):\n${entry.text}`,
@@ -585,7 +629,9 @@ export function planningRecordText(
       ? [
           [
             "This continues the planning session: the model session before this one ended, and you do not remember it. Pick up the conversation where it stopped.",
-            ...(unread.length > 0 ? [...answered, ...messages] : [...messages, ...answered]),
+            ...(unread.length > 0
+              ? [...answered, ...declines, ...messages]
+              : [...messages, ...answered]),
           ].join("\n\n"),
         ]
       : []),

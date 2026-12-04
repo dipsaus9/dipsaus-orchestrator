@@ -1,10 +1,10 @@
 ---
 id: DIPO-579
 title: 'Chat: No on a card reaches the engine, and the chat hears it'
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-03 14:14'
-updated_date: '2026-12-03 15:09'
+updated_date: '2026-12-04 08:34'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -20,6 +20,22 @@ references:
   - packages/engine/src/run/chat-facts.ts
   - packages/tui/src/chat-cards.test.tsx
   - docs/decisions/0024-office-chat.md
+modified_files:
+  - docs/decisions/0024-office-chat.md
+  - packages/contract/schema/commands.schema.json
+  - packages/contract/src/office.ts
+  - packages/contract/src/work.test.ts
+  - packages/contract/test/fixtures.ts
+  - packages/engine/src/db/migrations/0026-planning-declined.ts
+  - packages/engine/src/db/schema.ts
+  - packages/engine/src/records/planning-record.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/engine/test/db/migrations.test.ts
+  - packages/engine/test/run/chat-card-decline.test.ts
+  - packages/tui/src/chat-card-state.ts
+  - packages/tui/src/chat-cards.test.tsx
+  - packages/tui/src/chat-cards.ts
+  - packages/tui/src/planning.tsx
 priority: medium
 type: bug
 ordinal: 536000
@@ -58,8 +74,23 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 No or esc on a chat card sends chat.cardDecline with the thread, the card's number, kind and target, idempotent by request id
-- [ ] #2 the decline is kept with its kind and target in the thread's record and survives a daemon restart and a handover
-- [ ] #3 the next message of that thread carries one line naming the declined card, once, whether or not the place changed
-- [ ] #4 ADR 0024 says what No on a card does, with one line in its Replaced list
+- [x] #1 No or esc on a chat card sends chat.cardDecline with the thread, the card's number, kind and target, idempotent by request id
+- [x] #2 the decline is kept with its kind and target in the thread's record and survives a daemon restart and a handover
+- [x] #3 the next message of that thread carries one line naming the declined card, once, whether or not the place changed
+- [x] #4 ADR 0024 says what No on a card does, with one line in its Replaced list
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-04 08:34 UTC
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 1
+- Budget used: 118,876 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
