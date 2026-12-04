@@ -3,10 +3,10 @@ id: DIPO-582
 title: >-
   The chat reads the desk, the queue and the office's health, and shows each
   dipo call as a tool line
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-03 14:57'
-updated_date: '2026-12-03 15:09'
+updated_date: '2026-12-04 09:03'
 labels:
   - 'tier:M'
   - 'role:developer'
