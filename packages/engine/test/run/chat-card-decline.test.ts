@@ -95,6 +95,25 @@ describe("chat.cardDecline (DIPO-579)", () => {
       // The record keeps it after the messages.
       expect(readPlanningRecord(w.office, thread).some((e) => e.kind === "declined")).toBe(true);
     }));
+
+  it("is not carried by a message of another thread", () =>
+    withWorld(async (w) => {
+      const first = (await chat(w, "Why does DIPO-512 loop?")).result.thread as RunId;
+      await waiting(w);
+      decline(w, { card: 2 });
+      const other = (await chat(w, "/new Another topic")).result.thread as RunId;
+      expect(other).not.toBe(first);
+      await until(() => {
+        w.t.clock.advance(1_000);
+        return w.sessions.view(officeOf(w))?.session === other;
+      });
+      await waiting(w);
+      await chat(w, "A message of the other thread", other);
+      await waiting(w);
+      const sent = [...written(w), ...w.plans.flatMap((plan) => plan.stdin)];
+      expect(sent.some((text) => text.includes("A message of the other thread"))).toBe(true);
+      expect(sent.some((text) => text.includes("declined card"))).toBe(false);
+    }));
 });
 
 const entry = (seq: number, kind: PlanningEntry["kind"], text: string, extra = {}) =>
