@@ -1,10 +1,10 @@
 ---
 id: DIPO-585
 title: Decide in ADR 0028 the chat's memory of decisions and gaps across threads
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-03 21:29'
-updated_date: '2026-12-04 07:23'
+updated_date: '2026-12-04 09:02'
 labels:
   - 'tier:M'
   - 'role:developer'
