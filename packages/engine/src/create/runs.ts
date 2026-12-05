@@ -78,7 +78,8 @@ import {
   sweepBoxTokenChecks,
 } from "../run/box-runs";
 import { composeRuns, type ComposedRuns, type RunPorts } from "./compose";
-import { createChatTools } from "../run/chat-tools";
+import { deriveOfficeSummary, summarySettings } from "../overview/summary";
+import { type ChatCallRecord, createChatTools } from "../run/chat-tools";
 import { startedSessionState } from "../run/started-session";
 import type { RunSteering } from "../run/control";
 import { Partner } from "../wiring/partner";
@@ -138,6 +139,22 @@ import type { StoryClaims } from "../worktree/feature";
  */
 export function backlogCliFor(tools: ToolPaths, spawn: Spawn = systemSpawn): BacklogCli {
   return tools.backlog === undefined ? { spawn } : { spawn, command: [tools.backlog] };
+}
+
+/** Records one call of the chat's tools on the model session's run (0025, `chat.call`). */
+function recordChatCall(
+  options: Pick<RunsOptions, "database" | "clock" | "onChanged">,
+  call: ChatCallRecord,
+): void {
+  const handle = options.database()?.office(call.office);
+  if (handle === undefined) return;
+  const { office: _office, ...delta } = call;
+  handle.immediate(() =>
+    appendEntries(handle, [{ type: "chat.call", run: RunId.parse(call.run), delta }], {
+      at: options.clock.now(),
+    }),
+  );
+  options.onChanged(call.office);
 }
 
 export interface RunsOptions {
@@ -505,6 +522,14 @@ function engineBoxWorkers(
         mcp: createChatTools({
           read: (office) => options.database()?.readOffice(office) ?? null,
           clock,
+          ...(options.planningDesk === undefined ? {} : { desk: options.planningDesk }),
+          summary: (handle, office) =>
+            deriveOfficeSummary(
+              { office, name: "", path: "" },
+              handle,
+              summarySettings(options.offices.config(office)),
+            ),
+          record: (call) => recordChatCall(options, call),
           warn: (message, fields) => options.logger.warn(message, fields),
         }),
       }),

@@ -255,8 +255,13 @@ const TOOL_NAMES: Readonly<Record<string, string>> = {
   webfetch: "Fetch",
 };
 
-/** A tool's name as the chat shows it. */
+/** A tool of dipo's own MCP server as the session's CLI names it (0025): `mcp__dipo__<tool>`. */
+const DIPO_TOOL = /^mcp__dipo__(.+)$/i;
+
+/** A tool's name as the chat shows it; dipo's own tools read `dipo - <tool> (MCP)`. */
 export function toolName(tool: string): string {
+  const own = DIPO_TOOL.exec(tool)?.[1];
+  if (own !== undefined) return `dipo - ${own.toLowerCase()} (MCP)`;
   return TOOL_NAMES[tool.toLowerCase()] ?? `${tool.charAt(0).toUpperCase()}${tool.slice(1)}`;
 }
 
@@ -295,9 +300,11 @@ function toolView(
   made: ToolCall | undefined,
   running: boolean,
 ): ToolView {
+  // A call of dipo's tools shows the input the event told of (the stored line holds none).
+  const own = DIPO_TOOL.test(entry.verb) ? made?.input : undefined;
   return {
     name: toolName(entry.verb),
-    input: searchOr(entry.verb, entry.input, entry.target),
+    input: own ?? searchOr(entry.verb, entry.input, entry.target),
     state: made?.state ?? (running ? "running" : "done"),
     summary: made?.summary,
   };
@@ -557,7 +564,9 @@ export function transcriptRows(
       toolRows(
         {
           name: toolName(call.tool),
-          input: searchOr(call.tool.toLowerCase(), call.input ?? "", ""),
+          input: DIPO_TOOL.test(call.tool)
+            ? (call.input ?? "")
+            : searchOr(call.tool.toLowerCase(), call.input ?? "", ""),
           state: call.state,
           summary: call.summary,
         },

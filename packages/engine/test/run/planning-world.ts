@@ -56,7 +56,17 @@ export const initLine = line({
   claude_code_version: "2.1.301",
   permissionMode: "bypassPermissions",
   // The planning tools and dipo's, from its one server (0025).
-  tools: ["Read", "Glob", "Grep", "WebSearch", "WebFetch", "mcp__dipo__story"],
+  tools: [
+    "Read",
+    "Glob",
+    "Grep",
+    "WebSearch",
+    "WebFetch",
+    "mcp__dipo__story",
+    "mcp__dipo__desk",
+    "mcp__dipo__queue",
+    "mcp__dipo__office",
+  ],
   apiKeySource: "none",
   cwd: REVIEW_SESSION_DIR,
   plugins: [],

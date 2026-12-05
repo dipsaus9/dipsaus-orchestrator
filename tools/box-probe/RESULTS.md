@@ -1,4 +1,9 @@
-# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580)
+# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582)
+
+## Pending: the state probes of wave 1 (0025, DIPO-582)
+
+DIPO-582 is set to test-before-merge. At its gate the maintainer runs 0025's probes **P2**, **P3**, **P4** and **P6** (P6 step 1 for `story` only, then steps 2, 4 and 5, which measure **U5**) for the four tools of wave 1, `story`, `desk`, `queue` and `office`, by hand on the Mac, with the DIPO-580 script and handler of this folder run against the daemon's own `/mcp`. The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
+
 
 ## Run of 2026-12-04: dipo's MCP endpoint from the chat's box (0025, DIPO-580)
 

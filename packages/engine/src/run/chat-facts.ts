@@ -8,12 +8,14 @@ import type {
   BackgroundItem,
   ChatContext,
   DeskItem,
+  OfficeSummary,
   StoryView,
   WorkView,
 } from "@dipsaus-orchestrator/contract";
 
 import type { OfficeHandle } from "../db/office";
 import { retro } from "../records/retro";
+import { openQuestions } from "../run-state/questions";
 import { shownByCi } from "../records/criteria";
 import { storedFeedbackOf } from "../records/open-feedback";
 import { outputTail, storyFilesOf } from "../records/verify-records";
@@ -137,12 +139,38 @@ function workLines(work: WorkView): string[] {
   ];
 }
 
-function deskLine(item: Pick<DeskItem, "kind" | "story" | "detail">): string {
+export function deskLine(item: Pick<DeskItem, "kind" | "story" | "detail">): string {
   return `- ${item.kind}${item.story === undefined ? "" : ` ${item.story}`}: ${item.detail}`;
 }
 
 function streamTail(office: OfficeHandle, run: string): string {
   return outputTail(office, run as never, CHAT_STREAM_LINES);
+}
+
+/** The office's health as the Offices view's counts say it: slots, runs, what waits, the questions. */
+export function officeFacts(office: OfficeHandle, summary: OfficeSummary | undefined): string[] {
+  const questions = openQuestions(office);
+  return [
+    ...(summary === undefined
+      ? ["the office's counts cannot be read now"]
+      : [
+          `run slots: ${summary.running} used${summary.slots === undefined ? "" : `, ${Math.max(0, summary.slots - summary.running)} free of ${summary.slots}`}`,
+          `running sessions besides stories (they hold no slot): ${summary.sessions ?? 0}`,
+          `stories: ${summary.ready ?? 0} Ready, ${summary.parked} parked`,
+          `waiting on the maintainer: ${summary.waitingOnMaintainer}`,
+          `starts paused: ${summary.startsPaused === true ? "yes" : "no"}`,
+          `last activity: ${summary.lastActivityAt ?? "none yet"}`,
+        ]),
+    `open questions (${questions.length}):`,
+    ...list(
+      cutList(
+        questions.map(
+          (question) => `- ${question.questionId} (${question.kind}) of run ${question.runId}`,
+        ),
+      ),
+      "none",
+    ),
+  ];
 }
 
 function deskFacts(office: OfficeHandle, context: ChatContext, sources: ChatFactSources): string[] {
@@ -170,7 +198,24 @@ function floorFacts(office: OfficeHandle): string[] {
   );
 }
 
-function queueFacts(office: OfficeHandle, context: ChatContext): string[] {
+/** The lines of a list cut at `CHAT_LIST_MAX`: its head, and how many were left out. */
+function cutList(lines: readonly string[]): string[] {
+  const left = lines.length - CHAT_LIST_MAX;
+  return left > 0 ? [...lines.slice(0, CHAT_LIST_MAX), `[cut: ${left} more]`] : [...lines];
+}
+
+/** Pure: one desk item as the Desk room shows it: its reason, what it blocks and the actions it offers. */
+export function deskItemLine(item: DeskItem): string {
+  const blocks = item.blocks.length === 0 ? "" : `; blocks ${item.blocks.join(", ")}`;
+  const actions =
+    item.actions.length === 0
+      ? ""
+      : `; offers ${item.actions.map((action) => action.cli).join(" | ")}`;
+  return `${deskLine(item)}${blocks}${actions}`;
+}
+
+/** The queue's lines, from the rows the Queue room reads; each list is cut with its count. */
+export function queueFacts(office: OfficeHandle, context: ChatContext): string[] {
   const views = activeStoryViews(office);
   const focused =
     context.item === undefined ? undefined : views.find((view) => view.story === context.item);
@@ -183,13 +228,13 @@ function queueFacts(office: OfficeHandle, context: ChatContext): string[] {
       : focused === undefined
         ? [`focus: ${context.item} (not in the backlog)`]
         : storyLines(focused, dependenciesOf(office))),
-    "Ready:",
-    ...list(ready.slice(0, CHAT_LIST_MAX).map(storyLine), "No story is Ready."),
-    "waiting:",
+    `Ready (${ready.length}):`,
+    ...list(cutList(ready.map(storyLine)), "No story is Ready."),
+    `waiting (${waiting.length}):`,
     ...list(
-      waiting
-        .slice(0, CHAT_LIST_MAX)
-        .map((view) => `${storyLine(view)}, waits on ${(view.waitingOn ?? []).join(", ")}`),
+      cutList(
+        waiting.map((view) => `${storyLine(view)}, waits on ${(view.waitingOn ?? []).join(", ")}`),
+      ),
       "No story waits.",
     ),
     "files of the stories that run:",

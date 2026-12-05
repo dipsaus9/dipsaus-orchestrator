@@ -29,7 +29,7 @@ Scrolling landed in DIPO-536.
 
 They replace `chat-and-activity/screens/02-chat-room.txt` and the chat parts of `05-run-with-dock-wide.txt`, `08-desk-chat-panel.txt` and `01-queue-with-dock.txt`. The story that builds a screen marks the old caption `(replaced by chat-cli/…)` in the same PR, so `mock-screens.ts` stops holding it. The strip, the chat line and the 07-states.txt C5 forms stay, with the working line's words.
 
-Markup as in tui-v2 (`[role]…[/]`, `**bold**`, `__underline__`, `[sel]`, a caption with `cols × rows`, `--- notes ---`). Story B adds `chat-cli` to `FOLDERS` in `packages/tui/test/support/mock-screens.ts`, with a `KNOWN_GAPS` entry naming C, D or E for each caption of 03 and 04 that it does not draw (DIPO-535). The read-only dipo tools' rows (`dipo - <tool> (MCP)`) are not in these mocks yet: the story that builds 0025's tools adds them.
+Markup as in tui-v2 (`[role]…[/]`, `**bold**`, `__underline__`, `[sel]`, a caption with `cols × rows`, `--- notes ---`). Story B adds `chat-cli` to `FOLDERS` in `packages/tui/test/support/mock-screens.ts`, with a `KNOWN_GAPS` entry naming C, D or E for each caption of 03 and 04 that it does not draw (DIPO-535). The read-only dipo tools' rows (`dipo - <tool> (MCP)`) are in `01-chat-working.txt` for `desk` and `story` (DIPO-582); the tools of later waves add theirs.
 
 ## The chat roles
 
