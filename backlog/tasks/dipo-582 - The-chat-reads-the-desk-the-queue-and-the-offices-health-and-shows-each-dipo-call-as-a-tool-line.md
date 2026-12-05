@@ -3,10 +3,10 @@ id: DIPO-582
 title: >-
   The chat reads the desk, the queue and the office's health, and shows each
   dipo call as a tool line
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-03 14:57'
-updated_date: '2026-12-05 09:14'
+updated_date: '2026-12-05 09:27'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -62,8 +62,8 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 the chat calls desk, queue and office through dipo's endpoint and each answers with the facts its room shows, cut and scrubbed by emit
-- [ ] #2 every call is recorded on the run without result text, and the chat draws it as a dipo tool line with its input and its size or error
-- [ ] #3 0024's lines that 0025 names describe the state reads, each with its Replaced line
-- [ ] #4 the story says the maintainer runs P2, P3, P4 and P6 at its test-before-merge gate and the builder records them in tools/box-probe/RESULTS.md
+- [x] #1 the chat calls desk, queue and office through dipo's endpoint and each answers with the facts its room shows, cut and scrubbed by emit
+- [x] #2 every call is recorded on the run without result text, and the chat draws it as a dipo tool line with its input and its size or error
+- [x] #3 0024's lines that 0025 names describe the state reads, each with its Replaced line
+- [x] #4 the story says the maintainer runs P2, P3, P4 and P6 at its test-before-merge gate and the builder records them in tools/box-probe/RESULTS.md
 <!-- AC:END -->
