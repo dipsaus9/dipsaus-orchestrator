@@ -15,15 +15,15 @@
 [success]⏺[/] **Search**(pattern: "DIPO-116", path: "backlog")
 [subtle]  ⎿  Found 4 files[/]
 
-[success]⏺[/] **Read**(backlog/tasks/dipo-519 - Write-proposed-decision-0023-on-granting-skills-and-plugins.md)
-[subtle]  ⎿  Read 61 lines[/]
+[success]⏺[/] **dipo - desk (MCP)**
+[subtle]  ⎿  Received 14 lines, 1,206 characters[/]
+
+[success]⏺[/] **dipo - story (MCP)**(story: "DIPO-116")
+[subtle]  ⎿  Received 31 lines, 2,740 characters[/]
 
 [brand]⏺[/] **Read**(docs/decisions/0023-skills-and-plugins.md)
 
 [brand]✻ Pondering…[/] [subtle](15s · ↑ 9.9k tokens · esc to interrupt)[/]
-
-
-
 
 [subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
 [subtle]>[/] _
@@ -33,6 +33,6 @@
 The chat copies the CLI's chat (0001, 2026-11-30): its glyphs (`⏺`, `⎿`, the spinner `· ✢ ✳ ✶ ✻ ✽`), the working line, the input between two rules and `? for shortcuts` under it. Colours are the chat roles of spec.md (brand, subtle, success, danger, warning, suggest); body text is fg. dipo's own header stays on row 1, because the frame is dipo's.
 Row 3 replaces the three head lines of the old Chat view: thread N of M, its title, the model and effort of this thread. Spend moved to `/cost`. The context divider `── in <room> · on <item> ──` stays (0024): it is dipo's, not the CLI's.
 A tool line: `⏺` in success once it is done (danger when it failed), brand while it runs; the tool's name bold, its input in brackets; one `⎿` line with the result's one-line summary that the engine builds (`Read 92 lines`, `Found 4 files`). Paths are cut in the middle with `…` to fit; the full call is kept in the thread's stored output, as the answer is.
-The read-only dipo tools of 0025 (the spike) show as `dipo - <tool> (MCP)` tool lines; the story that builds them adds those rows to these mocks.
+The read-only dipo tools of 0025 show as `dipo - <tool> (MCP)` tool lines, the tool's name bold and its input in brackets, with the size of the result under them (`Received N lines, M characters`), or the error in danger when the call failed or a limit refused it; the result's text is in the stored thread only (DIPO-582). The rows of `desk` and `story` are drawn here; later tools add theirs.
 The working line: the spinner and a word that changes every few seconds (Pondering, Reading, Checking, Weighing; a fixed list in code), elapsed seconds, the output tokens with `↑`, and `esc to interrupt`. While the session thinks, the word is `Thinking`; the thinking text is never shown or stored (DIPO-105).
 Right of the hint row: the background chip in subtle, so the chat shows what else runs.

@@ -76,7 +76,7 @@ import {
   ToolResultLine,
   UserLine,
 } from "./schema";
-import { shownInput, toolSummary } from "./tool-lines";
+import { dipoToolInput, isDipoTool, shownInput, toolSummary } from "./tool-lines";
 import type { z } from "zod";
 
 /** The tool through which `--json-schema` returns the report; not worker activity. */
@@ -979,6 +979,7 @@ export function webLine(tool: string, input: string | undefined): string {
 }
 
 function toolInput(tool: string, input: unknown): string | undefined {
+  if (isDipoTool(tool)) return dipoToolInput(input);
   const field = INPUT_FIELDS[tool];
   if (field === undefined || !isRecord(input)) return undefined;
   const value = input[field];

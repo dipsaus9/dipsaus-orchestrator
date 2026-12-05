@@ -138,6 +138,48 @@ describe("the planning conversation", () => {
     expect(rows[5]?.spans[0]).toMatchObject({ role: "success" });
   });
 
+  it("draws a call of dipo's tools as dipo - <tool> (MCP) with its input and its size or its error (DIPO-582)", () => {
+    const rows = transcriptRows(
+      "[tool] mcp__dipo__desk\n[tool] mcp__dipo__story\n[tool] mcp__dipo__queue\n",
+      90,
+      options({
+        tools: [
+          {
+            id: "1",
+            tool: "mcp__dipo__desk",
+            summary: "Received 8 lines, 612 characters",
+            state: "done",
+          },
+          {
+            id: "2",
+            tool: "mcp__dipo__story",
+            input: 'story: "DIPO-116"',
+            summary: "Received 21 lines, 1,480 characters",
+            state: "done",
+          },
+          {
+            id: "3",
+            tool: "mcp__dipo__queue",
+            summary: "rate limit: 12 calls per answer",
+            state: "failed",
+          },
+        ],
+      }),
+    );
+    expect(text(rows)).toEqual([
+      "",
+      "⏺ dipo - desk (MCP)",
+      "  ⎿  Received 8 lines, 612 characters",
+      "",
+      '⏺ dipo - story (MCP)(story: "DIPO-116")',
+      "  ⎿  Received 21 lines, 1,480 characters",
+      "",
+      "⏺ dipo - queue (MCP)",
+      "  ⎿  rate limit: 12 calls per answer",
+    ]);
+    expect(rows[8]?.spans[0]).toMatchObject({ role: "danger" });
+  });
+
   it("closes with the calls whose lines are not stored yet", () => {
     const rows = transcriptRows(
       "[tool] Read old.md\n",

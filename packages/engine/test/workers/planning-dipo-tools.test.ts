@@ -259,7 +259,7 @@ describe("the old barrier still holds for the reviewer and the audit (0025)", ()
   it("rejects an audit's system/init that lists dipo's tools or any server", () => {
     expect(initToolsProblem(AUDIT_KIND, PLANNING_TOOLS, [])).toBeNull();
     expect(initToolsProblem(AUDIT_KIND, [...PLANNING_TOOLS, ...PLANNING_DIPO_TOOLS], [])).toBe(
-      "tools mcp__dipo__story are not an audit session's",
+      `tools ${PLANNING_DIPO_TOOLS.join(", ")} are not an audit session's`,
     );
     expect(
       initToolsProblem(AUDIT_KIND, PLANNING_TOOLS, [{ name: "dipo", status: "connected" }]),
@@ -373,7 +373,7 @@ describe("the system/init check stops a stray tool or server (0025, P7)", () => 
     "dipo's server not connected": [
       PLANNING_TOOLS,
       [{ name: "dipo", status: "failed" }],
-      "dipo's tools mcp__dipo__story are missing",
+      `dipo's tools ${PLANNING_DIPO_TOOLS.join(", ")} are missing`,
     ],
     "dipo's tools without its server": [
       [...PLANNING_TOOLS, ...PLANNING_DIPO_TOOLS],

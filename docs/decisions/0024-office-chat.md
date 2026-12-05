@@ -4,13 +4,13 @@ Status: accepted. First written 2026-11-28 from the maintainer's answers to the 
 
 ## Decision in short
 
-The chat is dipo's voice in the office: the one place the maintainer talks to dipo about whatever is in front of them. Each office has one standing chat, held in threads. Every message carries the place it is written from, a room and a focused item, and code builds the facts for that place; no kind is chosen. The chat explains and helps the maintainer decide, fix, plan and improve the process. It never acts. It may offer action cards, and the maintainer's yes sends one of them as the maintainer's own command.
+The chat is dipo's voice in the office: the one place the maintainer talks to dipo about whatever is in front of them. Each office has one standing chat, held in threads. Every message carries the place it is written from, a room and a focused item, and code builds the facts for that place; no kind is chosen. The chat explains and helps the maintainer decide, fix, plan and improve the process. It never acts. It reads the desk, the queue, the office's health and a story through dipo's read tools (0025), each call shown in the chat as a tool line, and it may offer action cards, and the maintainer's yes sends one of them as the maintainer's own command.
 
 ## 1. Purpose
 
 The chat is for:
 
-- **Explaining.** Why a story waits, why a run loops, why CI is red, what a change does, what something cost. It reads the facts the rooms show and answers with file and line.
+- **Explaining.** Why a story waits, why a run loops, why CI is red, what a change does, what something cost. It reads the facts the rooms show, and fetches them again, fresher, with the read tools `desk`, `queue`, `office` and `story` (0025), naming the tool it used; it answers with file and line.
 - **Helping to decide.** On a merge, a question, a park or a proposal it says what the choice means and what it unblocks, and can draft the answer, the note or the top-up.
 - **Helping to fix.** On a failing run or check it reads the stream, verify and CI output and proposes a steer, a resume with a note, or a fix story.
 - **Planning.** It files, splits, refines and edits stories and takes them through the Ready step (0022).
@@ -18,10 +18,10 @@ The chat is for:
 
 What it is not:
 
-- **Not an actor.** It sends no command by itself. Every action is a card or a proposal (0022) that asks the maintainer in the chat, as the CLI asks before a tool runs.
+- **Not an actor.** It sends no command by itself. Every action is a card or a proposal (0022) that asks the maintainer in the chat, as the CLI asks before a tool runs. A read through dipo's tools changes nothing and sends no command, so it is no action.
 - **Not a second dashboard.** State lives in the rooms. The chat explains it and never repeats it as a feed.
 - **Not a replacement for keys.** Every verb keeps its key in its room. The chat adds a way to understand, not a second way to act.
-- **Not a guesser.** It answers from facts code built and from the repository. It says when it does not know, and it gives no estimated times.
+- **Not a guesser.** It answers from facts code built, from the repository and from what it reads by tool, as of the time each result says. It says when it does not know, and it gives no estimated times.
 
 ## 2. One standing chat, in threads
 
@@ -47,6 +47,8 @@ The box, the model, the interviewing standard, the decision record and the one-C
   | Roles | the roster, the role files that fail to load, recent runs per role (0022) |
   | Background | the item and its log tail |
 
+  The session may fetch the same facts again, fresher, with the tools `desk`, `queue`, `office` and `story` (0025): each result is built by the same views, cut, scrubbed and headed by what it is and as of when. A call shows in the chat as a tool line `dipo - <tool> (MCP)` with its input and the size of its result, or its error; the result's text stays in the stored thread, and the run records each call without text (`chat.call`). Other facts of the office follow in later tools of 0025.
+
 - **The record keeps the kind** of each thread as a value, as it did before, so old threads read the same. A new message has no kind; its context is its place.
 - **Every proposal kind is allowed in any place.** The place sets the facts, not which proposals may be made. A story proposal from the Roles room and a role proposal from the Retro room are valid if their schema is.
 - **Preferences are not written by the chat.** A preference it suggests is text in its answer; the maintainer edits `.dipo/planning.md` by hand (0022).
@@ -67,12 +69,13 @@ The rules:
 - **Validated.** The engine validates each card against the command's schema and the current state, when the answer is read, and again when 1 is chosen by the command's own checks, as proposals are. An invalid card is refused with the reason in place of the card.
 - **Sent by the maintainer.** 1 on a steer, answer, resume or ready card sends the command as the maintainer's own command with origin `chat`, which the events and the run record. The card turns into one line in place, `◌ steer · DIPO-n · sending…`, then `✓ sent` with the time or `✗ … not sent:` with the reason and `^R` to try again; a steer to a story that no longer runs is tried again with `^R` as the note of a resume. The chat never sends one on its own.
 - **A command card runs when its line is in the table.** At turn end the engine resolves a `command` card's line by a fixed table of line forms, each with exactly its flags: `dipo park <ID> --note <text>`, `dipo resume <ID> [--note <text>]`, `dipo ready <ID>...`, `dipo next confirm <ID>`, `dipo next decline <ID>`, `dipo idea accept <idea>`, `dipo idea dismiss <idea>` and `dipo note dismiss <note>`. A note is one double-quoted string or one word. The card's view then carries the contract command and args as `run`, and 1 Yes sends them as the maintainer's own command with origin `chat`, as any other card does; the command's own checks decide. A story the office does not know refuses the card. Approve, reject and `dipo test pass` and `fail` are the maintainer's own verdicts (0002), drop and discard ask again at their own prompt, and every other line stays copy-only: such a card asks "Do you want to copy it?" with two choices, 1 Copy the command and 2 No, and tell dipo what to do differently (esc). A drop or discard line keeps 1 opening the existing prompt for that story, which asks again, so drop and discard never run from a card.
-- **Nothing else acts.** No tool in the chat's box calls dipo (0022), so a card is the only way an answer reaches the engine.
+- **Nothing else acts.** The chat's box has dipo's read tools (0025) and none that acts, so a card is the only way an answer reaches the engine.
 
 ## Replaced
 
 The planning sessions and their rules that this ADR changes are in 0022's Replaced list.
 
+- The rule that no tool in the chat's box calls dipo, and that the chat's facts are only those given with its message (2026-12-05, DIPO-582). Replaced by dipo's read tools of 0025, which read and never act; the chat's box has them and none that acts.
 - A card's No that only put the card away in the TUI and told the engine nothing (2026-12-04, DIPO-579). Replaced by `chat.cardDecline`, kept in the thread's record and carried once by the next message.
 - A command card that was only copied, whatever its line (2026-12-03, DIPO-578). Replaced by the table of line forms that a card's Yes runs, with every other line copy-only.
 - A card confirmed with the key `c` (2026-11-28). Replaced by the card that asks as the CLI asks, with numbered choices (2026-12-01, DIPO-546, `docs/design/chat-cli/`).

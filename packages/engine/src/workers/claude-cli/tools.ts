@@ -43,12 +43,17 @@ export const AUDIT_KIND = "audit";
 /** The one MCP server a session may have: dipo's endpoint on the model proxy (0025). */
 export const DIPO_MCP_SERVER = "dipo";
 
+/** What Claude Code puts before the name of a tool of dipo's server: `mcp__dipo__<tool>`. */
+export const DIPO_MCP_PREFIX = `mcp__${DIPO_MCP_SERVER}__`;
+
 /**
  * The second exact list of the planning kind (0025): dipo's read tools as Claude Code names them,
  * `mcp__dipo__<tool>`, the tools built so far. Each wave of 0025 adds its own. No other kind has
  * them: a reviewer's or an audit's plan or `system/init` that names one is refused.
  */
-export const PLANNING_DIPO_TOOLS: readonly string[] = [`mcp__${DIPO_MCP_SERVER}__story`];
+export const PLANNING_DIPO_TOOLS: readonly string[] = ["story", "desk", "queue", "office"].map(
+  (tool) => `${DIPO_MCP_PREFIX}${tool}`,
+);
 
 /** The kinds whose sessions only read, with their tool sets. */
 const READ_ONLY_TOOLS: Readonly<Record<string, readonly string[]>> = {

@@ -4,6 +4,8 @@
 
 import { oneLineInput } from "../../ingest/output";
 
+import { DIPO_MCP_PREFIX } from "./tools";
+
 /** At most this many characters of a failed call's first line. */
 export const TOOL_ERROR_MAX_CHARS = 100;
 
@@ -30,6 +32,27 @@ export function shownInput(
   return text === undefined ? undefined : oneLineInput(text);
 }
 
+/** True for a tool of dipo's own MCP server (0025). */
+export const isDipoTool = (tool: string): boolean => tool.startsWith(DIPO_MCP_PREFIX);
+
+/**
+ * The input of a call of dipo's tools as the chat shows it: `story: "DIPO-12"`, its string fields
+ * in order; undefined when it has none. Cut by `oneLineInput` where it is shown.
+ */
+export function dipoToolInput(input: unknown): string | undefined {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) return undefined;
+  const fields = Object.entries(input).filter(
+    (entry): entry is [string, string] => typeof entry[1] === "string",
+  );
+  return fields.length === 0
+    ? undefined
+    : fields.map(([key, value]) => `${key}: "${value}"`).join(", ");
+}
+
+/** The size of a result of dipo's tools: its lines and its characters, never its text. */
+export const dipoResultSize = (text: string): string =>
+  `Received ${plural(lineCount(text), "line")}, ${plural(text.length, "character")}`;
+
 /**
  * The summary of a finished call: `Read 92 lines`, `Found 4 files`, `Found 7 lines` (a search that
  * lists lines), `Fetched`, `Did 1 search`; a failed call says its first line, cut. Any other tool
@@ -45,6 +68,7 @@ export function toolSummary(tool: string, text: string, ok: boolean): string {
         ? "Failed"
         : line;
   }
+  if (isDipoTool(tool)) return dipoResultSize(text);
   switch (tool) {
     case "Read":
       return `Read ${plural(lineCount(text), "line")}`;
