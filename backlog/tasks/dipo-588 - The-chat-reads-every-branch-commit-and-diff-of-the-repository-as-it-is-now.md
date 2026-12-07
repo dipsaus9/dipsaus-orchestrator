@@ -1,10 +1,10 @@
 ---
 id: DIPO-588
 title: 'The chat reads every branch, commit and diff of the repository as it is now'
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-07 13:11'
+updated_date: '2026-12-07 13:34'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -66,9 +66,9 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 the chat calls git_refs, git_log, git_show and git_diff and each answers from git's objects through one exported engine reader, as of the engine's last fetch, within 0025's sizes
-- [ ] #2 the old barrier still catches what it did: the lint boundary forbids the git write module, and the reader still catches every subcommand off its allow list, each with a test
-- [ ] #3 bypass forms are refused, each with a test: a ref with an option, a range, HEAD, a pattern or a chained command; a path with .., a leading -, a newline or a link outside
-- [ ] #4 a fail-closed test on the real path: a scratch repository with a textconv filter, a diff driver and a hook runs none of them and no ref or object changes
-- [ ] #5 the facts carry the base-copy line, 0022 and 0024's lines name the git tools, and the story names its probes for tools/box-probe/RESULTS.md
+- [x] #1 the chat calls git_refs, git_log, git_show and git_diff and each answers from git's objects through one exported engine reader, as of the engine's last fetch, within 0025's sizes
+- [x] #2 the old barrier still catches what it did: the lint boundary forbids the git write module, and the reader still catches every subcommand off its allow list, each with a test
+- [x] #3 bypass forms are refused, each with a test: a ref with an option, a range, HEAD, a pattern or a chained command; a path with .., a leading -, a newline or a link outside
+- [x] #4 a fail-closed test on the real path: a scratch repository with a textconv filter, a diff driver and a hook runs none of them and no ref or object changes
+- [x] #5 the facts carry the base-copy line, 0022 and 0024's lines name the git tools, and the story names its probes for tools/box-probe/RESULTS.md
 <!-- AC:END -->
