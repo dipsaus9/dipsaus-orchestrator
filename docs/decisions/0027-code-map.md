@@ -167,4 +167,4 @@ The probes of section 10 run before the implementation stories set their limits.
 
 ## Replaced
 
-Nothing yet. If accepted, the implementation stories reword the Later item of 0003 and add a family to 0025, each in that ADR's body, in the PR that changes the code (section 7).
+The implementation stories reword the Later item of 0003 and add a family to 0025, each in that ADR's body, in the PR that changes the code (section 7).

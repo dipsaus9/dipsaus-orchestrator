@@ -119,4 +119,4 @@ Also by name, with their lines found when the stories are written: 0010 (the pla
 
 ## Replaced
 
-- None yet. When accepted, it replaces the rule that nothing carries across threads except the repository.
+The implementation stories replace the rule that nothing carries across threads except the repository, in the PR that changes the code.
