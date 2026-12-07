@@ -160,18 +160,7 @@ describe("a planning session's box calls dipo's tools on /mcp (0025)", () => {
         description: string;
         inputSchema: Record<string, unknown>;
       }[];
-<<<<<<< e39501e452ad79b2f49fc2e6c120f38536463c0c
-      expect(shown.map((tool) => tool.name)).toEqual([
-        "story",
-        "desk",
-        "queue",
-        "office",
-        "pr",
-        "ci_log",
-      ]);
-=======
       expect(shown.map((tool) => tool.name)).toEqual(CHAT_TOOLS.map((tool) => tool.name));
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
       expect(shown[0]).toEqual({
         name: "story",
         description: expect.any(String),
@@ -183,13 +172,9 @@ describe("a planning session's box calls dipo's tools on /mcp (0025)", () => {
         },
       });
       // desk, queue and office take no input at all.
-<<<<<<< e39501e452ad79b2f49fc2e6c120f38536463c0c
-      for (const tool of shown.slice(1, 4)) {
-=======
       for (const tool of shown.filter((candidate) =>
         ["desk", "queue", "office"].includes(candidate.name),
       )) {
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
         expect(tool.inputSchema).toEqual({
           type: "object",
           properties: {},
@@ -198,7 +183,7 @@ describe("a planning session's box calls dipo's tools on /mcp (0025)", () => {
         });
       }
       // pr and ci_log take whole numbers and booleans, and no repository, URL or command.
-      expect(shown[4]?.inputSchema).toEqual({
+      expect(shown.find((tool) => tool.name === "pr")?.inputSchema).toEqual({
         type: "object",
         properties: {
           number: expect.objectContaining({ type: "integer", minimum: 1 }),
@@ -207,13 +192,11 @@ describe("a planning session's box calls dipo's tools on /mcp (0025)", () => {
         required: ["number"],
         additionalProperties: false,
       });
-      expect(Object.keys((shown[5]?.inputSchema["properties"] as object) ?? {})).toEqual([
-        "number",
-        "story",
-        "check",
-        "lines",
-        "fresh",
-      ]);
+      expect(
+        Object.keys(
+          (shown.find((tool) => tool.name === "ci_log")?.inputSchema["properties"] as object) ?? {},
+        ),
+      ).toEqual(["number", "story", "check", "lines", "fresh"]);
       // Nothing of it reached the model upstream.
       expect(w.upstream).toEqual([]);
     }));

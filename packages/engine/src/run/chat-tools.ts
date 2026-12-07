@@ -11,12 +11,8 @@
 // story or a review fenced as data with its source, cut to `CHAT_RESULT_MAX_CHARS` at a line and
 // then scrubbed (`scrubResultText`). A limit or a failed read is a tool error the model reads.
 //
-<<<<<<< e39501e452ad79b2f49fc2e6c120f38536463c0c
-// The tools built so far: `story`, `desk`, `queue`, `office`, `pr` and `ci_log`. Each wave of 0025 adds its own here and to the adapter's list.
-=======
-// The tools built so far: `story`, `desk`, `queue`, `office`, `history`, `run`, `run_tail` and
-// `background`. Each wave of 0025 adds its own here and to the adapter's list.
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
+// The tools built so far: `story`, `desk`, `queue`, `office`, `history`, `run`, `run_tail`,
+// `background`, `pr` and `ci_log`. Each wave of 0025 adds its own here and to the adapter's list.
 
 import type {
   BackgroundItem,
@@ -34,7 +30,6 @@ import { actionsJobOf, type GithubReads, type HostPr, type PrCheck } from "../pl
 import { storedFeedbackOf } from "../records/open-feedback";
 import { storyFilesOf } from "../records/verify-records";
 
-<<<<<<< e39501e452ad79b2f49fc2e6c120f38536463c0c
 import { GITHUB_CALL_TIMEOUT_MS, GithubFailure, GithubLive } from "./chat-github";
 import {
   officeRepo,
@@ -44,8 +39,6 @@ import {
   storyPrNumber,
   type StoredPr,
 } from "./chat-stored-prs";
-import { CHAT_LIST_MAX, deskItemLine, officeFacts, queueFacts, storyFactsOf } from "./chat-facts";
-=======
 import { storyHistory } from "../views/history";
 import { latestRunOf, runRecord } from "../views/run-record";
 import { resolveStoryRef } from "../records/story-keys";
@@ -59,7 +52,6 @@ import {
   runTailFacts,
   storyFactsOf,
 } from "./chat-facts";
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
 
 /** The most characters of one result, counted before the scrub (0025). */
 export const CHAT_RESULT_MAX_CHARS = 8000;
@@ -86,10 +78,8 @@ export interface ReadContext {
   readonly desk?: (office: OfficeHandle, now: number) => readonly DeskItem[];
   /** The office's summary now, as the Offices view derives it; absent where the engine gives none. */
   readonly summary?: () => OfficeSummary | undefined;
-<<<<<<< e39501e452ad79b2f49fc2e6c120f38536463c0c
   /** GitHub's four read calls for this call, behind the cache and the limiter; absent without `gh`. */
   readonly github?: GithubReads;
-=======
   /** The daemon's version, for the `office` tool; absent where the engine gives none. */
   readonly version?: string;
   /**
@@ -97,7 +87,6 @@ export interface ReadContext {
    * the read-only connection cannot see it; absent where the engine gives none.
    */
   readonly background?: (now: number) => readonly BackgroundItem[] | undefined;
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
 }
 
 /** A handler's answer before `emit`: its first line and its other lines. */
@@ -323,7 +312,6 @@ export const OFFICE_TOOL: ChatTool = {
   }),
 };
 
-<<<<<<< e39501e452ad79b2f49fc2e6c120f38536463c0c
 /** The largest PR number a `number` input takes. */
 const PR_NUMBER_MAX = 100_000_000;
 /** The most lines of a job's log `ci_log` shows, and its default (0025). */
@@ -576,7 +564,9 @@ export const CI_LOG_TOOL: ChatTool = {
     } catch (error) {
       return { first, lines: [failedLine(error, log, context.now), ...storedView] };
     }
-=======
+  },
+};
+
 /** The `history` tool (0025): a story's runs, parks, gate decisions and review rounds in time order. */
 export const HISTORY_TOOL: ChatTool = {
   name: "history",
@@ -751,7 +741,6 @@ export const BACKGROUND_TOOL: ChatTool = {
           : fenced(`the log of ${item.ref}`, log.join("\n"))),
       ],
     };
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
   },
 };
 
@@ -761,15 +750,12 @@ export const CHAT_TOOLS: readonly ChatTool[] = [
   DESK_TOOL,
   QUEUE_TOOL,
   OFFICE_TOOL,
-<<<<<<< e39501e452ad79b2f49fc2e6c120f38536463c0c
-  PR_TOOL,
-  CI_LOG_TOOL,
-=======
   HISTORY_TOOL,
   RUN_TOOL,
   RUN_TAIL_TOOL,
   BACKGROUND_TOOL,
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
+  PR_TOOL,
+  CI_LOG_TOOL,
 ];
 
 /** Pure: a tool as `tools/list` names it, with its strict schema. */
@@ -949,6 +935,28 @@ export interface ChatToolsDeps {
 
 const toolError = (text: string): McpCallOutcome => ({ kind: "result", text, isError: true });
 
+/** What one call's handler reads through: nothing that writes (0025). */
+function readContext(
+  deps: ChatToolsDeps,
+  live: GithubLive | undefined,
+  owner: ProxyOwner,
+  office: OfficeHandle,
+): ReadContext {
+  return {
+    office,
+    now: deps.clock.now(),
+    ...(deps.desk === undefined ? {} : { desk: deps.desk }),
+    ...(live === undefined ? {} : { github: live.forCall(owner.office) }),
+    ...(deps.version === undefined ? {} : { version: deps.version }),
+    ...(deps.background === undefined
+      ? {}
+      : { background: (now: number) => deps.background?.(owner.office as OfficeId, now) }),
+    ...(deps.summary === undefined
+      ? {}
+      : { summary: () => deps.summary?.(office, owner.office as OfficeId) }),
+  };
+}
+
 /** dipo's tools behind `/mcp`, with their limits, for every chat session of the daemon. */
 export function createChatTools(deps: ChatToolsDeps): McpTools {
   const tools = deps.tools ?? CHAT_TOOLS;
@@ -1008,24 +1016,7 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
       const refused = limits.admit(owner.run, answerTurn(office, owner.thread), deps.clock.now());
       if (refused !== null) return fail(refused, "refused");
       try {
-        const context: ReadContext = {
-          office,
-          now: deps.clock.now(),
-          ...(deps.desk === undefined ? {} : { desk: deps.desk }),
-<<<<<<< e39501e452ad79b2f49fc2e6c120f38536463c0c
-          ...(live === undefined ? {} : { github: live.forCall(owner.office) }),
-=======
-          ...(deps.version === undefined ? {} : { version: deps.version }),
-          ...(deps.background === undefined
-            ? {}
-            : {
-                background: (now: number) => deps.background?.(owner.office as OfficeId, now),
-              }),
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
-          ...(deps.summary === undefined
-            ? {}
-            : { summary: () => deps.summary?.(office, owner.office as OfficeId) }),
-        };
+        const context = readContext(deps, live, owner, office);
         const answered = await withinTime(
           Promise.resolve().then(() => tool.run(context, taken)),
           deps.clock,

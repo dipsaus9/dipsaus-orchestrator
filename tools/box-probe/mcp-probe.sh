@@ -185,7 +185,6 @@ check "a server named dipo2: mcp_servers names dipo2" "$(fact "$out" servers)" "
 check "a server named dipo2: its 21 tools are named mcp__dipo2__" "$(fact "$out" 'mcp tools')" "21"
 echo "info: init facts of the dipo2 run: $(tr '\n' '|' <"$out.facts")"
 
-<<<<<<< e39501e452ad79b2f49fc2e6c120f38536463c0c
 if [ "${GH_PROBES:-}" = 1 ]; then
   : "${GH_STUB_DIR:?}"
   mode() { printf '%s\n' "$1" >"$GH_STUB_DIR/mode"; }
@@ -231,7 +230,6 @@ if [ "${GH_PROBES:-}" = 1 ]; then
   mode ok
 fi
 
-=======
 echo "== P6 step 1 (DIPO-586): run_tail refuses a line count out of range =="
 rpc() { # <url> <json body>: POST /mcp from inside the box and print the reply
   container exec probe-tools-a curl -sS -m 10 -H 'content-type: application/json' -d "$2" "$1"
@@ -271,6 +269,5 @@ P4 steps 1 and 2: put a generated secret-shaped string in a run's stream and a b
 P6 step 1: a run with 5,000 stream lines: run_tail answers at most 200 lines, with [cut: N more lines] where the 8,000 characters end first.
 ASKS
 
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
 echo "== done: $FAILS line(s) differed. Streams and facts are in $SCRATCH =="
 [ "$FAILS" -eq 0 ]
