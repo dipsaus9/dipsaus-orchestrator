@@ -3,10 +3,10 @@ id: DIPO-589
 title: >-
   The chat reads a PR's checks and a failing job's log, stored first and live on
   request
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-07 14:24'
+updated_date: '2026-12-07 14:43'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -26,6 +26,30 @@ references:
   - test/lint-boundaries/lint-chat-tools.test.ts
   - tools/box-probe/mcp-probe.sh
   - tools/box-probe/RESULTS.md
+modified_files:
+  - .oxlintrc.json
+  - docs/decisions/0024-office-chat.md
+  - docs/decisions/0025-chat-dipo-tools.md
+  - packages/engine/src/create/commands.ts
+  - packages/engine/src/create/runs.ts
+  - packages/engine/src/platform/host.ts
+  - packages/engine/src/prompts/contract/planning-box.md
+  - packages/engine/src/records/story-prs.ts
+  - packages/engine/src/run/chat-github.ts
+  - packages/engine/src/run/chat-stored-prs.ts
+  - packages/engine/src/run/chat-tools.ts
+  - packages/engine/src/workers/claude-cli/tools.ts
+  - packages/engine/test/box/mcp-endpoint.test.ts
+  - packages/engine/test/prompts/golden/system-planning-box-planner.md
+  - packages/engine/test/run/chat-github-tools.test.ts
+  - packages/engine/test/run/chat-tools-history.test.ts
+  - packages/engine/test/run/chat-tools.test.ts
+  - test/lint-boundaries/fixtures/chat-tools-github-writes.ts
+  - test/lint-boundaries/fixtures/chat-tools-read-imports.ts
+  - test/lint-boundaries/lint-chat-tools.test.ts
+  - tools/box-probe/RESULTS.md
+  - tools/box-probe/gh-stub.sh
+  - tools/box-probe/mcp-probe.sh
 priority: high
 type: feature
 ordinal: 546000
@@ -69,3 +93,18 @@ test_plan:
 - [x] #4 a fail-closed test on the real path: the handlers get only GithubReads, and the cache, the 12-per-minute limiter and the 20 and 25 second limits are named constants with tests
 - [x] #5 0024's lines name the GitHub tools and the story names its probes for tools/box-probe/RESULTS.md
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-07 14:43 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 3, failed 1
+- Budget used: 331,928 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
