@@ -69,6 +69,7 @@ describe("parseRoleFile", () => {
       [PATH, file("version: 1\npurpose: x", "  \n"), "instructions"],
       [PATH, body, "frontmatter"],
       [".dipo/roles/reviewer.md", file("version: 1\npurpose: x"), "reserved"],
+      [".dipo/roles/assistant.md", file("version: 1\npurpose: x"), "reserved"],
       [".dipo/roles/planner.md", file("version: 1\npurpose: x"), "reserved"],
       [".dipo/roles/auditor.md", file("version: 1\npurpose: x"), "reserved"],
       [".dipo/roles/scanner.md", file("version: 1\npurpose: x"), "reserved"],

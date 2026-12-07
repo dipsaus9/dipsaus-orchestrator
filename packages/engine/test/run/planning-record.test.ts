@@ -371,7 +371,7 @@ describe("the record of a planning session (DIPO-448)", () => {
           key: null,
           story: null,
           tier: null,
-          role: "planner",
+          role: "assistant",
           model: "opus",
           startSha: null,
           branch: null,

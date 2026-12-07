@@ -10,6 +10,7 @@
 //   `planning.idleHours`, and when the maintainer ends it.
 
 import { describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { RunId } from "@dipsaus-orchestrator/contract";
@@ -23,6 +24,7 @@ import * as usageRecords from "../../src/records/usage";
 import { proxiedUsageLedger } from "../../src/records/proxied-usage";
 import { insertRun } from "../../src/records/run-records";
 import { freeSlots, placeHolders, slotHolders } from "../../src/run-state/places";
+import { renderSystemFile, ROLE_TEMPLATES } from "../../src/prompts";
 import { planningFirstMessage } from "../../src/run/planning-session";
 import { HOST_LAUNCH_DEADLINE_MS } from "../../src/run/hosts";
 import { workerHostsOf } from "../../src/records/worker-hosts";
@@ -89,7 +91,7 @@ describe("a planning session (DIPO-447)", () => {
       expect(result.view).toMatchObject({ kind: "refine", goal: "Split the M3 drafts" });
       expect(planningRun(w.office, result.run)).toEqual({
         kind: "session",
-        role: "planner",
+        role: "assistant",
         story_id: null,
         key: null,
         branch: null,
@@ -279,7 +281,7 @@ describe("a planning session (DIPO-447)", () => {
       const usage = updates(w).at(-1)?.["usage"] as { inputTokens: number };
       expect(usage.inputTokens).toBe(15_000_000 + 1_000 + 2_000);
       const office = w.office.get<{ n: number }>(
-        "select sum(input) as n from usage_totals where office_id = $office_id and role = 'planner'",
+        "select sum(input) as n from usage_totals where office_id = $office_id and role = 'assistant'",
       );
       expect(office?.n).toBe(15_003_000);
     }));
@@ -353,7 +355,7 @@ describe("a planning session (DIPO-447)", () => {
           key: null,
           story: null,
           tier: null,
-          role: "planner",
+          role: "assistant",
           model: "opus",
           startSha: null,
           branch: null,
@@ -614,4 +616,49 @@ describe("a planning session whose host fails after its pending row (DIPO-564)",
         t.state.close();
       }
     }));
+});
+
+/** The system file a started thread wrote, and its first plan's argv and env. */
+const threadOf = (dir: string, w: PlanningWorld) => {
+  const [file] = [
+    ...new Bun.Glob("**/system-planning.md").scanSync({ cwd: dir, absolute: true, dot: true }),
+  ];
+  if (file === undefined) throw new Error("the thread wrote no system file");
+  const plan = w.plans.at(-1);
+  return { system: readFileSync(file, "utf8"), argv: plan?.argv ?? [], env: plan?.env ?? {} };
+};
+
+// The chat's thread runs the assistant role (0026, DIPO-594): one L2 text for every thread and office.
+describe("the assistant role's thread session (0026)", () => {
+  it("writes the rendered assistant L1+L2, byte-equal in two threads of two offices", async () => {
+    const files: string[] = [];
+    // Two offices (a fresh state each), each with two threads (two goals).
+    for (const goal of [
+      "Split the M3 drafts",
+      "Why does DIPO-1 wait?",
+      "Refine the drafts",
+      "Retro",
+    ]) {
+      await withTempDir(async (dir) => {
+        const t = await openTestState(dir);
+        try {
+          const w = planningWorld(t, dir);
+          await started(w, goal);
+          files.push(threadOf(dir, w).system);
+        } finally {
+          t.state.close();
+        }
+      });
+    }
+    const expected = renderSystemFile("assistant-box", ROLE_TEMPLATES.assistant);
+    expect(files).toHaveLength(4);
+    for (const file of files) expect(file).toBe(expected);
+  });
+
+  it("labels the thread's run assistant", async () => {
+    await withWorld(async (w) => {
+      const result = await started(w);
+      expect(planningRun(w.office, result.run)?.role).toBe("assistant");
+    });
+  });
 });

@@ -633,3 +633,15 @@ describe("loadOfficeConfig", () => {
     });
   });
 });
+
+describe("the chat's grant key (0026, 0023)", () => {
+  it("refuses grants.planner at load, naming grants.assistant", () => {
+    const result = resolveOfficeConfig({
+      office: `${SAMPLE_0017}grants:\n  planner: { skills: [], plugins: [] }\n`,
+    });
+    const [error, ...rest] = errors(result);
+    expect(rest).toEqual([]);
+    expect(error?.path).toBe("grants.planner");
+    expect(error?.message).toContain("grants.assistant");
+  });
+});

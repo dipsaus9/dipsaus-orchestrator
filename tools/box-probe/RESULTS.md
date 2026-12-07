@@ -4,6 +4,10 @@
 
 DIPO-586 is set to test-before-merge. At its gate the maintainer runs 0025's probes by hand on the Mac, with the DIPO-580 script `mcp-probe.sh` extended for them: **P9** steps 2 and 4 (`history`, `run`, `office`), **P3** step 1 for `background`, **P4** steps 1 and 2 for `run_tail` and `background`, **P6** step 1 for `run_tail` (a line count of 0 and of 5000 refused with -32602) and **P8** (the route with the web proxy's variables set and `NO_PROXY` as dipo sets it, the open half of **U4**). The script runs P6 step 1 and P8 itself (P8 with `WEB_PROXY_URL` and `WEB_PROXY_LOG`) and prints the questions for the others. The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
 
+## Pending: the assistant role's probes (0026, DIPO-594)
+
+DIPO-594 is set to test-before-merge. At its gate the maintainer runs 0026's probes **P1** (the assistant role changes only the appended prompt: the two plans differ only in the appended system prompt file, and `system/init` lists the same tools and MCP servers; **U1**) and **P7** (the longer L1+L2 still caches: the second request reads it from the cache; **U7**), by hand on a scratch office as `probe.sh` does. The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
+
 ## Pending: the state probes of wave 1 (0025, DIPO-582)
 
 DIPO-582 is set to test-before-merge. At its gate the maintainer runs 0025's probes **P2**, **P3**, **P4** and **P6** (P6 step 1 for `story` only, then steps 2, 4 and 5, which measure **U5**) for the four tools of wave 1, `story`, `desk`, `queue` and `office`, by hand on the Mac, with the DIPO-580 script and handler of this folder run against the daemon's own `/mcp`. The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
