@@ -3,10 +3,10 @@ id: DIPO-595
 title: >-
   Run and resume with a budget top-up become chat cards, checked by the same
   precheck as their command
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 14:47'
+updated_date: '2026-12-07 14:59'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -65,9 +65,9 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 a card runs dipo run and dipo resume with a budget top-up on Yes, each through one precheck its handler also calls, run at read and again at the Yes, and a top-up card shows the caps before and after
-- [ ] #2 the old barrier still catches what it caught: drop, discard, test, test pass, test fail and every line outside the table stay copy-only, and the run and resume handlers refuse what they refused before, with a test for each
-- [ ] #3 each bypass form is refused with a test: an extra flag, chaining a second command, quoting a command inside a note, a wrapper such as sh -c or env, and indirection through a variable
-- [ ] #4 fail-closed on the real path: a resume card the real resume handler's precheck refuses sends nothing, and a precheck that throws refuses its card
-- [ ] #5 0024's lines 67 and 69 and 0009's keys line name the run and resume cards and the shared precheck, and docs/design/chat-cli/screens/ shows the new command cards
+- [x] #1 a card runs dipo run and dipo resume with a budget top-up on Yes, each through one precheck its handler also calls, run at read and again at the Yes, and a top-up card shows the caps before and after
+- [x] #2 the old barrier still catches what it caught: drop, discard, test, test pass, test fail and every line outside the table stay copy-only, and the run and resume handlers refuse what they refused before, with a test for each
+- [x] #3 each bypass form is refused with a test: an extra flag, chaining a second command, quoting a command inside a note, a wrapper such as sh -c or env, and indirection through a variable
+- [x] #4 fail-closed on the real path: a resume card the real resume handler's precheck refuses sends nothing, and a precheck that throws refuses its card
+- [x] #5 0024's lines 67 and 69 and 0009's keys line name the run and resume cards and the shared precheck, and docs/design/chat-cli/screens/ shows the new command cards
 <!-- AC:END -->
