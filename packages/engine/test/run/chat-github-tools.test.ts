@@ -282,6 +282,7 @@ describe("the pr tool (0025)", () => {
     withWorld(async (w) => {
       storePr(w);
       expect(GITHUB_LIVE_PER_MINUTE).toBe(12);
+      expect(GITHUB_CACHE_MS).toBe(30_000);
       // Each call comes from its own session, so the session's limits do not meet first.
       for (let n = 1; n <= GITHUB_LIVE_PER_MINUTE; n++) {
         const text = textOf(await w.callOn(`run_${n}`, "pr", { number: 900 + n, fresh: true }));

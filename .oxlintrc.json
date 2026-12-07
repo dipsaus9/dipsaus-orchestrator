@@ -680,7 +680,11 @@
     // base rule. GitHub is reached through GithubReads only: the host module is imported by name
     // (allowImportNames) and no GitHub write method is called.
     {
-      "files": ["packages/engine/src/run/chat-tools.ts", "packages/engine/src/run/chat-github.ts"],
+      "files": [
+        "packages/engine/src/run/chat-tools.ts",
+        "packages/engine/src/run/chat-github.ts",
+        "packages/engine/src/run/chat-stored-prs.ts"
+      ],
       "rules": {
         "no-restricted-properties": [
           "error",
