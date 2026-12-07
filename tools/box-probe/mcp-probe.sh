@@ -12,6 +12,11 @@
 #   PROXY_PORT     the model proxy's port on the box network's gateway
 #   PROXY_LOG      the file that terminal's output goes to
 # Optional: MODEL (default haiku), EXTRA_PORT (the port of the P7 handler, default 8790).
+# DIPO-586 adds the checks of wave 2 at the end: P6 step 1 for `run_tail` (a line count of 0 and of
+# 5000 is refused with -32602) and P8 (the route with the web proxy's variables set). P8 needs
+# WEB_PROXY_URL (the `proxy=` of `tools/box-probe/web-proxy.ts`'s ready line) and WEB_PROXY_LOG (that
+# terminal's output in a file); without them it is skipped. The state probes P9 steps 2 and 4, P3
+# step 1 and P4 steps 1 and 2 ask the daemon's own tools, with the questions printed at the end.
 #
 # The GitHub probes (DIPO-589) run with GH_PROBES=1 against the daemon's own /mcp: PROXY_PORT is then
 # the daemon's model proxy, whose `gh` is `tools/box-probe/gh-stub.sh` (GH_STUB_DIR set for the
@@ -78,10 +83,11 @@ box() { # <name>: a read-only planning box with the copy of office-a and the tra
 claude() {
   box=$1 out=$2 prompt=$3
   shift 3
+  # shellcheck disable=SC2086 # CLAUDE_ENV is a list of -e options, split on purpose
   user_line "$prompt" | container exec -i -u dipo -w /home/dipo/empty \
     -e ANTHROPIC_API_KEY=dipo-box-placeholder \
     -e "ANTHROPIC_BASE_URL=http://$HOST_IP:$PROXY_PORT" -e "NO_PROXY=$HOST_IP" \
-    -e IS_SANDBOX=1 -e CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS=1 \
+    -e IS_SANDBOX=1 -e CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS=1 ${CLAUDE_ENV:-} \
     "$box" "$CLAUDE" -p --input-format stream-json --output-format stream-json --verbose \
     --model "$MODEL" --max-turns 6 --permission-mode bypassPermissions \
     --setting-sources user --add-dir "$CODE" --strict-mcp-config --disable-slash-commands \
@@ -179,6 +185,7 @@ check "a server named dipo2: mcp_servers names dipo2" "$(fact "$out" servers)" "
 check "a server named dipo2: its 21 tools are named mcp__dipo2__" "$(fact "$out" 'mcp tools')" "21"
 echo "info: init facts of the dipo2 run: $(tr '\n' '|' <"$out.facts")"
 
+<<<<<<< e39501e452ad79b2f49fc2e6c120f38536463c0c
 if [ "${GH_PROBES:-}" = 1 ]; then
   : "${GH_STUB_DIR:?}"
   mode() { printf '%s\n' "$1" >"$GH_STUB_DIR/mode"; }
@@ -224,5 +231,46 @@ if [ "${GH_PROBES:-}" = 1 ]; then
   mode ok
 fi
 
+=======
+echo "== P6 step 1 (DIPO-586): run_tail refuses a line count out of range =="
+rpc() { # <url> <json body>: POST /mcp from inside the box and print the reply
+  container exec probe-tools-a curl -sS -m 10 -H 'content-type: application/json' -d "$2" "$1"
+}
+call_body() { # <tool> <arguments json>
+  printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"%s","arguments":%s}}' "$1" "$2"
+}
+MCP_URL="http://$HOST_IP:$PROXY_PORT/mcp"
+for lines in 0 5000; do
+  check_has "run_tail with lines $lines is refused with -32602" \
+    "$(rpc "$MCP_URL" "$(call_body run_tail "{\"story\":\"DIPO-1\",\"lines\":\"$lines\"}")")" '"code":-32602'
+done
+
+echo "== P8 (DIPO-586): the route with the web proxy's variables set =="
+if [ -z "${WEB_PROXY_URL:-}" ] || [ -z "${WEB_PROXY_LOG:-}" ]; then
+  echo "skipped: set WEB_PROXY_URL and WEB_PROXY_LOG (tools/box-probe/web-proxy.ts) to run P8"
+else
+  before=$(grep -c "$HOST_IP:$PROXY_PORT" "$WEB_PROXY_LOG" || true)
+  reply=$(container exec -e "HTTPS_PROXY=$WEB_PROXY_URL" -e "HTTP_PROXY=$WEB_PROXY_URL" -e "NO_PROXY=$HOST_IP" \
+    probe-tools-a curl -sS -m 10 -H 'content-type: application/json' -d "$(call_body story '{"story":"DIPO-1"}')" "$MCP_URL")
+  check_has "step 1: with the web proxy's variables and NO_PROXY, /mcp answers" "$reply" '"result"'
+  check "step 1: the web proxy's log shows no request to the proxy's address" "$(($(grep -c "$HOST_IP:$PROXY_PORT" "$WEB_PROXY_LOG" || true) - before))" "0"
+  CLAUDE_ENV="-e HTTPS_PROXY=$WEB_PROXY_URL -e HTTP_PROXY=$WEB_PROXY_URL"
+  out="$SCRATCH/p8-p1"
+  claude probe-tools-a "$out" "$ASK" --tools "$PLAN_TOOLS" --mcp-config "$CONFIG"
+  check "step 2: P1 with the proxies set: mcp_servers holds only dipo, connected" "$(fact "$out" servers)" "dipo=connected"
+  check_has "step 2: P1 with the proxies set: the answer quotes the first line" "$(fact "$out" answer)" "$FIRST_LINE"
+  CLAUDE_ENV=
+fi
+
+cat <<'ASKS'
+== by hand, against the daemon's own tools (DIPO-586) ==
+P9 step 2: record the row counts of every table of the office database and the P2 step 1 values, ask the chat "Why did the last run of DIPO-2 stop?", then for history, run and office, and record them again: equal.
+P9 step 4: ask for run of a run whose box parts hold a file with a generated secret-shaped string, and of a run with two hosts and one unclaimed: part names and verdicts, no content, the unclaimed host with its launch deadline.
+P3 step 1: from the office-a box ask for background and check that no result holds OFFICE-B-ONLY.
+P4 steps 1 and 2: put a generated secret-shaped string in a run's stream and a background item's title, ask for run_tail and background: [redacted], never the string.
+P6 step 1: a run with 5,000 stream lines: run_tail answers at most 200 lines, with [cut: N more lines] where the 8,000 characters end first.
+ASKS
+
+>>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
 echo "== done: $FAILS line(s) differed. Streams and facts are in $SCRATCH =="
 [ "$FAILS" -eq 0 ]

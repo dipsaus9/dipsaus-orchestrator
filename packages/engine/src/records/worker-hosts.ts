@@ -51,6 +51,20 @@ import type { ExitRecord, LaunchPlan } from "../workers/types";
 
 import { ofNoOpenRun } from "./retired";
 
+/**
+ * How long a new worker host has to be claimed by a daemon's handshake, counted from its
+ * `worker_hosts` row (DIPO-386, 0008). Its launch file carries the deadline; a host no daemon
+ * claimed by then stops its worker and refuses a later handshake. Until then the daemon that
+ * started it keeps connecting, and a restart asks a pending row's socket again. Longer than
+ * `HOST_CONNECT_TIMEOUT_MS`, so a host that binds its socket late is still claimed.
+ */
+export const HOST_LAUNCH_DEADLINE_MS = 30_000;
+
+/** The launch deadline of a host whose row was written at `startedAt`: one value for both sides. */
+export function hostLaunchDeadline(startedAt: number): number {
+  return startedAt + HOST_LAUNCH_DEADLINE_MS;
+}
+
 /** The host reads its run directory from this variable; its cwd is the run directory too. */
 export const RUN_DIR_ENV = "DIPO_RUN_DIR";
 

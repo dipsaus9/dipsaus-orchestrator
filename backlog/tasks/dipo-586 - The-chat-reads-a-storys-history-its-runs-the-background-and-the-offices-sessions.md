@@ -3,10 +3,10 @@ id: DIPO-586
 title: >-
   The chat reads a story's history, its runs, the background and the office's
   sessions
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-07 13:04'
+updated_date: '2026-12-07 13:38'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -24,6 +24,25 @@ references:
   - packages/engine/src/run/usage-alerts.ts
   - tools/box-probe/mcp-probe.sh
   - tools/box-probe/RESULTS.md
+modified_files:
+  - docs/decisions/0024-office-chat.md
+  - docs/decisions/0025-chat-dipo-tools.md
+  - packages/engine/src/create/commands.ts
+  - packages/engine/src/create/runs.ts
+  - packages/engine/src/records/worker-hosts.ts
+  - packages/engine/src/run/chat-facts.ts
+  - packages/engine/src/run/chat-tools.ts
+  - packages/engine/src/run/hosts.ts
+  - packages/engine/src/views/history.ts
+  - packages/engine/src/views/run-record.ts
+  - packages/engine/src/workers/claude-cli/tools.ts
+  - packages/engine/test/box/mcp-endpoint.test.ts
+  - packages/engine/test/run/chat-tools-history.test.ts
+  - packages/engine/test/run/chat-tools-state.test.ts
+  - packages/engine/test/run/planning-mcp-init.test.ts
+  - packages/engine/test/run/planning-world.ts
+  - tools/box-probe/RESULTS.md
+  - tools/box-probe/mcp-probe.sh
 priority: high
 type: feature
 ordinal: 543000
@@ -65,9 +84,24 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 the chat calls history, run, run_tail and background through dipo's endpoint and each answers with the facts its view gives, cut to 0025's sizes and scrubbed by emit
-- [ ] #2 run shows box parts by name, files and verdict and never their content, and no view selects a table that holds a credential
-- [ ] #3 office also names the daemon's version, the running sessions with their age, the notices and the spend and usage alerts
-- [ ] #4 0024's lines 13 and 50 and 0025's status line name the tools this story runs
-- [ ] #5 the story says which probes the maintainer runs at its test gate and the builder records them in tools/box-probe/RESULTS.md
+- [x] #1 the chat calls history, run, run_tail and background through dipo's endpoint and each answers with the facts its view gives, cut to 0025's sizes and scrubbed by emit
+- [x] #2 run shows box parts by name, files and verdict and never their content, and no view selects a table that holds a credential
+- [x] #3 office also names the daemon's version, the running sessions with their age, the notices and the spend and usage alerts
+- [x] #4 0024's lines 13 and 50 and 0025's status line name the tools this story runs
+- [x] #5 the story says which probes the maintainer runs at its test gate and the builder records them in tools/box-probe/RESULTS.md
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-07 13:38 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 1; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 242,200 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->

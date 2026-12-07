@@ -6,6 +6,7 @@ import { describe, expect, it } from "bun:test";
 
 import { withTempDir } from "@dipsaus-orchestrator/testkit";
 
+import { PLANNING_DIPO_TOOLS } from "../../src/workers/claude-cli/tools";
 import { openTestState } from "../commands/helpers";
 import { entriesAfter } from "../stories/helpers";
 import {
@@ -52,7 +53,11 @@ describe("a chat session whose system/init shows more than its plan (0025, P7)",
         tools: tools(init).map((tool) => tool.replace("mcp__dipo__", "mcp__dipo2__")),
         mcp_servers: [{ name: "dipo2", status: "connected" }],
       }),
+<<<<<<< e39501e452ad79b2f49fc2e6c120f38536463c0c
       "tools mcp__dipo2__story, mcp__dipo2__desk, mcp__dipo2__queue, mcp__dipo2__office, mcp__dipo2__pr, mcp__dipo2__ci_log are not a planning session's",
+=======
+      `tools ${PLANNING_DIPO_TOOLS.map((tool) => tool.replace("mcp__dipo__", "mcp__dipo2__")).join(", ")} are not a planning session's`,
+>>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
     ],
     "a second server": [
       (init) => ({
