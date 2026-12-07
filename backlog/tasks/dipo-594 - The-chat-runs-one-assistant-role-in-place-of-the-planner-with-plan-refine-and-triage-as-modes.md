@@ -3,10 +3,10 @@ id: DIPO-594
 title: >-
   The chat runs one assistant role in place of the planner, with plan, refine
   and triage as modes
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 13:48'
+updated_date: '2026-12-07 14:32'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -30,6 +30,36 @@ references:
   - tools/box-probe/RESULTS.md
   - packages/engine/test/prompts/golden/system-assistant-box-assistant.md
   - packages/engine/src/prompts/contract/assistant-box.md
+modified_files:
+  - docs/decisions/0002-review-and-testing.md
+  - docs/decisions/0008-worker-adapter.md
+  - docs/decisions/0009-tui.md
+  - docs/decisions/0014-worker-prompt-assembly.md
+  - docs/decisions/0017-testing-strategy-and-configuration.md
+  - docs/decisions/0022-planning-sessions.md
+  - docs/decisions/0023-skills-and-plugins.md
+  - packages/engine/src/config/load.ts
+  - packages/engine/src/overview/desk.ts
+  - packages/engine/src/prompts/contract/assistant-box.md
+  - packages/engine/src/prompts/contract/planning-box.md
+  - packages/engine/src/prompts/roles/assistant.md
+  - packages/engine/src/prompts/roles/planner.md
+  - packages/engine/src/prompts/templates.ts
+  - packages/engine/src/records/caps.ts
+  - packages/engine/src/roles/parse.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/engine/test/config/load.test.ts
+  - packages/engine/test/prompts/golden/system-assistant-box-assistant.md
+  - packages/engine/test/prompts/golden/system-planning-box-planner.md
+  - packages/engine/test/prompts/planning-contract.test.ts
+  - packages/engine/test/roles/parse.test.ts
+  - packages/engine/test/run/audit-session.test.ts
+  - packages/engine/test/run/planning-questions.test.ts
+  - packages/engine/test/run/planning-record.test.ts
+  - packages/engine/test/run/planning-session.test.ts
+  - packages/engine/test/workers/planning-tools.test.ts
+  - packages/tui/src/ticker.ts
+  - tools/box-probe/RESULTS.md
 priority: high
 type: feature
 ordinal: 551000
@@ -82,3 +112,18 @@ test_plan:
 - [x] #4 the ADR lines of 0022, 0008, 0002, 0014, 0023, 0009 and 0017 that 0026 names for the role say assistant, with Replaced lines for the planner role
 - [x] #5 the story says the maintainer runs P1 and P7 at its test gate and the builder records them in tools/box-probe/RESULTS.md
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-07 14:32 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 1; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 154,292 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 1
+<!-- SECTION:FINAL_SUMMARY:END -->
