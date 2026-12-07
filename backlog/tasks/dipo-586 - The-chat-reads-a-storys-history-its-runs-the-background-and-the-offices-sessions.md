@@ -3,10 +3,10 @@ id: DIPO-586
 title: >-
   The chat reads a story's history, its runs, the background and the office's
   sessions
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-07 13:11'
+updated_date: '2026-12-07 13:28'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -65,9 +65,9 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 the chat calls history, run, run_tail and background through dipo's endpoint and each answers with the facts its view gives, cut to 0025's sizes and scrubbed by emit
-- [ ] #2 run shows box parts by name, files and verdict and never their content, and no view selects a table that holds a credential
-- [ ] #3 office also names the daemon's version, the running sessions with their age, the notices and the spend and usage alerts
-- [ ] #4 0024's lines 13 and 50 and 0025's status line name the tools this story runs
-- [ ] #5 the story says which probes the maintainer runs at its test gate and the builder records them in tools/box-probe/RESULTS.md
+- [x] #1 the chat calls history, run, run_tail and background through dipo's endpoint and each answers with the facts its view gives, cut to 0025's sizes and scrubbed by emit
+- [x] #2 run shows box parts by name, files and verdict and never their content, and no view selects a table that holds a credential
+- [x] #3 office also names the daemon's version, the running sessions with their age, the notices and the spend and usage alerts
+- [x] #4 0024's lines 13 and 50 and 0025's status line name the tools this story runs
+- [x] #5 the story says which probes the maintainer runs at its test gate and the builder records them in tools/box-probe/RESULTS.md
 <!-- AC:END -->
