@@ -3,10 +3,10 @@ id: DIPO-594
 title: >-
   The chat runs one assistant role in place of the planner, with plan, refine
   and triage as modes
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 13:39'
+updated_date: '2026-12-07 13:48'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -76,9 +76,9 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 the chat's thread runs the assistant role, one L2 text with a section per job and the shared conduct, and the L1 contract is renamed assistant-box
-- [ ] #2 the thread's plan differs from the planner's only in the appended system prompt file, and the plan check passes it unchanged
-- [ ] #3 assistant is a reserved role name beside planner, the thread's runs carry the role label assistant, and grants.planner is refused at load naming grants.assistant
-- [ ] #4 the ADR lines of 0022, 0008, 0002, 0014, 0023, 0009 and 0017 that 0026 names for the role say assistant, with Replaced lines for the planner role
-- [ ] #5 the story says the maintainer runs P1 and P7 at its test gate and the builder records them in tools/box-probe/RESULTS.md
+- [x] #1 the chat's thread runs the assistant role, one L2 text with a section per job and the shared conduct, and the L1 contract is renamed assistant-box
+- [x] #2 the thread's plan differs from the planner's only in the appended system prompt file, and the plan check passes it unchanged
+- [x] #3 assistant is a reserved role name beside planner, the thread's runs carry the role label assistant, and grants.planner is refused at load naming grants.assistant
+- [x] #4 the ADR lines of 0022, 0008, 0002, 0014, 0023, 0009 and 0017 that 0026 names for the role say assistant, with Replaced lines for the planner role
+- [x] #5 the story says the maintainer runs P1 and P7 at its test gate and the builder records them in tools/box-probe/RESULTS.md
 <!-- AC:END -->
