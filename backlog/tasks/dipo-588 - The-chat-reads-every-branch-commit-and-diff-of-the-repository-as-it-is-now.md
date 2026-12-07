@@ -1,10 +1,10 @@
 ---
 id: DIPO-588
 title: 'The chat reads every branch, commit and diff of the repository as it is now'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-07 14:24'
+updated_date: '2026-12-07 14:38'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -26,6 +26,33 @@ references:
   - test/lint-boundaries/lint-chat-tools.test.ts
   - tools/box-probe/mcp-probe.sh
   - tools/box-probe/RESULTS.md
+modified_files:
+  - .oxlintrc.json
+  - docs/decisions/0022-planning-sessions.md
+  - docs/decisions/0024-office-chat.md
+  - docs/decisions/0025-chat-dipo-tools.md
+  - docs/decisions/0027-code-map.md
+  - packages/engine/src/create/runs.ts
+  - packages/engine/src/git/index.ts
+  - packages/engine/src/git/objects.ts
+  - packages/engine/src/git/office.ts
+  - packages/engine/src/prompts/contract/planning-box.md
+  - packages/engine/src/run/chat-facts.ts
+  - packages/engine/src/run/chat-tools.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/engine/src/workers/claude-cli/tools.ts
+  - packages/engine/test/box/mcp-endpoint.test.ts
+  - packages/engine/test/git/objects.test.ts
+  - packages/engine/test/git/scratch.ts
+  - packages/engine/test/prompts/golden/system-planning-box-planner.md
+  - packages/engine/test/run/chat-tools-git.test.ts
+  - packages/engine/test/run/chat-tools-history.test.ts
+  - packages/engine/test/run/chat-tools.test.ts
+  - test/lint-boundaries/fixtures/chat-tools-read-imports.ts
+  - test/lint-boundaries/fixtures/chat-tools-write-imports.ts
+  - test/lint-boundaries/lint-chat-tools.test.ts
+  - tools/box-probe/RESULTS.md
+  - tools/box-probe/mcp-probe.sh
 priority: high
 type: feature
 ordinal: 545000
@@ -72,3 +99,18 @@ test_plan:
 - [x] #4 a fail-closed test on the real path: a scratch repository with a textconv filter, a diff driver and a hook runs none of them and no ref or object changes
 - [x] #5 the facts carry the base-copy line, 0022 and 0024's lines name the git tools, and the story names its probes for tools/box-probe/RESULTS.md
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-07 14:38 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 0
+- Budget used: 407,403 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 1
+<!-- SECTION:FINAL_SUMMARY:END -->
