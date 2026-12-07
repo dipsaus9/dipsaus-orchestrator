@@ -5,9 +5,9 @@
 // and the line, and only that line is left out. A missing file is no rules.
 
 export const MEMORY_FILE = ".dipo/memory.md";
-/** The longest rule text, in characters (0028 section 2). */
+/** The longest rule text, in characters (0028). */
 export const MEMORY_RULE_MAX_CHARS = 240;
-/** The most rules the file may hold (0028 section 2). */
+/** The most rules the file may hold (0028). */
 export const MEMORY_RULES_MAX = 40;
 
 /** One rule of the file. `ref` is its `[path]` or `[ADR n]`, as written between the brackets. */
@@ -89,79 +89,94 @@ export type MemoryApply =
   | { readonly ok: true; readonly text: string }
   | { readonly ok: false; readonly reason: string };
 
-/**
- * Pure: the file's text after `change`, or why it does not apply. Every line the change does not
- * name stays as it is, a malformed one too. A change that would leave a rule over the limits, or an
- * add that holds a rule of this text already, does not apply.
- */
-export function applyMemoryChange(text: string | undefined, change: MemoryChange): MemoryApply {
-  const file = parseMemoryFile(text);
-  const rows = text === undefined ? [] : text.replace(/\r\n?/g, "\n").split("\n");
-  const named =
-    change.rule === undefined ? undefined : file.rules.find((rule) => rule.text === change.rule);
-  if (change.action === "edit" && named === undefined && change.text !== undefined) {
-    // An edit that is on the file already holds: the rule reads as the edit says.
-    const done = file.rules.find((rule) => rule.text === change.text);
-    if (
-      done !== undefined &&
-      (change.date === undefined || done.date === change.date) &&
-      (refOf(change) === undefined || done.ref === refOf(change))
-    ) {
-      return { ok: true, text: text ?? "" };
-    }
+const refuse = (reason: string): MemoryApply => ({ ok: false, reason });
+const READS_BACK = "the rule does not read back as a rule";
+
+/** The rows of the file's text; none for a missing file. */
+const rowsOf = (text: string | undefined): string[] =>
+  text === undefined ? [] : text.replace(/\r\n?/g, "\n").split("\n");
+
+/** Whether `rule` already reads as `change` says: the edit or addition is on the file. */
+function holds(rule: MemoryRule, change: MemoryChange): boolean {
+  const ref = refOf(change);
+  return (
+    (change.text === undefined || rule.text === change.text) &&
+    (change.date === undefined || rule.date === change.date) &&
+    (ref === undefined || rule.ref === ref)
+  );
+}
+
+function addRule(text: string | undefined, file: MemoryFile, change: MemoryChange): MemoryApply {
+  const newText = change.text ?? "";
+  const held = file.rules.find((rule) => rule.text === newText);
+  if (held !== undefined) {
+    const same = held.date === change.date && held.ref === refOf(change);
+    return same
+      ? { ok: true, text: text ?? "" }
+      : refuse(`${MEMORY_FILE} holds a rule of this text already`);
   }
-  if (change.action !== "add" && named === undefined) {
-    return {
-      ok: false,
-      reason: `${MEMORY_FILE} holds no rule with the text "${change.rule ?? ""}"`,
-    };
+  if (file.rules.length >= MEMORY_RULES_MAX) {
+    return refuse(`${MEMORY_FILE} holds ${MEMORY_RULES_MAX} rules already`);
   }
-  if (change.action === "remove" && named !== undefined) {
-    rows.splice(named.line - 1, 1);
-    return { ok: true, text: rows.join("\n") };
-  }
-  const newText = change.text ?? named?.text ?? "";
-  if (newText === "" || newText.length > MEMORY_RULE_MAX_CHARS || /[\r\n]/.test(newText)) {
-    return {
-      ok: false,
-      reason: `a rule is one line of 1 to ${MEMORY_RULE_MAX_CHARS} characters`,
-    };
-  }
-  if (change.date !== undefined && !validDay(change.date)) {
-    return { ok: false, reason: `\`${change.date}\` is not a day` };
-  }
-  if (change.action === "add") {
-    if (file.rules.length >= MEMORY_RULES_MAX) {
-      return { ok: false, reason: `${MEMORY_FILE} holds ${MEMORY_RULES_MAX} rules already` };
-    }
-    const held = file.rules.find((rule) => rule.text === newText);
-    if (held !== undefined) {
-      const same = held.date === change.date && held.ref === refOf(change) ? true : false;
-      return same
-        ? { ok: true, text: text ?? "" }
-        : { ok: false, reason: `${MEMORY_FILE} holds a rule of this text already` };
-    }
-    if (change.date === undefined) return { ok: false, reason: "an added rule needs its date" };
-    const ref = refOf(change);
-    const line = renderRule({
-      text: newText,
-      date: change.date,
-      ...(ref === undefined ? {} : { ref }),
-    });
-    if (parseMemoryFile(line).rules.length !== 1)
-      return { ok: false, reason: "the rule does not read back as a rule" };
-    const body = rows.length > 0 && rows.at(-1) === "" ? rows.slice(0, -1) : rows;
-    return { ok: true, text: `${[...body, line].join("\n")}\n` };
-  }
-  if (named === undefined) return { ok: false, reason: "no rule" };
+  if (change.date === undefined) return refuse("an added rule needs its date");
+  const ref = refOf(change);
+  const line = renderRule({
+    text: newText,
+    date: change.date,
+    ...(ref === undefined ? {} : { ref }),
+  });
+  if (parseMemoryFile(line).rules.length !== 1) return refuse(READS_BACK);
+  const rows = rowsOf(text);
+  const body = rows.at(-1) === "" ? rows.slice(0, -1) : rows;
+  return { ok: true, text: `${[...body, line].join("\n")}\n` };
+}
+
+function editRule(text: string | undefined, named: MemoryRule, change: MemoryChange): MemoryApply {
   const ref = refOf(change) ?? named.ref;
   const edited = renderRule({
-    text: newText,
+    text: change.text ?? named.text,
     date: change.date ?? named.date,
     ...(ref === undefined ? {} : { ref }),
   });
-  if (parseMemoryFile(edited).rules.length !== 1)
-    return { ok: false, reason: "the rule does not read back as a rule" };
+  if (parseMemoryFile(edited).rules.length !== 1) return refuse(READS_BACK);
+  const rows = rowsOf(text);
   rows[named.line - 1] = edited;
   return { ok: true, text: rows.join("\n") };
+}
+
+/**
+ * Pure: the file's text after `change`, or why it does not apply. Every line the change does not
+ * name stays as it is, a malformed one too. A change that would leave a rule over the limits, or an
+ * add of a rule of this text with other fields, does not apply; one that is on the file holds.
+ */
+export function applyMemoryChange(text: string | undefined, change: MemoryChange): MemoryApply {
+  const file = parseMemoryFile(text);
+  if (change.date !== undefined && !validDay(change.date)) {
+    return refuse(`\`${change.date}\` is not a day`);
+  }
+  if (change.action !== "remove") {
+    const newText = change.text ?? "";
+    const needed = change.action === "add" || change.text !== undefined;
+    if (
+      needed &&
+      (newText === "" || newText.length > MEMORY_RULE_MAX_CHARS || /[\r\n]/.test(newText))
+    ) {
+      return refuse(`a rule is one line of 1 to ${MEMORY_RULE_MAX_CHARS} characters`);
+    }
+  }
+  if (change.action === "add") return addRule(text, file, change);
+  const named = file.rules.find((rule) => rule.text === change.rule);
+  if (named === undefined) {
+    // An edit that is on the file already holds: the rule reads as the edit says.
+    const done =
+      change.action === "edit" ? file.rules.find((rule) => rule.text === change.text) : undefined;
+    if (done !== undefined && holds(done, change)) return { ok: true, text: text ?? "" };
+    return refuse(`${MEMORY_FILE} holds no rule with the text "${change.rule ?? ""}"`);
+  }
+  if (change.action === "remove") {
+    const rows = rowsOf(text);
+    rows.splice(named.line - 1, 1);
+    return { ok: true, text: rows.join("\n") };
+  }
+  return editRule(text, named, change);
 }

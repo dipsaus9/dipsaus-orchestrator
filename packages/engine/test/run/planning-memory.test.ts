@@ -127,7 +127,9 @@ describe("confirming a memory proposal", () => {
                 why: "Stale.",
               })
             : "Noted.";
-        const { run } = (await w.sessions.start(commandContext(w), { goal: "Remember" })).result;
+        const { run } = (
+          await w.sessions.start(commandContext(w), { kind: "plan", goal: "Remember" })
+        ).result;
         const officeId = OfficeId.parse(w.office.officeId);
         await until(() => w.sessions.view(officeId)?.state === "waiting");
         expect(w.sessions.view(officeId)?.proposals?.map((p) => p.proposal.kind)).toEqual([

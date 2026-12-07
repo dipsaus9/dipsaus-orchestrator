@@ -1230,18 +1230,18 @@ describe("the dock's rows (DIPO-560)", () => {
   });
 });
 
-describe("the card of a memory proposal (DIPO-599)", () => {
-  const card = (proposal: Record<string, unknown>) => ({
-    n: 1,
-    state: "open" as const,
-    at: AT,
-    proposal,
-  });
+const memoryCard = (body: Record<string, unknown>) => ({
+  n: 1,
+  state: "open" as const,
+  at: AT,
+  proposal: body,
+});
 
+describe("the card of a memory proposal (DIPO-599)", () => {
   it("shows the action, the rule's text and the why", () => {
     expect(
       proposalWords(
-        card({
+        memoryCard({
           kind: "memory",
           action: "add",
           text: "The code wins.",
@@ -1251,7 +1251,7 @@ describe("the card of a memory proposal (DIPO-599)", () => {
     ).toEqual(["add rule: The code wins.", "Decided today."]);
     expect(
       proposalWords(
-        card({
+        memoryCard({
           kind: "memory",
           action: "edit",
           rule: "Old.",
@@ -1262,7 +1262,7 @@ describe("the card of a memory proposal (DIPO-599)", () => {
     ).toEqual(["edit rule: New.", "Sharper."]);
     expect(
       proposalWords(
-        card({ kind: "memory", action: "remove", rule: "Old.", why: "Stale." }) as never,
+        memoryCard({ kind: "memory", action: "remove", rule: "Old.", why: "Stale." }) as never,
       ),
     ).toEqual(["remove rule: Old.", "Stale."]);
   });

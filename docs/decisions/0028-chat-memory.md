@@ -119,4 +119,4 @@ Also by name, with their lines found when the stories are written: 0010 (the pla
 
 ## Replaced
 
-The implementation stories replace the rule that nothing carries across threads except the repository, in the PR that changes the code.
+The implementation stories replace the rule that nothing carries across threads except the repository, in the PR that changes the code. The rules file and the `memory` card landed with DIPO-599 (2026-12-07); the watch list, the tool and the first message's section are still to come.
