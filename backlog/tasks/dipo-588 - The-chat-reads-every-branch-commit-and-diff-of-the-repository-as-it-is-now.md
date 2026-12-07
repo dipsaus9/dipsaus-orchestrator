@@ -1,10 +1,10 @@
 ---
 id: DIPO-588
 title: 'The chat reads every branch, commit and diff of the repository as it is now'
-status: In Review
+status: In Progress
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-07 13:34'
+updated_date: '2026-12-07 14:16'
 labels:
   - 'tier:M'
   - 'role:developer'
