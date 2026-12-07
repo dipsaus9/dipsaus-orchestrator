@@ -3,10 +3,10 @@ id: DIPO-599
 title: >-
   Standing rules live in .dipo/memory.md and the chat proposes a change as a
   memory card
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 13:04'
+updated_date: '2026-12-07 14:47'
 labels:
   - 'tier:M'
   - 'role:developer'
