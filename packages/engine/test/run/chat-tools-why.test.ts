@@ -15,7 +15,6 @@ import type { OfficeHandle } from "../../src/db/office";
 import { deriveOfficeSummary } from "../../src/overview/summary";
 import { CHAT_LIST_MAX } from "../../src/run/chat-facts";
 import { createChatTools } from "../../src/run/chat-tools";
-import { WHY_LINES_MAX } from "../../src/views/why";
 import { PLANNING_DIPO_TOOLS } from "../../src/workers/claude-cli/tools";
 import { addOffice, openTestState, type TestState } from "../commands/helpers";
 import { keyOf, pass, task } from "../stories/helpers";
@@ -171,7 +170,7 @@ describe("the why tool (0025)", () => {
         }
       });
       const out = text(await w.call("why", { story: "TASK-2" }));
-      expect(out.split("\n").length - 1).toBeLessThanOrEqual(WHY_LINES_MAX);
+      expect(out.split("\n").length - 1).toBeLessThanOrEqual(40);
       expect(out).toContain("[cut: ");
     }));
 });
