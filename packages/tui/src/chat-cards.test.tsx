@@ -288,6 +288,44 @@ describe("the cards of the chat view", () => {
     expect(frame).not.toContain("copied");
   });
 
+  it("shows a top-up's caps before and after, and sends it confirmed with 1; a run card sends work.run (DIPO-595)", async () => {
+    const topUp: ChatCardView = {
+      ...drop,
+      n: 8,
+      card: {
+        kind: "command",
+        line: "dipo resume DIPO-300 --note x --budget +50%",
+        effect: "Resumes it with more room.",
+      },
+      target: "dipo resume DIPO-300 --note x --budget +50%",
+      run: {
+        command: "work.resume",
+        args: { story: "DIPO-300", note: "x", budget: { share: 50 } },
+      },
+      caps: {
+        before: { budgetTokens: 300_000, maxTurns: 60, maxMinutes: 30 },
+        after: { budgetTokens: 450_000, maxTurns: 90, maxMinutes: 45 },
+      },
+    };
+    const { ui, session } = await open([topUp]);
+    const frame = ui.frame();
+    expect(frame).toContain("token budget 300,000 → 450,000");
+    expect(frame).toContain("turns 60 → 90");
+    expect(frame).toContain("minutes 30 → 45");
+    expect(frame).toContain("Do you want to run it?");
+    await ui.press("1");
+    const [resumed] = await sentOf(session, "work.resume");
+    expect(resumed?.args).toEqual({ story: "DIPO-300", note: "x", budget: { share: 50 } });
+    expect((resumed as { options?: { confirmed?: boolean } }).options?.confirmed).toBe(true);
+    const office = OFFICES.dipsaus as OfficeId;
+    expect(
+      cardRequest(topUp.card, office, REQUEST, {
+        command: "work.run",
+        args: { stories: ["DIPO-9"] },
+      }),
+    ).toMatchObject({ command: "work.run", confirmed: false, args: { stories: ["DIPO-9"] } });
+  });
+
   it("asks to copy a copy-only command card with two choices, and 1 copies (DIPO-578)", async () => {
     const approve: ChatCardView = {
       ...drop,

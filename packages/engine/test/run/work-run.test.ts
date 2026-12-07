@@ -1775,20 +1775,22 @@ describe("the base a run decides from (DIPO-456)", () => {
   });
 });
 
-describe("the precheck a run card and work.run share (DIPO-595, 0026)", () => {
-  /** The precheck of the named story, from the base as read first. */
-  async function precheck(id: string): Promise<string | null> {
-    await world.workRun.refreshBase(world.officeId);
-    const key = world.keys.get(id) as StoryKey;
-    return world.workRun.precheck(world.office, { story: StoryId.parse(id), key });
-  }
+/** The precheck of the named story, from the base as read first. */
+async function precheck(id: string): Promise<string | null> {
+  await world.workRun.refreshBase(world.officeId);
+  const key = world.keys.get(id) as StoryKey;
+  return world.workRun.precheck(world.office, { story: StoryId.parse(id), key });
+}
 
+describe("the precheck a run card and work.run share (DIPO-595, 0026)", () => {
   it("says null for a story the run would start, and the skip it would answer with otherwise", async () => {
     story("TASK-1", "Ready");
     story("TASK-2", "Refined");
     story("TASK-3", "Parked");
     story("TASK-4", "Done");
-    story("TASK-5", "Ready", { dependencies: ["TASK-2"] });
+    story("TASK-5", "Ready", {
+      dependencies: [{ id: "TASK-2", state: "resolved", status: "Refined" }],
+    });
     expect(await precheck("TASK-1")).toBeNull();
     const asked = await Promise.all(["TASK-2", "TASK-3", "TASK-4", "TASK-5"].map(precheck));
     expect(asked.map((text) => /\((\w+)\)/.exec(text ?? "")?.[1])).toEqual([

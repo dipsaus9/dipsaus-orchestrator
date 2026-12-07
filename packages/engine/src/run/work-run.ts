@@ -728,7 +728,7 @@ export class WorkRun {
   precheck(handle: OfficeHandle, candidate: Candidate): string | null {
     const gate = this.#gate(handle, true);
     if ("refusal" in gate) return gate.refusal.message;
-    const verdict = this.#verdict(handle, gate.snapshot, gate.read, candidate, gate.config, null);
+    const verdict = this.#verdict(handle, gate, candidate, null);
     if ("startable" in verdict) return null;
     const { reason, detail } = verdict.skip;
     return `it would be skipped (${reason}): ${detail?.join("; ") ?? SKIP_WHY[reason] ?? reason}`;
@@ -741,12 +741,15 @@ export class WorkRun {
    */
   #verdict(
     handle: OfficeHandle,
-    snapshot: BaseSnapshot,
-    read: BaseRead,
+    base: {
+      readonly snapshot: BaseSnapshot;
+      readonly read: BaseRead;
+      readonly config: OfficeConfig;
+    },
     candidate: Candidate,
-    config: OfficeConfig,
     already: string | null,
   ): { readonly skip: Skip; readonly refine: boolean } | { readonly startable: Startable } {
+    const { snapshot, read, config } = base;
     const full = this.#slotTaken(handle, config) ?? already;
     const checked = this.#precheck(handle, {
       candidate,
@@ -803,10 +806,8 @@ export class WorkRun {
       for (const candidate of candidates) {
         const verdict = this.#verdict(
           handle,
-          snapshot,
-          read,
+          { snapshot, read, config },
           candidate,
-          config,
           oneStory && started.length > 0 ? ONE_STORY : null,
         );
         if ("skip" in verdict) {

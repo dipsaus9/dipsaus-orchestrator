@@ -149,6 +149,37 @@ function resumeFlags(rest: readonly string[]): { note?: string; budget?: ResumeB
   return at === rest.length ? args : null;
 }
 
+/** The command of a line that names stories, which the office must know; null when an id is not one. */
+function withStoryIds(
+  facts: CardFacts,
+  command: string,
+  ids: readonly string[],
+  extra: object,
+): Resolved {
+  const found: string[] = [];
+  for (const id of ids) {
+    if (!STORY_ID.test(id)) return null;
+    const story = facts.story(id);
+    if (story === null) return { problems: [`line: this office has no story ${id}`] };
+    found.push(story.id);
+  }
+  const args =
+    command === "story.ready" || command === "work.run"
+      ? { stories: found }
+      : { story: found[0], ...extra };
+  return { run: { command, args } };
+}
+
+/** A resume line: its story and the flags after it, or null when they are not in the table. */
+function resumeRun(
+  withIds: (command: string, ids: readonly string[], extra: object) => Resolved,
+  story: string,
+  rest: readonly string[],
+): Resolved {
+  const flags = resumeFlags(rest);
+  return flags === null ? null : withIds("work.resume", [story], flags);
+}
+
 /**
  * The fixed table of line forms a command card may run (DIPO-578, 0026): park, resume with a note
  * and a top-up, run, ready, next-up, idea and note, each with exactly its flags. Null leaves the line copy-only: approve, reject and
@@ -160,29 +191,16 @@ export function resolveLine(line: string, facts: CardFacts): Resolved {
   const words = lineWords(line);
   if (words === null || words[0] !== "dipo") return null;
   const [, verb, a, b, c] = words;
-  const flags = verb === "resume" ? resumeFlags(words.slice(3)) : null;
   const note = noteOf(b, c);
-  const withIds = (command: string, ids: readonly string[], extra: object): Resolved => {
-    const found: string[] = [];
-    for (const id of ids) {
-      if (!STORY_ID.test(id)) return null;
-      const story = facts.story(id);
-      if (story === null) return { problems: [`line: this office has no story ${id}`] };
-      found.push(story.id);
-    }
-    const args =
-      command === "story.ready" || command === "work.run"
-        ? { stories: found }
-        : { story: found[0], ...extra };
-    return { run: { command, args } };
-  };
+  const withIds = (command: string, ids: readonly string[], extra: object): Resolved =>
+    withStoryIds(facts, command, ids, extra);
   switch (`${verb} ${words.length}`) {
     case "park 5":
       return note === null ? null : withIds("story.park", [a as string], note);
     case "resume 3":
     case "resume 5":
     case "resume 7":
-      return flags === null ? null : withIds("work.resume", [a as string], flags);
+      return resumeRun(withIds, a as string, words.slice(3));
     case "run 3":
       return withIds("work.run", [a as string], {});
     case "next 4":
@@ -236,6 +254,46 @@ function prechecked(
   return checked.caps === undefined ? {} : { caps: checked.caps };
 }
 
+type CardChecked = ReturnType<typeof cardProblems>;
+
+/** A resume card: a parked story, which the command's precheck lets resume. */
+function resumeCardProblems(card: Extract<ChatCard, { kind: "resume" }>, facts: CardFacts) {
+  const story = facts.story(card.story);
+  if (story === null) return { problems: [`story: this office has no story ${card.story}`] };
+  if (story.lifecycle !== "Parked") {
+    return {
+      problems: [
+        `story: ${story.id} is ${story.lifecycle}, not parked; only a parked story resumes`,
+      ],
+    };
+  }
+  const checked = prechecked(facts, {
+    command: "work.resume",
+    args: { story: story.id, ...(card.note === undefined ? {} : { note: card.note }) },
+  });
+  if ("problems" in checked) return checked;
+  return { target: story.id, consequence: "resumes it" };
+}
+
+/** A command card: one plain line, resolved by the table, held to its command's precheck. */
+function commandCardProblems(
+  card: Extract<ChatCard, { kind: "command" }>,
+  facts: CardFacts,
+): CardChecked {
+  const problems = commandLineProblems(card.line);
+  if (problems.length > 0) return { problems };
+  const resolved = resolveLine(card.line, facts);
+  if (resolved !== null && "problems" in resolved) return resolved;
+  const checked = resolved === null ? {} : prechecked(facts, resolved.run);
+  if ("problems" in checked) return checked;
+  return {
+    target: card.line,
+    consequence: "",
+    ...(resolved === null ? {} : { run: resolved.run }),
+    ...(checked.caps === undefined ? {} : { caps: checked.caps }),
+  };
+}
+
 /** The engine's checks of a valid card against the office's state: its problems, or its words. */
 export function cardProblems(
   card: ChatCard,
@@ -266,23 +324,8 @@ export function cardProblems(
       if (asked === null) return { problems: [`question: ${card.question} is not open`] };
       return { target: asked.story, consequence: "answers it and resumes the story" };
     }
-    case "resume": {
-      const story = facts.story(card.story);
-      if (story === null) return { problems: [`story: this office has no story ${card.story}`] };
-      if (story.lifecycle !== "Parked") {
-        return {
-          problems: [
-            `story: ${story.id} is ${story.lifecycle}, not parked; only a parked story resumes`,
-          ],
-        };
-      }
-      const checked = prechecked(facts, {
-        command: "work.resume",
-        args: { story: story.id, ...(card.note === undefined ? {} : { note: card.note }) },
-      });
-      if ("problems" in checked) return checked;
-      return { target: story.id, consequence: "resumes it" };
-    }
+    case "resume":
+      return resumeCardProblems(card, facts);
     case "ready": {
       const problems: string[] = [];
       const ids: string[] = [];
@@ -299,20 +342,8 @@ export function cardProblems(
       if (problems.length > 0) return { problems };
       return { target: ids.join(", "), consequence: "goes through the Ready gate" };
     }
-    case "command": {
-      const problems = commandLineProblems(card.line);
-      if (problems.length > 0) return { problems };
-      const resolved = resolveLine(card.line, facts);
-      if (resolved !== null && "problems" in resolved) return resolved;
-      const checked = resolved === null ? {} : prechecked(facts, resolved.run);
-      if ("problems" in checked) return checked;
-      return {
-        target: card.line,
-        consequence: "",
-        ...(resolved === null ? {} : { run: resolved.run }),
-        ...(checked.caps === undefined ? {} : { caps: checked.caps }),
-      };
-    }
+    case "command":
+      return commandCardProblems(card, facts);
   }
 }
 

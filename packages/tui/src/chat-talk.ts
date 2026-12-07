@@ -73,18 +73,18 @@ interface AskText {
   readonly first?: string;
 }
 
+const capsRow = (label: string, before: number, after: number): string =>
+  `${label} ${before.toLocaleString("en-US")} → ${after.toLocaleString("en-US")}`;
+
 /** The caps a top-up changes, before and after, as `dipo resume --budget` shows them. */
 function capsLines(view: ChatCardView): string[] {
   const { caps } = view;
   if (caps === undefined) return [];
-  const count = (value: number): string => value.toLocaleString("en-US");
-  const row = (label: string, before: number, after: number): string =>
-    `${label} ${count(before)} → ${count(after)}`;
   return [
     [
-      row("token budget", caps.before.budgetTokens, caps.after.budgetTokens),
-      row("turns", caps.before.maxTurns, caps.after.maxTurns),
-      row("minutes", caps.before.maxMinutes, caps.after.maxMinutes),
+      capsRow("token budget", caps.before.budgetTokens, caps.after.budgetTokens),
+      capsRow("turns", caps.before.maxTurns, caps.after.maxTurns),
+      capsRow("minutes", caps.before.maxMinutes, caps.after.maxMinutes),
     ].join(" · "),
   ];
 }

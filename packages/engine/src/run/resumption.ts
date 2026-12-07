@@ -116,10 +116,10 @@ export class Resumption {
    */
   precheck(
     office: OfficeHandle,
-    identity: StoryIdentity,
+    story: StoryIdentity,
     args: ResumeArgs,
   ): ReturnType<WorkResumeCommand["precheck"]> {
-    return this.#command.precheck(office, identity, args);
+    return this.#command.precheck(office, story, args);
   }
 
   /**

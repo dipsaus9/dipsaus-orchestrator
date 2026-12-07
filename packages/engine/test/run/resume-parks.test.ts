@@ -1902,23 +1902,23 @@ describe("a resume that resolves a park reports changed (DIPO-388)", () => {
   });
 });
 
+/** The card prechecks of the real resumption, reading this office. */
+const prechecks = (of: Resumption | undefined) =>
+  cardPrechecks(w.f.office, { resumption: () => of, workRun: () => undefined });
+
+/** A command card for a line, checked against the story's lifecycle and the real precheck. */
+const card = (line: string, of: Resumption | undefined) =>
+  checkCard(
+    { kind: "command", line, effect: "x" },
+    {
+      story: (id) => (id === "DIPO-1" ? { id, lifecycle: "Parked" } : null),
+      question: () => null,
+      prechecks: prechecks(of),
+    },
+  );
+
 describe("the precheck a resume card and work.resume share (DIPO-595, 0026)", () => {
   const story = { story: StoryId.parse("DIPO-1") };
-
-  /** The card precheck of the real resumption, reading this office. */
-  const prechecks = (of: Resumption | undefined) =>
-    cardPrechecks(w.f.office, { resumption: () => of, workRun: () => undefined });
-
-  /** A command card for a line, checked against the story's lifecycle and the real precheck. */
-  const card = (line: string, of: Resumption | undefined) =>
-    checkCard(
-      { kind: "command", line, effect: "x" },
-      {
-        story: (id) => (id === "DIPO-1" ? { id, lifecycle: "Parked" } : null),
-        question: () => null,
-        prechecks: prechecks(of),
-      },
-    );
 
   it("gives the card the refusal the handler gives for a budget-exceeded park with no top-up", async () => {
     park("budget-exceeded", "In Progress", "turn cap reached: 61 of 60 turns");
