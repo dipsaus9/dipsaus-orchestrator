@@ -3,10 +3,10 @@ id: DIPO-599
 title: >-
   Standing rules live in .dipo/memory.md and the chat proposes a change as a
   memory card
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 14:47'
+updated_date: '2026-12-07 14:59'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -73,10 +73,10 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 dipo reads .dipo/memory.md from the base commit into rules, and a malformed line, a line over 240 characters or a 41st rule is left out with one notice naming the file and the line
-- [ ] #2 scripts/check-backlog-pr.ts admits a PR that changes only a valid .dipo/memory.md, and refuses one whose .dipo/memory.md has a malformed line or that also changes another path, with a test for each
-- [ ] #3 office config accepts memory.ruleDays (default 180) and memory.watchDays (default 60), and the story says the maintainer re-pins dipo right after merge
-- [ ] #4 the L1 contract lists memory among the proposal kinds and its golden file matches
-- [ ] #5 the lines of 0022, 0010 and 0017 that 0028 names describe the rules file, each with its Replaced line where one is due
-- [ ] #6 a memory proposal of add, edit or remove shows as a card, and the maintainer's Yes journals one planning-lane operation in the office's backlog PR that changes only .dipo/memory.md, with no Ready gate
+- [x] #1 dipo reads .dipo/memory.md from the base commit into rules, and a malformed line, a line over 240 characters or a 41st rule is left out with one notice naming the file and the line
+- [x] #2 scripts/check-backlog-pr.ts admits a PR that changes only a valid .dipo/memory.md, and refuses one whose .dipo/memory.md has a malformed line or that also changes another path, with a test for each
+- [x] #3 office config accepts memory.ruleDays (default 180) and memory.watchDays (default 60), and the story says the maintainer re-pins dipo right after merge
+- [x] #4 the L1 contract lists memory among the proposal kinds and its golden file matches
+- [x] #5 the lines of 0022, 0010 and 0017 that 0028 names describe the rules file, each with its Replaced line where one is due
+- [x] #6 a memory proposal of add, edit or remove shows as a card, and the maintainer's Yes journals one planning-lane operation in the office's backlog PR that changes only .dipo/memory.md, with no Ready gate
 <!-- AC:END -->
