@@ -11,7 +11,7 @@ Status: accepted on 2026-12-07 from the maintainer's answers to its decisions (a
 - The chat reads source only for what a card or an import line cannot say (section 6).
 - The **Later item** "a codegraph context backend" is reworded: if workers ever get a map, it is this one, measured against the default provider; no external codegraph tool is added (section 7).
 
-What was measured is on this repository on 2026-12-04 and is in section 8. Claims about the chat's behaviour with these tools are **unmeasured**; section 10 names the probe.
+What was measured is on this repository on 2026-12-04, with probes P2 and P3 on 2026-12-07, and is in section 8. Claims about the chat's behaviour with these tools are **unmeasured**; section 10 names the probe.
 
 ## 1. What the map holds (D1)
 
@@ -26,7 +26,7 @@ What was measured is on this repository on 2026-12-04 and is in section 8. Claim
 
 **Recommended: B.** One mechanism, nothing new to install, and the card is built from what the maintainer's code already writes (header comments, ADR numbers in comments, which 0003 rule 5 keeps as numbers only). A symbol's "callers" are its **importers**, and the tool says so in its output: a file that imports a name is not proof that it calls it. A function used only inside its own file shows no importer.
 
-**What B misses, and what the build must handle.** A named import (`import { a, b as c } from "..."`, with `type` forms) is read; the module is resolved from a relative path, or from a `@dipsaus-orchestrator/<package>` path to its `src` (the package's `index`, or the subpath). The implementation story must follow a barrel's re-export (`export { x } from`, `export * from`) so that the importer of a barrel counts for the defining file; the spike's measurement did not, and its importer counts are a lower bound. Namespace imports (`import * as`), dynamic imports and a name reached through an object are not seen; a card's exports are shown, an importer list that is empty says `no named importer found`, and the chat then Greps.
+**What B misses, and what the build must handle.** A named import (`import { a, b as c } from "..."`, with `type` forms) is read; the module is resolved from a relative path, or from a `@dipsaus-orchestrator/<package>` path to its `src` (the package's `index`, or the subpath). The implementation story must follow a barrel's re-export (`export { x } from`, `export * from`, and an import that the file exports again, `export { x as y }`) so that the importer of a barrel counts for the defining file; a name renamed with `as` is found by either name and its importers count for the defining name. The spike's measurement did not follow them, and its importer counts are a lower bound. Namespace imports (`import * as`), dynamic imports and a name reached through an object are not seen; a card's exports are shown, an importer list that is empty says `no named importer found`, and the chat then Greps.
 
 **What it is built from.** Source files under `packages/` that are not tests (`*.test.ts`, `*.test.tsx`, `test/`), at one commit. The ADRs a card cites are the `(00nn)` numbers in its comments; the ADR's own title is added from `docs/decisions/` so a card reads `follows 0024 Office chat`. Docs, designs and tests are not in the map: they are files the chat Reads or Greps, and a test is found through `git_show` or the base copy.
 
@@ -62,7 +62,7 @@ What was measured is on this repository on 2026-12-04 and is in section 8. Claim
 
 **Recommended: C.** It adds what `git_log` lacks (the reverse, the added-in commit and the story id on each line) and no store. Where a squash title names no story, the line shows none, and the chat says so.
 
-**Cost.** `git log --name-only` over a root commit listing the whole tree took 3 ms here; the box holds one commit, so the cost over the real history of the maintainer's repository is **unmeasured**. A `-S` search reads every blob change in a path's history, and is bounded by 0025's 5-second timeout for a git read (section 9 of 0025) with the line `timed out` on a miss; probe P2 of section 10 measures it on the real repository before the implementation story sets a limit.
+**Cost.** `git log --name-only` over a root commit listing the whole tree took 3 ms here; the box held one commit. A `-S` search reads every blob change in a path's history, and is bounded by 0025's 5-second timeout for a git read (section 9 of 0025) with the line `timed out` on a miss. Probe P2 of section 10 measured the three reads on the maintainer's repository (section 8): a search by name takes 21 to 26 ms with its path and 577 ms without one, and a search by story 23 ms, so 0025's limits stand and the search by name keeps its path.
 
 ## 4. How the chat queries it
 
@@ -138,9 +138,23 @@ On 2026-12-04, on this repository's base commit (one commit in the box), on a 14
 | Build of the whole map, read plus index | under 0.1 s |
 | Files that cite an ADR number in a comment | 492 |
 | A type-checker call graph | not measured: the `typescript` 7.0.2 package has no in-process API |
-| History: `git log --name-only` on one root commit | 3 ms (136 KB of output); on the real history **unmeasured** |
+| History: `git log --name-only` on one root commit | 3 ms (136 KB of output); the reads of `code_built` on the real history are P2's, below |
 
-The import counts are a lower bound (section 1: barrels are not followed). The numbers say a map is small enough to hold in memory and cheap enough to build when the base moves; none of them needs a stored index.
+The import counts are a lower bound (section 1: barrels are not followed).
+
+**Probes P2 and P3, 2026-12-07,** on the maintainer's clone at `b821e0f9` (913 commits on `main`, 657 source files, 5,765 exported names), on macOS on Apple silicon, Bun 1.4.4, with throwaway scripts outside the repository.
+
+| What | Value |
+|---|---|
+| P2: `git log -S<name> -- <path>` on the three source files with the longest history (92 to 100 commits each) | 21 to 26 ms, 1 to 2 commits, under 220 bytes |
+| P2: the same search with no path | 577 ms |
+| P2: `git log --name-status --grep='(DIPO-571)'` | 23 ms |
+| P3: exported names with at least one named importer, barrels not followed | 2,887 |
+| P3: the same, barrels (`export { } from`, `export * from`) followed | 3,242 (355 names go from none to at least one) |
+| P3: import edges (name, file), not followed and followed | 6,056 and 7,910 (+31%) |
+| P3: files that re-export | 70 |
+
+P2 says 0025's 5-second timeout and the cap of 30 commits hold for `code_built`, and that a path makes a search by name about 25 times cheaper. P3 counts with a different pattern from the spike's script, so its absolute numbers differ from the table above; the gain from following barrels is what it measures. P3 did not follow the third form of section 1, an import that its file exports again: it counted such a name as the exporting file's own. One renames the name: `packages/engine/src/git/hardened.ts` imports `HARDENED_GIT_CONFIG` (defined in `packages/contract/src/git-hardening.ts`) and exports it as `HARDENED_CONFIG`, so the followed count is still a lower bound for the defining files. The numbers say a map is small enough to hold in memory and cheap enough to build when the base moves; none of them needs a stored index.
 
 ## 9. What changes for the maintainer
 
@@ -149,8 +163,8 @@ Nothing the maintainer must do. A question about where something is built or dec
 ## 10. Probes, before the implementation stories
 
 - **P1 (D2).** On the real repository with the three tools served, ask the questions of T3: "where is the secret scan decided?", "does `isSecretPath` exist?", "who uses `HARDENED_CONFIG`?", "which story built the model proxy's count?". Expected: each answered with file and line from a result of the tools, with no Read of source for the first three. Measured: nothing yet.
-- **P2 (cost).** `code_built` by name (`git log -S`) on the maintainer's full clone, on a path with a long history; the time and the size of the output, to set the limit of section 3.
-- **P3 (importers).** The same importer count with barrels followed, compared with the lower bound of section 8; how many names change from zero to at least one importer.
+- **P2 (cost).** `code_built` by name (`git log -S`) on the maintainer's full clone, on a path with a long history; the time and the size of the output, to set the limit of section 3. Measured on 2026-12-07 (section 8).
+- **P3 (importers).** The same importer count with barrels followed, compared with the lower bound of section 8; how many names change from zero to at least one importer. Measured on 2026-12-07 (section 8).
 
 ## The maintainer's answers (2026-12-07)
 
