@@ -1,6 +1,6 @@
 # 0027 The code map the chat queries, and which story built what
 
-Status: proposed. First written 2026-12-04 (spike DIPO-584, S3 of M7), from `docs/research/2026-12-01-chat-assistant.md` (requirements D1 to D3, test T3). It builds on 0025 (the chat's tools) and 0014 (budgets and the context provider). Until the implementation stories land, the code and the other ADRs stand as they are.
+Status: accepted on 2026-12-07 from the maintainer's answers to its decisions (at the end). First written 2026-12-04 (spike DIPO-584, S3 of M7), from `docs/research/2026-12-01-chat-assistant.md` (requirements D1 to D3, test T3). It builds on 0025 (the chat's tools) and 0014 (budgets and the context provider). Until the implementation stories land, the code and the other ADRs stand as they are.
 
 ## Decision in short
 
@@ -152,7 +152,9 @@ Nothing the maintainer must do. A question about where something is built or dec
 - **P2 (cost).** `code_built` by name (`git log -S`) on the maintainer's full clone, on a path with a long history; the time and the size of the output, to set the limit of section 3.
 - **P3 (importers).** The same importer count with barrels followed, compared with the lower bound of section 8; how many names change from zero to at least one importer.
 
-## Decisions to take (recommended first)
+## The maintainer's answers (2026-12-07)
+
+The maintainer took the six recommended decisions:
 
 1. The map holds cards and importers; no call graph, no external tool (section 1, B).
 2. Built in memory from git objects at the base commit; no stored index (section 2, B).
@@ -160,6 +162,8 @@ Nothing the maintainer must do. A question about where something is built or dec
 4. The plan stays with 0025's tools; the map holds none of it (section 5, B).
 5. 0014's budgets do not govern the chat; 0025's sizes do (section 4).
 6. The Later item is reworded to the map of this ADR (section 7, C).
+
+The probes of section 10 run before the implementation stories set their limits.
 
 ## Replaced
 
