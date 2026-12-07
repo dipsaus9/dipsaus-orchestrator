@@ -51,9 +51,16 @@ export const DIPO_MCP_PREFIX = `mcp__${DIPO_MCP_SERVER}__`;
  * `mcp__dipo__<tool>`, the tools built so far. Each wave of 0025 adds its own. No other kind has
  * them: a reviewer's or an audit's plan or `system/init` that names one is refused.
  */
-export const PLANNING_DIPO_TOOLS: readonly string[] = ["story", "desk", "queue", "office"].map(
-  (tool) => `${DIPO_MCP_PREFIX}${tool}`,
-);
+export const PLANNING_DIPO_TOOLS: readonly string[] = [
+  "story",
+  "desk",
+  "queue",
+  "office",
+  "history",
+  "run",
+  "run_tail",
+  "background",
+].map((tool) => `${DIPO_MCP_PREFIX}${tool}`);
 
 /** The kinds whose sessions only read, with their tool sets. */
 const READ_ONLY_TOOLS: Readonly<Record<string, readonly string[]>> = {

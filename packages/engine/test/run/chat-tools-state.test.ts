@@ -83,7 +83,12 @@ const text = (outcome: McpCallOutcome): string => {
 describe("the desk, queue and office tools (0025)", () => {
   it("are on the planning kind's list of dipo's tools", () => {
     expect(PLANNING_DIPO_TOOLS).toEqual(CHAT_TOOLS.map((tool) => `mcp__dipo__${tool.name}`));
-    expect(CHAT_TOOLS.map((tool) => tool.name)).toEqual(["story", "desk", "queue", "office"]);
+    expect(CHAT_TOOLS.map((tool) => tool.name).slice(0, 4)).toEqual([
+      "story",
+      "desk",
+      "queue",
+      "office",
+    ]);
   });
 
   it("desk returns the items with their reason, blocks and actions, a first line and its time", () =>

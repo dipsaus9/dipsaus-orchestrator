@@ -31,19 +31,9 @@ import type { Watchdog } from "./watchdog";
 /** How long one ask of a host's socket for its handshake takes at most: the PID ask of re-attach. */
 export const HOST_CONNECT_TIMEOUT_MS = 5_000;
 
-/**
- * How long a new worker host has to be claimed by a daemon's handshake, counted from its
- * `worker_hosts` row (DIPO-386, 0008). Its launch file carries the deadline; a host no daemon
- * claimed by then stops its worker and refuses a later handshake. Until then the daemon that
- * started it keeps connecting, and a restart asks a pending row's socket again. Longer than
- * `HOST_CONNECT_TIMEOUT_MS`, so a host that binds its socket late is still claimed.
- */
-export const HOST_LAUNCH_DEADLINE_MS = 30_000;
+import { HOST_LAUNCH_DEADLINE_MS, hostLaunchDeadline } from "../records/worker-hosts";
 
-/** The launch deadline of a host whose row was written at `startedAt`: one value for both sides. */
-export function hostLaunchDeadline(startedAt: number): number {
-  return startedAt + HOST_LAUNCH_DEADLINE_MS;
-}
+export { HOST_LAUNCH_DEADLINE_MS, hostLaunchDeadline };
 
 /**
  * Claims a host (DIPO-386, 0008): the `claim` op, sent only by a daemon that holds the host's

@@ -52,6 +52,7 @@ function runsOf(core: Core, story: StoryServices, partners: EnginePartners): Eng
   const { deps, offices } = core;
   const nextRequestId = createUlid(deps.clock);
   return buildRuns({
+    version: deps.daemon.version,
     tools: deps.tools,
     probe: deps.probe,
     spawn: deps.spawn,
