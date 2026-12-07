@@ -3,10 +3,10 @@ id: DIPO-587
 title: >-
   The chat answers why a story waits in one call, and reads backlog PRs, drafts
   and the retro
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-07 14:32'
+updated_date: '2026-12-07 14:42'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -66,9 +66,9 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 why prints the causes of 0025 in the Desk's order, one line each with its source and as-of time, and its verdict equals the Desk room's reason
-- [ ] #2 a ready-decision block on a recorded backlog PR shows in why and in backlog_prs with the structural check's failure
-- [ ] #3 a read that fails shows as unknown: <read> failed and is never guessed, and why stays within 40 lines
-- [ ] #4 backlog_prs, drafts and retro answer through dipo's endpoint, cut and scrubbed by emit, and 0024's lines 13 and 50 name them
-- [ ] #5 the story says which probes the maintainer runs at its test gate and the builder records them in tools/box-probe/RESULTS.md
+- [x] #1 why prints the causes of 0025 in the Desk's order, one line each with its source and as-of time, and its verdict equals the Desk room's reason
+- [x] #2 a ready-decision block on a recorded backlog PR shows in why and in backlog_prs with the structural check's failure
+- [x] #3 a read that fails shows as unknown: <read> failed and is never guessed, and why stays within 40 lines
+- [x] #4 backlog_prs, drafts and retro answer through dipo's endpoint, cut and scrubbed by emit, and 0024's lines 13 and 50 name them
+- [x] #5 the story says which probes the maintainer runs at its test gate and the builder records them in tools/box-probe/RESULTS.md
 <!-- AC:END -->
