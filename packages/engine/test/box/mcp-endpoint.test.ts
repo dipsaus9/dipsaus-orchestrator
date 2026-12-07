@@ -160,7 +160,16 @@ describe("a planning session's box calls dipo's tools on /mcp (0025)", () => {
         description: string;
         inputSchema: Record<string, unknown>;
       }[];
-      expect(shown.map((tool) => tool.name)).toEqual(["story", "desk", "queue", "office"]);
+      expect(shown.map((tool) => tool.name)).toEqual([
+        "story",
+        "desk",
+        "queue",
+        "office",
+        "git_refs",
+        "git_log",
+        "git_show",
+        "git_diff",
+      ]);
       expect(shown[0]).toEqual({
         name: "story",
         description: expect.any(String),
@@ -171,14 +180,17 @@ describe("a planning session's box calls dipo's tools on /mcp (0025)", () => {
           additionalProperties: false,
         },
       });
-      // desk, queue and office take no input at all.
-      for (const tool of shown.slice(1)) {
+      // desk, queue and office take no input at all; a git tool takes a ref and the strict schema.
+      for (const tool of shown.slice(1, 4)) {
         expect(tool.inputSchema).toEqual({
           type: "object",
           properties: {},
           required: [],
           additionalProperties: false,
         });
+      }
+      for (const tool of shown.slice(4)) {
+        expect(tool.inputSchema["additionalProperties"]).toBe(false);
       }
       // Nothing of it reached the model upstream.
       expect(w.upstream).toEqual([]);

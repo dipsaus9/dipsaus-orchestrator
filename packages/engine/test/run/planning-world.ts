@@ -33,6 +33,7 @@ import { proxiedUsageLedger } from "../../src/records/proxied-usage";
 import { type LaunchedHost, recordWorkerHost } from "../../src/records/worker-hosts";
 import { claudeWorkerPort } from "../../src/workers/claude-cli/adapter";
 import type { HostOp, LaunchPlan } from "../../src/workers/types";
+import { PLANNING_DIPO_TOOLS } from "../../src/workers/claude-cli/tools";
 import { renderRoleFile } from "../../src/roles/file";
 import { FakeBoxes } from "../box/fake-boxes";
 import { rosterHash } from "../../src/gate/hash";
@@ -56,17 +57,7 @@ export const initLine = line({
   claude_code_version: "2.1.301",
   permissionMode: "bypassPermissions",
   // The planning tools and dipo's, from its one server (0025).
-  tools: [
-    "Read",
-    "Glob",
-    "Grep",
-    "WebSearch",
-    "WebFetch",
-    "mcp__dipo__story",
-    "mcp__dipo__desk",
-    "mcp__dipo__queue",
-    "mcp__dipo__office",
-  ],
+  tools: ["Read", "Glob", "Grep", "WebSearch", "WebFetch", ...PLANNING_DIPO_TOOLS],
   apiKeySource: "none",
   cwd: REVIEW_SESSION_DIR,
   plugins: [],
