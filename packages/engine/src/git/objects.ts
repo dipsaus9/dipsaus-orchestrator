@@ -1,4 +1,4 @@
-// The git object reader (0025 sections 1.4 and 6, DIPO-588): the one read path over the office's
+// The git object reader (0025, DIPO-588): the one read path over the office's
 // repository for the chat's git tools, and for any later reader of git's objects (the code map's
 // `code_built`, 0027). It is a read of objects, never of a worktree: `GIT_DIR` and `GIT_COMMON_DIR`
 // are the paths the engine recorded (`hardened.ts`), the call is hardened as every engine git call

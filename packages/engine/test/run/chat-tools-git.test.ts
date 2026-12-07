@@ -1,4 +1,4 @@
-// The git tools of the chat (DIPO-588, 0025 section 1.4): git_refs, git_log, git_show and git_diff
+// The git tools of the chat (DIPO-588, 0025): git_refs, git_log, git_show and git_diff
 // answer from git's objects through the object reader, as of the engine's last fetch and within the
 // sizes; a ref or path that could carry an option, a range, a pattern or a chained command never
 // reaches git; a secret path is listed without content and left out of a diff; and the facts of each

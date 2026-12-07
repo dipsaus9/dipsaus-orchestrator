@@ -278,7 +278,7 @@ export const OFFICE_TOOL: ChatTool = {
   }),
 };
 
-// The git tools (0025 section 1.4, DIPO-588): the repository as the engine has it now, read from
+// The git tools (0025, DIPO-588): the repository as the engine has it now, read from
 // git's objects through `context.git`. A ref is resolved to one sha first, and only that sha
 // reaches git; a path is checked before it does.
 
@@ -290,10 +290,10 @@ export const REF_PATTERN =
  * leading `-`, `/` or `:`, no NUL, newline or carriage return. */
 export const PATH_PATTERN = "^(?![-/:])(?!(.*/)?\\.\\.(/|$))[^\\u0000\\n\\r]{1,300}$";
 
-/** The most files a `git_diff` lists, and the characters of diff text it shows (0025 section 8). */
+/** The most files a `git_diff` lists, and the characters of diff text it shows (0025). */
 export const CHAT_DIFF_FILES = 40;
 export const CHAT_DIFF_CHARS = 6000;
-/** The `lines` of `git_log` and `git_show` (0025 section 8). */
+/** The `lines` of `git_log` and `git_show` (0025). */
 const LOG_LINES_MAX = 60;
 const LOG_LINES_DEFAULT = 30;
 const SHOW_LINES_MAX = 200;
