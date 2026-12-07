@@ -27,6 +27,7 @@ import type { OfficeGit } from "../../src/git/office";
 import { HOST_LAUNCH_DEADLINE_MS } from "../../src/run/hosts";
 import type { HostStarter } from "../../src/run/launch";
 import type { PlanningGate } from "../../src/run/ready-stories";
+import { PLANNING_DIPO_TOOLS } from "../../src/workers/claude-cli/tools";
 import { PlanningSessions, type PlanningSessionsDeps } from "../../src/run/planning-session";
 import { AdapterPauses } from "../../src/run/starts-paused";
 import { proxiedUsageLedger } from "../../src/records/proxied-usage";

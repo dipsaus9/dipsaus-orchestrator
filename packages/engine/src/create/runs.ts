@@ -78,6 +78,8 @@ import {
   sweepBoxTokenChecks,
 } from "../run/box-runs";
 import { composeRuns, type ComposedRuns, type RunPorts } from "./compose";
+import { snapshotLane } from "../backlog/lane/progress";
+import { backgroundItems } from "../views/background";
 import { deriveOfficeSummary, summarySettings } from "../overview/summary";
 import { type ChatCallRecord, createChatTools } from "../run/chat-tools";
 import { startedSessionState } from "../run/started-session";
@@ -158,6 +160,8 @@ function recordChatCall(
 }
 
 export interface RunsOptions {
+  /** The daemon's version, for the chat's `office` tool (0025). */
+  readonly version: string;
   readonly tools: ToolPaths;
   /** The office's desk now, for a planning session's first message (DIPO-447). */
   readonly planningDesk?: RunPorts["planningDesk"];
@@ -530,6 +534,13 @@ function engineBoxWorkers(
               handle,
               summarySettings(options.offices.config(office)),
             ),
+          version: options.version,
+          background: (office, now) => {
+            const handle = options.offices.get(office);
+            return handle === undefined
+              ? undefined
+              : backgroundItems(handle, now, snapshotLane(handle));
+          },
           record: (call) => recordChatCall(options, call),
           warn: (message, fields) => options.logger.warn(message, fields),
         }),

@@ -7,8 +7,10 @@
 import type {
   BackgroundItem,
   ChatContext,
+  DayUsage,
   DeskItem,
   OfficeSummary,
+  RunId,
   StoryView,
   WorkView,
 } from "@dipsaus-orchestrator/contract";
@@ -18,9 +20,10 @@ import { retro } from "../records/retro";
 import { openQuestions } from "../run-state/questions";
 import { shownByCi } from "../records/criteria";
 import { storedFeedbackOf } from "../records/open-feedback";
+import { runPhase } from "../records/run-records";
 import { outputTail, storyFilesOf } from "../records/verify-records";
 import { activeStoryViews } from "../views/story";
-import { activeWorkViews } from "../views/work";
+import { activeWorkViews, workView } from "../views/work";
 import { backgroundItems } from "../views/background";
 
 /** The most stream lines the Run room's facts hold (spec P3). */
@@ -149,10 +152,68 @@ function streamTail(office: OfficeHandle, run: string): string {
   return outputTail(office, run as never, CHAT_STREAM_LINES);
 }
 
+/** What the office's health reads besides the summary and the office's own rows (0025). */
+export interface OfficeFactSources {
+  readonly now: number;
+  /** The daemon's version; absent where the engine gives none. */
+  readonly version?: string;
+}
+
+const usageLine = (name: string, usage: DayUsage | undefined): string =>
+  usage === undefined
+    ? `${name}: not read`
+    : `${name}: ${usage.tokens.toLocaleString("en-US")} tokens${usage.limit === undefined ? ", no limit set" : ` of ${usage.limit.toLocaleString("en-US")}${usage.share === undefined ? "" : ` (${Math.round(usage.share * 100)}%)`}`}${usage.estimatedCost === undefined ? "" : `, about ${usage.estimatedCost.toFixed(2)} spent`}; alert ${usage.alert ? "on" : "off"}`;
+
+/** Pure: how long ago `at` was at `now`, in minutes, hours or days. */
+export function ageOf(at: number, now: number): string {
+  const minutes = Math.max(0, Math.floor((now - at) / 60_000));
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  return `${Math.floor(minutes / (24 * 60))} d`;
+}
+
+/** The runs and sessions that run now with their age: story runs, scans, planning, audits. */
+function sessionLines(office: OfficeHandle, now: number): string[] {
+  return office
+    .all<{
+      run_id: string;
+      kind: string;
+      role: string;
+      story_id: string | null;
+      started_at: number;
+    }>(
+      `select r.run_id, r.kind, r.role, r.story_id, r.started_at from runs r
+        where r.office_id = $office_id and r.ended_at is null
+          and (r.kind = 'session' or exists (select 1 from claims c
+                where c.office_id = r.office_id and c.run_id = r.run_id and c.released_at is null))
+        order by r.started_at, r.run_id`,
+    )
+    .map(
+      (run) =>
+        `- ${run.run_id} (${run.kind === "story" ? `story ${run.story_id ?? "?"}` : "session"}, role ${run.role}), running ${ageOf(run.started_at, now)}`,
+    );
+}
+
+/** The notices the office recorded, newest first: the code each carries and when it was shown. */
+function noticeLines(office: OfficeHandle): string[] {
+  return office
+    .all<{ code: string; shown_at: number }>(
+      `select code, shown_at from once_notices where office_id = $office_id
+        order by shown_at desc, code limit 10`,
+    )
+    .map((notice) => `- ${notice.code} (${new Date(notice.shown_at).toISOString()})`);
+}
+
 /** The office's health as the Offices view's counts say it: slots, runs, what waits, the questions. */
-export function officeFacts(office: OfficeHandle, summary: OfficeSummary | undefined): string[] {
+export function officeFacts(
+  office: OfficeHandle,
+  summary: OfficeSummary | undefined,
+  sources?: OfficeFactSources,
+): string[] {
   const questions = openQuestions(office);
+  const sessions = sources === undefined ? [] : sessionLines(office, sources.now);
   return [
+    ...(sources?.version === undefined ? [] : [`daemon version: ${sources.version}`]),
     ...(summary === undefined
       ? ["the office's counts cannot be read now"]
       : [
@@ -162,6 +223,16 @@ export function officeFacts(office: OfficeHandle, summary: OfficeSummary | undef
           `waiting on the maintainer: ${summary.waitingOnMaintainer}`,
           `starts paused: ${summary.startsPaused === true ? "yes" : "no"}`,
           `last activity: ${summary.lastActivityAt ?? "none yet"}`,
+          usageLine("usage today (UTC)", summary.dayUsage),
+          usageLine("usage this month (UTC)", summary.monthUsage),
+        ]),
+    ...(sources === undefined
+      ? []
+      : [
+          `running sessions (${sessions.length}):`,
+          ...list(cutList(sessions), "none"),
+          "notices:",
+          ...list(noticeLines(office), "none"),
         ]),
     `open questions (${questions.length}):`,
     ...list(
@@ -388,6 +459,7 @@ export function chatFacts(
   ].join("\n");
 }
 
+<<<<<<< a4a3d4c844c0a093575af77405b45d7ddd1497f9
 /** Pure: an age in milliseconds as the facts and the git tools say it: `5m`, `3h`, `2d`. */
 export function ageText(ms: number): string {
   const minutes = Math.max(0, Math.floor(ms / 60_000));
@@ -407,4 +479,68 @@ export function baseCopyLine(
   now: number,
 ): string {
   return `base is ${base.sha.slice(0, 8)} (${ageText(now - base.time)}), your copy is ${copy.slice(0, 8)}`;
+=======
+/** The most lines of a background item's log the `background` tool shows (0025). */
+export const CHAT_BACKGROUND_LOG_LINES = 60;
+/** The lines of the last verify output the `run_tail` tool shows. */
+export const CHAT_VERIFY_LINES = 40;
+
+/** The last `lines` lines of the output of one `source` of the run, in the order stored. */
+function sourceTail(office: OfficeHandle, run: string, source: string, lines: number): string[] {
+  const chunks = office.all<{ text: string }>(
+    `select text from output_chunks where office_id = $office_id and run_id = $run
+        and source = $source order by at desc, rowid desc limit 200`,
+    { run, source },
+  );
+  const kept: string[] = [];
+  for (const chunk of chunks) {
+    const split = chunk.text.replace(/\n$/, "").split("\n");
+    for (let i = split.length - 1; i >= 0 && kept.length < lines; i--) kept.push(split[i] ?? "");
+    if (kept.length >= lines) break;
+  }
+  return kept.toReversed();
+}
+
+/** The header of a run with no work view, which has ended: its phase, end and budget as stored. */
+function endedRunLines(office: OfficeHandle, runId: string): string[] {
+  const run = office.get<{ end_kind: string | null }>(
+    "select end_kind from runs where office_id = $office_id and run_id = $run",
+    { run: runId },
+  );
+  const budget = office.get<{ used: number | null; cap: number | null; unit: string | null }>(
+    `select sum(budget_used) as used, sum(budget_limit) as cap, max(budget_unit) as unit
+       from usage_totals where office_id = $office_id and run_id = $run`,
+    { run: runId },
+  );
+  return [
+    `run ${runId}: phase ${runPhase(office, runId) ?? "unknown"}, health not derived (the run ended: ${run?.end_kind ?? "no end kind"})`,
+    `budget: ${budget?.used ?? 0} of ${budget?.cap ?? 0} ${budget?.unit ?? "tokens"}`,
+  ];
+}
+
+/** What `run_tail` shows of a run: its phase, health and budget, the stream's tail, the verify's. */
+export interface RunTailFacts {
+  readonly header: readonly string[];
+  readonly stream: readonly string[];
+  readonly verify: readonly string[];
+}
+
+/** The facts of `run_tail` for run `runId` (the tail is `lines` long), as the Run room reads them. */
+export function runTailFacts(office: OfficeHandle, runId: string, lines: number): RunTailFacts {
+  const work = workView(office, runId as RunId);
+  return {
+    header: work === null ? endedRunLines(office, runId) : workLines(work),
+    stream: outputTail(office, runId as RunId, lines).split("\n"),
+    verify: sourceTail(office, runId, "verify", CHAT_VERIFY_LINES),
+  };
+}
+
+/** The log lines of a background item's detail, as text; the last `CHAT_BACKGROUND_LOG_LINES`. */
+export function backgroundLog(item: BackgroundItem): string[] {
+  const lines = (item.detail?.checks ?? []).flatMap((check) => [
+    `check ${check.name}: ${check.state}`,
+    ...check.log.map((line) => line.spans.map((span) => span.text).join("")),
+  ]);
+  return lines.slice(-CHAT_BACKGROUND_LOG_LINES);
+>>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
 }
