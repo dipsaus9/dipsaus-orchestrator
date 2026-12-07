@@ -92,6 +92,18 @@ function formerKey(path: string): string | undefined {
   return `version ${retired.version} retired it, because ${retired.reason}; delete it`;
 }
 
+// 0026: the chat's role is the assistant, so its grant key is `grants.assistant` (0023). The old key
+// is refused with that name, and no alias reads it (0001).
+const PLANNER_GRANT_KEY = "grants.planner";
+const PLANNER_GRANT_PROBLEM =
+  "the key of the chat's grant is grants.assistant (0026, 0023); the planner role is now the assistant";
+
+function setsGrantsPlanner(input: unknown): boolean {
+  if (typeof input !== "object" || input === null) return false;
+  const grants = (input as { grants?: unknown }).grants;
+  return typeof grants === "object" && grants !== null && "planner" in grants;
+}
+
 // The contract's wording, with the keys `office.local.yaml` accepts at its top level, the new
 // name of a key a version renamed, and why a version retired a key.
 function issueErrors(
@@ -110,6 +122,14 @@ function issueErrors(
   });
   return errors.map((error) => {
     if (!error.message.endsWith(NEWER_DIPO)) return error;
+    if (error.path === "grants" && setsGrantsPlanner(input)) {
+      return configError(
+        file,
+        PLANNER_GRANT_KEY,
+        error.expected,
+        `unknown key; ${PLANNER_GRANT_PROBLEM}`,
+      );
+    }
     const former = formerKey(error.path);
     return former === undefined
       ? error

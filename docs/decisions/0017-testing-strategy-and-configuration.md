@@ -116,7 +116,7 @@ worktree: { root: "../{repo}.worktrees" }                          # 0010
 scripts: { verify: bun run verify }                                # 0013
 ```
 
-**Role files.** `.dipo/roles/<name>.md` holds one role. The name is the file name without `.md` and is a role name: lowercase letters, digits and hyphens, starting with a letter. `reviewer`, `planner`, `auditor` and `scanner` are reserved because they stay engine code; a file with one of them is an error. The file is YAML frontmatter between `---` lines, then the instructions as Markdown. The frontmatter keys:
+**Role files.** `.dipo/roles/<name>.md` holds one role. The name is the file name without `.md` and is a role name: lowercase letters, digits and hyphens, starting with a letter. `reviewer`, `assistant`, `planner`, `auditor` and `scanner` are reserved because they stay engine code (`planner` stays reserved so that no file takes the name of the role the assistant replaced, 0026); a file with one of them is an error. The file is YAML frontmatter between `---` lines, then the instructions as Markdown. The frontmatter keys:
 
 - `version`: required integer, `1` (section 7).
 - `purpose`: required, one line.

@@ -98,10 +98,10 @@ export function firedCap(caps: Caps, totals: RunTotals): FiredCap | null {
 export const REVIEWER_ROLE = "reviewer";
 
 /**
- * The role of a planning session's agent (DIPO-447): a session run with no story, whose usage counts
+ * The role of the chat thread's agent (DIPO-447, 0026: the assistant, once the planner): a session run with no story, whose usage counts
  * in the office's usage and spend and against no run cap.
  */
-export const PLANNER_ROLE = "planner";
+export const ASSISTANT_ROLE = "assistant";
 
 /**
  * The role of an idea audit's agent (DIPO-452): a session run with no story and no run slot, whose
