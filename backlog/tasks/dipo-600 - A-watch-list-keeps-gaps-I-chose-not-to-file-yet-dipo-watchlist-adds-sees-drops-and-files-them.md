@@ -3,10 +3,10 @@ id: DIPO-600
 title: >-
   A watch list keeps gaps I chose not to file yet; dipo watchlist adds, sees,
   drops and files them
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 12:49'
+updated_date: '2026-12-07 13:04'
 labels:
   - 'tier:M'
   - 'role:developer'
