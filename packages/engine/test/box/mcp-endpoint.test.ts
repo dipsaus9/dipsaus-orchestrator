@@ -22,7 +22,7 @@ import {
 } from "../../src/box/model-proxy";
 import { SecretToken } from "../../src/box/token";
 import type { OfficeHandle } from "../../src/db/office";
-import { createChatTools } from "../../src/run/chat-tools";
+import { CHAT_TOOLS, createChatTools } from "../../src/run/chat-tools";
 import { addOffice, openTestState, type TestState } from "../commands/helpers";
 import { pass, task } from "../stories/helpers";
 
@@ -160,7 +160,7 @@ describe("a planning session's box calls dipo's tools on /mcp (0025)", () => {
         description: string;
         inputSchema: Record<string, unknown>;
       }[];
-      expect(shown.map((tool) => tool.name)).toEqual(["story", "desk", "queue", "office"]);
+      expect(shown.map((tool) => tool.name)).toEqual(CHAT_TOOLS.map((tool) => tool.name));
       expect(shown[0]).toEqual({
         name: "story",
         description: expect.any(String),
@@ -172,7 +172,9 @@ describe("a planning session's box calls dipo's tools on /mcp (0025)", () => {
         },
       });
       // desk, queue and office take no input at all.
-      for (const tool of shown.slice(1)) {
+      for (const tool of shown.filter((candidate) =>
+        ["desk", "queue", "office"].includes(candidate.name),
+      )) {
         expect(tool.inputSchema).toEqual({
           type: "object",
           properties: {},

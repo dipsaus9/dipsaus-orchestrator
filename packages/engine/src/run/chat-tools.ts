@@ -11,9 +11,16 @@
 // story or a review fenced as data with its source, cut to `CHAT_RESULT_MAX_CHARS` at a line and
 // then scrubbed (`scrubResultText`). A limit or a failed read is a tool error the model reads.
 //
-// The tools built so far: `story`. Each wave of 0025 adds its own here and to the adapter's list.
+// The tools built so far: `story`, `desk`, `queue`, `office`, `history`, `run`, `run_tail` and
+// `background`. Each wave of 0025 adds its own here and to the adapter's list.
 
-import type { Clock, DeskItem, OfficeId, OfficeSummary } from "@dipsaus-orchestrator/contract";
+import type {
+  BackgroundItem,
+  Clock,
+  DeskItem,
+  OfficeId,
+  OfficeSummary,
+} from "@dipsaus-orchestrator/contract";
 
 import type { McpCallOutcome, McpToolListing, McpTools } from "../box/mcp";
 import type { ProxyOwner } from "../box/model-proxy";
@@ -22,7 +29,19 @@ import type { OfficeHandle } from "../db/office";
 import { storedFeedbackOf } from "../records/open-feedback";
 import { storyFilesOf } from "../records/verify-records";
 
-import { CHAT_LIST_MAX, deskItemLine, officeFacts, queueFacts, storyFactsOf } from "./chat-facts";
+import { storyHistory } from "../views/history";
+import { latestRunOf, runRecord } from "../views/run-record";
+import { resolveStoryRef } from "../records/story-keys";
+
+import {
+  backgroundLog,
+  CHAT_LIST_MAX,
+  deskItemLine,
+  officeFacts,
+  queueFacts,
+  runTailFacts,
+  storyFactsOf,
+} from "./chat-facts";
 
 /** The most characters of one result, counted before the scrub (0025). */
 export const CHAT_RESULT_MAX_CHARS = 8000;
@@ -49,6 +68,13 @@ export interface ReadContext {
   readonly desk?: (office: OfficeHandle, now: number) => readonly DeskItem[];
   /** The office's summary now, as the Offices view derives it; absent where the engine gives none. */
   readonly summary?: () => OfficeSummary | undefined;
+  /** The daemon's version, for the `office` tool; absent where the engine gives none. */
+  readonly version?: string;
+  /**
+   * The background items now, from the office's own handle: the board lives in memory there, so
+   * the read-only connection cannot see it; absent where the engine gives none.
+   */
+  readonly background?: (now: number) => readonly BackgroundItem[] | undefined;
 }
 
 /** A handler's answer before `emit`: its first line and its other lines. */
@@ -249,12 +275,201 @@ export const OFFICE_TOOL: ChatTool = {
   required: [],
   run: (context) => ({
     first: `office ${asOf(context.now)}`,
-    lines: officeFacts(context.office, context.summary?.()),
+    lines: officeFacts(context.office, context.summary?.(), {
+      now: context.now,
+      ...(context.version === undefined ? {} : { version: context.version }),
+    }),
   }),
 };
 
+/** The `history` tool (0025): a story's runs, parks, gate decisions and review rounds in time order. */
+export const HISTORY_TOOL: ChatTool = {
+  name: "history",
+  description:
+    "One story's history in time order: its runs and how each ended, parks and resumes with notes, Ready gate decisions with rule results and hash, and review rounds.",
+  properties: {
+    story: { type: "string", pattern: STORY_PATTERN, description: "A story id, such as DIPO-12." },
+  },
+  required: ["story"],
+  run: (context, input) => {
+    const story = input["story"] ?? "";
+    const first = `history of ${story} ${asOf(context.now)}`;
+    const history = storyHistory(context.office, story);
+    if (history === null) return { first, lines: ["no such story in this office"] };
+    return {
+      first,
+      lines: [
+        `events: ${history.total}`,
+        ...(history.lines.length === 0
+          ? ["none"]
+          : fenced(
+              `the history of ${history.story}, with notes and details from workers and the maintainer`,
+              history.lines.join("\n"),
+            )),
+      ],
+    };
+  },
+};
+
+/** The pattern of a run id in a tool input: the contract's `RunId`. */
+const RUN_PATTERN = "^run_[0-7][0-9A-HJKMNP-TV-Z]{25}$";
+
+/** The `run` tool (0025): one run's record, by id or as the latest run of a story. */
+export const RUN_TOOL: ChatTool = {
+  name: "run",
+  description:
+    "One run's record: its steps, agents and hosts with their exit records, box parts by name, files and verdicts (never content), usage and end. Give run, or story for its latest run.",
+  properties: {
+    run: { type: "string", pattern: RUN_PATTERN, description: "A run id, such as run_01J9...." },
+    story: { type: "string", pattern: STORY_PATTERN, description: "A story id, such as DIPO-12." },
+  },
+  required: [],
+  run: (context, input) => {
+    const given = input["run"] ?? input["story"] ?? "";
+    const first = `run ${given} ${asOf(context.now)}`;
+    if (input["run"] !== undefined && input["story"] !== undefined) {
+      return { first, lines: ["give run or story, not both"] };
+    }
+    if (given === "") return { first, lines: ["give run or story"] };
+    const runId = input["run"] ?? latestRunOf(context.office, given);
+    const record = runId === null ? null : runRecord(context.office, runId);
+    if (record === null) {
+      return {
+        first,
+        lines: [
+          input["run"] === undefined && resolveStoryRef(context.office, given).ok
+            ? "the story has no run yet"
+            : input["run"] === undefined
+              ? "no such story in this office"
+              : "no such run in this office",
+        ],
+      };
+    }
+    return {
+      first: `run ${record.run} ${asOf(context.now)}`,
+      lines: [
+        ...fenced(
+          `the record of run ${record.run}, with text from workers`,
+          record.lines.join("\n"),
+        ),
+        "files the story's runs recorded:",
+        ...listOrNone(record.files.map(pathLine)),
+      ],
+    };
+  },
+};
+
+/** The most lines `run_tail` takes; the contract's `CHAT_STREAM_LINES`. */
+const TAIL_LINES_PATTERN = "^([1-9]|[1-9][0-9]|1[0-9][0-9]|200)$";
+/** The lines `run_tail` shows when none are asked for. */
+export const CHAT_TAIL_DEFAULT = 60;
+
+/** The `run_tail` tool (0025): the tail of a story's latest run's stream, with its phase and health. */
+export const RUN_TAIL_TOOL: ChatTool = {
+  name: "run_tail",
+  description:
+    "The last lines of a story's latest run's stored stream, with its phase, health, budget and the last verify output. lines is 1 to 200, 60 when left out.",
+  properties: {
+    story: { type: "string", pattern: STORY_PATTERN, description: "A story id, such as DIPO-12." },
+    lines: {
+      type: "string",
+      pattern: TAIL_LINES_PATTERN,
+      description: "How many lines, 1 to 200 (default 60).",
+    },
+  },
+  required: ["story"],
+  run: (context, input) => {
+    const story = input["story"] ?? "";
+    const lines = Number(input["lines"] ?? CHAT_TAIL_DEFAULT);
+    const first = `run_tail of ${story} ${asOf(context.now)}`;
+    if (!resolveStoryRef(context.office, story).ok) {
+      return { first, lines: ["no such story in this office"] };
+    }
+    const runId = latestRunOf(context.office, story);
+    if (runId === null) return { first, lines: ["the story has no run yet"] };
+    const facts = runTailFacts(context.office, runId, lines);
+    return {
+      first,
+      keep: "tail",
+      lines: [
+        ...facts.header,
+        `last verify output (${facts.verify.length} lines):`,
+        ...(facts.verify.length === 0
+          ? ["none"]
+          : fenced(`the verify output of run ${runId}`, facts.verify.join("\n"))),
+        `the last ${lines} stream lines of run ${runId}:`,
+        ...fenced(`the stored stream of run ${runId}`, facts.stream.join("\n")),
+      ],
+    };
+  },
+};
+
+/** The `background` tool (0025): the background items, or one item's log tail. */
+export const BACKGROUND_TOOL: ChatTool = {
+  name: "background",
+  description:
+    "What the office runs or waits on outside story runs, each with its state; with item, that item's log tail (the last 60 lines).",
+  properties: {
+    item: {
+      type: "string",
+      pattern: "^[A-Za-z0-9 #_.:/-]{1,80}$",
+      description: "An item's ref from the list, such as PR #12.",
+    },
+  },
+  required: [],
+  run: (context, input) => {
+    const items = context.background?.(context.now);
+    const asked = input["item"];
+    const first = `background${asked === undefined ? "" : ` ${asked}`} ${asOf(context.now)}`;
+    if (items === undefined) return { first, lines: ["the background cannot be read now"] };
+    if (asked === undefined) {
+      const shown = items
+        .slice(0, CHAT_LIST_MAX)
+        .map(
+          (item) =>
+            `- ${item.ref} (${item.kind}) ${item.subject}: ${item.state}${item.next === undefined ? "" : `; next: ${item.next}`}${item.ci === undefined ? "" : `; checks: ${item.ci}`}`,
+        );
+      const left = items.length - shown.length;
+      return {
+        first,
+        lines: [
+          `items: ${items.length}`,
+          ...(shown.length === 0
+            ? ["Nothing runs or waits in the background."]
+            : fenced("the background items, with text from stories", shown.join("\n"))),
+          ...(left > 0 ? [`[cut: ${left} more items]`] : []),
+        ],
+      };
+    }
+    const item = items.find((candidate) => candidate.ref === asked);
+    if (item === undefined) return { first, lines: ["no such background item"] };
+    const log = backgroundLog(item);
+    return {
+      first,
+      keep: "tail",
+      lines: [
+        `${item.ref} (${item.kind}): ${item.state}; since ${item.since}`,
+        ...(item.url === undefined ? [] : [`url: ${item.url}`]),
+        `log (${log.length} lines):`,
+        ...(log.length === 0
+          ? ["no log is kept for this item"]
+          : fenced(`the log of ${item.ref}`, log.join("\n"))),
+      ],
+    };
+  },
+};
+
 /** The tools built so far (0025), in the order `tools/list` names them. */
-export const CHAT_TOOLS: readonly ChatTool[] = [STORY_TOOL, DESK_TOOL, QUEUE_TOOL, OFFICE_TOOL];
+export const CHAT_TOOLS: readonly ChatTool[] = [
+  STORY_TOOL,
+  DESK_TOOL,
+  QUEUE_TOOL,
+  OFFICE_TOOL,
+  HISTORY_TOOL,
+  RUN_TOOL,
+  RUN_TAIL_TOOL,
+  BACKGROUND_TOOL,
+];
 
 /** Pure: a tool as `tools/list` names it, with its strict schema. */
 export const listingOf = (tool: ChatTool): McpToolListing => ({
@@ -395,6 +610,10 @@ export interface ChatToolsDeps {
   readonly desk?: ReadContext["desk"];
   /** An office's summary from its handle, for the `office` tool. */
   readonly summary?: (office: OfficeHandle, id: OfficeId) => OfficeSummary | undefined;
+  /** The daemon's version, for the `office` tool. */
+  readonly version?: string;
+  /** The background items of an office now, for the `background` tool. */
+  readonly background?: (office: OfficeId, now: number) => readonly BackgroundItem[] | undefined;
   /** Records each call on the run (0025); a failure to record never fails the call. */
   readonly record?: (call: ChatCallRecord) => void;
   /** One line per failed handler, without its input. */
@@ -465,6 +684,12 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
           office,
           now: deps.clock.now(),
           ...(deps.desk === undefined ? {} : { desk: deps.desk }),
+          ...(deps.version === undefined ? {} : { version: deps.version }),
+          ...(deps.background === undefined
+            ? {}
+            : {
+                background: (now: number) => deps.background?.(owner.office as OfficeId, now),
+              }),
           ...(deps.summary === undefined
             ? {}
             : { summary: () => deps.summary?.(office, owner.office as OfficeId) }),

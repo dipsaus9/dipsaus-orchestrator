@@ -27,6 +27,7 @@ import type { OfficeGit } from "../../src/git/office";
 import { HOST_LAUNCH_DEADLINE_MS } from "../../src/run/hosts";
 import type { HostStarter } from "../../src/run/launch";
 import type { PlanningGate } from "../../src/run/ready-stories";
+import { PLANNING_DIPO_TOOLS } from "../../src/workers/claude-cli/tools";
 import { PlanningSessions, type PlanningSessionsDeps } from "../../src/run/planning-session";
 import { AdapterPauses } from "../../src/run/starts-paused";
 import { proxiedUsageLedger } from "../../src/records/proxied-usage";
@@ -56,17 +57,7 @@ export const initLine = line({
   claude_code_version: "2.1.301",
   permissionMode: "bypassPermissions",
   // The planning tools and dipo's, from its one server (0025).
-  tools: [
-    "Read",
-    "Glob",
-    "Grep",
-    "WebSearch",
-    "WebFetch",
-    "mcp__dipo__story",
-    "mcp__dipo__desk",
-    "mcp__dipo__queue",
-    "mcp__dipo__office",
-  ],
+  tools: ["Read", "Glob", "Grep", "WebSearch", "WebFetch", ...PLANNING_DIPO_TOOLS],
   apiKeySource: "none",
   cwd: REVIEW_SESSION_DIR,
   plugins: [],
