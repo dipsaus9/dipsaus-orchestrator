@@ -73,6 +73,22 @@ interface AskText {
   readonly first?: string;
 }
 
+/** The caps a top-up changes, before and after, as `dipo resume --budget` shows them. */
+function capsLines(view: ChatCardView): string[] {
+  const { caps } = view;
+  if (caps === undefined) return [];
+  const count = (value: number): string => value.toLocaleString("en-US");
+  const row = (label: string, before: number, after: number): string =>
+    `${label} ${count(before)} → ${count(after)}`;
+  return [
+    [
+      row("token budget", caps.before.budgetTokens, caps.after.budgetTokens),
+      row("turns", caps.before.maxTurns, caps.after.maxTurns),
+      row("minutes", caps.before.maxMinutes, caps.after.maxMinutes),
+    ].join(" · "),
+  ];
+}
+
 function cardAsk(view: ChatCardView): AskText {
   const { card } = view;
   if (card.kind === "command") {
@@ -80,7 +96,7 @@ function cardAsk(view: ChatCardView): AskText {
     const copyOnly = cardChoices(view) === 2;
     return {
       title: "dipo command",
-      body: [card.line],
+      body: [card.line, ...capsLines(view)],
       effect: card.effect,
       question:
         view.run !== undefined

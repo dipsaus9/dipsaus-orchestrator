@@ -146,6 +146,8 @@ export interface RunPorts {
   readonly planningLane?: PlanningSessionsDeps["lane"];
   readonly planningRoleFiles?: PlanningSessionsDeps["roleFiles"];
   readonly planningDecisionFiles?: PlanningSessionsDeps["decisionFiles"];
+  /** The prechecks of the commands a chat card sends (0026). */
+  readonly planningPrechecks?: PlanningSessionsDeps["prechecks"];
   /**
    * Copies into a run's box the merges dipo committed on its branch outside the box, before its
    * next developer session (DIPO-324); a failure parks the story instead of starting the worker.
@@ -852,6 +854,7 @@ export function composeRuns(input: RunPorts): ComposedRuns {
       ...given("lane", ports.planningLane),
       ...given("roleFiles", ports.planningRoleFiles),
       ...given("decisionFiles", ports.planningDecisionFiles),
+      ...given("prechecks", ports.planningPrechecks),
       // An aside the session sends is audited when it arrives (DIPO-452).
       onIdea: (office) => audits.poke(office),
       ...given("tempOwner", ports.tempOwner),

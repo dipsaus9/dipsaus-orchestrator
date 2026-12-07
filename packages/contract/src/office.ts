@@ -153,6 +153,21 @@ export const ResumeBudget = z.union([
 ]);
 export type ResumeBudget = z.infer<typeof ResumeBudget>;
 
+/** `+50%` as a share, `+200000` (or `+200,000`, `+200_000`) as tokens; null for anything else. */
+export function parseBudget(text: string): ResumeBudget | null {
+  const share = /^\+(\d+(?:\.\d+)?)%$/.exec(text);
+  if (share !== null) {
+    const value = Number(share[1]);
+    return value > 0 ? { share: value } : null;
+  }
+  const tokens = /^\+(\d[\d,_]*)$/.exec(text);
+  if (tokens !== null) {
+    const value = Number((tokens[1] ?? "").replace(/[,_]/g, ""));
+    return Number.isSafeInteger(value) && value > 0 ? { tokens: value } : null;
+  }
+  return null;
+}
+
 // One grant a resume recorded (0020): a `budget` grant names its tokens, turns and minutes, a
 // `round` grant the counted cap it grows (`loops`, `reviewRounds`, `ciAttempts` or
 // `conflictAttempts`) and its count.

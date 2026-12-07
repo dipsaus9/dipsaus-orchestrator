@@ -844,13 +844,16 @@ export type ChatCard = z.infer<typeof ChatCard>;
 //
 // `run` is on a `command` card whose line the engine resolved by its fixed table of line forms
 // (DIPO-578): the contract command and args that Yes sends as the maintainer's own. A card without
-// it is copy-only.
+// it is copy-only. `caps` is on a resume card with a top-up: the run's developer caps before and
+// after it, as `dipo resume --budget` shows them (DIPO-595).
+const CardCaps = z.object({ budgetTokens: Count, maxTurns: Count, maxMinutes: Count });
 export const ChatCardView = z.object({
   n: z.int().positive(),
   card: ChatCard,
   target: z.string(),
   consequence: z.string(),
   run: z.object({ command: z.string(), args: z.record(z.string(), z.unknown()) }).optional(),
+  caps: z.object({ before: CardCaps, after: CardCaps }).optional(),
   at: Timestamp,
 });
 export type ChatCardView = z.infer<typeof ChatCardView>;

@@ -12,12 +12,19 @@
 // into the command and args its view carries as `run`; any other line is copy-only. Drop and discard
 // have no card of their own: they are `command` cards that never run, whose Yes opens their prompt,
 // so a card that would drop or discard is refused unless it is a command card.
+//
+// A card that resumes or runs a story is also held to its command's precheck (`CardFacts.prechecks`,
+// 0026): the refusal the command would give refuses the card, and so does a precheck that throws.
+// The handler runs the same precheck when the Yes arrives. A resume with a top-up carries the caps
+// before and after it.
 
 import {
   CHAT_CARD_FENCE,
   ChatCard,
   cleanText,
   type ChatCardView,
+  parseBudget,
+  type ResumeBudget,
 } from "@dipsaus-orchestrator/contract";
 
 import { cleanDoorStrings, doorKeysClean } from "../box/door";
@@ -29,12 +36,30 @@ export const CARD_BLOCK_MAX_CHARS = 8_000;
 /** The contract command and args a command card's line resolved to. */
 export type ChatCardRun = NonNullable<ChatCardView["run"]>;
 
+/** What a command's precheck says of a card: it may go on, with the caps a top-up shows, or why not. */
+export type CardCheck =
+  | { readonly ok: true; readonly caps?: NonNullable<ChatCardView["caps"]> }
+  | { readonly ok: false; readonly refusal: string };
+
+/** The prechecks of the commands a card sends (0026), each reading the office's state only. */
+export interface CardPrechecks {
+  /** `work.resume` of the story, with the top-up the card carries. */
+  resume(
+    story: string,
+    args: { readonly note?: string; readonly budget?: ResumeBudget },
+  ): CardCheck;
+  /** `work.run` of the named story. */
+  run(story: string): CardCheck;
+}
+
 /** What a card is checked against: the office's stories and open questions. */
 export interface CardFacts {
   /** The story `id` names: its id as the office writes it and its lifecycle; null when unknown. */
   story(id: string): { readonly id: string; readonly lifecycle: string } | null;
   /** The open question `id` names, with the story that asked it; null when none is open. */
   question(id: string): { readonly story: string } | null;
+  /** The commands' prechecks; a card is held to them when given (0026). */
+  readonly prechecks?: CardPrechecks;
 }
 
 /** One block read from an answer: a valid card with its target and consequence, or why not. */
@@ -45,6 +70,7 @@ export type CardRead =
       readonly target: string;
       readonly consequence: string;
       readonly run?: ChatCardRun;
+      readonly caps?: NonNullable<ChatCardView["caps"]>;
     }
   | { readonly ok: false; readonly problems: readonly string[] };
 
@@ -102,8 +128,30 @@ function noteOf(flag: string | undefined, text: string | undefined): { note: str
 }
 
 /**
- * The fixed table of line forms a command card may run (DIPO-578): park, resume, ready, next-up,
- * idea and note, each with exactly its flags. Null leaves the line copy-only: approve, reject and
+ * The flags of a resume line after its story: `--note <text>` and `--budget +<n>%|+<tokens>`, each
+ * at most once and in that order; null for any other words.
+ */
+function resumeFlags(rest: readonly string[]): { note?: string; budget?: ResumeBudget } | null {
+  const args: { note?: string; budget?: ResumeBudget } = {};
+  let at = 0;
+  if (rest[at] === "--note") {
+    const note = noteOf(rest[at], rest[at + 1]);
+    if (note === null) return null;
+    args.note = note.note;
+    at += 2;
+  }
+  if (rest[at] === "--budget") {
+    const budget = parseBudget(rest[at + 1] ?? "");
+    if (budget === null) return null;
+    args.budget = budget;
+    at += 2;
+  }
+  return at === rest.length ? args : null;
+}
+
+/**
+ * The fixed table of line forms a command card may run (DIPO-578, 0026): park, resume with a note
+ * and a top-up, run, ready, next-up, idea and note, each with exactly its flags. Null leaves the line copy-only: approve, reject and
  * test pass and fail are the maintainer's own verdicts (0002), drop and discard ask at their own
  * prompt, and any other line or flag is not in the table. Problems refuse the card: a story the
  * office does not know. An idea or note id the office does not know is refused by its command.
@@ -112,6 +160,7 @@ export function resolveLine(line: string, facts: CardFacts): Resolved {
   const words = lineWords(line);
   if (words === null || words[0] !== "dipo") return null;
   const [, verb, a, b, c] = words;
+  const flags = verb === "resume" ? resumeFlags(words.slice(3)) : null;
   const note = noteOf(b, c);
   const withIds = (command: string, ids: readonly string[], extra: object): Resolved => {
     const found: string[] = [];
@@ -121,16 +170,21 @@ export function resolveLine(line: string, facts: CardFacts): Resolved {
       if (story === null) return { problems: [`line: this office has no story ${id}`] };
       found.push(story.id);
     }
-    const args = command === "story.ready" ? { stories: found } : { story: found[0], ...extra };
+    const args =
+      command === "story.ready" || command === "work.run"
+        ? { stories: found }
+        : { story: found[0], ...extra };
     return { run: { command, args } };
   };
   switch (`${verb} ${words.length}`) {
     case "park 5":
       return note === null ? null : withIds("story.park", [a as string], note);
     case "resume 3":
-      return withIds("work.resume", [a as string], {});
     case "resume 5":
-      return note === null ? null : withIds("work.resume", [a as string], note);
+    case "resume 7":
+      return flags === null ? null : withIds("work.resume", [a as string], flags);
+    case "run 3":
+      return withIds("work.run", [a as string], {});
     case "next 4":
       if (a !== "confirm" && a !== "decline") return null;
       return withIds(`nextUp.${a}`, [b as string], {});
@@ -145,13 +199,55 @@ export function resolveLine(line: string, facts: CardFacts): Resolved {
   }
 }
 
+/**
+ * A card's command held to its precheck (0026): the problem that refuses the card, or what the
+ * precheck adds to it. A precheck that throws refuses the card too, so a card never goes on past
+ * a check that could not be made.
+ */
+function prechecked(
+  facts: CardFacts,
+  run: ChatCardRun,
+): { readonly problems: string[] } | { readonly caps?: NonNullable<ChatCardView["caps"]> } {
+  const { prechecks } = facts;
+  if (prechecks === undefined) return {};
+  const args = run.args as {
+    story?: string;
+    stories?: string[];
+    note?: string;
+    budget?: ResumeBudget;
+  };
+  let checked: CardCheck;
+  try {
+    if (run.command === "work.resume") {
+      checked = prechecks.resume(args.story as string, {
+        ...(args.note === undefined ? {} : { note: args.note }),
+        ...(args.budget === undefined ? {} : { budget: args.budget }),
+      });
+    } else if (run.command === "work.run") {
+      checked = prechecks.run((args.stories as string[])[0] as string);
+    } else return {};
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error);
+    return {
+      problems: [`line: dipo could not check it first (${cleanText(why)}), so it is not offered`],
+    };
+  }
+  if (!checked.ok) return { problems: [`line: ${cleanText(checked.refusal)}`] };
+  return checked.caps === undefined ? {} : { caps: checked.caps };
+}
+
 /** The engine's checks of a valid card against the office's state: its problems, or its words. */
 export function cardProblems(
   card: ChatCard,
   facts: CardFacts,
 ):
   | { readonly problems: string[] }
-  | { readonly target: string; readonly consequence: string; readonly run?: ChatCardRun } {
+  | {
+      readonly target: string;
+      readonly consequence: string;
+      readonly run?: ChatCardRun;
+      readonly caps?: NonNullable<ChatCardView["caps"]>;
+    } {
   switch (card.kind) {
     case "steer": {
       const story = facts.story(card.story);
@@ -180,6 +276,11 @@ export function cardProblems(
           ],
         };
       }
+      const checked = prechecked(facts, {
+        command: "work.resume",
+        args: { story: story.id, ...(card.note === undefined ? {} : { note: card.note }) },
+      });
+      if ("problems" in checked) return checked;
       return { target: story.id, consequence: "resumes it" };
     }
     case "ready": {
@@ -203,10 +304,13 @@ export function cardProblems(
       if (problems.length > 0) return { problems };
       const resolved = resolveLine(card.line, facts);
       if (resolved !== null && "problems" in resolved) return resolved;
+      const checked = resolved === null ? {} : prechecked(facts, resolved.run);
+      if ("problems" in checked) return checked;
       return {
         target: card.line,
         consequence: "",
         ...(resolved === null ? {} : { run: resolved.run }),
+        ...(checked.caps === undefined ? {} : { caps: checked.caps }),
       };
     }
   }
@@ -286,6 +390,7 @@ export function cardView(
     target: read.target,
     consequence: read.consequence,
     ...(read.run === undefined ? {} : { run: read.run }),
+    ...(read.caps === undefined ? {} : { caps: read.caps }),
     at,
   };
 }
