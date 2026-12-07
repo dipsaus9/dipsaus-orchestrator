@@ -75,6 +75,7 @@ The maintainer validates the story's content on the card by this summary. The en
 To order stories, propose an edit or split that sets the dependencies. Never tell the maintainer to set dependencies by hand.
 - `refine`: an open draft by its id, and the whole story it becomes, in the same shape as `story`. The engine promotes the draft to a Refined story with a new id and a branch named for it.
 - `drop`: an open draft by its id, with one line of why. The engine archives it.
+- `memory`: a change to the office's standing rules in `.dipo/memory.md`: an `action` of `add`, `edit` or `remove`; for an edit or a removal, the `rule` it names, word for word; for an add or an edit, the rule's `text` (one statement of at most 240 characters), and optionally its `date`, a `path` or an `adr` number it rests on; with one line of why. Propose it only for a decision the maintainer made that should hold in later threads. The engine files a confirmed one in the office's backlog PR, and the rule applies once that PR has merged.
 
 The maintainer confirms, edits or declines each proposal; the engine files a confirmed story or refined draft Refined, applies a confirmed edit and archives a confirmed drop. The maintainer's next message starts with `[dipo]` lines that say what was filed, edited, declined or refused: never propose a filed or declined one again. A block that fails the schema is refused, and the engine sends you its problems: write it again, fixed.
 

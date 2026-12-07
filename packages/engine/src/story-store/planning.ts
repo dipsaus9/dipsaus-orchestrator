@@ -58,6 +58,8 @@ export const REFINE_KIND = "refine";
 export const ROLE_ADD_KIND = "role-add";
 export const ROLE_EDIT_KIND = "role-edit";
 export const ROLE_REMOVE_KIND = "role-remove";
+/** A rule of `.dipo/memory.md` a planning session's confirmed proposal adds, edits or removes (DIPO-599). */
+export const MEMORY_KIND = "memory";
 /** Sets a Refined story Ready after its Ready gate decision passed (DIPO-451). */
 export const READY_KIND = "ready";
 /**
@@ -186,6 +188,25 @@ export type RoleEditTarget = z.infer<typeof RoleEditTarget>;
 export const RoleRemoveTarget = z.object({ ...PlanningSource, name: z.string().min(1) }).strict();
 export type RoleRemoveTarget = z.infer<typeof RoleRemoveTarget>;
 
+/**
+ * The target state of a memory change (DIPO-599, 0028): the file `.dipo/memory.md` holds the rule
+ * as the action says. An add holds a rule of this text, with its day; an edit holds the named rule
+ * changed in the fields given; a removal holds no rule of the named text. A change the file's
+ * rules no longer allow does not apply, and no Ready gate runs.
+ */
+export const MemoryTarget = z
+  .object({
+    ...PlanningSource,
+    action: z.enum(["add", "edit", "remove"]),
+    rule: z.string().min(1).optional(),
+    text: z.string().min(1).optional(),
+    date: z.string().min(1).optional(),
+    path: z.string().min(1).optional(),
+    adr: z.int().positive().optional(),
+  })
+  .strict();
+export type MemoryTarget = z.infer<typeof MemoryTarget>;
+
 /** The target state of a drop: the story is archived. */
 export const DropTarget = z.object({ kind: z.enum(["task", "draft"]).optional() }).strict();
 export type DropTarget = z.infer<typeof DropTarget>;
@@ -277,6 +298,8 @@ export interface PlanningLane {
   addRole(target: RoleAddTarget): Promise<PlannedChange>;
   editRole(target: RoleEditTarget): Promise<PlannedChange>;
   removeRole(target: RoleRemoveTarget): Promise<PlannedChange>;
+  /** Adds, edits or removes a rule of `.dipo/memory.md` as a planning session confirmed (DIPO-599). */
+  changeMemory(target: MemoryTarget): Promise<PlannedChange>;
   /**
    * How far the journaled `change` got (DIPO-450): `waiting` to be applied, `applied` (committed,
    * pushed or merged, or on the open branch already), or `closed` with the notice that says why;

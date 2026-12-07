@@ -248,6 +248,7 @@ import {
   PLANNING_REFUSALS_SHOWN,
   readProposals,
   roleAddTargetOf,
+  memoryTargetOf,
   roleEditTargetOf,
   type RoleFacts,
   rosterProblems,
@@ -2324,6 +2325,17 @@ export class PlanningSessions {
         const draft = this.#openDraft(handle, proposal.draft);
         return [await lane.drop({ key: draft.key, story: draft.story }, "draft")];
       }
+      case "memory":
+        return [
+          await lane.changeMemory(
+            memoryTargetOf(
+              run,
+              item.n,
+              proposal,
+              new Date(this.#deps.clock.now()).toISOString().slice(0, 10),
+            ),
+          ),
+        ];
       case "role":
         return [await lane.addRole(roleAddTargetOf(run, item.n, proposal))];
       case "role-edit":
