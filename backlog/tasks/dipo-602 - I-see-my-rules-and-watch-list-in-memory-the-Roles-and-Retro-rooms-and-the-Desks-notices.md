@@ -3,10 +3,10 @@ id: DIPO-602
 title: >-
   I see my rules and watch list in /memory, the Roles and Retro rooms and the
   Desk's notices
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 12:49'
+updated_date: '2026-12-07 13:04'
 labels:
   - 'tier:M'
   - 'role:developer'
