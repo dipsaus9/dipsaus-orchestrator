@@ -3,10 +3,10 @@ id: DIPO-596
 title: >-
   Before a proposal's card asks, dipo asks its tier and milestone and a separate
   session reviews it
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 12:49'
+updated_date: '2026-12-07 13:04'
 labels:
   - 'tier:M'
   - 'role:developer'
