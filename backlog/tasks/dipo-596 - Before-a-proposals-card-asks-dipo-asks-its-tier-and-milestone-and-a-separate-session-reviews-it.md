@@ -3,10 +3,10 @@ id: DIPO-596
 title: >-
   Before a proposal's card asks, dipo asks its tier and milestone and a separate
   session reviews it
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 14:47'
+updated_date: '2026-12-07 15:05'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -76,10 +76,10 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 code asks the tier and the milestone of each story, split and refine proposal in one question block before its card, and the answers replace the proposal's values
-- [ ] #2 an audit-kind session with no dipo tools and no run slot reviews each story, split, refine and qualifying edit proposal and answers pass or findings with kind, evidence and change
-- [ ] #3 findings go back to the chat for at most two rounds, then the card asks with the open findings shown; a failed review shows review: not done and never blocks the card
-- [ ] #4 the ADR lines of 0022, 0025, 0008, 0002, 0014, 0023 and 0009 that 0026 names for this part describe the question and the review, with 0022's Replaced line for filing with no review
-- [ ] #5 the story says the maintainer runs P5 and P8 at its test gate and the builder records them in tools/box-probe/RESULTS.md
-- [ ] #6 the office tool lists a running filing review among the running sessions, and docs/design/chat-cli/screens/ shows the tier and milestone dialog and the review line
+- [x] #1 code asks the tier and the milestone of each story, split and refine proposal in one question block before its card, and the answers replace the proposal's values
+- [x] #2 an audit-kind session with no dipo tools and no run slot reviews each story, split, refine and qualifying edit proposal and answers pass or findings with kind, evidence and change
+- [x] #3 findings go back to the chat for at most two rounds, then the card asks with the open findings shown; a failed review shows review: not done and never blocks the card
+- [x] #4 the ADR lines of 0022, 0025, 0008, 0002, 0014, 0023 and 0009 that 0026 names for this part describe the question and the review, with 0022's Replaced line for filing with no review
+- [x] #5 the story says the maintainer runs P5 and P8 at its test gate and the builder records them in tools/box-probe/RESULTS.md
+- [x] #6 the office tool lists a running filing review among the running sessions, and docs/design/chat-cli/screens/ shows the tier and milestone dialog and the review line
 <!-- AC:END -->
