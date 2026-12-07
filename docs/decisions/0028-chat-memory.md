@@ -1,6 +1,6 @@
 # 0028 The chat's memory of decisions and gaps
 
-Status: proposed. First written 2026-12-04 (spike DIPO-585) from spike S4 of `docs/research/2026-12-01-chat-assistant.md` (section 5, requirements H1 and F4) and the road to v0.1 (`docs/research/2026-12-03-road-to-v0.1.md`, section 2.4, the retro note). It builds on 0024 (the chat), 0025 (its read tools) and 0026 (command cards). Until the maintainer accepts it and its implementation stories land, the code and the other ADRs stand as they are: each thread starts from the base copy and the facts of its place, and nothing carries across threads except what is in the repository (0022, 0024).
+Status: accepted on 2026-12-07 from the maintainer's answers to its open questions (at the end). First written 2026-12-04 (spike DIPO-585) from spike S4 of `docs/research/2026-12-01-chat-assistant.md` (section 5, requirements H1 and F4) and the road to v0.1 (`docs/research/2026-12-03-road-to-v0.1.md`, section 2.4, the retro note). It builds on 0024 (the chat), 0025 (its read tools) and 0026 (command cards). Until its implementation stories land, the code and the other ADRs stand as they are: each thread starts from the base copy and the facts of its place, and nothing carries across threads except what is in the repository (0022, 0024).
 
 ## Decision in short
 
@@ -111,11 +111,11 @@ None of these files changes in the story that writes this ADR. They change in th
 
 Also by name, with their lines found when the stories are written: 0010 (the planning lane files a change to `.dipo/memory.md`), 0016 (whether a PR that changes only `.dipo/memory.md` and the backlog takes the light path) and 0017 (the file and its two settings, `memory.ruleDays` and `memory.watchDays`).
 
-## Open questions for the maintainer
+## The maintainer's answers (2026-12-07)
 
-- Is the repository the right home for the rules (option C of section 2), or should they stay in local state?
-- Is 20 watch items, three sightings and 60 days the right size for the watch list?
-- Should a `memory` card need the Ready step, or is a reviewed PR enough? This text says a reviewed PR is enough.
+- The rules live in the repository, in `.dipo/memory.md` (option C of section 2); the watch list lives in the state database.
+- The watch list holds at most 20 items, offers a tech-debt story card after three sightings and shows an item as stale after 60 days, as section 1 says.
+- A `memory` card needs no Ready step: the reviewed backlog-lane PR is enough.
 
 ## Replaced
 
