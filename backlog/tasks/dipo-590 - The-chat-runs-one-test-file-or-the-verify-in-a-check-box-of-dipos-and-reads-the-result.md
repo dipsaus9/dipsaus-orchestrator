@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-07 12:49'
+updated_date: '2026-12-07 12:52'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -47,6 +47,8 @@ Change, as 0025 sections 2, 6 and 7 say:
 - Decisions: 0008 line 84 (a check box made like the test box from `git archive` of a ref, no `dev`, deleted when the check ends) and lines 88 to 91 (the check's verify is the second place dipo runs the office's verify in a box), each with its Replaced line where 0025 says so. The lines of 0002, 0024, 0022 and 0025 on the check tools come with DIPO-603. Line numbers are those of the ADR's base (2026-12-03/04) and may have moved; find each line by its quoted text.
 - Probe: the maintainer runs 0008's escape probe lines for the check box (a write to /work, a push, git on a host path, reaching the Mac) by hand at this story's test gate, starting the check through `CheckPort` from DIPO-580's probe script extended for it; the builder records the results in tools/box-probe/RESULTS.md. P10 and P4 for the tools come with DIPO-603.
 
+- The runner enforces each check's deadline (the office's verify deadline for `verify`, 10 minutes for `test`, as named constants): past it the box is killed and removed and the result is `timed out`. DIPO-603 only reports it.
+
 ```dipo
 branch: "DIPO-590/chat-tools-checks"
 unknowns: []
@@ -69,4 +71,5 @@ test_plan:
 - [ ] #3 bypass forms are refused, each with a test: a file with a shell metacharacter, a quoted or chained argument, a file not at the ref, a non-test file, and a check name off the list
 - [ ] #4 a fail-closed test on the real path: a check that writes /work, pushes or runs git on a host path changes no ref, object, file or row
 - [ ] #5 test runs the run profile's test capability with the file appended as one argv slot and no new office key, and 0008's lines describe the check box with the escape probe recorded in tools/box-probe/RESULTS.md
+- [ ] #6 a check past its deadline (verify deadline for verify, 10 minutes for test) has its box killed and removed by the runner and ends as timed out, tested with a check that sleeps past a short deadline
 <!-- AC:END -->

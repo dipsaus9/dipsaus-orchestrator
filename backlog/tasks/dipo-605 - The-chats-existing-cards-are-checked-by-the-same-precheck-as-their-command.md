@@ -4,13 +4,14 @@ title: The chat's existing cards are checked by the same precheck as their comma
 status: Refined
 assignee: []
 created_date: '2026-12-07 12:46'
-updated_date: '2026-12-07 12:49'
+updated_date: '2026-12-07 12:52'
 labels:
   - 'tier:M'
   - 'role:developer'
 milestone: m-7
 dependencies:
   - DIPO-595
+  - DIPO-604
 references:
   - docs/decisions/0026-assistant-role.md
   - docs/decisions/0024-office-chat.md
@@ -18,6 +19,7 @@ references:
   - packages/engine/src/run/chat-cards.ts
   - packages/engine/src/run/park.ts
   - packages/tui/src/chat-cards.ts
+  - packages/engine/src/commands/registry.ts
 priority: high
 type: feature
 ordinal: 562000
@@ -36,6 +38,8 @@ Change, as 0026 section 5.2 says:
 - `run/chat-cards.ts` calls each card's precheck in place of its own state checks for these kinds, which are removed (0001: one mechanism). A refused card shows the refusal in its place, as 0024 shows an invalid one; a precheck that throws refuses its card.
 - ADR line of 0026 section 9: 0024 line 67 is rewritten whole: every card is validated by its command's precheck, which the card and the command share, when the answer is read and again at the Yes. Line numbers are those of the ADR's base (2026-12-03/04) and may have moved; find each line by its quoted text.
 - No probe: 0026 names none for this part.
+
+- The handlers whose prechecks move are found through `packages/engine/src/commands/registry.ts`, where each command's `register` adds its handler; `park` is in `packages/engine/src/run/park.ts`.
 
 ```dipo
 branch: "DIPO-605/cards-shared-precheck"
