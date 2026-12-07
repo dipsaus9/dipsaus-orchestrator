@@ -470,6 +470,38 @@ describe("review-blocked parks and hand-merge-only gates", () => {
       }
     }));
 
+  it("shows no MERGE item for a gate whose run retention deleted", () =>
+    withTempDir(async (dir) => {
+      const t = await openTestState(dir);
+      try {
+        const office = addOffice(t);
+        pass(t, office, [
+          task("DIPO-1", { status: "In Review" }),
+          task("DIPO-2", { status: "Done" }),
+        ]);
+        const live = startRun(t, office, "DIPO-1", dir);
+        const at = t.clock.now();
+        insertMergeGate(office, {
+          id: "gat_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
+          key: live.key,
+          run: live.run,
+          summary: "waits for the maintainer",
+          at,
+        });
+        insertMergeGate(office, {
+          id: "gat_01J9ZK5Q8W3V4X6Y7Z8A9B0C1E",
+          key: keyOf(office, "DIPO-2"),
+          run: RunId.parse("run_01J9ZK5Q8W3V4X6Y7Z8A9B0GXN"),
+          summary: "its run was deleted by retention",
+          at,
+        });
+        const merges = desk(office, all, ALL_SOURCES).filter((item) => item.kind === "MERGE");
+        expect(merges.map((item) => item.story)).toEqual([StoryId.parse("DIPO-1")]);
+      } finally {
+        t.state.close();
+      }
+    }));
+
   it("offers a gate whose PR is labelled autorelease: pending only a hand merge", () =>
     withTempDir(async (dir) => {
       const t = await openTestState(dir);

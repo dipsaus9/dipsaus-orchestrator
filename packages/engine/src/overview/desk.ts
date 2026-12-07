@@ -698,12 +698,17 @@ class DeskBuilder {
     }
   }
 
-  /** The open merge gates that wait on the maintainer, oldest first. */
+  /**
+   * The open merge gates that wait on the maintainer, oldest first. A gate whose run retention
+   * deleted is left out: `gate.approve` and `gate.reject` refuse it ("its story run is gone"), so
+   * the desk offers no item nothing can answer.
+   */
   #openMergeGates(): OpenMergeGate[] {
     return this.#office.all(
       `select g.gate_id, g.key, g.run_id, g.opened_at, g.summary, g.hand_merge, g.waits from gates g
         where g.office_id = $office_id and g.kind = 'merge' and g.waiting_on = 'maintainer'
           and g.key is not null and g.run_id is not null
+          and exists (select 1 from runs r where r.office_id = g.office_id and r.run_id = g.run_id)
           and not exists (select 1 from gate_decisions d
                            where d.office_id = g.office_id and d.gate_id = g.gate_id)
         order by g.opened_at, g.gate_id`,
