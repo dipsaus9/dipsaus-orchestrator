@@ -1,10 +1,10 @@
 ---
 id: DIPO-605
 title: The chat's existing cards are checked by the same precheck as their command
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-07 12:46'
-updated_date: '2026-12-07 12:52'
+updated_date: '2026-12-07 13:04'
 labels:
   - 'tier:M'
   - 'role:developer'

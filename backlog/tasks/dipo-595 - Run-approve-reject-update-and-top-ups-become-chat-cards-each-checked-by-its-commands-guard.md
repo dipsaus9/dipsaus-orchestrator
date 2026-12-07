@@ -3,10 +3,10 @@ id: DIPO-595
 title: >-
   Run and resume with a budget top-up become chat cards, checked by the same
   precheck as their command
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 12:49'
+updated_date: '2026-12-07 13:04'
 labels:
   - 'tier:M'
   - 'role:developer'

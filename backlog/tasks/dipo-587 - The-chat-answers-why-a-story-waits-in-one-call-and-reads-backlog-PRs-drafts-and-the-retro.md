@@ -3,10 +3,10 @@ id: DIPO-587
 title: >-
   The chat answers why a story waits in one call, and reads backlog PRs, drafts
   and the retro
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-07 12:49'
+updated_date: '2026-12-07 13:04'
 labels:
   - 'tier:M'
   - 'role:developer'

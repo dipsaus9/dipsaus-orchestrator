@@ -3,10 +3,10 @@ id: DIPO-590
 title: >-
   dipo runs one test file or the verify at a ref in a check box made like a
   developer's box
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-07 12:52'
+updated_date: '2026-12-07 13:04'
 labels:
   - 'tier:M'
   - 'role:developer'
