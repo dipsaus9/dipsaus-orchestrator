@@ -3,10 +3,10 @@ id: DIPO-589
 title: >-
   The chat reads a PR's checks and a failing job's log, stored first and live on
   request
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-07 13:11'
+updated_date: '2026-12-07 13:29'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -63,9 +63,9 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 the chat calls pr and ci_log, gets the stored view with its age first and the live view with fresh, and each missing log names its reason as 0025 says
-- [ ] #2 the old barrier still catches every write import of the tool module, and the new rule also forbids CodeHost and each GitHub write method, proven in test/lint-boundaries
-- [ ] #3 bypass forms are refused, each with a test: a repository, URL, job link or command in the input, a non-integer number, and an extra input key
-- [ ] #4 a fail-closed test on the real path: the handlers get only GithubReads, and the cache, the 12-per-minute limiter and the 20 and 25 second limits are named constants with tests
-- [ ] #5 0024's lines name the GitHub tools and the story names its probes for tools/box-probe/RESULTS.md
+- [x] #1 the chat calls pr and ci_log, gets the stored view with its age first and the live view with fresh, and each missing log names its reason as 0025 says
+- [x] #2 the old barrier still catches every write import of the tool module, and the new rule also forbids CodeHost and each GitHub write method, proven in test/lint-boundaries
+- [x] #3 bypass forms are refused, each with a test: a repository, URL, job link or command in the input, a non-integer number, and an extra input key
+- [x] #4 a fail-closed test on the real path: the handlers get only GithubReads, and the cache, the 12-per-minute limiter and the 20 and 25 second limits are named constants with tests
+- [x] #5 0024's lines name the GitHub tools and the story names its probes for tools/box-probe/RESULTS.md
 <!-- AC:END -->
