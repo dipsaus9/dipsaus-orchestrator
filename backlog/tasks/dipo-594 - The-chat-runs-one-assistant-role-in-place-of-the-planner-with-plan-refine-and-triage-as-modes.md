@@ -3,10 +3,10 @@ id: DIPO-594
 title: >-
   The chat runs one assistant role in place of the planner, with plan, refine
   and triage as modes
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 13:04'
+updated_date: '2026-12-07 13:39'
 labels:
   - 'tier:M'
   - 'role:developer'
