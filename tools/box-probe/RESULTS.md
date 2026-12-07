@@ -1,4 +1,8 @@
-# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586)
+# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-596)
+
+## Pending: the filing review and the tier and milestone question (0026, DIPO-596)
+
+DIPO-596 is set to test-before-merge. At its gate the maintainer runs 0026's probes **P5** (the filing review finds what it must and passes what is sound: a `duplicate` finding naming DIPO-1, a `cause` finding with the real line, a `criteria` finding and a `pass`; after a second round with a finding left the card asks with it shown; the review session's plan has the audit kind's tools only and no `--mcp-config`, and the office's slot count is unchanged while it runs) and **P8** (the code-built answers reach the model: the filed story has tier S and milestone `m-1`, the chat's next answer and its split proposal do not propose M or `m-2` again, and the `[dipo]` line names the two answers) by hand on a scratch office, as 0026 section 10 sets them up. If P5 misses its duplicate or its false cause, the review prompt (`packages/engine/src/prompts/contract/filing-review-box.md`) is rewritten before this story merges (0026, U5). The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
 
 ## Pending: the state probes of wave 2, first half (0025, DIPO-586)
 

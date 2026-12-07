@@ -33,7 +33,14 @@ import { planningDrafts, planningFirstMessage } from "../../src/run/planning-ses
 import { DEFAULT_CONFIG } from "../gate/fixtures";
 import { BACKLOG_FIXTURE, inRemote, laneSetup, publish, subjects } from "../backlog/lane/helpers";
 import { draft, entriesAfter, keyOf, lastSeq, pass, task } from "../stories/helpers";
-import { blocksOf, commandContext, NO_SUMMARY, planningWorld, until } from "./planning-world";
+import {
+  blocksOf,
+  commandContext,
+  NO_SUMMARY,
+  planningWorld,
+  settleCards,
+  until,
+} from "./planning-world";
 
 const STORY_LINE =
   "As maintainer I want a story list exported as CSV so that I can sort it in a spreadsheet.";
@@ -156,6 +163,7 @@ describe("a triage session (DIPO-454)", () => {
         ).result;
         const officeId = s.office.officeId as OfficeId;
         await until(() => w.sessions.view(officeId)?.state === "waiting");
+        await settleCards(w);
         // The first message lists the drafts with their origin.
         const first = planningFirstMessage({
           kind: "triage",
@@ -300,6 +308,7 @@ describe("a triage session (DIPO-454)", () => {
           );
         await w.sessions.start(commandContext(w), { kind: "triage", goal: "Drafts" });
         await until(() => w.sessions.view(s.office.officeId as OfficeId)?.state === "waiting");
+        await settleCards(w);
         const ctx = commandContext(w);
         const codes = [];
         for (const proposal of [1, 2, 3]) {

@@ -1565,6 +1565,28 @@ export function cardLines(planning: Planning, ascii: boolean, gutter: number): S
   });
 }
 
+/**
+ * The review line of a card (0026, DIPO-596), under its summary: the open findings of the separate
+ * review, each with its kind, evidence and change, or why the review was not done. Nothing for a
+ * pass.
+ */
+function reviewWords(item: PlanningProposalView): string[] {
+  const { review } = item;
+  if (review === undefined) return [];
+  const findings = review.findings ?? [];
+  return [
+    ...(review.notDone === undefined ? [] : [`review: not done (${review.notDone})`]),
+    ...(findings.length === 0
+      ? []
+      : [
+          `review: ${findings.length === 1 ? "1 open finding" : `${findings.length} open findings`} after ${review.round === 1 ? "1 review" : `${review.round} reviews`}`,
+          ...findings.map(
+            (finding) => `  - ${finding.kind}: ${finding.evidence} Change: ${finding.change}`,
+          ),
+        ]),
+  ];
+}
+
 /** The words of a proposal that asks: its title and tier, why, what it changes and what failed. */
 export function proposalWords(item: PlanningProposalView): string[] {
   const { title, tier } = proposalHead(item.proposal);
@@ -1575,6 +1597,7 @@ export function proposalWords(item: PlanningProposalView): string[] {
     const counts = summaryCounts(item.proposal);
     if (counts !== null) lines.push(counts);
   }
+  lines.push(...reviewWords(item));
   if (item.state === "failed") lines.push(`failed: ${item.detail ?? "not filed"}`);
   return lines;
 }

@@ -146,6 +146,8 @@ export interface RunPorts {
   readonly planningLane?: PlanningSessionsDeps["lane"];
   readonly planningRoleFiles?: PlanningSessionsDeps["roleFiles"];
   readonly planningDecisionFiles?: PlanningSessionsDeps["decisionFiles"];
+  /** The office's open milestones, for the tier and milestone question (0026, DIPO-596). */
+  readonly planningMilestones?: PlanningSessionsDeps["milestones"];
   /**
    * Copies into a run's box the merges dipo committed on its branch outside the box, before its
    * next developer session (DIPO-324); a failure parks the story instead of starting the worker.
@@ -852,6 +854,9 @@ export function composeRuns(input: RunPorts): ComposedRuns {
       ...given("lane", ports.planningLane),
       ...given("roleFiles", ports.planningRoleFiles),
       ...given("decisionFiles", ports.planningDecisionFiles),
+      ...given("milestones", ports.planningMilestones),
+      // A proposal is reviewed by an audit-kind session before its card asks (0026).
+      reviewer: () => auditSessions,
       // An aside the session sends is audited when it arrives (DIPO-452).
       onIdea: (office) => audits.poke(office),
       ...given("tempOwner", ports.tempOwner),

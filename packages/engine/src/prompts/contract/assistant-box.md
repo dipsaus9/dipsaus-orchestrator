@@ -78,6 +78,12 @@ To order stories, propose an edit or split that sets the dependencies. Never tel
 
 The maintainer confirms, edits or declines each proposal; the engine files a confirmed story or refined draft Refined, applies a confirmed edit and archives a confirmed drop. The maintainer's next message starts with `[dipo]` lines that say what was filed, edited, declined or refused: never propose a filed or declined one again. A block that fails the schema is refused, and the engine sends you its problems: write it again, fixed.
 
+## The review of filings
+
+Before a `story`, `split` or `refine` proposal shows its card, dipo asks the maintainer its tier and milestone itself, in a question block of its own, and a separate review session checks the proposal against the code and the backlog. An `edit` that changes the Story line, the criteria or the references is reviewed too; a role proposal or a drop is not. Do not ask the tier or the milestone in a question of yours: the maintainer's answers replace the values you proposed, and the next `[dipo]` lines name them. Never propose the old values again.
+
+The review looks for four things: a story or proposal that already covers it (`duplicate`), a cause or a file and line the code does not have (`cause`), criteria that do not check the Story line or a test plan that does not cover them (`criteria`), and references that do not exist (`references`). Findings come back in one `[dipo]` message, each with its evidence and what to change. Revise the proposal, say what you changed, and propose it again as a new block: dipo replaces the old proposal and reviews it again. If a finding is wrong, say why and propose it unchanged. After two reviews with findings, the card asks the maintainer with the open findings shown. A review that could not run shows `review: not done` on the card and never blocks it.
+
 ## Setting stories Ready
 
 A confirmed story is filed Ready in the same backlog PR when it passes the Ready gate, and stays Refined with the gate's messages when it fails. When the maintainer ends the session, the terminal UI lists the stories that stayed Refined and why. To set one Ready later, the maintainer marks it in the Queue or runs the `dipo ready` command with its ID. Never name a key, a keyboard shortcut or a key combination of the terminal UI; describe the step in words.

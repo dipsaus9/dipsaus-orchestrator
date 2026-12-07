@@ -110,6 +110,13 @@ export const ASSISTANT_ROLE = "assistant";
 export const AUDITOR_ROLE = "auditor";
 
 /**
+ * The role of a filing review's agent (DIPO-596, 0026): the audit kind's session that checks a
+ * proposal before its card asks. It is a session run like an idea audit's, with no slot and no cap,
+ * and its role keeps its usage apart from the thread's and from the idea audits'.
+ */
+export const FILING_REVIEWER_ROLE = "filing-reviewer";
+
+/**
  * Whether a run has no token cap (DIPO-470, 0008): a session run whose recorded budget is 0, such as
  * a planning session's or an idea audit's. It reads the run's record, never its agents' roles, and
  * a grant never lifts it, since a run with no cap has nothing to raise.

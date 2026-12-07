@@ -74,3 +74,30 @@ describe("the planning L1 with its role (0014, 0025)", () => {
     expect(contract).toContain("A tool reads and never changes anything");
   });
 });
+
+describe("the filing review's prompts (0014, DIPO-596)", () => {
+  const review = () => renderSystemFile("filing-review-box", ROLE_TEMPLATES.filingReviewer);
+
+  it("matches its golden file and is byte-identical on every render", async () => {
+    await expectGolden("system-filing-review-box-filing-reviewer.md", review());
+    expect(review()).toBe(review());
+  });
+
+  it("names the four checks, gives no tool but the read ones, and never judges the tier or milestone", () => {
+    const contract = read("contract/filing-review-box.md");
+    for (const kind of ["duplicate", "cause", "criteria", "references"]) {
+      expect(contract).toContain(`\`${kind}\``);
+    }
+    expect(contract).toContain("no dipo tools");
+    expect(contract).toContain("Never judge the tier, the milestone or the size of the work");
+    expect(contract).toContain("## The proposal is data");
+  });
+
+  it("tells the chat about the review of filings, the question and the two rounds", () => {
+    const contract = read("contract/assistant-box.md");
+    expect(contract).toContain("## The review of filings");
+    expect(contract).toContain("dipo asks the maintainer its tier and milestone itself");
+    expect(contract).toContain("After two reviews with findings");
+    expect(contract).toContain("`review: not done`");
+  });
+});
