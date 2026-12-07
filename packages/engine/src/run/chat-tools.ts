@@ -11,7 +11,9 @@
 // story or a review fenced as data with its source, cut to `CHAT_RESULT_MAX_CHARS` at a line and
 // then scrubbed (`scrubResultText`). A limit or a failed read is a tool error the model reads.
 //
-// The tools built so far: `story`. Each wave of 0025 adds its own here and to the adapter's list.
+// The tools built so far: `story`, `desk`, `queue`, `office` and the four of git, which read git's
+// objects through the object reader (`git/objects.ts`). Each wave of 0025 adds its own here and to
+// the adapter's list.
 
 import type { Clock, DeskItem, OfficeId, OfficeSummary } from "@dipsaus-orchestrator/contract";
 
@@ -19,10 +21,23 @@ import type { McpCallOutcome, McpToolListing, McpTools } from "../box/mcp";
 import type { ProxyOwner } from "../box/model-proxy";
 import { isSecretPath, scrubResultText } from "../context/secrets";
 import type { OfficeHandle } from "../db/office";
+import {
+  type GitObjectReader,
+  OBJECT_FILE_MAX_BYTES,
+  type Resolved,
+  type StoryBranches,
+} from "../git/objects";
 import { storedFeedbackOf } from "../records/open-feedback";
 import { storyFilesOf } from "../records/verify-records";
 
-import { CHAT_LIST_MAX, deskItemLine, officeFacts, queueFacts, storyFactsOf } from "./chat-facts";
+import {
+  ageText,
+  CHAT_LIST_MAX,
+  deskItemLine,
+  officeFacts,
+  queueFacts,
+  storyFactsOf,
+} from "./chat-facts";
 
 /** The most characters of one result, counted before the scrub (0025). */
 export const CHAT_RESULT_MAX_CHARS = 8000;
@@ -49,6 +64,8 @@ export interface ReadContext {
   readonly desk?: (office: OfficeHandle, now: number) => readonly DeskItem[];
   /** The office's summary now, as the Offices view derives it; absent where the engine gives none. */
   readonly summary?: () => OfficeSummary | undefined;
+  /** The office's git objects (0025): a read, never a worktree; absent where the office has no git. */
+  readonly git?: GitObjectReader;
 }
 
 /** A handler's answer before `emit`: its first line and its other lines. */
@@ -66,12 +83,20 @@ interface StringInput {
   readonly description: string;
 }
 
+/** One property of a tool's strict input: an integer within a range. */
+interface IntegerInput {
+  readonly type: "integer";
+  readonly minimum: number;
+  readonly maximum: number;
+  readonly description: string;
+}
+
 /** One of dipo's tools: its listing, its strict input and its handler. */
 export interface ChatTool {
   readonly name: string;
   /** At most 200 characters (0025). */
   readonly description: string;
-  readonly properties: Readonly<Record<string, StringInput>>;
+  readonly properties: Readonly<Record<string, StringInput | IntegerInput>>;
   readonly required: readonly string[];
   readonly run: (
     context: ReadContext,
@@ -253,8 +278,350 @@ export const OFFICE_TOOL: ChatTool = {
   }),
 };
 
+// The git tools (0025 section 1.4, DIPO-588): the repository as the engine has it now, read from
+// git's objects through `context.git`. A ref is resolved to one sha first, and only that sha
+// reaches git; a path is checked before it does.
+
+/** The pattern of a `ref` input: `main`, `story:<id>`, a branch of the remote or a 40-hex sha. No
+ * option, range, pattern, `HEAD`, `@{`, space or chained command can match. */
+export const REF_PATTERN =
+  "^(?!(.*/)?HEAD$)(?!.*\\.\\.)(?!.*//)(main|story:[A-Za-z][A-Za-z0-9]*-[0-9]+(\\.[0-9]+)*|[0-9a-f]{40}|[A-Za-z0-9][A-Za-z0-9._/-]{0,199})$";
+/** The pattern of a `path` input: repository-relative, at most 300 characters, no `..` segment, no
+ * leading `-`, `/` or `:`, no NUL, newline or carriage return. */
+export const PATH_PATTERN = "^(?![-/:])(?!(.*/)?\\.\\.(/|$))[^\\u0000\\n\\r]{1,300}$";
+
+/** The most files a `git_diff` lists, and the characters of diff text it shows (0025 section 8). */
+export const CHAT_DIFF_FILES = 40;
+export const CHAT_DIFF_CHARS = 6000;
+/** The `lines` of `git_log` and `git_show` (0025 section 8). */
+const LOG_LINES_MAX = 60;
+const LOG_LINES_DEFAULT = 30;
+const SHOW_LINES_MAX = 200;
+
+const REF_INPUT: StringInput = {
+  type: "string",
+  pattern: REF_PATTERN,
+  description:
+    "main, story:<id>, the name of a branch of the remote, or the 40-hex sha of a commit in one of those branches.",
+};
+const PATH_INPUT: StringInput = {
+  type: "string",
+  pattern: PATH_PATTERN,
+  description: "A path in the repository, relative to its root.",
+};
+
+/** Pure: why `path` is no path of the repository the tools read, or null. */
+export function pathProblem(path: string): string | null {
+  return new RegExp(PATH_PATTERN).test(path) ? null : "refused: path";
+}
+
+/** The story branches the runs of the office recorded, newest run first. */
+export function storyBranchesOf(office: OfficeHandle): StoryBranches {
+  const rows = office.all<{ story_id: string; branch: string }>(
+    `select story_id, branch from runs
+      where office_id = $office_id and kind = 'story' and branch is not null
+      order by started_at desc, rowid desc`,
+  );
+  return {
+    of: (story) => rows.find((row) => row.story_id === story)?.branch ?? null,
+    all: () => [...new Set(rows.map((row) => row.branch))],
+  };
+}
+
+/** The first line of a git result: what it is, as of the engine's last fetch, and now. */
+function gitFirst(label: string, context: ReadContext): string {
+  const at = context.git?.fetchedAt() ?? null;
+  const fetched =
+    at === null
+      ? "the engine has not fetched since it started"
+      : `as of the engine's last fetch at ${new Date(at).toISOString()}`;
+  return `${label}, ${fetched} (${asOf(context.now)})`;
+}
+
+const NO_GIT = ["the repository cannot be read now"];
+
+/** `resolve` for the tool's `ref` input. */
+const resolved = (context: ReadContext, ref: string): Promise<Resolved> | Resolved =>
+  context.git === undefined
+    ? { ok: false, reason: NO_GIT[0] ?? "" }
+    : context.git.resolve(ref, storyBranchesOf(context.office));
+
+const shortSha = (sha: string): string => sha.slice(0, 8);
+const dateOf = (seconds: number): string => new Date(seconds * 1000).toISOString().slice(0, 10);
+/** The number of a squash-merged PR in a subject, `... (#875)`. */
+const prOf = (subject: string): string => /\(#(\d+)\)\s*$/.exec(subject)?.[1] ?? "";
+
+/** The `git_refs` tool (0025): the base, the story branches and the remote's other branches. */
+export const GIT_REFS_TOOL: ChatTool = {
+  name: "git_refs",
+  description:
+    "The repository's branches as the engine last fetched them: the base, each story branch and the other branches of the remote, each with its tip, subject, age and distance from the base.",
+  properties: {},
+  required: [],
+  run: async (context) => {
+    const first = gitFirst("git_refs", context);
+    const git = context.git;
+    if (git === undefined) return { first, lines: NO_GIT };
+    const base = await git.base();
+    const branches = await git.branches();
+    const stories = storyBranchesOf(context.office);
+    const rows: { name: string; sha: string; time: number; subject: string }[] = [];
+    const seen = new Set<string>();
+    if (base !== null) {
+      const tip = branches.find((branch) => branch.name === base.name);
+      rows.push({ name: `main (${base.name})`, sha: base.sha, time: tip?.time ?? 0, subject: "" });
+      seen.add(base.name);
+    }
+    for (const branch of stories.all()) {
+      const sha = await git.tipOf(branch);
+      if (sha !== null) rows.push({ name: `story branch ${branch}`, sha, time: 0, subject: "" });
+      seen.add(branch);
+    }
+    for (const branch of branches.toSorted((a, b) => b.time - a.time)) {
+      if (!seen.has(branch.name)) rows.push(branch);
+    }
+    const shown = rows.slice(0, CHAT_LIST_MAX);
+    const lines: string[] = [];
+    for (const row of shown) {
+      const subject = (await git.log(row.sha, undefined, 1))[0];
+      const time = subject?.time ?? row.time;
+      const away =
+        base === null || row.sha === base.sha
+          ? ""
+          : `, ahead ${await git.count(base.sha, row.sha, 1000)} behind ${await git.count(row.sha, base.sha, 1000)} of main`;
+      lines.push(
+        `- ${row.name}: ${shortSha(row.sha)}, ${ageText(context.now - time * 1000)} old${away}, ${JSON.stringify(subject?.subject ?? row.subject)}`,
+      );
+    }
+    return {
+      first,
+      lines: [
+        `branches: ${rows.length}`,
+        ...(lines.length === 0
+          ? ["no branch is known"]
+          : fenced("branch names and subjects from the repository", lines.join("\n"))),
+        ...(rows.length > shown.length
+          ? [`[cut: ${rows.length - shown.length} more branches]`]
+          : []),
+      ],
+    };
+  },
+};
+
+/** The `git_log` tool (0025): one line per commit of a ref, newest first. */
+export const GIT_LOG_TOOL: ChatTool = {
+  name: "git_log",
+  description:
+    "The commits of a ref, newest first: short sha, date, author, subject and the PR number of a squash title. A path limits it to the commits that touched it.",
+  properties: {
+    ref: REF_INPUT,
+    path: PATH_INPUT,
+    lines: {
+      type: "integer",
+      minimum: 1,
+      maximum: LOG_LINES_MAX,
+      description: "How many commits, up to 60; 30 when absent.",
+    },
+  },
+  required: ["ref"],
+  run: async (context, input) => {
+    const ref = input["ref"] ?? "";
+    const first = gitFirst(`git_log ${ref}`, context);
+    const path = input["path"];
+    if (path !== undefined && pathProblem(path) !== null)
+      return { first, lines: ["refused: path"] };
+    const at = await resolved(context, ref);
+    if (!at.ok || context.git === undefined)
+      return { first, lines: [at.ok ? (NO_GIT[0] ?? "") : at.reason] };
+    const commits = await context.git.log(
+      at.sha,
+      path,
+      Number(input["lines"] ?? LOG_LINES_DEFAULT),
+    );
+    return {
+      first,
+      lines: [
+        `${ref} is ${shortSha(at.sha)}${path === undefined ? "" : `; commits that touched ${path}`}`,
+        ...(commits.length === 0
+          ? ["no commit"]
+          : fenced(
+              `the log of ${ref}`,
+              commits
+                .map((commit) => {
+                  const pr = prOf(commit.subject);
+                  return `${shortSha(commit.sha)} ${dateOf(commit.time)} ${commit.author}: ${commit.subject}${pr === "" ? "" : ` (PR #${pr})`}`;
+                })
+                .join("\n"),
+            )),
+      ],
+    };
+  },
+};
+
+/** The text a file shows: lines `from` to `from + lines - 1`, with the count of the file's lines. */
+function fileWindow(text: string, from: number, lines: number): { shown: string; total: number } {
+  const all = text.split("\n");
+  if (all.at(-1) === "") all.pop();
+  return { shown: all.slice(from - 1, from - 1 + lines).join("\n"), total: all.length };
+}
+
+/** The `git_show` tool (0025): a file at a ref, a directory, or a commit's message and files. */
+export const GIT_SHOW_TOOL: ChatTool = {
+  name: "git_show",
+  description:
+    "A file of the repository at a ref, read from git's objects; a directory lists its entries; without a path, the ref's commit message and changed files.",
+  properties: {
+    ref: REF_INPUT,
+    path: PATH_INPUT,
+    from: {
+      type: "integer",
+      minimum: 1,
+      maximum: 1_000_000,
+      description: "The first line to show; 1 when absent.",
+    },
+    lines: {
+      type: "integer",
+      minimum: 1,
+      maximum: SHOW_LINES_MAX,
+      description: "How many lines, up to 200; 200 when absent.",
+    },
+  },
+  required: ["ref"],
+  run: async (context, input) => {
+    const ref = input["ref"] ?? "";
+    const first = gitFirst(`git_show ${ref}`, context);
+    const path = input["path"];
+    if (path !== undefined && pathProblem(path) !== null)
+      return { first, lines: ["refused: path"] };
+    const at = await resolved(context, ref);
+    const git = context.git;
+    if (!at.ok || git === undefined)
+      return { first, lines: [at.ok ? (NO_GIT[0] ?? "") : at.reason] };
+    if (path === undefined) {
+      const commit = await git.commit(at.sha);
+      if (commit === null) return { first, lines: [`no such commit in this office`] };
+      return {
+        first,
+        lines: [
+          `${ref} is ${shortSha(at.sha)}, ${dateOf(commit.line.time)}, ${commit.line.author}`,
+          ...fenced(`the message of commit ${shortSha(at.sha)}`, commit.message),
+          `changed files: ${commit.changes.length}`,
+          ...commit.changes
+            .slice(0, CHAT_DIFF_FILES)
+            .map((change) => `${pathLine(change.path)} (${change.status})`),
+          ...(commit.changes.length > CHAT_DIFF_FILES
+            ? [`[cut: ${commit.changes.length - CHAT_DIFF_FILES} more files]`]
+            : []),
+        ],
+      };
+    }
+    if (isSecretPath(path)) return { first, lines: [pathLine(path)] };
+    const entry = await git.entry(at.sha, path);
+    if (entry === null) return { first, lines: [`no such path in this office at ${ref}: ${path}`] };
+    if (entry.type === "commit") return { first, lines: [`- ${path} is a submodule (not read)`] };
+    if (entry.type === "tree") {
+      const entries = (await git.list(at.sha, path)) ?? [];
+      return {
+        first,
+        lines: [
+          `${path} is a directory of ${entries.length} entries`,
+          ...entries
+            .slice(0, CHAT_LIST_MAX * 4)
+            .map(
+              (child) =>
+                `${pathLine(`${path}/${child.name}`)}${child.type === "tree" ? " (directory)" : ""}`,
+            ),
+        ],
+      };
+    }
+    if (entry.mode === "120000") {
+      const target = ((await git.blob(at.sha, path)) ?? "").slice(0, 300);
+      return {
+        first,
+        lines: [`- ${path} is a symbolic link to ${JSON.stringify(target)} (not followed)`],
+      };
+    }
+    const size = await git.size(at.sha, path);
+    if (size === null) return { first, lines: [`no such path in this office at ${ref}: ${path}`] };
+    if (size > OBJECT_FILE_MAX_BYTES) {
+      return { first, lines: [`- ${path} is a file of ${size} bytes: too large to show`] };
+    }
+    const text = (await git.blob(at.sha, path)) ?? "";
+    if (text.slice(0, 8000).includes("\u0000")) {
+      return { first, lines: [`- ${path} is a binary file of ${size} bytes`] };
+    }
+    const from = Number(input["from"] ?? 1);
+    const window = fileWindow(text, from, Number(input["lines"] ?? SHOW_LINES_MAX));
+    const last = Math.min(window.total, from - 1 + Number(input["lines"] ?? SHOW_LINES_MAX));
+    return {
+      first,
+      lines: [
+        `${path} at ${ref} (${shortSha(at.sha)}): lines ${from} to ${Math.max(from - 1, last)} of ${window.total}`,
+        ...fenced(`the file ${path} at ${ref}`, window.shown),
+      ],
+    };
+  },
+};
+
+/** The `git_diff` tool (0025): the changed files between two refs, then each file's diff. */
+export const GIT_DIFF_TOOL: ChatTool = {
+  name: "git_diff",
+  description:
+    "What changed from one ref to another: the changed files with their status and counts (at most 40), then the diff of each, within the size. A secret path is listed and its diff left out.",
+  properties: { base: REF_INPUT, head: REF_INPUT, path: PATH_INPUT },
+  required: ["base", "head"],
+  run: async (context, input) => {
+    const base = input["base"] ?? "";
+    const head = input["head"] ?? "";
+    const first = gitFirst(`git_diff ${base} ${head}`, context);
+    const path = input["path"];
+    if (path !== undefined && pathProblem(path) !== null)
+      return { first, lines: ["refused: path"] };
+    const from = await resolved(context, base);
+    if (!from.ok) return { first, lines: [from.reason] };
+    const to = await resolved(context, head);
+    const git = context.git;
+    if (!to.ok || git === undefined)
+      return { first, lines: [to.ok ? (NO_GIT[0] ?? "") : to.reason] };
+    const files = await git.changes(from.sha, to.sha, path);
+    const listed = files.slice(0, CHAT_DIFF_FILES);
+    const lines = [
+      `${base} (${shortSha(from.sha)}) to ${head} (${shortSha(to.sha)}): ${files.length} changed files`,
+      ...listed.map((file) =>
+        isSecretPath(file.path)
+          ? `- ${file.path} (${file.status}, secret path: diff left out)`
+          : `- ${file.path} (${file.status}${file.added === null ? ", binary" : `, +${file.added} -${file.deleted}`})`,
+      ),
+      ...(files.length > listed.length
+        ? [`[cut: ${files.length - listed.length} more files]`]
+        : []),
+    ];
+    let budget = CHAT_DIFF_CHARS;
+    for (const file of listed) {
+      if (budget <= 0) {
+        lines.push("[the diffs of the other files are not shown: the size is used]");
+        break;
+      }
+      if (isSecretPath(file.path) || file.added === null) continue;
+      const patch = (await git.patch(from.sha, to.sha, file.path)).slice(0, budget);
+      budget -= patch.length;
+      if (patch !== "") lines.push(...fenced(`the diff of ${file.path}`, patch.trimEnd()));
+    }
+    return { first, lines };
+  },
+};
+
 /** The tools built so far (0025), in the order `tools/list` names them. */
-export const CHAT_TOOLS: readonly ChatTool[] = [STORY_TOOL, DESK_TOOL, QUEUE_TOOL, OFFICE_TOOL];
+export const CHAT_TOOLS: readonly ChatTool[] = [
+  STORY_TOOL,
+  DESK_TOOL,
+  QUEUE_TOOL,
+  OFFICE_TOOL,
+  GIT_REFS_TOOL,
+  GIT_LOG_TOOL,
+  GIT_SHOW_TOOL,
+  GIT_DIFF_TOOL,
+];
 
 /** Pure: a tool as `tools/list` names it, with its strict schema. */
 export const listingOf = (tool: ChatTool): McpToolListing => ({
@@ -281,6 +648,18 @@ export function checkInput(
     const value = input[key];
     if (value === undefined) {
       if (tool.required.includes(key)) return `${key} is required`;
+      continue;
+    }
+    if (property.type === "integer") {
+      if (
+        typeof value !== "number" ||
+        !Number.isInteger(value) ||
+        value < property.minimum ||
+        value > property.maximum
+      ) {
+        return `${key} must be an integer from ${property.minimum} to ${property.maximum}`;
+      }
+      taken[key] = String(value);
       continue;
     }
     if (typeof value !== "string" || !new RegExp(property.pattern).test(value)) {
@@ -395,6 +774,8 @@ export interface ChatToolsDeps {
   readonly desk?: ReadContext["desk"];
   /** An office's summary from its handle, for the `office` tool. */
   readonly summary?: (office: OfficeHandle, id: OfficeId) => OfficeSummary | undefined;
+  /** The object reader of an office's repository, for the git tools; none where it has no git. */
+  readonly git?: (office: OfficeId) => GitObjectReader | undefined;
   /** Records each call on the run (0025); a failure to record never fails the call. */
   readonly record?: (call: ChatCallRecord) => void;
   /** One line per failed handler, without its input. */
@@ -408,6 +789,10 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
   const tools = deps.tools ?? CHAT_TOOLS;
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
   const limits = new ChatCallLimits();
+  const gitOf = (office: OfficeId): Pick<ReadContext, "git"> => {
+    const git = deps.git?.(office);
+    return git === undefined ? {} : { git };
+  };
   const listing = Object.freeze(tools.map(listingOf));
   return {
     list: () => listing,
@@ -468,6 +853,7 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
           ...(deps.summary === undefined
             ? {}
             : { summary: () => deps.summary?.(office, owner.office as OfficeId) }),
+          ...gitOf(owner.office as OfficeId),
         };
         const answered = await withinTime(
           Promise.resolve().then(() => tool.run(context, taken)),

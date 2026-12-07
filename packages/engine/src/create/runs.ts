@@ -523,6 +523,7 @@ function engineBoxWorkers(
           read: (office) => options.database()?.readOffice(office) ?? null,
           clock,
           ...(options.planningDesk === undefined ? {} : { desk: options.planningDesk }),
+          git: (office) => options.engineGit.forOffice(office)?.objects(),
           summary: (handle, office) =>
             deriveOfficeSummary(
               { office, name: "", path: "" },

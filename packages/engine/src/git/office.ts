@@ -19,6 +19,7 @@ import {
 } from "./hardened";
 import { BASE_WORKTREE, canonicalFuturePath, resolveWorktreeRoot } from "./paths";
 import { stateOwnerOf } from "../platform/paths";
+import { createObjectReader, type GitObjectReader } from "./objects";
 import { GitQueue } from "./queue";
 import {
   EXTERNAL_STEP_TIMEOUT_MS,
@@ -104,6 +105,7 @@ export class OfficeGit {
   readonly #clock: Clock;
   #settings: GitSettings;
   #fetch: FetchState | null = null;
+  #fetchedAt: number | null = null;
 
   constructor(options: OfficeGitOptions) {
     this.officeId = options.officeId;
@@ -207,6 +209,20 @@ export class OfficeGit {
   }
 
   /**
+   * The object reader of this office (0025): a read of git's objects that holds no queue item, so a
+   * long fetch never makes the chat wait, and never fetches or writes itself.
+   */
+  objects(): GitObjectReader {
+    return createObjectReader({
+      runner: this.#runner,
+      commonDir: this.commonDir,
+      remote: this.#settings.remote,
+      base: () => this.#settings.base,
+      fetchedAt: () => this.#fetchedAt,
+    });
+  }
+
+  /**
    * Pickup and planning pushes call this first. After a failed fetch it throws the retryable
    * `git.fetchFailed`, so they wait; running work and other queue items continue.
    */
@@ -241,6 +257,7 @@ export class OfficeGit {
         return { ok: false, error: fetchFailed(remote, detail) };
       }
       this.#fetch = { ok: true, at: this.#clock.now() };
+      this.#fetchedAt = this.#fetch.at;
       // A fetch may create `<remote>/HEAD`, so the base is resolved again.
       const after = base ?? (await this.resolveBaseIn(git).catch(() => null));
       if (after === null) return { ok: true, base: null, moved: false, baseWorktree: null };
