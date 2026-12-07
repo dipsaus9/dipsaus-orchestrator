@@ -26,7 +26,7 @@ What was measured is on this repository on 2026-12-04, with probes P2 and P3 on 
 
 **Recommended: B.** One mechanism, nothing new to install, and the card is built from what the maintainer's code already writes (header comments, ADR numbers in comments, which 0003 rule 5 keeps as numbers only). A symbol's "callers" are its **importers**, and the tool says so in its output: a file that imports a name is not proof that it calls it. A function used only inside its own file shows no importer.
 
-**What B misses, and what the build must handle.** A named import (`import { a, b as c } from "..."`, with `type` forms) is read; the module is resolved from a relative path, or from a `@dipsaus-orchestrator/<package>` path to its `src` (the package's `index`, or the subpath). The implementation story must follow a barrel's re-export (`export { x } from`, `export * from`) so that the importer of a barrel counts for the defining file; the spike's measurement did not, and its importer counts are a lower bound. Namespace imports (`import * as`), dynamic imports and a name reached through an object are not seen; a card's exports are shown, an importer list that is empty says `no named importer found`, and the chat then Greps.
+**What B misses, and what the build must handle.** A named import (`import { a, b as c } from "..."`, with `type` forms) is read; the module is resolved from a relative path, or from a `@dipsaus-orchestrator/<package>` path to its `src` (the package's `index`, or the subpath). The implementation story must follow a barrel's re-export (`export { x } from`, `export * from`, and an import that the file exports again, `export { x as y }`) so that the importer of a barrel counts for the defining file; a name renamed with `as` is found by either name and its importers count for the defining name. The spike's measurement did not follow them, and its importer counts are a lower bound. Namespace imports (`import * as`), dynamic imports and a name reached through an object are not seen; a card's exports are shown, an importer list that is empty says `no named importer found`, and the chat then Greps.
 
 **What it is built from.** Source files under `packages/` that are not tests (`*.test.ts`, `*.test.tsx`, `test/`), at one commit. The ADRs a card cites are the `(00nn)` numbers in its comments; the ADR's own title is added from `docs/decisions/` so a card reads `follows 0024 Office chat`. Docs, designs and tests are not in the map: they are files the chat Reads or Greps, and a test is found through `git_show` or the base copy.
 
@@ -62,7 +62,7 @@ What was measured is on this repository on 2026-12-04, with probes P2 and P3 on 
 
 **Recommended: C.** It adds what `git_log` lacks (the reverse, the added-in commit and the story id on each line) and no store. Where a squash title names no story, the line shows none, and the chat says so.
 
-**Cost.** `git log --name-only` over a root commit listing the whole tree took 3 ms here; the box holds one commit, so the cost over the real history of the maintainer's repository is **unmeasured**. A `-S` search reads every blob change in a path's history, and is bounded by 0025's 5-second timeout for a git read (section 9 of 0025) with the line `timed out` on a miss; probe P2 of section 10 measured it on the real repository: 21 to 26 ms for one path, so 0025's limits stand and the name search always takes a path.
+**Cost.** `git log --name-only` over a root commit listing the whole tree took 3 ms here; the box held one commit. A `-S` search reads every blob change in a path's history, and is bounded by 0025's 5-second timeout for a git read (section 9 of 0025) with the line `timed out` on a miss. Probe P2 of section 10 measured the three reads on the maintainer's repository (section 8): a search by name takes 21 to 26 ms with its path and 577 ms without one, and a search by story 23 ms, so 0025's limits stand and the search by name keeps its path.
 
 ## 4. How the chat queries it
 
@@ -138,7 +138,7 @@ On 2026-12-04, on this repository's base commit (one commit in the box), on a 14
 | Build of the whole map, read plus index | under 0.1 s |
 | Files that cite an ADR number in a comment | 492 |
 | A type-checker call graph | not measured: the `typescript` 7.0.2 package has no in-process API |
-| History: `git log --name-only` on one root commit | 3 ms (136 KB of output); on the real history **unmeasured** |
+| History: `git log --name-only` on one root commit | 3 ms (136 KB of output); the reads of `code_built` on the real history are P2's, below |
 
 The import counts are a lower bound (section 1: barrels are not followed).
 
@@ -154,7 +154,7 @@ The import counts are a lower bound (section 1: barrels are not followed).
 | P3: import edges (name, file), not followed and followed | 6,056 and 7,910 (+31%) |
 | P3: files that re-export | 70 |
 
-P2 says 0025's 5-second timeout and the cap of 30 commits hold for `code_built`, and that a search by name needs its path. P3 counts with a different pattern from the spike's script, so its absolute numbers differ from the table above; the gain from following barrels is what it measures. A barrel can rename a name: `HARDENED_CONFIG` is `HARDENED_GIT_CONFIG` re-exported with `as` (`packages/engine/src/git/hardened.ts`), so the map follows an alias to its defining name and finds the name by its alias too. The numbers say a map is small enough to hold in memory and cheap enough to build when the base moves; none of them needs a stored index.
+P2 says 0025's 5-second timeout and the cap of 30 commits hold for `code_built`, and that a path makes a search by name about 25 times cheaper. P3 counts with a different pattern from the spike's script, so its absolute numbers differ from the table above; the gain from following barrels is what it measures. P3 also counts an import that its file exports again; one renames the name: `packages/engine/src/git/hardened.ts` imports `HARDENED_GIT_CONFIG` (defined in `packages/contract/src/git-hardening.ts`) and exports it as `HARDENED_CONFIG`, the third form of section 1. The numbers say a map is small enough to hold in memory and cheap enough to build when the base moves; none of them needs a stored index.
 
 ## 9. What changes for the maintainer
 
