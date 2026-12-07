@@ -197,257 +197,283 @@ export function objectGit(
   };
 }
 
+const DIFF_FLAGS = ["--no-renames", "--no-textconv", "--no-ext-diff", "--no-color"];
+
+/** Pure: the changed files of `diff --name-status -z`, without counts. */
+function parseNameStatus(out: string): FileChange[] {
+  const tokens = out.split("\0");
+  const found: FileChange[] = [];
+  for (let at = 0; at + 1 < tokens.length; at += 2) {
+    found.push({
+      status: tokens[at] ?? "",
+      path: tokens[at + 1] ?? "",
+      added: null,
+      deleted: null,
+    });
+  }
+  return found;
+}
+
+/** Pure: the counts of `diff --numstat -z` by path; a binary file has none. */
+function parseNumstat(out: string): Map<string, [number | null, number | null]> {
+  const numbers = new Map<string, [number | null, number | null]>();
+  for (const record of out.split("\0")) {
+    const [added, deleted, ...rest] = record.split("\t");
+    const file = rest.join("\t");
+    if (file === "" || added === undefined || deleted === undefined) continue;
+    numbers.set(file, added === "-" ? [null, null] : [Number(added), Number(deleted)]);
+  }
+  return numbers;
+}
+
+/** Pure: the entries of `cat-file -p` of a tree. */
+function parseTree(out: string): TreeEntry[] {
+  const entries: TreeEntry[] = [];
+  for (const line of out.split("\n")) {
+    const match = /^(\d{6}) (blob|tree|commit) ([0-9a-f]{40,64})\t(.*)$/.exec(line);
+    if (match !== null) {
+      entries.push({
+        mode: match[1] ?? "",
+        type: match[2] ?? "",
+        sha: match[3] ?? "",
+        name: match[4] ?? "",
+      });
+    }
+  }
+  return entries;
+}
+
+const refused = (reason: string): Resolved => ({ ok: false, reason });
+
 /** The reader over `deps.commonDir`; it holds no state besides what it is given. */
-export function createObjectReader(deps: ObjectReaderDeps): GitObjectReader {
-  const remotePrefix = `refs/remotes/${deps.remote}/`;
-  const run = objectGit(deps);
+class ObjectReader implements GitObjectReader {
+  readonly #deps: ObjectReaderDeps;
+  readonly #run: (subcommand: string, args: readonly string[]) => Promise<GitResult>;
+  readonly #prefix: string;
 
-  const ok = async (subcommand: string, args: readonly string[]): Promise<string | null> => {
-    const result = await run(subcommand, args);
+  constructor(deps: ObjectReaderDeps) {
+    this.#deps = deps;
+    this.#run = objectGit(deps);
+    this.#prefix = `refs/remotes/${deps.remote}/`;
+  }
+
+  fetchedAt(): number | null {
+    return this.#deps.fetchedAt();
+  }
+
+  async #ok(subcommand: string, args: readonly string[]): Promise<string | null> {
+    const result = await this.#run(subcommand, args);
     return result.code === 0 ? result.stdout : null;
-  };
+  }
 
-  const verify = async (spec: string): Promise<string | null> => {
-    const out = await ok("rev-parse", ["--verify", "--quiet", `${spec}^{commit}`]);
-    const sha = out?.trim() ?? "";
+  /** The commit `spec` names, as a 40-hex sha, or null. */
+  async #verify(spec: string): Promise<string | null> {
+    const sha = (
+      (await this.#ok("rev-parse", ["--verify", "--quiet", `${spec}^{commit}`])) ?? ""
+    ).trim();
     return HEX40.test(sha) ? sha : null;
-  };
+  }
 
-  const readBranches = async (): Promise<{
-    branches: BranchTip[];
-    head: string | null;
-  }> => {
-    if (!REMOTE_NAME.test(deps.remote)) return { branches: [], head: null };
-    const out = await ok("for-each-ref", [
+  async #remote(): Promise<{ branches: BranchTip[]; head: string | null }> {
+    if (!REMOTE_NAME.test(this.#deps.remote)) return { branches: [], head: null };
+    const out = await this.#ok("for-each-ref", [
       "--format=%(refname)%00%(objectname)%00%(symref)%00%(committerdate:unix)%00%(contents:subject)",
-      remotePrefix,
+      this.#prefix,
     ]);
     const branches: BranchTip[] = [];
     let head: string | null = null;
     for (const line of (out ?? "").split("\n")) {
       const [ref, sha, symref, time, ...subject] = line.split("\0");
-      if (ref === undefined || sha === undefined || !ref.startsWith(remotePrefix)) continue;
-      const name = ref.slice(remotePrefix.length);
+      if (ref === undefined || sha === undefined || !ref.startsWith(this.#prefix)) continue;
+      const name = ref.slice(this.#prefix.length);
       if (symref !== undefined && symref !== "") {
-        if (name === "HEAD" && symref.startsWith(remotePrefix)) {
-          head = symref.slice(remotePrefix.length);
+        if (name === "HEAD" && symref.startsWith(this.#prefix)) {
+          head = symref.slice(this.#prefix.length);
         }
         continue;
       }
-      if (!HEX40.test(sha)) continue;
-      branches.push({ name, sha, time: Number(time) || 0, subject: subject.join("\0") });
+      if (HEX40.test(sha)) {
+        branches.push({ name, sha, time: Number(time) || 0, subject: subject.join("\0") });
+      }
     }
     return { branches, head };
-  };
+  }
 
-  const baseOf = async (): Promise<{ name: string; sha: string } | null> => {
-    const { branches, head } = await readBranches();
-    const name = deps.base() ?? head;
+  async branches(): Promise<readonly BranchTip[]> {
+    return (await this.#remote()).branches;
+  }
+
+  async base(): Promise<{ readonly name: string; readonly sha: string } | null> {
+    const { branches, head } = await this.#remote();
+    const name = this.#deps.base() ?? head;
     if (name === null) return null;
     const remote = branches.find((branch) => branch.name === name);
     if (remote !== undefined) return { name, sha: remote.sha };
     // An office without a remote keeps its base as a local branch.
-    const local = await verify(`refs/heads/${name}`);
+    const local = await this.#verify(`refs/heads/${name}`);
     return local === null ? null : { name, sha: local };
-  };
+  }
 
-  const tipOf = async (branch: string): Promise<string | null> => {
+  async tipOf(branch: string): Promise<string | null> {
     if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(branch) || branch.includes("..")) return null;
-    return (await verify(`refs/heads/${branch}`)) ?? (await verify(`${remotePrefix}${branch}`));
-  };
+    return (
+      (await this.#verify(`refs/heads/${branch}`)) ??
+      (await this.#verify(`${this.#prefix}${branch}`))
+    );
+  }
 
-  const changed = (out: string): FileChange[] => {
-    const tokens = out.split("\0");
-    const found: FileChange[] = [];
-    for (let at = 0; at + 1 < tokens.length; at += 2) {
-      found.push({
-        status: tokens[at] ?? "",
-        path: tokens[at + 1] ?? "",
-        added: null,
-        deleted: null,
+  async resolve(ref: string, stories: StoryBranches): Promise<Resolved> {
+    if (ref === "main") {
+      const base = await this.base();
+      return base === null
+        ? refused("no such ref in this office: the base branch is not known")
+        : { ok: true, sha: base.sha, label: `${base.name} (main)` };
+    }
+    if (ref.startsWith("story:")) {
+      const story = ref.slice("story:".length);
+      const branch = stories.of(story);
+      const sha = branch === null ? null : await this.tipOf(branch);
+      return sha === null
+        ? refused(`no such ref in this office: ${story} has no branch`)
+        : { ok: true, sha, label: ref };
+    }
+    if (HEX40.test(ref)) return this.#reachable(ref, stories);
+    // A branch name matches a branch of the remote exactly, or it is no ref.
+    const found = (await this.branches()).find((branch) => branch.name === ref);
+    return found === undefined
+      ? refused("no such ref in this office")
+      : { ok: true, sha: found.sha, label: ref };
+  }
+
+  /** A 40-hex sha is a ref when it exists and is an ancestor of a branch the engine knows. */
+  async #reachable(sha: string, stories: StoryBranches): Promise<Resolved> {
+    if ((await this.#verify(sha)) === null) return refused("no such ref in this office");
+    const base = await this.base();
+    const tips: string[] = [
+      ...(base === null ? [] : [base.sha]),
+      ...(await this.branches()).map((branch) => branch.sha),
+    ];
+    for (const branch of stories.all().slice(0, MAX_TIPS)) {
+      const tip = await this.tipOf(branch);
+      if (tip !== null) tips.push(tip);
+    }
+    for (const tip of [...new Set(tips)].slice(0, MAX_TIPS)) {
+      const result = await this.#run("merge-base", ["--is-ancestor", sha, tip]);
+      if (result.code === 0) return { ok: true, sha, label: sha.slice(0, 8) };
+    }
+    return refused("no such ref in this office: that commit is in no known branch");
+  }
+
+  async count(from: string, to: string, limit: number): Promise<number> {
+    const out = await this.#ok("log", [
+      "--format=%H",
+      "-n",
+      String(limit),
+      "--no-show-signature",
+      `${from}..${to}`,
+      "--",
+    ]);
+    return (out ?? "").split("\n").filter((line) => line !== "").length;
+  }
+
+  async log(sha: string, path: string | undefined, lines: number): Promise<readonly CommitLine[]> {
+    const out = await this.#ok("log", [
+      "--format=%H%x00%ct%x00%an%x00%s",
+      "-n",
+      String(lines),
+      "--no-show-signature",
+      "--no-textconv",
+      "--no-ext-diff",
+      "--no-color",
+      sha,
+      "--",
+      ...(path === undefined ? [] : [path]),
+    ]);
+    const commits: CommitLine[] = [];
+    for (const line of (out ?? "").split("\n")) {
+      const [hash, time, author, ...subject] = line.split("\0");
+      if (hash === undefined || !HEX40.test(hash)) continue;
+      commits.push({
+        sha: hash,
+        time: Number(time) || 0,
+        author: author ?? "",
+        subject: subject.join("\0"),
       });
     }
-    return found;
-  };
+    return commits;
+  }
 
-  const DIFF_FLAGS = ["--no-renames", "--no-textconv", "--no-ext-diff", "--no-color"];
+  async commit(sha: string): Promise<{
+    readonly line: CommitLine;
+    readonly message: string;
+    readonly changes: readonly FileChange[];
+  } | null> {
+    const out = await this.#ok("log", [
+      "--format=%H%x00%ct%x00%an%x00%s%x00%B",
+      "-n",
+      "1",
+      "--no-show-signature",
+      sha,
+      "--",
+    ]);
+    if (out === null) return null;
+    const [hash, time, author, subject, ...message] = out.split("\0");
+    if (hash === undefined || !HEX40.test(hash.trim())) return null;
+    const parent = await this.#verify(`${sha}^`);
+    return {
+      line: { sha, time: Number(time) || 0, author: author ?? "", subject: subject ?? "" },
+      message: message.join("\0").trim(),
+      changes: await this.changes(parent ?? EMPTY_TREE, sha, undefined),
+    };
+  }
 
-  const changes = async (
+  async list(sha: string, path: string): Promise<readonly TreeEntry[] | null> {
+    const out = await this.#ok("cat-file", [
+      "-p",
+      path === "" ? `${sha}^{tree}` : `${sha}:${path}`,
+    ]);
+    return out === null ? null : parseTree(out);
+  }
+
+  async entry(sha: string, path: string): Promise<TreeEntry | null> {
+    const at = path.lastIndexOf("/");
+    const entries = await this.list(sha, at === -1 ? "" : path.slice(0, at));
+    const name = at === -1 ? path : path.slice(at + 1);
+    return entries?.find((entry) => entry.name === name) ?? null;
+  }
+
+  async size(sha: string, path: string): Promise<number | null> {
+    const out = await this.#ok("cat-file", ["-s", `${sha}:${path}`]);
+    const size = Number(out?.trim());
+    return out === null || !Number.isInteger(size) ? null : size;
+  }
+
+  blob(sha: string, path: string): Promise<string | null> {
+    return this.#ok("cat-file", ["-p", `${sha}:${path}`]);
+  }
+
+  async changes(
     base: string,
     head: string,
     path: string | undefined,
-  ): Promise<FileChange[]> => {
+  ): Promise<readonly FileChange[]> {
     const tail = [base, head, "--", ...(path === undefined ? [] : [path])];
-    const names = await ok("diff", ["--name-status", "-z", ...DIFF_FLAGS, ...tail]);
+    const names = await this.#ok("diff", ["--name-status", "-z", ...DIFF_FLAGS, ...tail]);
     if (names === null) throw new GitError("git.failed", "git diff failed");
-    const counts = await ok("diff", ["--numstat", "-z", ...DIFF_FLAGS, ...tail]);
-    const numbers = new Map<string, [number | null, number | null]>();
-    for (const record of (counts ?? "").split("\0")) {
-      const [added, deleted, ...rest] = record.split("\t");
-      const file = rest.join("\t");
-      if (file === "" || added === undefined || deleted === undefined) continue;
-      numbers.set(file, added === "-" ? [null, null] : [Number(added), Number(deleted)]);
-    }
-    return changed(names).map((file) => {
-      const [added, deleted] = numbers.get(file.path) ?? [null, null];
+    const counts = parseNumstat(
+      (await this.#ok("diff", ["--numstat", "-z", ...DIFF_FLAGS, ...tail])) ?? "",
+    );
+    return parseNameStatus(names).map((file) => {
+      const [added, deleted] = counts.get(file.path) ?? [null, null];
       return { ...file, added, deleted };
     });
-  };
+  }
 
-  const parseTree = (out: string): TreeEntry[] => {
-    const entries: TreeEntry[] = [];
-    for (const line of out.split("\n")) {
-      const match = /^(\d{6}) (blob|tree|commit) ([0-9a-f]{40,64})\t(.*)$/.exec(line);
-      if (match !== null) {
-        entries.push({
-          mode: match[1] ?? "",
-          type: match[2] ?? "",
-          sha: match[3] ?? "",
-          name: match[4] ?? "",
-        });
-      }
-    }
-    return entries;
-  };
+  async patch(base: string, head: string, path: string): Promise<string> {
+    return (await this.#ok("diff", [...DIFF_FLAGS, "--unified=3", base, head, "--", path])) ?? "";
+  }
+}
 
-  const list = async (sha: string, path: string): Promise<TreeEntry[] | null> => {
-    const out = await ok("cat-file", ["-p", path === "" ? `${sha}^{tree}` : `${sha}:${path}`]);
-    return out === null ? null : parseTree(out);
-  };
-
-  const reader: GitObjectReader = {
-    fetchedAt: () => deps.fetchedAt(),
-    base: baseOf,
-    branches: async () => (await readBranches()).branches,
-    tipOf,
-    list,
-
-    resolve: async (ref, stories) => {
-      const refused = (reason: string): Resolved => ({ ok: false, reason });
-      if (ref === "main") {
-        const base = await baseOf();
-        return base === null
-          ? refused("no such ref in this office: the base branch is not known")
-          : { ok: true, sha: base.sha, label: `${base.name} (main)` };
-      }
-      if (ref.startsWith("story:")) {
-        const story = ref.slice("story:".length);
-        const branch = stories.of(story);
-        const sha = branch === null ? null : await tipOf(branch);
-        return sha === null
-          ? refused(`no such ref in this office: ${story} has no branch`)
-          : { ok: true, sha, label: ref };
-      }
-      if (HEX40.test(ref)) {
-        if ((await verify(ref)) === null) return refused("no such ref in this office");
-        const { branches } = await readBranches();
-        const base = await baseOf();
-        const shas: string[] = [
-          ...(base === null ? [] : [base.sha]),
-          ...branches.map((branch) => branch.sha),
-        ];
-        for (const branch of stories.all().slice(0, MAX_TIPS)) {
-          const sha = await tipOf(branch);
-          if (sha !== null) shas.push(sha);
-        }
-        for (const tip of [...new Set(shas)].slice(0, MAX_TIPS)) {
-          const result = await run("merge-base", ["--is-ancestor", ref, tip]);
-          if (result.code === 0) return { ok: true, sha: ref, label: ref.slice(0, 8) };
-        }
-        return refused("no such ref in this office: that commit is in no known branch");
-      }
-      // A branch name matches a branch of the remote exactly, or it is no ref.
-      const { branches } = await readBranches();
-      const found = branches.find((branch) => branch.name === ref);
-      return found === undefined
-        ? refused("no such ref in this office")
-        : { ok: true, sha: found.sha, label: ref };
-    },
-
-    count: async (from, to, limit) => {
-      const out = await ok("log", [
-        "--format=%H",
-        "-n",
-        String(limit),
-        "--no-show-signature",
-        `${from}..${to}`,
-        "--",
-      ]);
-      return (out ?? "").split("\n").filter((line) => line !== "").length;
-    },
-
-    log: async (sha, path, lines) => {
-      const out = await ok("log", [
-        "--format=%H%x00%ct%x00%an%x00%s",
-        "-n",
-        String(lines),
-        "--no-show-signature",
-        "--no-textconv",
-        "--no-ext-diff",
-        "--no-color",
-        sha,
-        "--",
-        ...(path === undefined ? [] : [path]),
-      ]);
-      const commits: CommitLine[] = [];
-      for (const line of (out ?? "").split("\n")) {
-        const [hash, time, author, ...subject] = line.split("\0");
-        if (hash === undefined || !HEX40.test(hash)) continue;
-        commits.push({
-          sha: hash,
-          time: Number(time) || 0,
-          author: author ?? "",
-          subject: subject.join("\0"),
-        });
-      }
-      return commits;
-    },
-
-    commit: async (sha) => {
-      const out = await ok("log", [
-        "--format=%H%x00%ct%x00%an%x00%s%x00%B",
-        "-n",
-        "1",
-        "--no-show-signature",
-        sha,
-        "--",
-      ]);
-      if (out === null) return null;
-      const [hash, time, author, subject, ...message] = out.split("\0");
-      if (hash === undefined || !HEX40.test(hash.trim())) return null;
-      const parent = await verify(`${sha}^`);
-      return {
-        line: {
-          sha,
-          time: Number(time) || 0,
-          author: author ?? "",
-          subject: subject ?? "",
-        },
-        message: message.join("\0").trim(),
-        changes: await changes(parent ?? EMPTY_TREE, sha, undefined),
-      };
-    },
-
-    entry: async (sha, path) => {
-      const at = path.lastIndexOf("/");
-      const dir = at === -1 ? "" : path.slice(0, at);
-      const name = at === -1 ? path : path.slice(at + 1);
-      const entries = await list(sha, dir);
-      return entries?.find((entry) => entry.name === name) ?? null;
-    },
-
-    size: async (sha, path) => {
-      const out = await ok("cat-file", ["-s", `${sha}:${path}`]);
-      const size = Number(out?.trim());
-      return out === null || !Number.isInteger(size) ? null : size;
-    },
-
-    blob: (sha, path) => ok("cat-file", ["-p", `${sha}:${path}`]),
-
-    changes,
-
-    patch: async (base, head, path) =>
-      (await ok("diff", [...DIFF_FLAGS, "--unified=3", base, head, "--", path])) ?? "",
-  };
-  return reader;
+export function createObjectReader(deps: ObjectReaderDeps): GitObjectReader {
+  return new ObjectReader(deps);
 }

@@ -120,8 +120,8 @@ describe("the git tools answer from git's objects (0025)", () => {
       expect(text(await call("git_log", { ref: main }))).not.toContain("late.txt");
 
       // A file the base copy of the session lacks: it was pushed after the copy was made.
-      const late_ = text(await call("git_show", { ref: "main", path: "late.txt" }));
-      expect(late_).toContain("late.txt\n");
+      const lateFile = text(await call("git_show", { ref: "main", path: "late.txt" }));
+      expect(lateFile).toContain("late.txt\n");
       expect(text(await call("git_show", { ref: "story:DIPO-1", path: "src/a.txt" }))).toContain(
         "four",
       );

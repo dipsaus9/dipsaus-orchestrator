@@ -497,71 +497,80 @@ export const GIT_SHOW_TOOL: ChatTool = {
     const git = context.git;
     if (!at.ok || git === undefined)
       return { first, lines: [at.ok ? (NO_GIT[0] ?? "") : at.reason] };
-    if (path === undefined) {
-      const commit = await git.commit(at.sha);
-      if (commit === null) return { first, lines: [`no such commit in this office`] };
-      return {
-        first,
-        lines: [
-          `${ref} is ${shortSha(at.sha)}, ${dateOf(commit.line.time)}, ${commit.line.author}`,
-          ...fenced(`the message of commit ${shortSha(at.sha)}`, commit.message),
-          `changed files: ${commit.changes.length}`,
-          ...commit.changes
-            .slice(0, CHAT_DIFF_FILES)
-            .map((change) => `${pathLine(change.path)} (${change.status})`),
-          ...(commit.changes.length > CHAT_DIFF_FILES
-            ? [`[cut: ${commit.changes.length - CHAT_DIFF_FILES} more files]`]
-            : []),
-        ],
-      };
-    }
-    if (isSecretPath(path)) return { first, lines: [pathLine(path)] };
-    const entry = await git.entry(at.sha, path);
-    if (entry === null) return { first, lines: [`no such path in this office at ${ref}: ${path}`] };
-    if (entry.type === "commit") return { first, lines: [`- ${path} is a submodule (not read)`] };
-    if (entry.type === "tree") {
-      const entries = (await git.list(at.sha, path)) ?? [];
-      return {
-        first,
-        lines: [
-          `${path} is a directory of ${entries.length} entries`,
-          ...entries
-            .slice(0, CHAT_LIST_MAX * 4)
-            .map(
-              (child) =>
-                `${pathLine(`${path}/${child.name}`)}${child.type === "tree" ? " (directory)" : ""}`,
-            ),
-        ],
-      };
-    }
-    if (entry.mode === "120000") {
-      const target = ((await git.blob(at.sha, path)) ?? "").slice(0, 300);
-      return {
-        first,
-        lines: [`- ${path} is a symbolic link to ${JSON.stringify(target)} (not followed)`],
-      };
-    }
-    const size = await git.size(at.sha, path);
-    if (size === null) return { first, lines: [`no such path in this office at ${ref}: ${path}`] };
-    if (size > OBJECT_FILE_MAX_BYTES) {
-      return { first, lines: [`- ${path} is a file of ${size} bytes: too large to show`] };
-    }
-    const text = (await git.blob(at.sha, path)) ?? "";
-    if (text.slice(0, 8000).includes("\u0000")) {
-      return { first, lines: [`- ${path} is a binary file of ${size} bytes`] };
-    }
-    const from = Number(input["from"] ?? 1);
-    const window = fileWindow(text, from, Number(input["lines"] ?? SHOW_LINES_MAX));
-    const last = Math.min(window.total, from - 1 + Number(input["lines"] ?? SHOW_LINES_MAX));
-    return {
-      first,
-      lines: [
-        `${path} at ${ref} (${shortSha(at.sha)}): lines ${from} to ${Math.max(from - 1, last)} of ${window.total}`,
-        ...fenced(`the file ${path} at ${ref}`, window.shown),
-      ],
-    };
+    const lines =
+      path === undefined
+        ? await showCommit(git, at.sha, ref)
+        : await showPath(git, at.sha, ref, path, {
+            from: Number(input["from"] ?? 1),
+            lines: Number(input["lines"] ?? SHOW_LINES_MAX),
+          });
+    return { first, lines };
   },
 };
+
+/** The lines of `git_show` without a path: a commit's message and changed files. */
+async function showCommit(git: GitObjectReader, sha: string, ref: string): Promise<string[]> {
+  const commit = await git.commit(sha);
+  if (commit === null) return ["no such commit in this office"];
+  return [
+    `${ref} is ${shortSha(sha)}, ${dateOf(commit.line.time)}, ${commit.line.author}`,
+    ...fenced(`the message of commit ${shortSha(sha)}`, commit.message),
+    `changed files: ${commit.changes.length}`,
+    ...commit.changes
+      .slice(0, CHAT_DIFF_FILES)
+      .map((change) => `${pathLine(change.path)} (${change.status})`),
+    ...(commit.changes.length > CHAT_DIFF_FILES
+      ? [`[cut: ${commit.changes.length - CHAT_DIFF_FILES} more files]`]
+      : []),
+  ];
+}
+
+/**
+ * The lines of `git_show` of a path: a secret path is listed and never read; a link, a submodule,
+ * a directory, a large or a binary file is one line or a list; any other file is a window of it.
+ */
+async function showPath(
+  git: GitObjectReader,
+  sha: string,
+  ref: string,
+  path: string,
+  window: { readonly from: number; readonly lines: number },
+): Promise<string[]> {
+  if (isSecretPath(path)) return [pathLine(path)];
+  const missing = [`no such path in this office at ${ref}: ${path}`];
+  const entry = await git.entry(sha, path);
+  if (entry === null) return missing;
+  if (entry.type === "commit") return [`- ${path} is a submodule (not read)`];
+  if (entry.type === "tree") {
+    const entries = (await git.list(sha, path)) ?? [];
+    return [
+      `${path} is a directory of ${entries.length} entries`,
+      ...entries
+        .slice(0, CHAT_LIST_MAX * 4)
+        .map(
+          (child) =>
+            `${pathLine(`${path}/${child.name}`)}${child.type === "tree" ? " (directory)" : ""}`,
+        ),
+    ];
+  }
+  if (entry.mode === "120000") {
+    const target = ((await git.blob(sha, path)) ?? "").slice(0, 300);
+    return [`- ${path} is a symbolic link to ${JSON.stringify(target)} (not followed)`];
+  }
+  const size = await git.size(sha, path);
+  if (size === null) return missing;
+  if (size > OBJECT_FILE_MAX_BYTES)
+    return [`- ${path} is a file of ${size} bytes: too large to show`];
+  const text = (await git.blob(sha, path)) ?? "";
+  if (text.slice(0, 8000).includes("\u0000"))
+    return [`- ${path} is a binary file of ${size} bytes`];
+  const shown = fileWindow(text, window.from, window.lines);
+  const last = Math.min(shown.total, window.from - 1 + window.lines);
+  return [
+    `${path} at ${ref} (${shortSha(sha)}): lines ${window.from} to ${Math.max(window.from - 1, last)} of ${shown.total}`,
+    ...fenced(`the file ${path} at ${ref}`, shown.shown),
+  ];
+}
 
 /** The `git_diff` tool (0025): the changed files between two refs, then each file's diff. */
 export const GIT_DIFF_TOOL: ChatTool = {

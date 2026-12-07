@@ -632,10 +632,8 @@ interface Open {
   lastBlockAt: number | null;
   /** The base copy the model session reads, as the short commit and the base branch (DIPO-547). */
   base: string | null;
-  /** The full commit of the base copy; null before the copy is made. */
-  copyCommit: string | null;
-  /** The base-copy line of the facts (`baseCopyLine`), as of the last message; none when unknown. */
-  baseLine: string | undefined;
+  /** The base copy's full commit (null before it is made) and the base-copy line of the facts. */
+  copy: { commit: string | null; line: string | undefined };
   /** The base copy's tracked paths, read at the start for the chat's `@` menu (DIPO-548). */
   files: readonly string[];
   state: PlanningState;
@@ -1943,7 +1941,7 @@ export class PlanningSessions {
     ).map(declineLine);
     // The facts of the place go once per change of place (DIPO-524).
     const placed = contexts.findLast((context) => context !== undefined);
-    if (placed !== undefined) open.baseLine = await this.#baseLine(open);
+    if (placed !== undefined) open.copy.line = await this.#baseLine(open);
     const facts = placed === undefined ? null : this.#placeFacts(open, placed);
     if (
       !(await this.#sendText(
@@ -2010,7 +2008,7 @@ export class PlanningSessions {
    */
   async #baseLine(open: Open): Promise<string | undefined> {
     const git = this.#deps.git(open.office);
-    if (git === undefined || open.copyCommit === null) return undefined;
+    if (git === undefined || open.copy.commit === null) return undefined;
     try {
       const reader = git.objects();
       const base = await reader.base();
@@ -2018,7 +2016,7 @@ export class PlanningSessions {
       const tip = (await reader.log(base.sha, undefined, 1))[0];
       return baseCopyLine(
         { sha: base.sha, time: (tip?.time ?? 0) * 1000 },
-        open.copyCommit,
+        open.copy.commit,
         this.#deps.clock.now(),
       );
     } catch {
@@ -2031,7 +2029,7 @@ export class PlanningSessions {
     const deps = this.#deps;
     return {
       now: deps.clock.now(),
-      ...(open.baseLine === undefined ? {} : { baseLine: open.baseLine }),
+      ...(open.copy.line === undefined ? {} : { baseLine: open.copy.line }),
       ...(deps.desk === undefined ? {} : { desk: deps.desk }),
       roles: () => {
         const loaded = loadRoleFiles(this.#roleFacts(open)?.files ?? new Map());
@@ -2921,8 +2919,7 @@ export class PlanningSessions {
       lastBlock: null,
       lastBlockAt: null,
       base: null,
-      copyCommit: null,
-      baseLine: undefined,
+      copy: { commit: null, line: undefined },
       state: "starting",
       turns: 0,
       lastOutputAt: null,
@@ -3148,8 +3145,8 @@ export class PlanningSessions {
     const paths = runLaunchPaths(git, deps, run);
     const commit = await (deps.baseCommit ?? defaultBaseCommit)(git);
     open.base = `${commit.slice(0, 8)}${config.base === undefined ? "" : ` (${config.base})`}`;
-    open.copyCommit = commit;
-    open.baseLine = await this.#baseLine(open);
+    open.copy.commit = commit;
+    open.copy.line = await this.#baseLine(open);
     const preferences = await (deps.planningFile ?? defaultPlanningFile)(git, commit).catch(
       () => null,
     );
