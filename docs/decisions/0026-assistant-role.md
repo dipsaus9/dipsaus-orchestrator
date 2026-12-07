@@ -1,6 +1,6 @@
 # 0026 The assistant role, and the small fix it starts
 
-Status: proposed. First written 2026-12-04 (spike DIPO-583) from spike S2 of `docs/research/2026-12-01-chat-assistant.md` (section 5) and the maintainer's answers of 2026-12-01 there (Q1: small fixes, code included, built as a worker builds, and bigger work becomes a story; Q4: one assistant role replaces the planner, with the thread kinds as modes). It builds on 0025 (the chat's read tools and checks) and on DIPO-578 (a command card whose line is in a fixed table runs on the maintainer's yes, 0024). Until the maintainer accepts it and its implementation stories land, the code and the other ADRs stay as they are: the chat runs the `planner` role, it cannot fix anything, and a command card runs only the line forms of 0024.
+Status: accepted on 2026-12-07 from the maintainer's answers to its open questions (at the end). First written 2026-12-04 (spike DIPO-583) from spike S2 of `docs/research/2026-12-01-chat-assistant.md` (section 5) and the maintainer's answers of 2026-12-01 there (Q1: small fixes, code included, built as a worker builds, and bigger work becomes a story; Q4: one assistant role replaces the planner, with the thread kinds as modes). It builds on 0025 (the chat's read tools and checks) and on DIPO-578 (a command card whose line is in a fixed table runs on the maintainer's yes, 0024). Until its implementation stories land, the code and the other ADRs stay as they are: the chat runs the `planner` role, it cannot fix anything, and a command card runs only the line forms of 0024.
 
 ## Decision in short
 
@@ -452,12 +452,12 @@ The implementation stories run these by hand in the manner of `tools/box-probe/p
 
 If U2 or U3 fails, the fix proposal does not ship, and this ADR is rewritten.
 
-## Open questions for the maintainer
+## The maintainer's answers (2026-12-07)
 
-1. **What a fix is.** Recommended: a story that one card files and starts (section 2.2, C). The other choice is a fix run with no story (B), which is closer to "the chat's own writable box" in the research's wording but needs a second path through the claim, the park record, the review, the PR title and the Done check.
-2. **Approve and reject as cards.** Recommended: yes, bound to the gate and the head the card names (section 5). The other choice keeps them copy-only, as DIPO-578 does.
-3. **The filing review.** Recommended: an audit-kind session before every story, split, refine and fix card, at most two rounds (section 6.3). It adds one Sonnet session per proposal to the office's spend.
-4. **The fix limits.** Recommended: section 3's seven. Tier S's reference ceiling of 8 is the size limit.
+1. **What a fix is:** a story that one card files and starts (section 2.2, C). The maintainer weighed a fix run with no story (B) and chose C: one Yes files and starts it, and the fix stays on the one build path with its story in the repository.
+2. **Approve and reject as cards:** yes, bound to the gate and the head the card names (section 5).
+3. **The filing review:** an audit-kind session before every story, split, refine and fix card, at most two rounds (section 6.3).
+4. **The fix limits:** section 3's seven, unchanged. A shorter list that leaves the rest to the Ready gate and the pickup check was offered and not taken.
 
 ## Replaced
 
