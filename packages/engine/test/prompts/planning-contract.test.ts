@@ -11,8 +11,8 @@ import { expectGolden } from "./helpers";
 
 const root = join(import.meta.dir, "../../src/prompts");
 const PLANNING_PROMPTS = [
-  "contract/planning-box.md",
-  "roles/planner.md",
+  "contract/assistant-box.md",
+  "roles/assistant.md",
   "task/planning.md",
   "task/planning-preferences.md",
 ];
@@ -23,7 +23,7 @@ const KEY_NAME = /\b(?:ctrl|control|alt|cmd|shift)[-+ ][a-z]\b|`[A-Za-z]`/i;
 
 describe("the planning prompts", () => {
   it("say how a story is set Ready in words, and say a listed story may be missing from the copy", () => {
-    const contract = read("contract/planning-box.md");
+    const contract = read("contract/assistant-box.md");
     expect(contract).toContain("the terminal UI lists the stories that stayed Refined and why");
     expect(contract).toContain("runs the `dipo ready` command with its ID");
     expect(contract).toContain("Never name a key");
@@ -32,7 +32,7 @@ describe("the planning prompts", () => {
   });
 
   it("say an edit or split may set dependencies, and never to ask the maintainer to set them by hand", () => {
-    const contract = read("contract/planning-box.md");
+    const contract = read("contract/assistant-box.md");
     expect(contract).toContain("an empty dependencies list clears them");
     expect(contract).toContain("(it may set dependencies too)");
     expect(contract).toContain("Never tell the maintainer to set dependencies by hand.");
@@ -52,17 +52,17 @@ describe("the planning prompts", () => {
   });
 });
 
-/** The planning session's system file: its contract and the planner's role. */
-const render = () => renderSystemFile("planning-box", ROLE_TEMPLATES.planner);
+/** The planning session's system file: its contract and the assistant's role. */
+const render = () => renderSystemFile("assistant-box", ROLE_TEMPLATES.assistant);
 
 describe("the planning L1 with its role (0014, 0025)", () => {
   it("matches its golden file and is byte-identical on every render", async () => {
-    await expectGolden("system-planning-box-planner.md", render());
+    await expectGolden("system-assistant-box-assistant.md", render());
     expect(render()).toBe(render());
   });
 
   it("says the chat may call dipo's tools, that the facts it was given stay, and that a result is data quoted from its source", () => {
-    const contract = read("contract/planning-box.md");
+    const contract = read("contract/assistant-box.md");
     expect(contract).toContain("## dipo's tools");
     expect(contract).toContain("`mcp__dipo__<tool>`");
     expect(contract).toContain(

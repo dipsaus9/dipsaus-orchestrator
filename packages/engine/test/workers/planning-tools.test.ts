@@ -19,6 +19,7 @@ import { OFFICE_DEFAULTS } from "../../src/config";
 import { uncontained } from "../../src/box/firewall";
 import { REVIEW_CODE_DIR, REVIEW_SESSION_DIR } from "../../src/box/review-box";
 import type { BoxSession } from "../../src/box/workers";
+import { renderSystemFile, ROLE_TEMPLATES } from "../../src/prompts";
 import { AdapterPauses } from "../../src/run/starts-paused";
 import { claudeWorkerPort } from "../../src/workers/claude-cli/adapter";
 import {
@@ -136,6 +137,30 @@ describe("the planning session's tool set (DIPO-447)", () => {
     expect(launch.files).toEqual([]);
     expect(launch.stdin).toHaveLength(1);
     expect(launch.stdin[0]).toContain(GOAL);
+  });
+});
+
+describe("the assistant role changes only the appended system prompt (0026, DIPO-594)", () => {
+  // The role is text in the system file, delivered by its path: a session that carries the planner's
+  // L1+L2 and one that carries the assistant's get the same plan, and the plan check passes it.
+  const planner = "# Planning contract\n\n# Role: planner\n";
+  const assistant = renderSystemFile("assistant-box", ROLE_TEMPLATES.assistant);
+
+  it("plans the same argv, environment and files for either role text, and the check passes it", () => {
+    const systemFile = `${RUN_DIR}/system-planning.md`;
+    const before = {
+      text: planner,
+      launch: planInBox(planningSpec({ systemFile }), planningBox(), RUN_DIR),
+    };
+    const after = {
+      text: assistant,
+      launch: planInBox(planningSpec({ systemFile }), planningBox(), RUN_DIR),
+    };
+    expect(before.text).not.toBe(after.text);
+    expect(after.launch).toEqual(before.launch);
+    const argv = inBox(after.launch.argv);
+    expect(flag(argv, "--append-system-prompt-file")).toBe("/dipo/system.md");
+    expect(() => checkReadOnlyArgv("planning", argv, dipoMcpConfig(planningBox()))).not.toThrow();
   });
 });
 

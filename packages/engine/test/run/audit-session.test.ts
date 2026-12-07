@@ -367,7 +367,7 @@ describe("an idea's audit session (DIPO-452)", () => {
         kind: "plan",
         goal: "New stories",
       });
-      expect(planningRun(w.planning.office, started.result.run)?.role).toBe("planner");
+      expect(planningRun(w.planning.office, started.result.run)?.role).toBe("assistant");
       expect(w.planning.sessions.liveRuns()).toEqual([started.result.run]);
       // The audit answers, and ends on its own.
       appendFileSync(w.eventFile, answerLines(ANSWER));

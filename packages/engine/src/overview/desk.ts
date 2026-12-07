@@ -89,7 +89,7 @@ import { MERGED_WHILE_PARKED, mergedParkDeskItems } from "../worktree/merged-par
 import { activeStoryViews, lifecycleOf } from "../views/story";
 import { firstGateFailure } from "./chain";
 
-import { PLANNER_ROLE, REVIEWER_ROLE } from "../records/caps";
+import { ASSISTANT_ROLE, REVIEWER_ROLE } from "../records/caps";
 import { openNotes } from "../records/decision-notes";
 import { deskIdeas, openPassedIdeas } from "../records/ideas";
 
@@ -537,7 +537,7 @@ function cleanIdea(idea: DeskIdea): DeskIdea {
 const RAISER_ROLES: Readonly<Record<string, string>> = {
   proposal: "developer",
   finding: REVIEWER_ROLE,
-  aside: PLANNER_ROLE,
+  aside: ASSISTANT_ROLE,
 };
 
 /**
