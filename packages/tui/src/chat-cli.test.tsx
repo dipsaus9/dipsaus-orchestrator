@@ -50,13 +50,12 @@ const activity = (seq: number, body: unknown) =>
 const FIRST = "I'll check the story and what the Ready gate says about it first.\n";
 const READ_116 =
   "backlog/tasks/dipo-116 - Decide-how-the-engine-gives-a-worker-the-skills-and-plugins-its-st….md";
-const READ_519 =
-  "backlog/tasks/dipo-519 - Write-proposed-decision-0023-on-granting-skills-and-plugins.md";
 const WORKING_OUTPUT = [
   FIRST,
   `[tool] Read ${READ_116}\n`,
   "[tool] Grep backlog DIPO-116\n",
-  `[tool] Read ${READ_519}\n`,
+  "[tool] mcp__dipo__desk\n",
+  "[tool] mcp__dipo__story\n",
   "[tool] Read docs/decisions/0023-skills-and-plugins.md\n",
 ].join("");
 
@@ -152,13 +151,21 @@ describe("the chat's full screen draws 01-chat-working.txt", () => {
     await ui.waitFor("Read(docs/decisions/0023");
     const office = session.active(STREAM);
     const calls = [
-      ["toolu_1", "Read", "Read 92 lines"],
-      ["toolu_2", "Grep", "Found 4 files"],
-      ["toolu_3", "Read", "Read 61 lines"],
+      ["toolu_1", "Read", "Read 92 lines", undefined],
+      ["toolu_2", "Grep", "Found 4 files", undefined],
+      ["toolu_3", "mcp__dipo__desk", "Received 14 lines, 1,206 characters", undefined],
+      ["toolu_5", "mcp__dipo__story", "Received 31 lines, 2,740 characters", 'story: "DIPO-116"'],
     ] as const;
     let seq = 60;
-    for (const [id, tool, summary] of calls) {
-      office?.options.onEvent(activity(seq++, { kind: "tool-start", id, tool }));
+    for (const [id, tool, summary, input] of calls) {
+      office?.options.onEvent(
+        activity(seq++, {
+          kind: "tool-start",
+          id,
+          tool,
+          ...(input === undefined ? {} : { input }),
+        }),
+      );
       office?.options.onEvent(activity(seq++, { kind: "tool-end", id, tool, summary, ok: true }));
     }
     office?.options.onEvent(activity(seq++, { kind: "tool-start", id: "toolu_4", tool: "Read" }));

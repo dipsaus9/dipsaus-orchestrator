@@ -3,10 +3,10 @@ id: DIPO-582
 title: >-
   The chat reads the desk, the queue and the office's health, and shows each
   dipo call as a tool line
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-03 14:57'
-updated_date: '2026-12-04 09:03'
+updated_date: '2026-12-07 08:14'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -21,6 +21,32 @@ references:
   - packages/engine/src/workers/claude-cli/tools.ts
   - docs/design/chat-cli/spec.md
   - docs/design/chat-cli/screens/01-chat-working.txt
+  - tools/box-probe/RESULTS.md
+modified_files:
+  - docs/decisions/0024-office-chat.md
+  - docs/decisions/0025-chat-dipo-tools.md
+  - docs/design/chat-cli/screens/01-chat-working.txt
+  - docs/design/chat-cli/spec.md
+  - packages/contract/schema/events.schema.json
+  - packages/contract/src/office.ts
+  - packages/contract/test/fixtures.ts
+  - packages/engine/src/create/runs.ts
+  - packages/engine/src/prompts/contract/planning-box.md
+  - packages/engine/src/run/chat-facts.ts
+  - packages/engine/src/run/chat-tools.ts
+  - packages/engine/src/workers/claude-cli/interpret.ts
+  - packages/engine/src/workers/claude-cli/tool-lines.ts
+  - packages/engine/src/workers/claude-cli/tools.ts
+  - packages/engine/test/box/mcp-endpoint.test.ts
+  - packages/engine/test/prompts/golden/system-planning-box-planner.md
+  - packages/engine/test/run/chat-tools-state.test.ts
+  - packages/engine/test/run/planning-mcp-init.test.ts
+  - packages/engine/test/run/planning-world.ts
+  - packages/engine/test/workers/dipo-tool-lines.test.ts
+  - packages/engine/test/workers/planning-dipo-tools.test.ts
+  - packages/tui/src/chat-cli.test.tsx
+  - packages/tui/src/transcript.test.ts
+  - packages/tui/src/transcript.ts
   - tools/box-probe/RESULTS.md
 priority: high
 type: feature
@@ -62,8 +88,23 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 the chat calls desk, queue and office through dipo's endpoint and each answers with the facts its room shows, cut and scrubbed by emit
-- [ ] #2 every call is recorded on the run without result text, and the chat draws it as a dipo tool line with its input and its size or error
-- [ ] #3 0024's lines that 0025 names describe the state reads, each with its Replaced line
-- [ ] #4 the story says the maintainer runs P2, P3, P4 and P6 at its test-before-merge gate and the builder records them in tools/box-probe/RESULTS.md
+- [x] #1 the chat calls desk, queue and office through dipo's endpoint and each answers with the facts its room shows, cut and scrubbed by emit
+- [x] #2 every call is recorded on the run without result text, and the chat draws it as a dipo tool line with its input and its size or error
+- [x] #3 0024's lines that 0025 names describe the state reads, each with its Replaced line
+- [x] #4 the story says the maintainer runs P2, P3, P4 and P6 at its test-before-merge gate and the builder records them in tools/box-probe/RESULTS.md
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-07 08:14 UTC
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 213,208 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 1
+<!-- SECTION:FINAL_SUMMARY:END -->

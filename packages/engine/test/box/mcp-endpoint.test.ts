@@ -155,18 +155,31 @@ describe("a planning session's box calls dipo's tools on /mcp (0025)", () => {
       });
       expect((await answerOf(await w.handle(rpc("ping")))).result).toEqual({});
       const listed = (await answerOf(await w.handle(rpc("tools/list")))).result?.["tools"];
-      expect(listed).toEqual([
-        {
-          name: "story",
-          description: expect.any(String),
-          inputSchema: {
-            type: "object",
-            properties: { story: expect.objectContaining({ type: "string" }) },
-            required: ["story"],
-            additionalProperties: false,
-          },
+      const shown = listed as {
+        name: string;
+        description: string;
+        inputSchema: Record<string, unknown>;
+      }[];
+      expect(shown.map((tool) => tool.name)).toEqual(["story", "desk", "queue", "office"]);
+      expect(shown[0]).toEqual({
+        name: "story",
+        description: expect.any(String),
+        inputSchema: {
+          type: "object",
+          properties: { story: expect.objectContaining({ type: "string" }) },
+          required: ["story"],
+          additionalProperties: false,
         },
-      ]);
+      });
+      // desk, queue and office take no input at all.
+      for (const tool of shown.slice(1)) {
+        expect(tool.inputSchema).toEqual({
+          type: "object",
+          properties: {},
+          required: [],
+          additionalProperties: false,
+        });
+      }
       // Nothing of it reached the model upstream.
       expect(w.upstream).toEqual([]);
     }));

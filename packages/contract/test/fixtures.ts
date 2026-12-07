@@ -917,6 +917,16 @@ const officeEventFixtures: Record<string, unknown> = {
     thread: ids.run,
     activity: { kind: "tool-end", id: "toolu_1", tool: "Read", summary: "Read 92 lines", ok: true },
   },
+  "chat.call": {
+    run: ids.run,
+    thread: ids.run,
+    tool: "desk",
+    input: "",
+    size: 1200,
+    ms: 14,
+    outcome: "ok",
+    kinds: [],
+  },
   "planning.continued": {
     run: ids.run,
     previous: ids.run,

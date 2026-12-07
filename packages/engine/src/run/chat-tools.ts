@@ -13,7 +13,7 @@
 //
 // The tools built so far: `story`. Each wave of 0025 adds its own here and to the adapter's list.
 
-import type { Clock, OfficeId } from "@dipsaus-orchestrator/contract";
+import type { Clock, DeskItem, OfficeId, OfficeSummary } from "@dipsaus-orchestrator/contract";
 
 import type { McpCallOutcome, McpToolListing, McpTools } from "../box/mcp";
 import type { ProxyOwner } from "../box/model-proxy";
@@ -22,7 +22,7 @@ import type { OfficeHandle } from "../db/office";
 import { storedFeedbackOf } from "../records/open-feedback";
 import { storyFilesOf } from "../records/verify-records";
 
-import { storyFactsOf } from "./chat-facts";
+import { CHAT_LIST_MAX, deskItemLine, officeFacts, queueFacts, storyFactsOf } from "./chat-facts";
 
 /** The most characters of one result, counted before the scrub (0025). */
 export const CHAT_RESULT_MAX_CHARS = 8000;
@@ -45,6 +45,10 @@ export interface ReadContext {
   readonly office: OfficeHandle;
   /** When the call is answered, for the result's first line. */
   readonly now: number;
+  /** The desk of the office now, as `office.desk` returns it; absent where the engine gives none. */
+  readonly desk?: (office: OfficeHandle, now: number) => readonly DeskItem[];
+  /** The office's summary now, as the Offices view derives it; absent where the engine gives none. */
+  readonly summary?: () => OfficeSummary | undefined;
 }
 
 /** A handler's answer before `emit`: its first line and its other lines. */
@@ -194,8 +198,63 @@ export const STORY_TOOL: ChatTool = {
   },
 };
 
+/** The `desk` tool (0025): the desk's items as the Desk room shows them, cut with their count. */
+export const DESK_TOOL: ChatTool = {
+  name: "desk",
+  description:
+    "What waits on the maintainer now, as the Desk shows it: each item with its reason, the stories it blocks and the actions it offers.",
+  properties: {},
+  required: [],
+  run: (context) => {
+    const items = context.desk?.(context.office, context.now);
+    const first = `desk ${asOf(context.now)}`;
+    if (items === undefined) return { first, lines: ["the desk cannot be read now"] };
+    const lines = items.slice(0, CHAT_LIST_MAX).map(deskItemLine);
+    const left = items.length - lines.length;
+    return {
+      first,
+      lines: [
+        `items: ${items.length}`,
+        ...(lines.length === 0
+          ? ["Nothing waits on the maintainer."]
+          : fenced("the desk's items, with text from stories and runs", lines.join("\n"))),
+        ...(left > 0 ? [`[cut: ${left} more items]`] : []),
+      ],
+    };
+  },
+};
+
+/** The `queue` tool (0025): the Queue room's lists, cut with their counts. */
+export const QUEUE_TOOL: ChatTool = {
+  name: "queue",
+  description:
+    "The queue as the Queue room shows it: the Ready and waiting stories with their counts and chains, and the files of the stories that run.",
+  properties: {},
+  required: [],
+  run: (context) => ({
+    first: `queue ${asOf(context.now)}`,
+    lines: fenced(
+      "story titles in the queue",
+      queueFacts(context.office, { room: "queue" }).join("\n"),
+    ),
+  }),
+};
+
+/** The `office` tool (0025): the office's health from the same counts the Offices view shows. */
+export const OFFICE_TOOL: ChatTool = {
+  name: "office",
+  description:
+    "The office's health: run slots used and free, parked and Ready stories, what waits on the maintainer, open questions and the last activity.",
+  properties: {},
+  required: [],
+  run: (context) => ({
+    first: `office ${asOf(context.now)}`,
+    lines: officeFacts(context.office, context.summary?.()),
+  }),
+};
+
 /** The tools built so far (0025), in the order `tools/list` names them. */
-export const CHAT_TOOLS: readonly ChatTool[] = [STORY_TOOL];
+export const CHAT_TOOLS: readonly ChatTool[] = [STORY_TOOL, DESK_TOOL, QUEUE_TOOL, OFFICE_TOOL];
 
 /** Pure: a tool as `tools/list` names it, with its strict schema. */
 export const listingOf = (tool: ChatTool): McpToolListing => ({
@@ -306,12 +365,38 @@ function withinTime<T>(work: Promise<T>, clock: Clock): Promise<T | "timed out">
   });
 }
 
+/** One call as it is recorded on the run (0025): never the result's text. */
+export interface ChatCallRecord {
+  readonly office: OfficeId;
+  readonly run: string;
+  readonly thread: string;
+  readonly tool: string;
+  readonly input: string;
+  readonly size: number;
+  readonly ms: number;
+  readonly outcome: "ok" | "error" | "refused";
+  readonly kinds: readonly string[];
+  readonly error?: string;
+}
+
+/** Pure: the input a call carried as one line, `story: "DIPO-12"`; empty for a tool with none. */
+export const inputLine = (input: Readonly<Record<string, string>>): string =>
+  Object.entries(input)
+    .map(([key, value]) => `${key}: "${value}"`)
+    .join(", ");
+
 export interface ChatToolsDeps {
   /** The office's handle on the read-only connection; null while the database is not open. */
   readonly read: (office: OfficeId) => OfficeHandle | null;
   readonly clock: Clock;
   /** `CHAT_TOOLS` unless a test names its own. */
   readonly tools?: readonly ChatTool[];
+  /** The desk of an office, for the `desk` tool. */
+  readonly desk?: ReadContext["desk"];
+  /** An office's summary from its handle, for the `office` tool. */
+  readonly summary?: (office: OfficeHandle, id: OfficeId) => OfficeSummary | undefined;
+  /** Records each call on the run (0025); a failure to record never fails the call. */
+  readonly record?: (call: ChatCallRecord) => void;
   /** One line per failed handler, without its input. */
   readonly warn?: (message: string, fields: Readonly<Record<string, unknown>>) => void;
 }
@@ -327,29 +412,84 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
   return {
     list: () => listing,
     call: async (owner: ProxyOwner, name, input) => {
+      const began = deps.clock.now();
+      const thread = owner.thread ?? owner.run;
+      const record = (
+        fields: Pick<ChatCallRecord, "tool" | "input" | "size" | "outcome"> &
+          Partial<Pick<ChatCallRecord, "kinds" | "error">>,
+      ): void => {
+        try {
+          deps.record?.({
+            office: owner.office as OfficeId,
+            run: owner.run,
+            thread,
+            ms: Math.max(0, deps.clock.now() - began),
+            kinds: [],
+            ...fields,
+          });
+        } catch (error) {
+          deps.warn?.("recording a chat tool call failed", {
+            tool: fields.tool,
+            run: owner.run,
+            reason: error instanceof Error ? error.message : String(error),
+          });
+        }
+      };
       const tool = byName.get(name);
-      if (tool === undefined) return { kind: "unknown-tool" };
+      if (tool === undefined) {
+        record({
+          tool: name.slice(0, 60),
+          input: "",
+          size: 0,
+          outcome: "refused",
+          error: "unknown tool",
+        });
+        return { kind: "unknown-tool" };
+      }
       const taken = checkInput(tool, input);
-      if (typeof taken === "string") return { kind: "bad-input", message: taken };
+      if (typeof taken === "string") {
+        record({ tool: name, input: "", size: 0, outcome: "refused", error: taken });
+        return { kind: "bad-input", message: taken };
+      }
+      const shown = inputLine(taken);
+      const fail = (text: string, outcome: "error" | "refused"): McpCallOutcome => {
+        record({ tool: name, input: shown, size: text.length, outcome, error: text });
+        return toolError(text);
+      };
       const office = deps.read(owner.office as OfficeId);
-      if (office === null) return toolError("dipo's state cannot be read now");
+      if (office === null) return fail("dipo's state cannot be read now", "error");
       const refused = limits.admit(owner.run, answerTurn(office, owner.thread), deps.clock.now());
-      if (refused !== null) return toolError(refused);
+      if (refused !== null) return fail(refused, "refused");
       try {
-        const context: ReadContext = { office, now: deps.clock.now() };
+        const context: ReadContext = {
+          office,
+          now: deps.clock.now(),
+          ...(deps.desk === undefined ? {} : { desk: deps.desk }),
+          ...(deps.summary === undefined
+            ? {}
+            : { summary: () => deps.summary?.(office, owner.office as OfficeId) }),
+        };
         const answered = await withinTime(
           Promise.resolve().then(() => tool.run(context, taken)),
           deps.clock,
         );
-        if (answered === "timed out") return toolError("timed out");
-        return { kind: "result", text: emit(answered).text, isError: false };
+        if (answered === "timed out") return fail("timed out", "error");
+        const emitted = emit(answered);
+        record({
+          tool: name,
+          input: shown,
+          size: emitted.text.length,
+          outcome: "ok",
+          kinds: emitted.kinds,
+        });
+        return { kind: "result", text: emitted.text, isError: false };
       } catch (error) {
         deps.warn?.("a chat tool failed", {
           tool: name,
           run: owner.run,
           reason: error instanceof Error ? error.message : String(error),
         });
-        return toolError(`${name}: the read failed`);
+        return fail(`${name}: the read failed`, "error");
       } finally {
         limits.done(owner.run);
       }

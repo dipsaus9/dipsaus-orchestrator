@@ -1770,6 +1770,31 @@ export const chatActivity = defineEvent({
   data: z.object({ run: RunId, thread: RunId, activity: ChatActivity }),
 });
 
+// One call of the chat's session to one of dipo's tools (0025, DIPO-582), recorded on the model
+// session's run: the tool, its input as the schema took it, the size of the result in characters, the
+// time it took, how it ended (`ok`; `error`, a tool error the model read; `refused`, a call a limit or
+// the strict schema turned away, with its reason in `error`) and the kinds of secret a scrub found in
+// the result. Never the result's text. `thread` is the thread, `run` the model session.
+export const ChatCallOutcome = z.enum(["ok", "error", "refused"]);
+export type ChatCallOutcome = z.infer<typeof ChatCallOutcome>;
+
+export const chatCall = defineEvent({
+  type: "chat.call",
+  stream: "office",
+  derived: false,
+  data: z.object({
+    run: RunId,
+    thread: RunId,
+    tool: z.string().min(1),
+    input: z.string(),
+    size: Count,
+    ms: Count,
+    outcome: ChatCallOutcome,
+    kinds: z.array(z.string()),
+    error: z.string().optional(),
+  }),
+});
+
 // The planning lane's open changes or the backlog PR they wait on changed (DIPO-481). Cumulative:
 // `lane` is the whole view, with no `ops` once every change is on the base.
 export const laneProgress = defineEvent({
@@ -2123,6 +2148,7 @@ export const officeEvents = [
   planningOutput,
   planningUpdated,
   chatActivity,
+  chatCall,
   planningContinued,
   planningEnded,
   laneProgress,
