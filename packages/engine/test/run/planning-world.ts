@@ -66,6 +66,8 @@ export const initLine = line({
     "mcp__dipo__desk",
     "mcp__dipo__queue",
     "mcp__dipo__office",
+    "mcp__dipo__pr",
+    "mcp__dipo__ci_log",
   ],
   apiKeySource: "none",
   cwd: REVIEW_SESSION_DIR,

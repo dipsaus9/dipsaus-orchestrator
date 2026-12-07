@@ -5,6 +5,13 @@ import type { McpTools } from "../box/mcp";
 import type { ProxyOwner } from "../box/model-proxy";
 import { isSecretPath, scrubResultText } from "../context/secrets";
 import type { OfficeHandle } from "../db/office";
+import {
+  actionsJobOf,
+  CodeHostError,
+  type GithubReads,
+  type HostPr,
+  type PrCheck,
+} from "../platform/host";
 import { storedFeedbackOf } from "../records/open-feedback";
 import { activeStoryViews } from "../views/story";
 
@@ -18,3 +25,6 @@ export const read = [
   storyFactsOf,
 ];
 export type Read = [McpTools, ProxyOwner, OfficeHandle];
+
+export const github = [actionsJobOf, CodeHostError];
+export type Github = [GithubReads, HostPr, PrCheck];

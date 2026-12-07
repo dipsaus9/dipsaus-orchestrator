@@ -160,7 +160,14 @@ describe("a planning session's box calls dipo's tools on /mcp (0025)", () => {
         description: string;
         inputSchema: Record<string, unknown>;
       }[];
-      expect(shown.map((tool) => tool.name)).toEqual(["story", "desk", "queue", "office"]);
+      expect(shown.map((tool) => tool.name)).toEqual([
+        "story",
+        "desk",
+        "queue",
+        "office",
+        "pr",
+        "ci_log",
+      ]);
       expect(shown[0]).toEqual({
         name: "story",
         description: expect.any(String),
@@ -172,7 +179,7 @@ describe("a planning session's box calls dipo's tools on /mcp (0025)", () => {
         },
       });
       // desk, queue and office take no input at all.
-      for (const tool of shown.slice(1)) {
+      for (const tool of shown.slice(1, 4)) {
         expect(tool.inputSchema).toEqual({
           type: "object",
           properties: {},
@@ -180,6 +187,23 @@ describe("a planning session's box calls dipo's tools on /mcp (0025)", () => {
           additionalProperties: false,
         });
       }
+      // pr and ci_log take whole numbers and booleans, and no repository, URL or command.
+      expect(shown[4]?.inputSchema).toEqual({
+        type: "object",
+        properties: {
+          number: expect.objectContaining({ type: "integer", minimum: 1 }),
+          fresh: expect.objectContaining({ type: "boolean" }),
+        },
+        required: ["number"],
+        additionalProperties: false,
+      });
+      expect(Object.keys((shown[5]?.inputSchema["properties"] as object) ?? {})).toEqual([
+        "number",
+        "story",
+        "check",
+        "lines",
+        "fresh",
+      ]);
       // Nothing of it reached the model upstream.
       expect(w.upstream).toEqual([]);
     }));

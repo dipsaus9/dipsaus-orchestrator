@@ -1,9 +1,13 @@
-# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582)
+# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-589)
 
 ## Pending: the state probes of wave 1 (0025, DIPO-582)
 
 DIPO-582 is set to test-before-merge. At its gate the maintainer runs 0025's probes **P2**, **P3**, **P4** and **P6** (P6 step 1 for `story` only, then steps 2, 4 and 5, which measure **U5**) for the four tools of wave 1, `story`, `desk`, `queue` and `office`, by hand on the Mac, with the DIPO-580 script and handler of this folder run against the daemon's own `/mcp`. The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
 
+
+## Pending: the GitHub probes of wave 4 (0025, DIPO-589)
+
+DIPO-589 is set to test-before-merge. At its gate the maintainer runs, by hand on the Mac, 0025's probes **P11**, **P3 step 1** for `pr` of an office-b number (900 and up), **P4 steps 1 and 2** for `pr` and `ci_log`, and **P6 steps 3 and 5** for the 22-second GitHub stub (**U8**), with DIPO-580's `mcp-probe.sh` run as `GH_PROBES=1` against the daemon's own `/mcp` and its `gh` set to `tools/box-probe/gh-stub.sh` (`GH_STUB_DIR` set for the daemon and the script). The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges: each probe's expected lines as matched, the stub's argv log (only `pr view`, `pr checks` and `run view --log-failed`, each with the office's repository), no office-b data, no generated secret, and U8 (whether Claude Code waits 25 seconds for one `tools/call`). If U8 shows it waits less, a live read's limit is set within the client's wait (0025). Until then no result of these probes is recorded here.
 
 ## Run of 2026-12-04: dipo's MCP endpoint from the chat's box (0025, DIPO-580)
 

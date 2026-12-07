@@ -13,6 +13,7 @@ import { gitStoryMergeOps } from "../merge/story-git";
 import { Reconciler } from "../reconcile/feature";
 import { gitParkWriter, gitUnparkWriter } from "../run/park";
 import { IdeaAnswers } from "../run/idea-answers";
+import { githubReadsOf } from "../platform/host";
 import { createUlid } from "../platform/ids";
 import { signalProcess } from "../platform/process";
 import { planLimitPause } from "../run/starts-paused";
@@ -75,6 +76,8 @@ function runsOf(core: Core, story: StoryServices, partners: EnginePartners): Eng
     onChanged: core.onChanged,
     logger: core.logger.child({ component: "runs" }),
     storyStore: core.stories,
+    // The chat's tools read GitHub through four read calls of the daemon's host and no more (0025).
+    github: githubReadsOf(core.host),
     storyPr: story.storyPrs,
     holdResumer: () => story.planning,
     // A story resumed to wait In Review again goes back to the auto-merge (0002).

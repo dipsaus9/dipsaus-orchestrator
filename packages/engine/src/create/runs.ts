@@ -79,6 +79,7 @@ import {
 } from "../run/box-runs";
 import { composeRuns, type ComposedRuns, type RunPorts } from "./compose";
 import { deriveOfficeSummary, summarySettings } from "../overview/summary";
+import type { GithubReads } from "../platform/host";
 import { type ChatCallRecord, createChatTools } from "../run/chat-tools";
 import { startedSessionState } from "../run/started-session";
 import type { RunSteering } from "../run/control";
@@ -163,6 +164,8 @@ export interface RunsOptions {
   readonly planningDesk?: RunPorts["planningDesk"];
   /** The office's planning lane, which files a planning session's confirmed proposals (DIPO-450). */
   readonly planningLane?: RunPorts["planningLane"];
+  /** GitHub's read calls for the chat's `pr` and `ci_log` tools (0025). */
+  readonly github?: GithubReads;
   readonly planningRoleFiles?: RunPorts["planningRoleFiles"];
   readonly planningDecisionFiles?: RunPorts["planningDecisionFiles"];
   /** Reads a process's start time: whether a worker host still runs (DIPO-57). */
@@ -523,6 +526,7 @@ function engineBoxWorkers(
           read: (office) => options.database()?.readOffice(office) ?? null,
           clock,
           ...(options.planningDesk === undefined ? {} : { desk: options.planningDesk }),
+          ...(options.github === undefined ? {} : { github: options.github }),
           summary: (handle, office) =>
             deriveOfficeSummary(
               { office, name: "", path: "" },

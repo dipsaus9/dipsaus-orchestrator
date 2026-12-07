@@ -52,7 +52,7 @@ describe("a chat session whose system/init shows more than its plan (0025, P7)",
         tools: tools(init).map((tool) => tool.replace("mcp__dipo__", "mcp__dipo2__")),
         mcp_servers: [{ name: "dipo2", status: "connected" }],
       }),
-      "tools mcp__dipo2__story, mcp__dipo2__desk, mcp__dipo2__queue, mcp__dipo2__office are not a planning session's",
+      "tools mcp__dipo2__story, mcp__dipo2__desk, mcp__dipo2__queue, mcp__dipo2__office, mcp__dipo2__pr, mcp__dipo2__ci_log are not a planning session's",
     ],
     "a second server": [
       (init) => ({

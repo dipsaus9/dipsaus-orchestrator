@@ -365,3 +365,13 @@ export function runsToPush(office: OfficeHandle): UnpushedRun[] {
       branch: row.branch,
     }));
 }
+
+/** The newest story PR with this number, or null (the chat's `pr` tool, 0025). */
+export function storyPrByNumber(office: OfficeHandle, number: number): StoryPrRecord | null {
+  const row = office.get<PrRow>(
+    `select ${COLUMNS} from story_prs where office_id = $office_id and pr_number = $number
+      order by opened_at desc, rowid desc limit 1`,
+    { number },
+  );
+  return row === null ? null : toRecord(row);
+}

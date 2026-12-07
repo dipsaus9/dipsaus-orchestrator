@@ -4,13 +4,13 @@ Status: accepted. First written 2026-11-28 from the maintainer's answers to the 
 
 ## Decision in short
 
-The chat is dipo's voice in the office: the one place the maintainer talks to dipo about whatever is in front of them. Each office has one standing chat, held in threads. Every message carries the place it is written from, a room and a focused item, and code builds the facts for that place; no kind is chosen. The chat explains and helps the maintainer decide, fix, plan and improve the process. It never acts. It reads the desk, the queue, the office's health and a story through dipo's read tools (0025), each call shown in the chat as a tool line, and it may offer action cards, and the maintainer's yes sends one of them as the maintainer's own command.
+The chat is dipo's voice in the office: the one place the maintainer talks to dipo about whatever is in front of them. Each office has one standing chat, held in threads. Every message carries the place it is written from, a room and a focused item, and code builds the facts for that place; no kind is chosen. The chat explains and helps the maintainer decide, fix, plan and improve the process. It never acts. It reads the desk, the queue, the office's health, a story, and a pull request's checks and a failing job's log on GitHub through dipo's read tools (0025), each call shown in the chat as a tool line, and it may offer action cards, and the maintainer's yes sends one of them as the maintainer's own command.
 
 ## 1. Purpose
 
 The chat is for:
 
-- **Explaining.** Why a story waits, why a run loops, why CI is red, what a change does, what something cost. It reads the facts the rooms show, and fetches them again, fresher, with the read tools `desk`, `queue`, `office` and `story` (0025), naming the tool it used; it answers with file and line.
+- **Explaining.** Why a story waits, why a run loops, why CI is red, what a change does, what something cost. It reads the facts the rooms show, and fetches them again, fresher, with the read tools `desk`, `queue`, `office`, `story`, `pr` and `ci_log` (0025), naming the tool it used; it answers with file and line.
 - **Helping to decide.** On a merge, a question, a park or a proposal it says what the choice means and what it unblocks, and can draft the answer, the note or the top-up.
 - **Helping to fix.** On a failing run or check it reads the stream, verify and CI output and proposes a steer, a resume with a note, or a fix story.
 - **Planning.** It files, splits, refines and edits stories and takes them through the Ready step (0022).
@@ -47,7 +47,7 @@ The box, the model, the interviewing standard, the decision record and the one-C
   | Roles | the roster, the role files that fail to load, recent runs per role (0022) |
   | Background | the item and its log tail |
 
-  The session may fetch the same facts again, fresher, with the tools `desk`, `queue`, `office` and `story` (0025): each result is built by the same views, cut, scrubbed and headed by what it is and as of when. A call shows in the chat as a tool line `dipo - <tool> (MCP)` with its input and the size of its result, or its error; the result's text stays in the stored thread, and the run records each call without text (`chat.call`). Other facts of the office follow in later tools of 0025.
+  The session may fetch the same facts again, fresher, with the tools `desk`, `queue`, `office`, `story`, `pr` and `ci_log` (0025): each result is built by the same views, cut, scrubbed and headed by what it is and as of when. A call shows in the chat as a tool line `dipo - <tool> (MCP)` with its input and the size of its result, or its error; the result's text stays in the stored thread, and the run records each call without text (`chat.call`). `pr` and `ci_log` give what dipo stored of a pull request and its CI log with the age of each, and read GitHub live when the call says `fresh`, through a read-only interface and not through dipo's own PR calls. Other facts of the office follow in later tools of 0025.
 
 - **The record keeps the kind** of each thread as a value, as it did before, so old threads read the same. A new message has no kind; its context is its place.
 - **Every proposal kind is allowed in any place.** The place sets the facts, not which proposals may be made. A story proposal from the Roles room and a role proposal from the Retro room are valid if their schema is.

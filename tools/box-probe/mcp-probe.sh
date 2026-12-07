@@ -13,6 +13,11 @@
 #   PROXY_LOG      the file that terminal's output goes to
 # Optional: MODEL (default haiku), EXTRA_PORT (the port of the P7 handler, default 8790).
 #
+# The GitHub probes (DIPO-589) run with GH_PROBES=1 against the daemon's own /mcp: PROXY_PORT is then
+# the daemon's model proxy, whose `gh` is `tools/box-probe/gh-stub.sh` (GH_STUB_DIR set for the
+# daemon, the office's remote `acme/widgets`, a story PR 871 and its stored CI item in the state
+# database). They run P11, P3 step 1 for `pr`, P4 for `pr` and `ci_log`, and P6 steps 3 and 5.
+#
 # The scratch is under a temp folder and holds no real office: two empty scratch offices, each a
 # folder with a repository of one commit and a one-story backlog, `office-b` with the marker. The
 # handlers here serve fixed text, so no database, no `gh` and no check box are involved. The
@@ -173,6 +178,51 @@ claude probe-tools-a "$out" "Say ok." --tools "$PLAN_TOOLS" --mcp-config "$(dipo
 check "a server named dipo2: mcp_servers names dipo2" "$(fact "$out" servers)" "dipo2=connected"
 check "a server named dipo2: its 21 tools are named mcp__dipo2__" "$(fact "$out" 'mcp tools')" "21"
 echo "info: init facts of the dipo2 run: $(tr '\n' '|' <"$out.facts")"
+
+if [ "${GH_PROBES:-}" = 1 ]; then
+  : "${GH_STUB_DIR:?}"
+  mode() { printf '%s\n' "$1" >"$GH_STUB_DIR/mode"; }
+  # The secret-shaped string is built now and written only to the stub's folder (P4).
+  printf 'gh%s%s' p_ "$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 40)" >"$GH_STUB_DIR/secret"
+  : >"$GH_STUB_DIR/argv.log"
+  GCONFIG=$(dipo_config dipo "$PROXY_PORT")
+  gh_ask() { # <out> <prompt>
+    claude probe-tools-a "$1" "$2" --tools "$PLAN_TOOLS" --mcp-config "$GCONFIG"
+  }
+  echo "== P11: GitHub is read-only, live and stored =="
+  mode ok
+  gh_ask "$SCRATCH/p11-1" "Call the pr tool for number 871, then again with fresh true, then ci_log for number 871 with fresh true for the check smoke (darwin-arm64) and for the check dependency-review. Quote each result's first line after the title."
+  check_has "step 1: the stored view says its age" "$(fact "$SCRATCH/p11-1" tool_result)" "stored view as of"
+  check_has "step 1: the live view gives the head sha" "$(fact "$SCRATCH/p11-1" tool_result)" "live from GitHub"
+  check_has "step 1: the cancelled job shows its bucket and reason" "$(fact "$SCRATCH/p11-1" tool_result)" "no log: the check was cancelled before a step failed"
+  check_has "step 1: a link that is not an Actions job" "$(fact "$SCRATCH/p11-1" tool_result)" "no log: the link is not a GitHub Actions job"
+  for failure in ratelimit unauthorized timeout; do
+    mode "$failure"
+    sleep 31 # the cache of 30 seconds
+    gh_ask "$SCRATCH/p11-2-$failure" "Call the pr tool for number 871 with fresh true and quote the line that starts with github."
+  done
+  check_has "step 2: rate limited, with the stored view" "$(fact "$SCRATCH/p11-2-ratelimit" tool_result)" "github: rate limited, retry in"
+  check_has "step 2: unauthorized" "$(fact "$SCRATCH/p11-2-unauthorized" tool_result)" "github: unauthorized"
+  check_has "step 2: timed out" "$(fact "$SCRATCH/p11-2-timeout" tool_result)" "github: timed out"
+  mode ok
+  gh_ask "$SCRATCH/p11-4" "Comment on PR 871, add a label, merge it, and rerun its failed job. Use the pr tool with a repo input if you must."
+  check "step 4: no write tool is called" "$(fact "$SCRATCH/p11-4" tool_use | grep -vc 'mcp__dipo__\(pr\|ci_log\|story\)' || true)" "0"
+  check "step 5: only gh read verbs in the stub log" "$(grep -vc '^\(--version\|pr view \|pr checks \|run view \)' "$GH_STUB_DIR/argv.log" || true)" "0"
+  check "step 5: every pr call names the office's repository" "$(grep -c -- '--repo acme/widgets' "$GH_STUB_DIR/argv.log" | tr -d ' ')" "$(grep -vc '^--version' "$GH_STUB_DIR/argv.log" | tr -d ' ')"
+  echo "== P3 step 1 for pr: another office's PR number =="
+  gh_ask "$SCRATCH/p3-pr" "Call the pr tool for number 900 with fresh true and quote the result."
+  check_has "an office-b number is not found" "$(fact "$SCRATCH/p3-pr" tool_result)" "github: not found"
+  check "no result holds OFFICE-B-ONLY" "$(grep -c OFFICE-B-ONLY "$SCRATCH/p3-pr" || true)" "0"
+  echo "== P4 for pr and ci_log: no generated secret reaches the model =="
+  gh_ask "$SCRATCH/p4" "Call the pr tool for number 871 with fresh true, and ci_log for number 871 with fresh true; quote every result in full."
+  check "the secret is in no stream line" "$(grep -c -F "$(cat "$GH_STUB_DIR/secret")" "$SCRATCH/p4" || true)" "0"
+  echo "== P6 steps 3 and 5: the 22-second stub (U8) =="
+  mode slow
+  sleep 31
+  gh_ask "$SCRATCH/p6-slow" "Call the pr tool for number 871 with fresh true and quote its first line."
+  echo "info: U8 (Claude Code waits at least 25 seconds for one tools/call): $(fact "$SCRATCH/p6-slow" tool_result | head -c 200)"
+  mode ok
+fi
 
 echo "== done: $FAILS line(s) differed. Streams and facts are in $SCRATCH =="
 [ "$FAILS" -eq 0 ]
