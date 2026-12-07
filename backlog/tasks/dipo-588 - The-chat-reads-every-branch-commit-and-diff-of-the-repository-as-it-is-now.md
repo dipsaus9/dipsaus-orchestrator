@@ -4,7 +4,7 @@ title: 'The chat reads every branch, commit and diff of the repository as it is 
 status: Refined
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-07 12:32'
+updated_date: '2026-12-07 12:49'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -44,7 +44,7 @@ Change, as 0025 sections 1.4, 6, 7 and 8 say:
 - One ref resolver: `main` (the office's base branch), `story:<DIPO-n>`, a remote branch name matched exactly against `for-each-ref` of the remote's branches as last fetched (symbolic refs left out), or a 40-hex sha that `merge-base --is-ancestor` finds reachable from one of them. Only the resolved sha reaches git. A path is repository-relative, at most 300 characters, with no `..`, no leading `-` and no NUL; a path `isSecretPath` names is listed without content, and a diff leaves it out and says so.
 - The tools `git_refs`, `git_log` (`ref`, `path`, `lines` 1 to 60), `git_show` (`ref`, `path`, `from`, `lines` 1 to 200; binary files, submodules and links as one line) and `git_diff` (`base`, `head`, `path`; at most 40 files and 8,000 characters) of 0025 section 1.4, each result saying `as of the engine's last fetch at T`, each added to `PLANNING_DIPO_TOOLS`. The `ReadContext` gains the object reader; the lint boundary still forbids the git write module.
 - Each message's facts (packages/engine/src/run/chat-facts.ts) carry one line built by code: `base is <short sha> (<age>), your copy is <short sha>`.
-- Decisions: 0022 line 11 (the copy is made once and not refreshed; the git tools read the current tree), 0024 lines 13 and 38 to 47 (the git tools and the base-copy line), and 0025's status line.
+- Decisions: 0022 line 11 (the copy is made once and not refreshed; the git tools read the current tree), 0024 lines 13 and 38 to 47 (the git tools and the base-copy line), and 0025's status line. Line numbers are those of the ADR's base (2026-12-03/04) and may have moved; find each line by its quoted text.
 - Probes: the maintainer runs P10 steps 1 to 4 and 7 (the git part), P3 step 1 for `git_show` of `story:DIPO-900`, and P4 steps 1 to 3 for `git_show` and `git_diff` by hand at this story's test gate, with DIPO-580's probe script extended for them; the builder records the results in tools/box-probe/RESULTS.md.
 
 ```dipo

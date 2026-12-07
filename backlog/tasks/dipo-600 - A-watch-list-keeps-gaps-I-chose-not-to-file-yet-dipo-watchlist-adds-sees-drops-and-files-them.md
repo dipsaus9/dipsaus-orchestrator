@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 12:37'
+updated_date: '2026-12-07 12:49'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -41,11 +41,11 @@ Change, as 0028 sections 1, 2, 3 and 6 say:
 
 - A migration rebuilds the `ideas` table (`packages/engine/src/db/migrations/0003-ideas.ts`) to admit a new state `watching` with two more fields: the sighting dates and the story it became. A watch item keeps its title, one line of evidence with its file and line, and the thread that first noted it. `IDEA_STATES` in `packages/contract/src/ideas.ts` gains `watching`. A `watching` item skips the audit (0022 section 3).
 - Commands of the command set (contract, engine, CLI): `dipo watchlist add "<title>" --evidence "<file:line> <text>"`, `dipo watchlist seen <id>`, `dipo watchlist drop <id>` and `dipo watchlist file <id>`. `add` refuses a 21st `watching` item and names the limit and the two ways out (drop or file). `seen` adds today's sighting. `drop` removes the item. `file` moves the item to `held`, so it goes through the audit like any idea and on to 0022's confirm, and once the story is filed the item records the story it became.
-- The command is `dipo watchlist`, not 0028's `dipo watch`: `dipo watch [<id>]` already follows a story's run (`packages/cli/src/watch-command.ts`), and the maintainer chose the name on 2026-12-07. 0028's lines that name `dipo watchlist add`, `seen`, `drop` and `file` are reworded to `dipo watchlist`, with a line in its Replaced list. `dipo watch` is unchanged. The usage text in `packages/cli/src/index.ts` lists `watchlist`.
-- Each of the four is a line form in 0026's table of command cards (`packages/engine/src/run/chat-cards.ts`, built by @S8), with exactly its flags, so the maintainer's Yes on a card runs it as the maintainer's own command with origin `chat`.
-- Code counts the sightings: an item with three or more is marked as due for a story, so the chat can offer a `watchlist file` card (the offer itself is the prompt's, S13). Code never files it.
+- The command is `dipo watchlist`, not 0028's `dipo watch`: `dipo watch [<id>]` already follows a story's run (`packages/cli/src/watch-command.ts`), and the maintainer chose the name on 2026-12-07. 0028's lines that name `dipo watch add`, `dipo watch seen`, `dipo watch drop` and `dipo watch file`, and the line that changes a watch item `by dipo watch`, are reworded to `dipo watchlist`, with a line in its Replaced list. `dipo watch` is unchanged. The usage text in `packages/cli/src/index.ts` lists `watchlist`.
+- Each of the four is a line form in 0026's table of command cards (`packages/engine/src/run/chat-cards.ts`, built by DIPO-595), with exactly its flags, so the maintainer's Yes on a card runs it as the maintainer's own command with origin `chat`.
+- Code counts the sightings: an item with three or more is marked as due for a story, so the chat can offer a `watchlist file` card (the offer itself is the prompt's, DIPO-601). Code never files it.
 - `office.ideas` and `dipo ideas --state` take `watching`, and each watching item shows its sightings and age.
-- ADR lines, each with its Replaced line where 0028 says so: 0007 line 66 (the Ideas row: a held idea may be `watching`, with its sighting dates, the story it became and the 20 limit) and section 8 (a `watching` item is kept until dropped or filed); section 6's table gets no new row. 0022 section 3 (an idea may be held `watching` without an audit until it is offered as a story).
+- ADR lines, each with its Replaced line where 0028 says so: 0007 line 66 (the Ideas row: a held idea may be `watching`, with its sighting dates, the story it became and the 20 limit) and section 8 (a `watching` item is kept until dropped or filed); section 6's table gets no new row. 0022 section 3 (an idea may be held `watching` without an audit until it is offered as a story). Line numbers are those of the ADR's base (2026-12-03/04) and may have moved; find each line by its quoted text.
 - No probe: 0028 names none.
 
 ```dipo
@@ -71,4 +71,5 @@ test_plan:
 - [ ] #2 dipo watchlist seen adds a sighting and the third marks the item due for a story; dipo watchlist drop removes it; dipo watchlist file sends it through the audit and links the story it became
 - [ ] #3 each of the four watch lines runs from a command card on the maintainer's Yes, and dipo watch keeps following a story's run unchanged
 - [ ] #4 the lines of 0007 and 0022 that 0028 names describe the watch list, each with its Replaced line where one is due
+- [ ] #5 0028's lines that name dipo watch for the watch list read dipo watchlist, with a line in its Replaced list
 <!-- AC:END -->

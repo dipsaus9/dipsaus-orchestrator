@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 12:37'
+updated_date: '2026-12-07 12:49'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -28,6 +28,8 @@ references:
   - packages/contract/src/office.ts
   - packages/engine/test/prompts/golden/system-planning-box-planner.md
   - tools/box-probe/RESULTS.md
+  - packages/engine/test/prompts/golden/system-assistant-box-assistant.md
+  - packages/engine/src/prompts/contract/assistant-box.md
 priority: high
 type: feature
 ordinal: 551000
@@ -48,8 +50,8 @@ Change, as 0026 sections 1.1 to 1.3 say (option A each):
 - The grant key becomes `grants.assistant` (0023); `grants.planner` is refused at office load with a message naming `grants.assistant`. No alias key (0001).
 - A new thread stores no kind; old threads keep their stored kind value (0024).
 - Unchanged, by 0026 section 1.1: the worker kind `planning`, `PLANNING_DIPO_TOOLS`, the `planning.*` config keys, commands and events, the office file of planning notes and the `planning_records` table.
-- The golden file of the rendered planner L1+L2 is replaced by the rendered assistant L1+L2 (0014).
-- ADR lines of 0026 section 9 that name the role: 0022 line 13 (the assistant role holds the interviewing standard and the conduct) and a Replaced line for the planner role; 0008 lines 7 and 148 and the first half of 193 (the assistant's thread session); 0002 line 39 (the assistant's thread) and line 130 (one assistant session); 0014 lines 14 (`assistant-box` in place of `planning-box`), 15 and 22 (the assistant golden file), with a Replaced line; 0023 lines 7, 52, 83, 84 and 114 (planner becomes assistant, `grants.planner` refused), with a Replaced line; 0009 line 51 (the office's planning session becomes the assistant's thread); 0017's reserved role names.
+- The golden file of the rendered planner L1+L2 (`packages/engine/test/prompts/golden/system-planning-box-planner.md`) is replaced by the rendered assistant L1+L2, `packages/engine/test/prompts/golden/system-assistant-box-assistant.md` (0014). Later stories (DIPO-592, DIPO-593, DIPO-599, DIPO-601) name these two files.
+- ADR lines of 0026 section 9 that name the role: 0022 line 13 (the assistant role holds the interviewing standard and the conduct) and a Replaced line for the planner role; 0008 lines 7 and 148 and the first half of 193 (the assistant's thread session); 0002 line 39 (the assistant's thread) and line 130 (one assistant session); 0014 lines 14 (`assistant-box` in place of `planning-box`), 15 and 22 (the assistant golden file), with a Replaced line; 0023 lines 7, 52, 83, 84 and 114 (planner becomes assistant, `grants.planner` refused), with a Replaced line; 0009 line 51 (the office's planning session becomes the assistant's thread); 0017's reserved role names. Line numbers are those of the ADR's base (2026-12-03/04) and may have moved; find each line by its quoted text.
 - Probes: the maintainer runs 0026's P1 (the role changes only the appended prompt) and P7 (the longer prompt still caches) by hand at this story's test gate; the builder records the results in tools/box-probe/RESULTS.md.
 
 ```dipo

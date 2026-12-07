@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-07 12:32'
+updated_date: '2026-12-07 12:49'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -42,8 +42,8 @@ Change, as 0025 sections 1.1, 1.5, 7 and 8 say:
 - New views beside packages/engine/src/views/ for `history` (runs with how each ended, park and resume with notes, gate decisions with rule results and hash, review rounds, in time order) and `run` (steps, hosts and agents with claim and exit records, box parts by name, files and verdict and never content, usage, exit; an unclaimed host with its launch deadline). Each view reads only the fields it lists and selects no table that holds a credential.
 - `run_tail` keeps the tail (cut from the front) at `CHAT_STREAM_LINES` (200) with phase, health, budget and the last verify output; `background` at 60 lines of log tail.
 - The `office` tool's remaining parts that 0025's status line names: the daemon's version, the running sessions (runs, the planning session, audits) with their age, the notices, and the spend and usage alerts.
-- 0024 lines 13 and 50 and 0025's status line name the tools this story runs. 0025 section 10 names no 0002 or 0008 line for this wave: those land with the checks.
-- Probes: the maintainer runs P9 step 2 and step 4 (`history`, `run`, `office`), P3 step 1 for `background`, P4 steps 1 and 2 for `run_tail` and `background`, and P6 step 1 for `run_tail` by hand at this story's test gate, with DIPO-580's probe script extended for them; the builder records the results in tools/box-probe/RESULTS.md.
+- 0024 lines 13 and 50 and 0025's status line name the tools this story runs. 0025 section 10 names no 0002 or 0008 line for this wave: those land with the checks. Line numbers are those of the ADR's base (2026-12-03/04) and may have moved; find each line by its quoted text.
+- Probes: the maintainer runs P9 step 2 and step 4 (`history`, `run`, `office`), P3 step 1 for `background`, P4 steps 1 and 2 for `run_tail` and `background`, P6 step 1 for `run_tail`, and P8 (the route with the web proxy's variables set and `NO_PROXY` as dipo sets it, the open half of U4) by hand at this story's test gate, with DIPO-580's probe script extended for them; the builder records the results in tools/box-probe/RESULTS.md.
 
 ```dipo
 branch: "DIPO-586/chat-tools-history"
@@ -55,8 +55,8 @@ test_plan:
     - kind: "automated"
       check: "(unit) run_tail keeps the last lines up to 200 and refuses lines 0 and 5000 with -32602; office now names the daemon version, the running sessions with their age, the notices and the usage alerts; tools/list and the system/init check name the new tools"
     - kind: "manual"
-      check: "run DIPO-580's probe script extended with P9 steps 2 and 4, P3 step 1 for background, P4 for run_tail and background, and P6 step 1"
-      expect: "each probe prints its expected lines as matched: state and row counts unchanged, no part content and no generated secret in a result, lines refused out of range"
+      check: "run DIPO-580's probe script extended with P9 steps 2 and 4, P3 step 1 for background, P4 for run_tail and background, P6 step 1, and P8 with the web proxy's variables set"
+      expect: "each probe prints its expected lines as matched: state and row counts unchanged, no part content and no generated secret in a result, lines refused out of range, and with a web proxy set the request reaches the proxy's address directly and not through the web proxy"
     - kind: "manual"
       check: "ask the chat why a story's last run stopped"
       expect: "the chat shows dipo - history (MCP) and dipo - run (MCP) lines and answers from them"

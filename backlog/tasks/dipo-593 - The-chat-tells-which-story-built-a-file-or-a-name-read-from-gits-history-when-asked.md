@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-07 12:32'
+updated_date: '2026-12-07 12:49'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -19,9 +19,9 @@ references:
   - packages/engine/src/run/chat-tools.ts
   - packages/engine/src/workers/claude-cli/tools.ts
   - packages/engine/src/git/hardened.ts
-  - packages/engine/src/prompts/contract/planning-box.md
-  - packages/engine/test/prompts/golden/system-planning-box-planner.md
   - tools/box-probe/RESULTS.md
+  - packages/engine/src/prompts/contract/assistant-box.md
+  - packages/engine/test/prompts/golden/system-assistant-box-assistant.md
 priority: high
 type: feature
 ordinal: 550000
@@ -41,7 +41,7 @@ Change, as 0027 sections 3 and 4 say:
   - by path: the commits that touched the path, each line with the story id read from its squash subject (`abc123 #901 DIPO-571 fix ...`); a subject with no story shows none;
   - by name: `git log -S<name>` limited to that one path, the commit that added or removed the name.
 - 0025's ref rules, its secret-path rules, the 8,000-character cut, at most 30 commits with `[cut: N more]`, the first line `as of <short sha> (<age>)`, and the 5-second timeout of a git read with `timed out`.
-- The planning prompt's tool sentence adds `code_built` (golden file with it).
+- The tool sentence of the L1 contract (`prompts/contract/assistant-box.md`, as DIPO-594 renamed it) adds `code_built`, with its golden file `packages/engine/test/prompts/golden/system-assistant-box-assistant.md`.
 - ADR lines of 0027 section 7 for this tool: 0025's Decision in short names `code_built` with the code map family, its tables a row for `code_built` and the sentence that it is the reverse of `git_log`, section 8 the 30-commit limit, section 9 that a search by name has the git read's 5 seconds.
 
 Probe P2 of 0027, measured 2026-12-07 on main: `git log -S<name> -- <path>` takes 21 to 26 ms on the files with the longest history (about 100 commits), a whole-repository `-S` without a path 577 ms, `--grep '(DIPO-571)'` with names 23 ms. So 0025's 5-second git timeout and the 30-commit cap stand, no new limit is needed, and a search by name always requires a path.

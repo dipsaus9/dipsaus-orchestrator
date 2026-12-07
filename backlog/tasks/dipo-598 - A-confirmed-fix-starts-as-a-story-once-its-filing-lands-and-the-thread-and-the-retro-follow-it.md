@@ -6,13 +6,15 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 12:37'
+updated_date: '2026-12-07 12:49'
 labels:
   - 'tier:M'
   - 'role:developer'
 milestone: m-7
 dependencies:
   - DIPO-597
+  - DIPO-586
+  - DIPO-587
 references:
   - docs/decisions/0026-assistant-role.md
   - docs/decisions/0022-planning-sessions.md
@@ -45,7 +47,7 @@ Change, as 0026 sections 2.3 to 2.5 and 4 say (option C, option B for where it s
 - With every slot taken it waits as a resume does and starts first after the maintainer's resumes, before next up's offers (`run/next-up.ts`); next up never offers it. A start the pickup check refuses is not tried again, the story stays Ready, and the thread's next `[dipo]` line names why. A park or drop before the start cancels it; nothing else does.
 - The card's line reads `◌ fix · filing…`, then `✓ filed DIPO-n · starts when its filing lands` or `✗ filed DIPO-n Refined, not started:` with the gate's first message, then follows the story to started, merged or parked.
 - UP NEXT names a waiting fix first ("fix DIPO-n starts when a slot frees"), and `why` shows the wait. `RETRO_ORIGINS` (`packages/contract/src/office.ts`) gains `fix`, said as "chat fix". 0025's `office` tool lists the waiting fix with the waiting resumes, and `story`, `history` and `run` name the origin.
-- ADR lines of 0026 section 9 for the start: 0022 lines 7, 16, 29 and 46; 0024 line 7; 0025 lines 34 (fixes waiting for a slot) and 164; 0002 line 130 (a fix holds a slot) and line 132 (a confirmed fix after the maintainer's resumes); 0010 lines 33, 50 and 57; 0009 lines 43 and 52; 0007's lane journal start on a file operation. Section 9 names no Replaced line for these.
+- ADR lines of 0026 section 9 for the start: 0022 lines 7, 16, 29 and 46; 0024 line 7; 0025 lines 34 (fixes waiting for a slot) and 164; 0002 line 130 (a fix holds a slot) and line 132 (a confirmed fix after the maintainer's resumes); 0010 lines 33, 50 and 57; 0009 lines 43 and 52; 0007's lane journal start on a file operation. Section 9 names no Replaced line for these. Line numbers are those of the ADR's base (2026-12-03/04) and may have moved; find each line by its quoted text.
 - Probes: the maintainer runs 0026's P2 (a fix's box is a story's box), P3 (the thread cannot file or start a fix by itself) and P6 (a fix fits tier S) by hand at this story's test gate; the builder records them in tools/box-probe/RESULTS.md. If P2 or P3 fails, the fix does not ship and 0026 is rewritten; if P6 shows a fix needing over 80% of a cap, the seven limits are revisited before this story closes (0026, U2, U3, U6).
 
 ```dipo

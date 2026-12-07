@@ -6,13 +6,14 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 12:37'
+updated_date: '2026-12-07 12:49'
 labels:
   - 'tier:M'
   - 'role:developer'
 milestone: m-7
 dependencies:
   - DIPO-594
+  - DIPO-586
 references:
   - docs/decisions/0026-assistant-role.md
   - docs/decisions/0022-planning-sessions.md
@@ -29,6 +30,7 @@ references:
   - packages/engine/src/workers/claude-cli/tools.ts
   - packages/tui/src/question-dialog.ts
   - tools/box-probe/RESULTS.md
+  - packages/engine/src/run/chat-tools.ts
 priority: high
 type: feature
 ordinal: 553000
@@ -50,7 +52,9 @@ Change, as 0026 sections 6.2 and 6.3 say (option C for the question, option D fo
 - Reviewed: story, split, refine proposals, and an edit that changes the Story line, the criteria or the references. Role proposals and drops are not reviewed.
 - Filing itself stays as 0022 has it (Ready when the gate passes, Refined when it fails).
 - The L1 contract gains a section on the review of filings.
-- ADR lines of 0026 section 9 for this part: 0022 line 23 (the code-built tier and milestone question and the review before the card), line 25 (the tier code asks to confirm, with the milestone), line 26 (after the review session of 0026), line 38 (the audit kind also reviews proposals) and a Replaced line for proposals filed with no review; 0025 line 11 (the filing review gets no dipo tools) and line 34 (the office tool lists filing reviews); 0008 line 40 (the filing review adds no tool) and line 193 (its caps are the audit's); 0002 line 39 (each review of a proposal) and line 130 (the filing review holds no slot); 0014 lines 14 and 22 (the audit's second prompt and its golden file); 0023 line 114 (the filing review gets the auditor's grant); 0009 line 51 (the dialog before each card, the open findings under the summary).
+- The `office` tool of 0025 (DIPO-586) lists running filing reviews among the running sessions, with their age.
+- `docs/design/chat-cli/screens/` gains the tier and milestone dialog and the card's review line (0026).
+- ADR lines of 0026 section 9 for this part: 0022 line 23 (the code-built tier and milestone question and the review before the card), line 25 (the tier code asks to confirm, with the milestone), line 26 (after the review session of 0026), line 38 (the audit kind also reviews proposals) and a Replaced line for proposals filed with no review; 0025 line 11 (the filing review gets no dipo tools) and line 34 (the office tool lists filing reviews); 0008 line 40 (the filing review adds no tool) and line 193 (its caps are the audit's); 0002 line 39 (each review of a proposal) and line 130 (the filing review holds no slot); 0014 lines 14 and 22 (the audit's second prompt and its golden file); 0023 line 114 (the filing review gets the auditor's grant); 0009 line 51 (the dialog before each card, the open findings under the summary). Line numbers are those of the ADR's base (2026-12-03/04) and may have moved; find each line by its quoted text.
 - Probes: the maintainer runs 0026's P5 (the review finds what it must and passes what is sound) and P8 (the code-built answers reach the model) by hand at this story's test gate; the builder records them in tools/box-probe/RESULTS.md. If P5 misses its duplicate or its false cause, the review prompt is rewritten before this story merges (0026, U5).
 
 ```dipo
@@ -63,7 +67,7 @@ test_plan:
     - kind: "automated"
       check: "(unit) the filing review session is planned with the audit kind's tools only, no MCP config and no run slot; its answer parses as pass or findings with kind, evidence and change"
     - kind: "automated"
-      check: "(unit) findings go back to the chat as one dipo message; after two rounds with findings the card shows them under the summary; a failed review shows review: not done with its reason and the card still asks"
+      check: "(unit) findings go back to the chat as one dipo message; after two rounds with findings the card shows them under the summary; a failed review shows review: not done with its reason and the card still asks; the office tool lists a running filing review"
     - kind: "manual"
       check: "run 0026's probes P5 and P8 on a scratch office"
       expect: "P5: a duplicate finding naming DIPO-1, a cause finding with the real line, a criteria finding and a pass; P8: the filed story has tier S and m-1 and the chat does not propose M or m-2 again"
@@ -77,4 +81,5 @@ test_plan:
 - [ ] #3 findings go back to the chat for at most two rounds, then the card asks with the open findings shown; a failed review shows review: not done and never blocks the card
 - [ ] #4 the ADR lines of 0022, 0025, 0008, 0002, 0014, 0023 and 0009 that 0026 names for this part describe the question and the review, with 0022's Replaced line for filing with no review
 - [ ] #5 the story says the maintainer runs P5 and P8 at its test gate and the builder records them in tools/box-probe/RESULTS.md
+- [ ] #6 the office tool lists a running filing review among the running sessions, and docs/design/chat-cli/screens/ shows the tier and milestone dialog and the review line
 <!-- AC:END -->

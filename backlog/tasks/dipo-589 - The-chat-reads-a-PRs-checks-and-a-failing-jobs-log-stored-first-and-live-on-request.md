@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-07 12:32'
+updated_date: '2026-12-07 12:49'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -43,7 +43,7 @@ Change, as 0025 sections 1.3, 6, 7 and 9 say:
 - A read-only interface `GithubReads` with only `viewPr`, `prChecks`, `failedJobLog` and `listOpenPrs`, over the engine's existing host (packages/engine/src/platform/host.ts) with fixed argv and an integer input. The `ReadContext` gains it; an oxlint boundary rule in .oxlintrc.json, proven in test/lint-boundaries/, forbids the tool module `CodeHost`, `commentPr`, `createPr`, `closePr`, `enableAutoMerge` and `rerunFailedJobs`.
 - The tools `pr` (`number`, `fresh`) and `ci_log` (`number` or `story`, `check`, `lines` 1 to 60, `fresh`) of 0025 section 1.3, each added to `PLANNING_DIPO_TOOLS`: the stored view first with its age (the story PR's stored fact, the backlog PR's record or the stored log), live when `fresh` is true. The repository is the office's; a job's link is looked up in the PR's own check list, never taken from input. The missing-log reasons and a cancelled or skipped check by its bucket, as 0025 names them. PR body and logs fenced as data, cut from the front.
 - Live reads cached 30 seconds by their arguments; the chat's own limiter, 12 per minute per office, apart from the engine's PR polls; a live read stops at 20 seconds and its call at 25. Errors as one scrubbed line (`github: rate limited, retry in Ns; stored view as of T follows`, `github: unauthorized`, `github: timed out`, `github: not found`) with the stored view if any. Named constants with tests.
-- Decisions: 0024 lines 7, 13 and 50 (GitHub by tool) and 0025's status line.
+- Decisions: 0024 lines 7, 13 and 50 (GitHub by tool) and 0025's status line. Line numbers are those of the ADR's base (2026-12-03/04) and may have moved; find each line by its quoted text.
 - Probes: the maintainer runs P11, P3 step 1 for `pr` of an office-b number, P4 steps 1 and 2 for `pr` and `ci_log`, and P6 steps 3 and 5 for the 22-second GitHub stub (U8) by hand at this story's test gate, with DIPO-580's probe script and its stub `gh` extended for them; the builder records the results in tools/box-probe/RESULTS.md. If U8 shows Claude Code waits less than 25 seconds, the live read's limit is set within the client's wait (0025).
 
 ```dipo

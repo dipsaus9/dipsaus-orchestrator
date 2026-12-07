@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-07 12:32'
+updated_date: '2026-12-07 12:49'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -43,7 +43,7 @@ Change, as 0025 sections 1.1, 1.2, 1.5 and 8 say:
 - The tools `backlog_prs` (none, or `pr`: the backlog PRs with check state, the stories each blocks, the ready-decision blocks and the structural check's failures, and the lane's journal), `drafts` (none, or `item`: drafts and ideas with audit result and place in the thread that filed it) and `retro` (`period` day, week or month, default week: 0022's retro figures, computed by code), on the read path and `emit`, each added to `PLANNING_DIPO_TOOLS`.
 - The digest `why` (`story`) of 0025 section 1.2: a new view beside packages/engine/src/views/ that prints, in the Desk's order and one line per cause with its source and as of when, the verdict with the Desk's reason, the Ready gate's last result with its hash, the chain, the backlog PR blocks and journal entries, the claims, the run slots and next up's confirm, the run, and the story PR's stored checks with the failing one first. A cause that does not apply is not printed; a failed read prints `unknown: <read> failed`; at most 40 lines; no advice.
 - The verdict line comes from the derivation the Desk room uses (packages/engine/src/overview/desk.ts), so the chat and the room cannot disagree.
-- 0024 lines 13 and 50 and 0025's status line name the tools this story runs.
+- 0024 lines 13 and 50 and 0025's status line name the tools this story runs. Line numbers are those of the ADR's base (2026-12-03/04) and may have moved; find each line by its quoted text.
 - Probes: the maintainer runs P9 steps 1 to 3 (with `why`, `backlog_prs`, `drafts` and `retro`) and P3 step 1 for `drafts` and `backlog_prs` by hand at this story's test gate, with DIPO-580's probe script extended for them; the builder records the results in tools/box-probe/RESULTS.md.
 
 ```dipo

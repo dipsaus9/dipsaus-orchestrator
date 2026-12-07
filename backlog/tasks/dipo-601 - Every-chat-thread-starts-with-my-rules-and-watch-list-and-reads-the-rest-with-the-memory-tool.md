@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 12:37'
+updated_date: '2026-12-07 12:49'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -15,6 +15,7 @@ dependencies:
   - DIPO-594
   - DIPO-599
   - DIPO-600
+  - DIPO-597
 references:
   - docs/decisions/0028-chat-memory.md
   - docs/decisions/0025-chat-dipo-tools.md
@@ -24,9 +25,10 @@ references:
   - packages/engine/src/run/planning-session.ts
   - packages/engine/src/run/chat-tools.ts
   - packages/engine/src/workers/claude-cli/tools.ts
-  - packages/engine/src/prompts/contract/planning-box.md
-  - packages/engine/test/prompts/golden/system-planning-box-planner.md
   - tools/box-probe/RESULTS.md
+  - packages/engine/src/prompts/contract/assistant-box.md
+  - packages/engine/test/prompts/golden/system-assistant-box-assistant.md
+  - packages/contract/src/office.ts
 priority: high
 type: feature
 ordinal: 558000
@@ -41,11 +43,12 @@ Why (2026-12-07, maintainer): the third part of ADR 0028 (accepted 2026-12-07), 
 
 Change, as 0028 sections 4, 5 and 6 say:
 
-- The first message (`packages/engine/src/run/planning-session.ts`, beside the preferences section of `.dipo/planning.md`) gets a `memory` section before the facts of the place: the rules of @S11 in full when they fit in 4,000 characters, otherwise the newest that fit with a marker naming the `memory` tool; the 10 newest watch items of @S12, one line each of at most 160 characters with sightings and age; and the path and date of the newest retro note. The whole section stays within about 6,000 characters. A malformed rule line is skipped with a notice line. The section is in the first message, never in L1 or L2.
+- The first message (`packages/engine/src/run/planning-session.ts`, beside the preferences section of `.dipo/planning.md`) gets a `memory` section before the facts of the place: the rules of DIPO-599 in full when they fit in 4,000 characters, otherwise the newest that fit with a marker naming the `memory` tool; the 10 newest watch items of DIPO-600, one line each of at most 160 characters with sightings and age. The newest retro note's path is left out: M8 has not defined where retro notes live, so the M8 retro-note story adds that line. The whole section stays within about 6,000 characters. A malformed rule line is skipped with a notice line. The section is in the first message, never in L1 or L2.
 - Stale marking by code (section 5): a rule whose path no longer exists on the base, whose ADR is gone, or decided more than `memory.ruleDays` ago is marked `check`; a watch item not seen for `memory.watchDays` is marked `stale`. Code never drops or rewrites an entry.
+- A contract read `office.memory` (`packages/contract/src/office.ts`, beside `office.ideas`) returns the parsed rules with their `check` marks and load problems, and the watch list with sightings, age and `stale` or due marks. The `memory` tool and DIPO-602's views read it; no second copy of the marking.
 - A read tool `memory` on 0025's endpoint (`packages/engine/src/run/chat-tools.ts`, `packages/engine/src/workers/claude-cli/tools.ts`): input `kind` (`rules`, `watch` or `all`, default `all`) and for `watch` an optional `state` (`watching`, `stale`, `filed`). It returns every entry with its mark, rules from the base copy and the watch list from the query-only connection, cut and scrubbed by `emit` like every result. `PLANNING_DIPO_TOOLS` grows by one, and the plan check's exact list with it.
-- The planning prompt's L1 (`packages/engine/src/prompts/contract/planning-box.md`, renamed `assistant-box.md` if 0026's role story has landed): standing rules apply; name the rule when one decides an answer; a rule that conflicts with the code or an ADR is a finding, not an order, and the chat says so and offers a memory card to change it; offer a `watchlist file` card for an item due for a story; offer a drop or renew card for a stale entry at the retro and when the place is Retro. The golden file `packages/engine/test/prompts/golden/system-planning-box-planner.md` is updated, and a sample first message with its memory section becomes a new golden file (0014).
-- ADR lines, each with its Replaced line where 0028 says so: 0014 line 14 (the L1 rule), line 22 (golden files) and line 96 (caching: the memory section is in the first message); 0025 line 8 and the table of section 1.1 (one more read tool, the tool count of line 195), sections 1.5 and 8 (its result is cut like the others) and section 10; 0024 line 7 (one sentence: the chat has a memory), section 3 (the memory section; line 52 covers rules too, by card only) and section 4 (the memory card and the watchlist lines); 0024's Replaced list (nothing carried across threads except the repository); 0022 line 12 (what it knows) and line 18 (a thread's end loses no rule or watch item).
+- The assistant's L1 contract (`packages/engine/src/prompts/contract/assistant-box.md`, as DIPO-594 renamed it): standing rules apply; name the rule when one decides an answer; a rule that conflicts with the code or an ADR is a finding, not an order, and the chat says so and offers a memory card to change it; offer a `watchlist file` card for an item due for a story; offer a drop or renew card for a stale entry at the retro and when the place is Retro. The golden file `packages/engine/test/prompts/golden/system-assistant-box-assistant.md` is updated, and a sample first message with its memory section becomes a new golden file (0014).
+- ADR lines, each with its Replaced line where 0028 says so: 0014 line 14 (the L1 rule), line 22 (golden files) and line 96 (caching: the memory section is in the first message); 0025 line 8 and the table of section 1.1 (one more read tool, the tool count of line 195), sections 1.5 and 8 (its result is cut like the others) and section 10; 0024 line 7 (one sentence: the chat has a memory), section 3 (the memory section; line 52 covers rules too, by card only) and section 4 (the memory card and the watchlist lines); 0024's Replaced list (nothing carried across threads except the repository); 0022 line 12 (what it knows) and line 18 (a thread's end loses no rule or watch item). Line numbers are those of the ADR's base (2026-12-03/04) and may have moved; find each line by its quoted text.
 - The maintainer runs 0025's probes P2, P3, P4 and P6 for the `memory` tool by hand at this story's test gate, with DIPO-580's probe script extended for it; the builder records the results in tools/box-probe/RESULTS.md. 0028 itself names no probe.
 
 ```dipo
@@ -54,13 +57,13 @@ unknowns: []
 test_plan:
   entries:
     - kind: "automated"
-      check: "(unit) the first message of a fixture office holds a memory section with all rules under 4,000 characters, the newest rules and the tool marker over it, the 10 newest watch items within 160 characters each, the newest retro note path and date, the whole within about 6,000 characters, and a notice for a malformed line"
+      check: "(unit) the first message of a fixture office holds a memory section with all rules under 4,000 characters, the newest rules and the tool marker over it, the 10 newest watch items within 160 characters each, the whole within about 6,000 characters, and a notice for a malformed line"
     - kind: "automated"
-      check: "(unit) a rule naming a missing path or ADR, or older than memory.ruleDays, is marked check; a watch item unseen for memory.watchDays is marked stale; nothing is dropped"
+      check: "(unit) a rule naming a missing path or ADR, or older than memory.ruleDays, is marked check; a watch item unseen for memory.watchDays is marked stale; nothing is dropped; office.memory returns the rules, the watch list and their marks"
     - kind: "automated"
       check: "(unit) the memory tool returns rules, watch or all, filters watch by state, and is cut and scrubbed by emit; PLANNING_DIPO_TOOLS holds it and the plan check compares the longer list"
     - kind: "automated"
-      check: "(unit) the rendered planning L1 matches packages/engine/test/prompts/golden/system-planning-box-planner.md with the standing-rules rule, and the sample first message matches its new golden file"
+      check: "(unit) the rendered assistant L1 matches packages/engine/test/prompts/golden/system-assistant-box-assistant.md with the standing-rules rule, and the sample first message matches its new golden file"
     - kind: "manual"
       check: "run DIPO-580's probe script extended with P2, P3, P4 and P6 for the memory tool"
       expect: "each probe prints its expected lines as matched: state unchanged after hostile calls, office-b unreachable from office-a, no secret in a result, limits enforced"
@@ -72,9 +75,10 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 a new thread's first message holds the memory section within its sizes: rules in full up to 4,000 characters or the newest with a tool marker, the 10 newest watch items, the newest retro note, about 6,000 characters in all
+- [ ] #1 a new thread's first message holds the memory section within its sizes: rules in full up to 4,000 characters or the newest with a tool marker, and the 10 newest watch items, about 6,000 characters in all
 - [ ] #2 code marks a rule check for a missing path or ADR or past memory.ruleDays and a watch item stale past memory.watchDays, and drops nothing
-- [ ] #3 the chat calls the memory tool through dipo's endpoint for rules, watch or all, cut and scrubbed by emit, and the planning L1 and its golden files carry the standing-rules rule
-- [ ] #4 the lines of 0014, 0022, 0024 and 0025 that 0028 names describe memory in a thread, each with its Replaced line, 0024's for nothing carried across threads
-- [ ] #5 the story says the maintainer runs 0025's P2, P3, P4 and P6 for the memory tool at its test gate and the builder records them in tools/box-probe/RESULTS.md
+- [ ] #3 the contract read office.memory returns the parsed rules, the watch list and their check, stale and due marks
+- [ ] #4 the chat calls the memory tool through dipo's endpoint for rules, watch or all, cut and scrubbed by emit, and the assistant L1 and its golden files carry the standing-rules rule
+- [ ] #5 the lines of 0014, 0022, 0024 and 0025 that 0028 names describe memory in a thread, each with its Replaced line, 0024's for nothing carried across threads
+- [ ] #6 the story says the maintainer runs 0025's P2, P3, P4 and P6 for the memory tool at its test gate and the builder records them in tools/box-probe/RESULTS.md
 <!-- AC:END -->
