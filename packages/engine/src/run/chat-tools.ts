@@ -11,14 +11,9 @@
 // story or a review fenced as data with its source, cut to `CHAT_RESULT_MAX_CHARS` at a line and
 // then scrubbed (`scrubResultText`). A limit or a failed read is a tool error the model reads.
 //
-<<<<<<< a4a3d4c844c0a093575af77405b45d7ddd1497f9
-// The tools built so far: `story`, `desk`, `queue`, `office` and the four of git, which read git's
-// objects through the object reader (`git/objects.ts`). Each wave of 0025 adds its own here and to
-// the adapter's list.
-=======
-// The tools built so far: `story`, `desk`, `queue`, `office`, `history`, `run`, `run_tail` and
-// `background`. Each wave of 0025 adds its own here and to the adapter's list.
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
+// The tools built so far: `story`, `desk`, `queue`, `office`, `history`, `run`, `run_tail`,
+// `background` and the four of git, which read git's objects through the object reader
+// (`git/objects.ts`). Each wave of 0025 adds its own here and to the adapter's list.
 
 import type {
   BackgroundItem,
@@ -41,25 +36,18 @@ import {
 import { storedFeedbackOf } from "../records/open-feedback";
 import { storyFilesOf } from "../records/verify-records";
 
-<<<<<<< a4a3d4c844c0a093575af77405b45d7ddd1497f9
-import {
-  ageText,
-=======
 import { storyHistory } from "../views/history";
 import { latestRunOf, runRecord } from "../views/run-record";
 import { resolveStoryRef } from "../records/story-keys";
 
 import {
+  ageText,
   backgroundLog,
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
   CHAT_LIST_MAX,
   deskItemLine,
   officeFacts,
   queueFacts,
-<<<<<<< a4a3d4c844c0a093575af77405b45d7ddd1497f9
-=======
   runTailFacts,
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
   storyFactsOf,
 } from "./chat-facts";
 
@@ -88,10 +76,8 @@ export interface ReadContext {
   readonly desk?: (office: OfficeHandle, now: number) => readonly DeskItem[];
   /** The office's summary now, as the Offices view derives it; absent where the engine gives none. */
   readonly summary?: () => OfficeSummary | undefined;
-<<<<<<< a4a3d4c844c0a093575af77405b45d7ddd1497f9
   /** The office's git objects (0025): a read, never a worktree; absent where the office has no git. */
   readonly git?: GitObjectReader;
-=======
   /** The daemon's version, for the `office` tool; absent where the engine gives none. */
   readonly version?: string;
   /**
@@ -99,7 +85,6 @@ export interface ReadContext {
    * the read-only connection cannot see it; absent where the engine gives none.
    */
   readonly background?: (now: number) => readonly BackgroundItem[] | undefined;
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
 }
 
 /** A handler's answer before `emit`: its first line and its other lines. */
@@ -315,7 +300,6 @@ export const OFFICE_TOOL: ChatTool = {
   }),
 };
 
-<<<<<<< a4a3d4c844c0a093575af77405b45d7ddd1497f9
 // The git tools (0025, DIPO-588): the repository as the engine has it now, read from
 // git's objects through `context.git`. A ref is resolved to one sha first, and only that sha
 // reaches git; a path is checked before it does.
@@ -490,7 +474,12 @@ export const GIT_LOG_TOOL: ChatTool = {
                   return `${shortSha(commit.sha)} ${dateOf(commit.time)} ${commit.author}: ${commit.subject}${pr === "" ? "" : ` (PR #${pr})`}`;
                 })
                 .join("\n"),
-=======
+            )),
+      ],
+    };
+  },
+};
+
 /** The `history` tool (0025): a story's runs, parks, gate decisions and review rounds in time order. */
 export const HISTORY_TOOL: ChatTool = {
   name: "history",
@@ -514,14 +503,12 @@ export const HISTORY_TOOL: ChatTool = {
           : fenced(
               `the history of ${history.story}, with notes and details from workers and the maintainer`,
               history.lines.join("\n"),
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
             )),
       ],
     };
   },
 };
 
-<<<<<<< a4a3d4c844c0a093575af77405b45d7ddd1497f9
 /** The text a file shows: lines `from` to `from + lines - 1`, with the count of the file's lines. */
 function fileWindow(text: string, from: number, lines: number): { shown: string; total: number } {
   const all = text.split("\n");
@@ -681,7 +668,9 @@ export const GIT_DIFF_TOOL: ChatTool = {
       if (patch !== "") lines.push(...fenced(`the diff of ${file.path}`, patch.trimEnd()));
     }
     return { first, lines };
-=======
+  },
+};
+
 /** The pattern of a run id in a tool input: the contract's `RunId`. */
 const RUN_PATTERN = "^run_[0-7][0-9A-HJKMNP-TV-Z]{25}$";
 
@@ -827,7 +816,6 @@ export const BACKGROUND_TOOL: ChatTool = {
           : fenced(`the log of ${item.ref}`, log.join("\n"))),
       ],
     };
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
   },
 };
 
@@ -837,17 +825,14 @@ export const CHAT_TOOLS: readonly ChatTool[] = [
   DESK_TOOL,
   QUEUE_TOOL,
   OFFICE_TOOL,
-<<<<<<< a4a3d4c844c0a093575af77405b45d7ddd1497f9
   GIT_REFS_TOOL,
   GIT_LOG_TOOL,
   GIT_SHOW_TOOL,
   GIT_DIFF_TOOL,
-=======
   HISTORY_TOOL,
   RUN_TOOL,
   RUN_TAIL_TOOL,
   BACKGROUND_TOOL,
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
 ];
 
 /** Pure: a tool as `tools/list` names it, with its strict schema. */
@@ -1001,15 +986,12 @@ export interface ChatToolsDeps {
   readonly desk?: ReadContext["desk"];
   /** An office's summary from its handle, for the `office` tool. */
   readonly summary?: (office: OfficeHandle, id: OfficeId) => OfficeSummary | undefined;
-<<<<<<< a4a3d4c844c0a093575af77405b45d7ddd1497f9
   /** The object reader of an office's repository, for the git tools; none where it has no git. */
   readonly git?: (office: OfficeId) => GitObjectReader | undefined;
-=======
   /** The daemon's version, for the `office` tool. */
   readonly version?: string;
   /** The background items of an office now, for the `background` tool. */
   readonly background?: (office: OfficeId, now: number) => readonly BackgroundItem[] | undefined;
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
   /** Records each call on the run (0025); a failure to record never fails the call. */
   readonly record?: (call: ChatCallRecord) => void;
   /** One line per failed handler, without its input. */
@@ -1018,15 +1000,27 @@ export interface ChatToolsDeps {
 
 const toolError = (text: string): McpCallOutcome => ({ kind: "result", text, isError: true });
 
+/** What a handler of `office` reads through, from the daemon's sources (0025). */
+function readContextOf(deps: ChatToolsDeps, office: OfficeHandle, id: OfficeId): ReadContext {
+  const git = deps.git?.(id);
+  return {
+    office,
+    now: deps.clock.now(),
+    ...(deps.desk === undefined ? {} : { desk: deps.desk }),
+    ...(deps.version === undefined ? {} : { version: deps.version }),
+    ...(deps.background === undefined
+      ? {}
+      : { background: (now: number) => deps.background?.(id, now) }),
+    ...(deps.summary === undefined ? {} : { summary: () => deps.summary?.(office, id) }),
+    ...(git === undefined ? {} : { git }),
+  };
+}
+
 /** dipo's tools behind `/mcp`, with their limits, for every chat session of the daemon. */
 export function createChatTools(deps: ChatToolsDeps): McpTools {
   const tools = deps.tools ?? CHAT_TOOLS;
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
   const limits = new ChatCallLimits();
-  const gitOf = (office: OfficeId): Pick<ReadContext, "git"> => {
-    const git = deps.git?.(office);
-    return git === undefined ? {} : { git };
-  };
   const listing = Object.freeze(tools.map(listingOf));
   return {
     list: () => listing,
@@ -1080,21 +1074,7 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
       const refused = limits.admit(owner.run, answerTurn(office, owner.thread), deps.clock.now());
       if (refused !== null) return fail(refused, "refused");
       try {
-        const context: ReadContext = {
-          office,
-          now: deps.clock.now(),
-          ...(deps.desk === undefined ? {} : { desk: deps.desk }),
-          ...(deps.version === undefined ? {} : { version: deps.version }),
-          ...(deps.background === undefined
-            ? {}
-            : {
-                background: (now: number) => deps.background?.(owner.office as OfficeId, now),
-              }),
-          ...(deps.summary === undefined
-            ? {}
-            : { summary: () => deps.summary?.(office, owner.office as OfficeId) }),
-          ...gitOf(owner.office as OfficeId),
-        };
+        const context = readContextOf(deps, office, owner.office as OfficeId);
         const answered = await withinTime(
           Promise.resolve().then(() => tool.run(context, taken)),
           deps.clock,

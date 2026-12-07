@@ -10,11 +10,7 @@ The chat is dipo's voice in the office: the one place the maintainer talks to di
 
 The chat is for:
 
-<<<<<<< a4a3d4c844c0a093575af77405b45d7ddd1497f9
-- **Explaining.** Why a story waits, why a run loops, why CI is red, what a change does, what something cost. It reads the facts the rooms show, and fetches them again, fresher, with the read tools `desk`, `queue`, `office` and `story`, and `git_refs`, `git_log`, `git_show` and `git_diff` for the repository as it is now (0025), naming the tool it used; it answers with file and line.
-=======
-- **Explaining.** Why a story waits, why a run loops, why CI is red, what a change does, what something cost. It reads the facts the rooms show, and fetches them again, fresher, with the read tools `desk`, `queue`, `office`, `story`, `history`, `run`, `run_tail` and `background` (0025), naming the tool it used; it answers with file and line.
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
+- **Explaining.** Why a story waits, why a run loops, why CI is red, what a change does, what something cost. It reads the facts the rooms show, and fetches them again, fresher, with the read tools `desk`, `queue`, `office`, `story`, `history`, `run`, `run_tail` and `background`, and `git_refs`, `git_log`, `git_show` and `git_diff` for the repository as it is now (0025), naming the tool it used; it answers with file and line.
 - **Helping to decide.** On a merge, a question, a park or a proposal it says what the choice means and what it unblocks, and can draft the answer, the note or the top-up.
 - **Helping to fix.** On a failing run or check it reads the stream, verify and CI output and proposes a steer, a resume with a note, or a fix story.
 - **Planning.** It files, splits, refines and edits stories and takes them through the Ready step (0022).
@@ -51,13 +47,9 @@ The box, the model, the interviewing standard, the decision record and the one-C
   | Roles | the roster, the role files that fail to load, recent runs per role (0022) |
   | Background | the item and its log tail |
 
-<<<<<<< a4a3d4c844c0a093575af77405b45d7ddd1497f9
   Each message's facts also carry one line built by code about the session's copy of the base branch, which is made once and never refreshed (0022): `base is <short sha> (<age>), your copy is <short sha>`, so the chat reads the base with `git_show` instead of Read when they differ.
 
-  The session may fetch the same facts again, fresher, with the tools `desk`, `queue`, `office` and `story` (0025), and read any branch, commit, file and diff of the repository with `git_refs`, `git_log`, `git_show` and `git_diff`, as of the engine's last fetch: each result is built by the same views, cut, scrubbed and headed by what it is and as of when. A call shows in the chat as a tool line `dipo - <tool> (MCP)` with its input and the size of its result, or its error; the result's text stays in the stored thread, and the run records each call without text (`chat.call`). Other facts of the office follow in later tools of 0025.
-=======
-  The session may fetch the same facts again, fresher, with the tools `desk`, `queue`, `office`, `story`, `history`, `run`, `run_tail` and `background` (0025): each result is built by the same views, cut, scrubbed and headed by what it is and as of when. A call shows in the chat as a tool line `dipo - <tool> (MCP)` with its input and the size of its result, or its error; the result's text stays in the stored thread, and the run records each call without text (`chat.call`). Other facts of the office follow in later tools of 0025.
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
+  The session may fetch the same facts again, fresher, with the tools `desk`, `queue`, `office`, `story`, `history`, `run`, `run_tail` and `background`, and read any branch, commit, file and diff of the repository with `git_refs`, `git_log`, `git_show` and `git_diff`, as of the engine's last fetch (0025): each result is built by the same views, cut, scrubbed and headed by what it is and as of when. A call shows in the chat as a tool line `dipo - <tool> (MCP)` with its input and the size of its result, or its error; the result's text stays in the stored thread, and the run records each call without text (`chat.call`). Other facts of the office follow in later tools of 0025.
 
 - **The record keeps the kind** of each thread as a value, as it did before, so old threads read the same. A new message has no kind; its context is its place.
 - **Every proposal kind is allowed in any place.** The place sets the facts, not which proposals may be made. A story proposal from the Roles room and a role proposal from the Retro room are valid if their schema is.

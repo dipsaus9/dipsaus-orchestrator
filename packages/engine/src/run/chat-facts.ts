@@ -459,7 +459,6 @@ export function chatFacts(
   ].join("\n");
 }
 
-<<<<<<< a4a3d4c844c0a093575af77405b45d7ddd1497f9
 /** Pure: an age in milliseconds as the facts and the git tools say it: `5m`, `3h`, `2d`. */
 export function ageText(ms: number): string {
   const minutes = Math.max(0, Math.floor(ms / 60_000));
@@ -479,7 +478,8 @@ export function baseCopyLine(
   now: number,
 ): string {
   return `base is ${base.sha.slice(0, 8)} (${ageText(now - base.time)}), your copy is ${copy.slice(0, 8)}`;
-=======
+}
+
 /** The most lines of a background item's log the `background` tool shows (0025). */
 export const CHAT_BACKGROUND_LOG_LINES = 60;
 /** The lines of the last verify output the `run_tail` tool shows. */
@@ -542,5 +542,4 @@ export function backgroundLog(item: BackgroundItem): string[] {
     ...check.log.map((line) => line.spans.map((span) => span.text).join("")),
   ]);
   return lines.slice(-CHAT_BACKGROUND_LOG_LINES);
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
 }

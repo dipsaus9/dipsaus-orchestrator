@@ -160,20 +160,7 @@ describe("a planning session's box calls dipo's tools on /mcp (0025)", () => {
         description: string;
         inputSchema: Record<string, unknown>;
       }[];
-<<<<<<< a4a3d4c844c0a093575af77405b45d7ddd1497f9
-      expect(shown.map((tool) => tool.name)).toEqual([
-        "story",
-        "desk",
-        "queue",
-        "office",
-        "git_refs",
-        "git_log",
-        "git_show",
-        "git_diff",
-      ]);
-=======
       expect(shown.map((tool) => tool.name)).toEqual(CHAT_TOOLS.map((tool) => tool.name));
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
       expect(shown[0]).toEqual({
         name: "story",
         description: expect.any(String),
@@ -184,15 +171,10 @@ describe("a planning session's box calls dipo's tools on /mcp (0025)", () => {
           additionalProperties: false,
         },
       });
-<<<<<<< a4a3d4c844c0a093575af77405b45d7ddd1497f9
-      // desk, queue and office take no input at all; a git tool takes a ref and the strict schema.
-      for (const tool of shown.slice(1, 4)) {
-=======
       // desk, queue and office take no input at all.
       for (const tool of shown.filter((candidate) =>
         ["desk", "queue", "office"].includes(candidate.name),
       )) {
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
         expect(tool.inputSchema).toEqual({
           type: "object",
           properties: {},

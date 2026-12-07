@@ -34,7 +34,6 @@ import { proxiedUsageLedger } from "../../src/records/proxied-usage";
 import { type LaunchedHost, recordWorkerHost } from "../../src/records/worker-hosts";
 import { claudeWorkerPort } from "../../src/workers/claude-cli/adapter";
 import type { HostOp, LaunchPlan } from "../../src/workers/types";
-import { PLANNING_DIPO_TOOLS } from "../../src/workers/claude-cli/tools";
 import { renderRoleFile } from "../../src/roles/file";
 import { FakeBoxes } from "../box/fake-boxes";
 import { rosterHash } from "../../src/gate/hash";

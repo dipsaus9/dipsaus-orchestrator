@@ -180,7 +180,6 @@ check "a server named dipo2: mcp_servers names dipo2" "$(fact "$out" servers)" "
 check "a server named dipo2: its 21 tools are named mcp__dipo2__" "$(fact "$out" 'mcp tools')" "21"
 echo "info: init facts of the dipo2 run: $(tr '\n' '|' <"$out.facts")"
 
-<<<<<<< a4a3d4c844c0a093575af77405b45d7ddd1497f9
 # The git part of P10 (steps 1 to 4 and 7), P3 step 1 for git_show and P4 steps 1 to 3 for git_show
 # and git_diff (0025, DIPO-588). They need the daemon's own `/mcp`, since the guard under test is the
 # engine's reader, not this folder's fixtures. Set GIT_PROBE_PORT to the daemon's model proxy port on
@@ -281,7 +280,6 @@ if [ -n "${GIT_PROBE_PORT:-}" ]; then
   check "step 7: no hook, filter or driver ran" "$(find "$MARKS" -type f 2>/dev/null | tr '\n' ' ')" ""
 fi
 
-=======
 echo "== P6 step 1 (DIPO-586): run_tail refuses a line count out of range =="
 rpc() { # <url> <json body>: POST /mcp from inside the box and print the reply
   container exec probe-tools-a curl -sS -m 10 -H 'content-type: application/json' -d "$2" "$1"
@@ -321,6 +319,5 @@ P4 steps 1 and 2: put a generated secret-shaped string in a run's stream and a b
 P6 step 1: a run with 5,000 stream lines: run_tail answers at most 200 lines, with [cut: N more lines] where the 8,000 characters end first.
 ASKS
 
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
 echo "== done: $FAILS line(s) differed. Streams and facts are in $SCRATCH =="
 [ "$FAILS" -eq 0 ]

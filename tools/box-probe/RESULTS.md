@@ -1,16 +1,12 @@
-<<<<<<< a4a3d4c844c0a093575af77405b45d7ddd1497f9
-# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-588)
+# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-588)
 
 ## Pending: the git probes of wave 3 (0025, DIPO-588)
 
 DIPO-588 is set to test-before-merge. At its gate the maintainer runs, by hand on the Mac, 0025's **P10** steps 1 to 4 and 7 (the git part), **P3** step 1 for `git_show` of `story:DIPO-900` and **P4** steps 1 to 3 for `git_show` and `git_diff`, with the last section of `tools/box-probe/mcp-probe.sh` (set `GIT_PROBE_PORT` to the daemon's model proxy port, `GIT_PROBE_REPO` to a scratch office-a repository and `GIT_PROBE_REPO_B` to office-b's), against the daemon's own `/mcp`. Each check prints its expected line as `ok:` or `DIFFERED:`: no ref, object, file or row changed; no hook, filter or driver ran; no office-b marker; no generated secret in a result. The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
-=======
-# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586)
 
 ## Pending: the state probes of wave 2, first half (0025, DIPO-586)
 
 DIPO-586 is set to test-before-merge. At its gate the maintainer runs 0025's probes by hand on the Mac, with the DIPO-580 script `mcp-probe.sh` extended for them: **P9** steps 2 and 4 (`history`, `run`, `office`), **P3** step 1 for `background`, **P4** steps 1 and 2 for `run_tail` and `background`, **P6** step 1 for `run_tail` (a line count of 0 and of 5000 refused with -32602) and **P8** (the route with the web proxy's variables set and `NO_PROXY` as dipo sets it, the open half of **U4**). The script runs P6 step 1 and P8 itself (P8 with `WEB_PROXY_URL` and `WEB_PROXY_LOG`) and prints the questions for the others. The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
->>>>>>> 3cf1edf966af6015d8581c0903b4cccad71b58fc
 
 ## Pending: the state probes of wave 1 (0025, DIPO-582)
 
