@@ -5,7 +5,7 @@ Base: `docs/design/chat-and-activity/` and `docs/design/tui-v2/` on `origin/main
 ## Files
 
 - `spec.md`: the answers, what is missing today, the chat roles and their colours, behaviour, engine and contract additions, the stories in order.
-- `screens/`: five files in the tui-v2 markup. `test/support/mock-screens.ts` reads them once story B (spec.md, Stories) adds `chat-cli` to its folders.
+- `screens/`: six files in the tui-v2 markup. `test/support/mock-screens.ts` reads them once story B (spec.md, Stories) adds `chat-cli` to its folders.
 
 ## Filing
 

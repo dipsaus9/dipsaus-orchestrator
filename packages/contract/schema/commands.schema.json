@@ -3292,6 +3292,49 @@
                   "detail": {
                     "type": "string"
                   },
+                  "review": {
+                    "type": "object",
+                    "properties": {
+                      "round": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "findings": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": ["duplicate", "cause", "criteria", "references"],
+                              "description": "which of the four checks the finding is about"
+                            },
+                            "evidence": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 600,
+                              "pattern": "^[^\\r\\n]*$",
+                              "description": "what you saw, with the file and line, or the story id for a duplicate"
+                            },
+                            "change": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "pattern": "^[^\\r\\n]*$",
+                              "description": "one line: what to change in the proposal"
+                            }
+                          },
+                          "required": ["kind", "evidence", "change"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "notDone": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["round"]
+                  },
                   "at": {
                     "type": "string",
                     "format": "date-time",
@@ -5403,6 +5446,49 @@
                   },
                   "detail": {
                     "type": "string"
+                  },
+                  "review": {
+                    "type": "object",
+                    "properties": {
+                      "round": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "findings": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": ["duplicate", "cause", "criteria", "references"],
+                              "description": "which of the four checks the finding is about"
+                            },
+                            "evidence": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 600,
+                              "pattern": "^[^\\r\\n]*$",
+                              "description": "what you saw, with the file and line, or the story id for a duplicate"
+                            },
+                            "change": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "pattern": "^[^\\r\\n]*$",
+                              "description": "one line: what to change in the proposal"
+                            }
+                          },
+                          "required": ["kind", "evidence", "change"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "notDone": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["round"]
                   },
                   "at": {
                     "type": "string",

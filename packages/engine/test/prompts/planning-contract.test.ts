@@ -75,9 +75,10 @@ describe("the planning L1 with its role (0014, 0025)", () => {
   });
 });
 
-describe("the filing review's prompts (0014, DIPO-596)", () => {
-  const review = () => renderSystemFile("filing-review-box", ROLE_TEMPLATES.filingReviewer);
+/** The filing review's system file: its contract and the filing reviewer's role. */
+const review = () => renderSystemFile("filing-review-box", ROLE_TEMPLATES.filingReviewer);
 
+describe("the filing review's prompts (0014, DIPO-596)", () => {
   it("matches its golden file and is byte-identical on every render", async () => {
     await expectGolden("system-filing-review-box-filing-reviewer.md", review());
     expect(review()).toBe(review());

@@ -5,7 +5,11 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { type OfficeId, type PlanningView } from "@dipsaus-orchestrator/contract";
+import {
+  type FilingFinding,
+  type OfficeId,
+  type PlanningView,
+} from "@dipsaus-orchestrator/contract";
 import { withTempDir } from "@dipsaus-orchestrator/testkit";
 
 import {
@@ -72,12 +76,12 @@ function reviewer(): Reviewer {
 }
 
 const PASS = { verdict: "pass", findings: [] };
-const FINDING = {
+const FINDING: FilingFinding = {
   kind: "duplicate",
   evidence: "DIPO-1 already exports the stories as CSV (backlog/tasks/dipo-1.md:3).",
   change: "Drop the proposal, or say how it differs from DIPO-1.",
 };
-const CAUSE = {
+const CAUSE: FilingFinding = {
   kind: "cause",
   evidence: "packages/cli/src/export-command.ts does not exist at the base.",
   change: "Name the real file.",
