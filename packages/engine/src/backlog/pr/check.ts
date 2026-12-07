@@ -34,6 +34,8 @@ import { FieldBlockError, locateBlock, parseFieldBlock } from "../../story-store
 import type { PlainTask } from "../../story-store/story";
 import { decideDone } from "../../worktree/done-check";
 
+import { MEMORY_FILE, parseMemoryFile } from "../../roles/memory";
+
 import type { MergedFact } from "./merged";
 
 export const CHECK_RULES = [
@@ -88,6 +90,11 @@ export function isRoleFile(path: string): boolean {
   return /^\.dipo\/roles\/[a-z0-9][a-z0-9-]*\.md$/.test(path);
 }
 
+/** The memory file (`.dipo/memory.md`, 0028) a backlog PR may add, change or remove (DIPO-599). */
+export function isMemoryFile(path: string): boolean {
+  return path === MEMORY_FILE;
+}
+
 /** A Backlog file a backlog PR may change: a `.md` file under `backlog/`, or `backlog/config.yml`. */
 export function isBacklogFile(path: string): boolean {
   return path === "backlog/config.yml" || (path.startsWith("backlog/") && path.endsWith(".md"));
@@ -104,6 +111,11 @@ export interface PrDiff {
    * `REGULAR_MODES`); absent means none.
    */
   readonly irregular?: readonly string[];
+  /**
+   * The text of `.dipo/memory.md` at the head when the PR changes it and it is a regular file there;
+   * absent otherwise. The check reads it with the memory parser (DIPO-599).
+   */
+  readonly memory?: string;
   readonly tasks: readonly TaskChange[];
 }
 
@@ -375,13 +387,19 @@ export function checkBacklogPr(diff: PrDiff, facts: PrFacts): CheckResult {
     (path) =>
       !isBacklogFile(path) &&
       !isRoleFile(path) &&
+      !isMemoryFile(path) &&
       !(ADDED_OUTSIDE_BACKLOG.includes(path) && added.has(path)),
   );
   if (outside.length > 0) {
     failures.push({
       rule: "backlog-only",
-      message: `the PR changes paths that are not Backlog files (a .md file under backlog/, backlog/config.yml, or a role file .dipo/roles/<name>.md): ${outside.join(", ")}`,
+      message: `the PR changes paths that are not Backlog files (a .md file under backlog/, backlog/config.yml, a role file .dipo/roles/<name>.md, or .dipo/memory.md): ${outside.join(", ")}`,
     });
+  }
+  if (diff.memory !== undefined) {
+    for (const problem of parseMemoryFile(diff.memory).problems) {
+      failures.push({ rule: "backlog-only", message: `the PR's ${problem}` });
+    }
   }
   const irregular = diff.irregular ?? [];
   if (irregular.length > 0) {

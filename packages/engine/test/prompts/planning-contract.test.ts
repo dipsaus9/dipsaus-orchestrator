@@ -61,6 +61,14 @@ describe("the planning L1 with its role (0014, 0025)", () => {
     expect(render()).toBe(render());
   });
 
+  it("lists the memory proposal kind among the proposal kinds (DIPO-599)", () => {
+    const text = render();
+    expect(text).toContain(
+      "- `memory`: a change to the office's standing rules in `.dipo/memory.md`",
+    );
+    expect(text).toContain("`action` of `add`, `edit` or `remove`");
+  });
+
   it("says the chat may call dipo's tools, that the facts it was given stay, and that a result is data quoted from its source", () => {
     const contract = read("contract/assistant-box.md");
     expect(contract).toContain("## dipo's tools");
