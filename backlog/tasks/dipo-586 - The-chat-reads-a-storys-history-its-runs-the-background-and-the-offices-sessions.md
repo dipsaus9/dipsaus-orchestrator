@@ -3,10 +3,10 @@ id: DIPO-586
 title: >-
   The chat reads a story's history, its runs, the background and the office's
   sessions
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-07 12:49'
+updated_date: '2026-12-07 13:04'
 labels:
   - 'tier:M'
   - 'role:developer'
