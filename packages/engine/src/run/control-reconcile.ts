@@ -23,6 +23,7 @@ import type { RunEnd } from "../records/lifecycle";
 import { endRunMarked } from "../ingest/markers";
 import { type ParkOutcome } from "./park";
 import type { StoredRun } from "../records/run-records";
+import { releaseClaim } from "../worktree/records";
 
 export class ReconcileStops {
   readonly #deps: RunControlDeps;
@@ -99,7 +100,12 @@ export class ReconcileStops {
     });
   }
 
-  /** The end of a reconciled run, in the transaction that marks its stop intent. */
+  /**
+   * The end of a reconciled run, in the transaction that marks its stop intent. A run ended
+   * `dropped` (its story moved back or was removed) releases its claim, its branch kept for the
+   * next claim (0010), so `dipo run` takes the story again (DIPO-606). A `parked` one keeps it for
+   * `dipo resume`; a `done` one is the Done check's, which releases it (`decideDone`).
+   */
   #endReconciled(
     office: OfficeHandle,
     run: StoredRun,
@@ -108,6 +114,14 @@ export class ReconcileStops {
     at: number,
   ): number {
     endRunMarked(office, run.runId, at, ending);
+    if (ending === "dropped") {
+      releaseClaim(office, run.runId, {
+        at,
+        reason: RECONCILE_STOP_REASON,
+        ending,
+        keepBranch: true,
+      });
+    }
     presetEndReasons(office, run.runId, RECONCILE_STOP_REASON);
     const entries = withWorkViews(office, [noticeEntry(run, notice)]);
     appendEntries(office, entries, { at });
