@@ -3,10 +3,10 @@ id: DIPO-604
 title: >-
   Approve, reject, update and resume-starts become chat cards, approve bound to
   gate and head
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07 12:46'
-updated_date: '2026-12-08 07:36'
+updated_date: '2026-12-08 07:46'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -67,10 +67,10 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 a card runs dipo approve, reject, update and daemon resume-starts on Yes, each through one precheck its handler also calls, at read and again at the Yes
-- [ ] #2 the old barrier still catches what it caught: the approve, reject, update and resume-starts handlers refuse what they refused before, the release-path gate stays refused by gate.approve, and test pass and test fail stay copy-only, with a test for each
-- [ ] #3 each bypass form is refused with a test: an extra flag, chaining a second command, quoting a command inside a note, a wrapper such as sh -c or env, and indirection through a variable
-- [ ] #4 fail-closed on the real path: an approve or reject card whose head moved before the Yes is refused by the real gate handler with the head moved message and sends nothing
-- [ ] #5 0024's lines 68 and 69 with its Replaced line for DIPO-578's table, and 0002's maintainer actions, describe these cards
-- [ ] #6 the story says the maintainer runs P9 at its test gate and the builder records it in tools/box-probe/RESULTS.md
+- [x] #1 a card runs dipo approve, reject, update and daemon resume-starts on Yes, each through one precheck its handler also calls, at read and again at the Yes
+- [x] #2 the old barrier still catches what it caught: the approve, reject, update and resume-starts handlers refuse what they refused before, the release-path gate stays refused by gate.approve, and test pass and test fail stay copy-only, with a test for each
+- [x] #3 each bypass form is refused with a test: an extra flag, chaining a second command, quoting a command inside a note, a wrapper such as sh -c or env, and indirection through a variable
+- [x] #4 fail-closed on the real path: an approve or reject card whose head moved before the Yes is refused by the real gate handler with the head moved message and sends nothing
+- [x] #5 0024's lines 68 and 69 with its Replaced line for DIPO-578's table, and 0002's maintainer actions, describe these cards
+- [x] #6 the story says the maintainer runs P9 at its test gate and the builder records it in tools/box-probe/RESULTS.md
 <!-- AC:END -->
