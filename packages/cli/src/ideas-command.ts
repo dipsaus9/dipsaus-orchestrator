@@ -1,9 +1,10 @@
-// `dipo ideas [--state held|passed|rejected] [--office <id>] [--json]` (0022, DIPO-452): reads
+// `dipo ideas [--state held|passed|rejected|watching] [--office <id>] [--json]` (0022, DIPO-452): reads
 // `office.ideas` for the office from `--office` or the current directory and prints its ideas in
 // plain text: a count line, then each idea with its state, id, origin, source story and title, and
 // under it what decided it: a passed idea's proposed user story (what was found with its evidence,
 // the Story line, the proposal, why, and the milestone or tech debt), a rejected idea's reason and
-// who gave it, or what a held idea waits for. `--json` prints the read's result. Read only: it
+// who gave it, or what a held idea waits for; a watching idea (0028) shows its evidence, its
+// sightings with their age, and when it is due for a story. `--json` prints the read's result. Read only: it
 // never starts the daemon, and never offers to open a folder that is not an office.
 
 import { basename } from "node:path";
@@ -23,6 +24,31 @@ export const NO_IDEAS = "No ideas are held.";
 
 const INDENT = "    ";
 const short = (id: string) => id.slice(0, 12);
+
+const DAY_MS = 86_400_000;
+
+/** How long ago, in whole days: "today", "1 day ago", "N days ago". */
+function ageOf(at: string, now: number): string {
+  const days = Math.max(0, Math.floor((now - Date.parse(at)) / DAY_MS));
+  return days === 0 ? "today" : `${days} ${days === 1 ? "day" : "days"} ago`;
+}
+
+/** A watching item (0028): its evidence, its sightings with their age, and whether it is due. */
+function watchingLines(idea: IdeaView, now: number): string[] {
+  const sightings = idea.sightings ?? [];
+  const first = sightings[0];
+  const last = sightings.at(-1);
+  const times = sightings.length === 1 ? "once" : `${sightings.length} times`;
+  return [
+    `Evidence: ${idea.text}`,
+    first === undefined || last === undefined
+      ? "Not seen yet."
+      : `Seen ${times}, first ${ageOf(first, now)}, last ${ageOf(last, now)}.`,
+    ...(idea.due === true
+      ? ["Due for a story: dipo watchlist file sends it through the audit."]
+      : []),
+  ];
+}
 
 /** What a held idea waits for: its run's end, or its next audit after one missed it. */
 function heldLines(idea: IdeaView): string[] {
@@ -60,8 +86,10 @@ function passedLines(idea: IdeaView): string[] {
 }
 
 /** The lines under an idea's head line. */
-function detailLines(idea: IdeaView): string[] {
+function detailLines(idea: IdeaView, now: number): string[] {
   switch (idea.state) {
+    case "watching":
+      return watchingLines(idea, now);
     case "passed":
       return passedLines(idea);
     case "rejected":
@@ -76,11 +104,15 @@ function detailLines(idea: IdeaView): string[] {
 }
 
 /** The ideas as plain-text lines; `label` names the office on the count line. */
-export function formatIdeas(label: string, ideas: readonly IdeaView[]): string[] {
+export function formatIdeas(
+  label: string,
+  ideas: readonly IdeaView[],
+  now: number = Date.now(),
+): string[] {
   if (ideas.length === 0) return [NO_IDEAS];
   const count = (state: IdeaState) => ideas.filter((idea) => idea.state === state).length;
   const lines = [
-    `${label} · ideas ${ideas.length} · held ${count("held")} · passed ${count("passed")} · rejected ${count("rejected")}`,
+    `${label} · ideas ${ideas.length} · held ${count("held")} · passed ${count("passed")} · rejected ${count("rejected")}${count("watching") === 0 ? "" : ` · watching ${count("watching")}`}`,
   ];
   const stateWidth = Math.max(...ideas.map((idea) => idea.state.length));
   for (const idea of ideas) {
@@ -88,7 +120,7 @@ export function formatIdeas(label: string, ideas: readonly IdeaView[]): string[]
     lines.push(
       `${idea.state.toUpperCase().padEnd(stateWidth)} ${short(idea.id)} ${idea.origin} ${source}  ${idea.title}`,
     );
-    for (const line of detailLines(idea)) lines.push(`${INDENT}${line}`);
+    for (const line of detailLines(idea, now)) lines.push(`${INDENT}${line}`);
   }
   return lines;
 }
@@ -144,7 +176,7 @@ export async function ideasCommand(
         return 0;
       }
       const label = main === undefined ? office : basename(main);
-      for (const line of formatIdeas(label, outcome.result)) deps.writeLine(line);
+      for (const line of formatIdeas(label, outcome.result, deps.clock.now())) deps.writeLine(line);
       return 0;
     },
     undefined,
