@@ -3,10 +3,10 @@ id: DIPO-587
 title: >-
   The chat answers why a story waits in one call, and reads backlog PRs, drafts
   and the retro
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-07 15:03'
+updated_date: '2026-12-08 07:23'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -26,6 +26,23 @@ references:
   - packages/engine/src/records/ideas.ts
   - tools/box-probe/mcp-probe.sh
   - tools/box-probe/RESULTS.md
+modified_files:
+  - docs/decisions/0024-office-chat.md
+  - docs/decisions/0025-chat-dipo-tools.md
+  - packages/engine/src/backlog/lane/journal.ts
+  - packages/engine/src/backlog/pr/records.ts
+  - packages/engine/src/create/runs.ts
+  - packages/engine/src/records/backlog-pr-reads.ts
+  - packages/engine/src/records/retro.ts
+  - packages/engine/src/run/chat-tools.ts
+  - packages/engine/src/views/backlog-prs.ts
+  - packages/engine/src/views/drafts.ts
+  - packages/engine/src/views/why.ts
+  - packages/engine/src/workers/claude-cli/tools.ts
+  - packages/engine/test/run/chat-tools-history.test.ts
+  - packages/engine/test/run/chat-tools-why.test.ts
+  - tools/box-probe/RESULTS.md
+  - tools/box-probe/mcp-probe.sh
 priority: high
 type: feature
 ordinal: 544000
@@ -72,3 +89,18 @@ test_plan:
 - [x] #4 backlog_prs, drafts and retro answer through dipo's endpoint, cut and scrubbed by emit, and 0024's lines 13 and 50 name them
 - [x] #5 the story says which probes the maintainer runs at its test gate and the builder records them in tools/box-probe/RESULTS.md
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-08 07:23 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 1; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 1
+- Budget used: 280,121 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
