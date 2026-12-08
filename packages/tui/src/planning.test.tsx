@@ -10,7 +10,7 @@ import type { Event, LaneProgress, PlanningView, RunId } from "@dipsaus-orchestr
 import { goldenSnapshots, OFFICES } from "../test/support/fake-session";
 import { mount } from "../test/support/setup";
 import { NO_ACTIVITY } from "./chat-activity";
-import { conversationRows, type Planning } from "./planning";
+import { conversationRows, type Planning, proposalWords } from "./planning";
 import { clearKeptRows, wrapped } from "./transcript";
 
 const mounted: { unmount(): Promise<void> }[] = [];
@@ -1227,5 +1227,43 @@ describe("the dock's rows (DIPO-560)", () => {
     const rows = conversationRows(state, 40, display, 6, { short: true, draw: true });
     expect(wrapped.parts - before).toBe(1);
     expect(rows).toEqual(size.slice(-6));
+  });
+});
+
+const memoryCard = (body: Record<string, unknown>) => ({
+  n: 1,
+  state: "open" as const,
+  at: AT,
+  proposal: body,
+});
+
+describe("the card of a memory proposal (DIPO-599)", () => {
+  it("shows the action, the rule's text and the why", () => {
+    expect(
+      proposalWords(
+        memoryCard({
+          kind: "memory",
+          action: "add",
+          text: "The code wins.",
+          why: "Decided today.",
+        }) as never,
+      ),
+    ).toEqual(["add rule: The code wins.", "Decided today."]);
+    expect(
+      proposalWords(
+        memoryCard({
+          kind: "memory",
+          action: "edit",
+          rule: "Old.",
+          text: "New.",
+          why: "Sharper.",
+        }) as never,
+      ),
+    ).toEqual(["edit rule: New.", "Sharper."]);
+    expect(
+      proposalWords(
+        memoryCard({ kind: "memory", action: "remove", rule: "Old.", why: "Stale." }) as never,
+      ),
+    ).toEqual(["remove rule: Old.", "Stale."]);
   });
 });

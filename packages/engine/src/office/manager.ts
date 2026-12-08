@@ -48,7 +48,7 @@ import type { Logger } from "../log/logger";
 import type { MountReader } from "../platform/sqlite";
 import type { RolesView } from "../roles/view";
 import { type BaseDecisions, readBaseDecisions } from "../roles/decisions";
-import { type BaseRoles, readBaseRoles, rosterOf } from "../roles/base";
+import { type BaseRoles, memoryOf, readBaseRoles, rosterOf } from "../roles/base";
 import type { SoftwareStream } from "../software-stream";
 import { checkoutFiles } from "../story-store/folder";
 import type { StoryStore } from "../story-store/store";
@@ -563,6 +563,16 @@ export class OfficeManager implements OfficeDirectory {
         level: "warn",
         code: "role.invalid",
         text: `Role file ${problem}. The role is left out of the roster until the file is fixed on the base.`,
+      });
+    }
+    // A refused line of the memory file is left out of the rules, one notice naming the line (DIPO-599).
+    const seen = new Set(memoryOf(before).problems);
+    for (const problem of memoryOf(read.files).problems) {
+      if (seen.has(problem)) continue;
+      this.#officeNotice(instance, {
+        level: "warn",
+        code: "memory.invalid",
+        text: `Memory file ${problem}. The line is left out of the rules until the file is fixed on the base.`,
       });
     }
   }

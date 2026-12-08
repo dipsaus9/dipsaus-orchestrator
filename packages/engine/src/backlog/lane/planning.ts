@@ -27,6 +27,7 @@ import {
   RESUME_KIND,
   REVISE_KIND,
   ReviseTarget,
+  MEMORY_KIND,
   ROLE_ADD_KIND,
   ROLE_EDIT_KIND,
   ROLE_REMOVE_KIND,
@@ -308,6 +309,7 @@ export function planningLane(lane: OfficeLane): PlanningLane {
     addRole: (target) => lane.journal({ kind: ROLE_ADD_KIND, subject: target.name, target }),
     editRole: (target) => lane.journal({ kind: ROLE_EDIT_KIND, subject: target.name, target }),
     removeRole: (target) => lane.journal({ kind: ROLE_REMOVE_KIND, subject: target.name, target }),
+    changeMemory: (target) => lane.journal({ kind: MEMORY_KIND, subject: target.action, target }),
     outcomeOf(change) {
       const entry = findEntry(lane.office, change.opId);
       return entry === null ? undefined : outcomeOfEntry(entry);

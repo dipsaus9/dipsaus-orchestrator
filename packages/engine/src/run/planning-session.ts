@@ -248,6 +248,7 @@ import {
   PLANNING_REFUSALS_SHOWN,
   readProposals,
   roleAddTargetOf,
+  memoryTargetOf,
   roleEditTargetOf,
   type RoleFacts,
   rosterProblems,
@@ -2188,7 +2189,9 @@ export class PlanningSessions {
         ? `[dipo] The maintainer confirmed proposal ${item.n}, but it could not be filed: ${view.detail ?? "the backlog lane closed it"}.`
         : role !== null
           ? `[dipo] The maintainer confirmed proposal ${item.n}: role \`${role.name}\` ${role.change} in dipo's backlog PR. Do not propose it again.`
-          : `[dipo] The maintainer confirmed proposal ${item.n}${stories.length === 0 ? "; dipo files it in its backlog PR" : `: ${stories.join(" and ")} in dipo's backlog PR`}.${(view.gate ?? []).map((line) => ` ${line.replace(/\.$/, "")}.`).join("")} Do not propose it again.`,
+          : item.proposal.kind === "memory"
+            ? `[dipo] The maintainer confirmed proposal ${item.n}: the memory change (${item.proposal.action}) goes in dipo's backlog PR, and the rule applies in threads once that PR has merged. Do not propose it again.`
+            : `[dipo] The maintainer confirmed proposal ${item.n}${stories.length === 0 ? "; dipo files it in its backlog PR" : `: ${stories.join(" and ")} in dipo's backlog PR`}.${(view.gate ?? []).map((line) => ` ${line.replace(/\.$/, "")}.`).join("")} Do not propose it again.`,
     );
     this.#append(open, () => [this.#updated(open)]);
     return {
@@ -2332,6 +2335,17 @@ export class PlanningSessions {
         const draft = this.#openDraft(handle, proposal.draft);
         return [await lane.drop({ key: draft.key, story: draft.story }, "draft")];
       }
+      case "memory":
+        return [
+          await lane.changeMemory(
+            memoryTargetOf(
+              run,
+              item.n,
+              proposal,
+              new Date(this.#deps.clock.now()).toISOString().slice(0, 10),
+            ),
+          ),
+        ];
       case "role":
         return [await lane.addRole(roleAddTargetOf(run, item.n, proposal))];
       case "role-edit":

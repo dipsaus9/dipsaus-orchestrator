@@ -418,6 +418,25 @@
       "additionalProperties": false,
       "description": "The office chat's defaults (0024): the model and effort of a thread until /model and /effort set its own."
     },
+    "memory": {
+      "type": "object",
+      "properties": {
+        "ruleDays": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Days after which a rule of .dipo/memory.md shows as check, counted from the day it was decided."
+        },
+        "watchDays": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Days without a sighting after which an item of the chat's watch list shows as stale."
+        }
+      },
+      "additionalProperties": false,
+      "description": "The chat's memory of standing rules and gaps (0028): when an entry goes stale."
+    },
     "planning": {
       "type": "object",
       "properties": {

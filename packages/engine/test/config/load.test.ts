@@ -87,6 +87,23 @@ describe("version 16", () => {
     expect(result.config.tiers.S.maxTurns).toBe(90);
   });
 
+  it("reads memory.ruleDays and memory.watchDays, with 180 and 60 as defaults, and refuses a non-positive value", () => {
+    const none = ok(resolveOfficeConfig({ office: "version: 16\n" }));
+    expect(none.config.memory).toEqual({ ruleDays: 180, watchDays: 60 });
+    const set = ok(
+      resolveOfficeConfig({ office: "version: 16\nmemory:\n  ruleDays: 90\n  watchDays: 30\n" }),
+    );
+    expect(set.config.memory).toEqual({ ruleDays: 90, watchDays: 30 });
+    for (const key of ["ruleDays", "watchDays"]) {
+      for (const value of ["0", "-5"]) {
+        const result = resolveOfficeConfig({
+          office: `version: 16\nmemory:\n  ${key}: ${value}\n`,
+        });
+        expect(result.ok).toBe(false);
+      }
+    }
+  });
+
   it("has the sections of the 0017 sample and timeouts, polling, privacy and retention", () => {
     expect(Object.keys(OFFICE_DEFAULTS)).toEqual([
       "version",
@@ -98,6 +115,7 @@ describe("version 16", () => {
       "box",
       "scan",
       "chat",
+      "memory",
       "planning",
       "audit",
       "story",

@@ -75,6 +75,7 @@ export {
   proposeTarget,
   recordDraftId,
 } from "./propose";
+export { MEMORY_KIND, memoryKind } from "./memory";
 export {
   openStoriesOfRole,
   ROLE_ADD_KIND,

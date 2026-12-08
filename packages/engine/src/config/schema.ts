@@ -242,6 +242,19 @@ const Chat = z
     "The office chat's defaults (0024): the model and effort of a thread until /model and /effort set its own.",
   );
 
+// DIPO-599, 0028: when the chat's memory shows an entry as stale. A schema default only: an office
+// file that does not set them needs no re-pin, but one that does is refused by an older binary.
+const Memory = z
+  .strictObject({
+    ruleDays: count().describe(
+      "Days after which a rule of .dipo/memory.md shows as check, counted from the day it was decided.",
+    ),
+    watchDays: count().describe(
+      "Days without a sighting after which an item of the chat's watch list shows as stale.",
+    ),
+  })
+  .describe("The chat's memory of standing rules and gaps (0028): when an entry goes stale.");
+
 // DIPO-452: the audit of incoming ideas (0022). Its model is a schema default only, so an office
 // file that does not set it needs no re-pin.
 const Audit = z
@@ -358,6 +371,7 @@ const officeShape = {
   box: BoxSection,
   scan: Scan,
   chat: Chat,
+  memory: Memory,
   planning: Planning,
   audit: Audit,
   story: Story,
@@ -679,6 +693,8 @@ export const OFFICE_DEFAULTS: OfficeConfig = {
   scan: { model: "sonnet", effort: "low", budgetTokens: 100_000, maxMinutes: 5 },
   // DIPO-547.
   chat: { model: "opus", effort: "high" },
+  // DIPO-599.
+  memory: { ruleDays: 180, watchDays: 60 },
   // DIPO-447.
   planning: { maxTurns: 100, idleHours: 24 },
   // DIPO-452.
