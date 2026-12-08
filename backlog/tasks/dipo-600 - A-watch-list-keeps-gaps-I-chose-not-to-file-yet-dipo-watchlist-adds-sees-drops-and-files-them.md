@@ -3,10 +3,10 @@ id: DIPO-600
 title: >-
   A watch list keeps gaps I chose not to file yet; dipo watchlist adds, sees,
   drops and files them
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-08 07:36'
+updated_date: '2026-12-08 07:44'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -67,9 +67,9 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 dipo watchlist add stores a watching item with its title, evidence line, thread and first sighting, and refuses a 21st watching item naming the limit
-- [ ] #2 dipo watchlist seen adds a sighting and the third marks the item due for a story; dipo watchlist drop removes it; dipo watchlist file sends it through the audit and links the story it became
-- [ ] #3 each of the four watch lines runs from a command card on the maintainer's Yes, and dipo watch keeps following a story's run unchanged
-- [ ] #4 the lines of 0007 and 0022 that 0028 names describe the watch list, each with its Replaced line where one is due
-- [ ] #5 0028's lines that name dipo watch for the watch list read dipo watchlist, with a line in its Replaced list
+- [x] #1 dipo watchlist add stores a watching item with its title, evidence line, thread and first sighting, and refuses a 21st watching item naming the limit
+- [x] #2 dipo watchlist seen adds a sighting and the third marks the item due for a story; dipo watchlist drop removes it; dipo watchlist file sends it through the audit and links the story it became
+- [x] #3 each of the four watch lines runs from a command card on the maintainer's Yes, and dipo watch keeps following a story's run unchanged
+- [x] #4 the lines of 0007 and 0022 that 0028 names describe the watch list, each with its Replaced line where one is due
+- [x] #5 0028's lines that name dipo watch for the watch list read dipo watchlist, with a line in its Replaced list
 <!-- AC:END -->
