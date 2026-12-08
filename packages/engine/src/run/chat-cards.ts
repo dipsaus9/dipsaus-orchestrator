@@ -13,10 +13,12 @@
 // have no card of their own: they are `command` cards that never run, whose Yes opens their prompt,
 // so a card that would drop or discard is refused unless it is a command card.
 //
-// A card that resumes or runs a story is also held to its command's precheck (`CardFacts.prechecks`,
-// 0026): the refusal the command would give refuses the card, and so does a precheck that throws.
-// The handler runs the same precheck when the Yes arrives. A resume with a top-up carries the caps
-// before and after it.
+// A card that resumes or runs a story, approves or rejects a gate, updates dipo or resumes the paused
+// starts is also held to its command's precheck (`CardFacts.prechecks`, 0026): the refusal the
+// command would give refuses the card, and so does a precheck that throws. The handler runs the same
+// precheck when the Yes arrives. A resume with a top-up carries the caps before and after it. An
+// approve or reject card carries the gate and the short sha of its head, which the precheck read:
+// the Yes is refused when the head moved since (DIPO-604).
 
 import {
   CHAT_CARD_FENCE,
@@ -38,7 +40,14 @@ export type ChatCardRun = NonNullable<ChatCardView["run"]>;
 
 /** What a command's precheck says of a card: it may go on, with the caps a top-up shows, or why not. */
 export type CardCheck =
-  | { readonly ok: true; readonly caps?: NonNullable<ChatCardView["caps"]> }
+  | {
+      readonly ok: true;
+      readonly caps?: NonNullable<ChatCardView["caps"]>;
+      /** Args the command needs that only the office's state gives: the gate and its head, the office. */
+      readonly args?: Readonly<Record<string, unknown>>;
+      /** What the command does, for the card's line. */
+      readonly consequence?: string;
+    }
   | { readonly ok: false; readonly refusal: string };
 
 /** The prechecks of the commands a card sends (0026), each reading the office's state only. */
@@ -50,6 +59,14 @@ export interface CardPrechecks {
   ): CardCheck;
   /** `work.run` of the named story. */
   run(story: string): CardCheck;
+  /** `gate.approve` of the story's merge gate that waits for the maintainer, with its note. */
+  approve(story: string, args: { readonly note?: string }): CardCheck;
+  /** `gate.reject` of the same, with its note. */
+  reject(story: string, args: { readonly note: string }): CardCheck;
+  /** `daemon.update` of this office. */
+  update(): CardCheck;
+  /** `daemon.resumeStarts` for this office's starts paused. */
+  resumeStarts(): CardCheck;
 }
 
 /** What a card is checked against: the office's stories and open questions. */
@@ -180,11 +197,43 @@ function resumeRun(
   return flags === null ? null : withIds("work.resume", [story], flags);
 }
 
+/** The verb and word count of each line `operatorRun` reads. */
+const OPERATOR_FORMS: ReadonlySet<string> = new Set([
+  "approve 3",
+  "approve 5",
+  "reject 5",
+  "update 2",
+  "daemon 3",
+]);
+
+/**
+ * The lines of the maintainer's verdicts and the daemon (DIPO-604): approve with an optional note,
+ * reject with its note, update and daemon resume-starts, each with exactly its flags.
+ */
+function operatorRun(
+  verb: string,
+  words: readonly string[],
+  withIds: (command: string, ids: readonly string[], extra: object) => Resolved,
+): Resolved {
+  const [, , a, b, c] = words;
+  const note = noteOf(b, c);
+  const decide = (command: string): Resolved => {
+    if (words.length === 3)
+      return command === "gate.approve" ? withIds(command, [a as string], {}) : null;
+    return note === null ? null : withIds(command, [a as string], note);
+  };
+  if (verb === "approve") return decide("gate.approve");
+  if (verb === "reject") return decide("gate.reject");
+  if (verb === "update") return { run: { command: "daemon.update", args: {} } };
+  return a === "resume-starts" ? { run: { command: "daemon.resumeStarts", args: {} } } : null;
+}
+
 /**
  * The fixed table of line forms a command card may run (DIPO-578, 0026): park, resume with a note
- * and a top-up, run, ready, next-up, idea and note, each with exactly its flags. Null leaves the line copy-only: approve, reject and
- * test pass and fail are the maintainer's own verdicts (0002), drop and discard ask at their own
- * prompt, and any other line or flag is not in the table. Problems refuse the card: a story the
+ * and a top-up, run, ready, next-up, idea and note, approve with an optional note, reject with its
+ * note, update and daemon resume-starts, each with exactly its flags. Null leaves the line
+ * copy-only: test pass and fail record the maintainer's own test (0002), drop and discard ask at
+ * their own prompt, and any other line or flag is not in the table. Problems refuse the card: a story the
  * office does not know. An idea or note id the office does not know is refused by its command.
  */
 export function resolveLine(line: string, facts: CardFacts): Resolved {
@@ -194,6 +243,9 @@ export function resolveLine(line: string, facts: CardFacts): Resolved {
   const note = noteOf(b, c);
   const withIds = (command: string, ids: readonly string[], extra: object): Resolved =>
     withStoryIds(facts, command, ids, extra);
+  if (OPERATOR_FORMS.has(`${verb} ${words.length}`)) {
+    return operatorRun(verb as string, words, withIds);
+  }
   switch (`${verb} ${words.length}`) {
     case "park 5":
       return note === null ? null : withIds("story.park", [a as string], note);
@@ -225,9 +277,16 @@ export function resolveLine(line: string, facts: CardFacts): Resolved {
 function prechecked(
   facts: CardFacts,
   run: ChatCardRun,
-): { readonly problems: string[] } | { readonly caps?: NonNullable<ChatCardView["caps"]> } {
+):
+  | { readonly problems: string[] }
+  | {
+      readonly caps?: NonNullable<ChatCardView["caps"]>;
+      readonly args?: Readonly<Record<string, unknown>>;
+      readonly consequence?: string;
+    } {
   const { prechecks } = facts;
-  if (prechecks === undefined) return {};
+  // Without them a card that needs the office's state to be sent is not offered.
+  if (prechecks === undefined) return STATE_COMMANDS.has(run.command) ? NO_PRECHECKS : {};
   const args = run.args as {
     story?: string;
     stories?: string[];
@@ -243,6 +302,17 @@ function prechecked(
       });
     } else if (run.command === "work.run") {
       checked = prechecks.run((args.stories as string[])[0] as string);
+    } else if (run.command === "gate.approve") {
+      checked = prechecks.approve(
+        args.story as string,
+        args.note === undefined ? {} : { note: args.note },
+      );
+    } else if (run.command === "gate.reject") {
+      checked = prechecks.reject(args.story as string, { note: args.note as string });
+    } else if (run.command === "daemon.update") {
+      checked = prechecks.update();
+    } else if (run.command === "daemon.resumeStarts") {
+      checked = prechecks.resumeStarts();
     } else return {};
   } catch (error) {
     const why = error instanceof Error ? error.message : String(error);
@@ -251,8 +321,23 @@ function prechecked(
     };
   }
   if (!checked.ok) return { problems: [`line: ${cleanText(checked.refusal)}`] };
-  return checked.caps === undefined ? {} : { caps: checked.caps };
+  return {
+    ...(checked.caps === undefined ? {} : { caps: checked.caps }),
+    ...(checked.args === undefined ? {} : { args: checked.args }),
+    ...(checked.consequence === undefined ? {} : { consequence: checked.consequence }),
+  };
 }
+
+/** The commands whose args hold what only the office's state gives (DIPO-604). */
+const STATE_COMMANDS: ReadonlySet<string> = new Set([
+  "gate.approve",
+  "gate.reject",
+  "daemon.update",
+]);
+
+const NO_PRECHECKS = {
+  problems: ["line: dipo could not check it first (no prechecks here), so it is not offered"],
+};
 
 type CardChecked = ReturnType<typeof cardProblems>;
 
@@ -286,10 +371,25 @@ function commandCardProblems(
   if (resolved !== null && "problems" in resolved) return resolved;
   const checked = resolved === null ? {} : prechecked(facts, resolved.run);
   if ("problems" in checked) return checked;
+  // The args the precheck read replace the story the line named: a gate and its head (DIPO-604).
+  const run =
+    resolved === null
+      ? undefined
+      : checked.args === undefined
+        ? resolved.run
+        : {
+            command: resolved.run.command,
+            args: {
+              ...Object.fromEntries(
+                Object.entries(resolved.run.args).filter(([key]) => key !== "story"),
+              ),
+              ...checked.args,
+            },
+          };
   return {
     target: card.line,
-    consequence: "",
-    ...(resolved === null ? {} : { run: resolved.run }),
+    consequence: checked.consequence ?? "",
+    ...(run === undefined ? {} : { run }),
     ...(checked.caps === undefined ? {} : { caps: checked.caps }),
   };
 }

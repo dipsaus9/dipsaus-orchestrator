@@ -436,3 +436,31 @@ describe("SelfUpdate.offer (DIPO-485)", () => {
     });
   });
 });
+
+describe("SelfUpdate.precheck, which run and the chat's update card share (DIPO-604, 0026)", () => {
+  it("is null when behind and idle, and gives each refusal that run gives for the same state", async () => {
+    await withFixture({}, async (f) => {
+      expect(f.update.precheck(OFFICE)).toBeNull();
+    });
+    const states = [
+      { options: { running: { stories: 1, sessions: 0 } }, reason: "busy" },
+      { options: { running: { stories: 0, sessions: 1 } }, reason: "busy" },
+      { options: { behind: () => undefined }, reason: "current" },
+      { options: { noBinary: true }, reason: "unavailable" },
+    ];
+    for (const { options, reason } of states) {
+      await withFixture(options, async (f) => {
+        const checked = f.update.precheck(OFFICE);
+        expect(checked?.error.details).toEqual({ reason });
+        const thrown = await refusal(f.update.run(OFFICE));
+        expect(thrown.error).toEqual(checked?.error as never);
+      });
+    }
+    await withFixture({}, async (f) => {
+      f.lifecycle.beginUpdate();
+      expect(f.update.precheck(OFFICE)?.error.details).toEqual({ reason: "updating" });
+      const thrown = await refusal(f.update.run(OFFICE));
+      expect(thrown.error.details).toEqual({ reason: "updating" });
+    });
+  });
+});

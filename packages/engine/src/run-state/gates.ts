@@ -407,9 +407,21 @@ export function supersedeMergeGate(
   return decideMergeGate(office, gate, {
     decision: "rejected",
     by: "rule",
-    note: `superseded: the PR head moved to ${head.slice(0, 12)}`,
+    note: `${SUPERSEDED_NOTE}${head.slice(0, 12)}`,
     at,
   });
+}
+
+/** The start of the note of a gate closed because the PR head moved. */
+const SUPERSEDED_NOTE = "superseded: the PR head moved to ";
+
+/** True when `gate` was closed by rule because the PR head moved past it. */
+export function mergeGateSuperseded(gate: StoredMergeGate): boolean {
+  return (
+    gate.decision?.by === "rule" &&
+    gate.decision.decision === "rejected" &&
+    gate.decision.note?.startsWith(SUPERSEDED_NOTE) === true
+  );
 }
 
 /** The story's open merge gate that waits for the maintainer, newest first; null when none. */

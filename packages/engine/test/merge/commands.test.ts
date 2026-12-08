@@ -21,7 +21,10 @@ import { CommandError } from "../../src/commands/errors";
 import type { AsyncCommandContext } from "../../src/commands/registry";
 import { OFFICE_DEFAULTS } from "../../src/config";
 import { MergeGates, type MergeGatesDeps } from "../../src/merge";
+import { gatePrecheck } from "../../src/run-state/gate-precheck";
+import { cardPrechecks } from "../../src/run/card-prechecks";
 import { decideMergeGate, mergeGate, mergeGatesOfRun } from "../../src/run-state";
+import { supersedeMergeGate } from "../../src/run-state/gates";
 import { reviewVerdictOfGate } from "../../src/review/store";
 import type { ParkBranchRequest, UnparkBranchRequest } from "../../src/run/park";
 import { findRun, runPhase, runSteps } from "../../src/records/run-records";
@@ -413,5 +416,117 @@ describe("an override that cannot be recorded after its lift", () => {
       "gate.notWaitingOnMaintainer",
     );
     expect(g.lifts).toEqual([]);
+  });
+});
+
+describe("the precheck a chat card shares with approve and reject (DIPO-604, 0026)", () => {
+  const sources = {
+    resumption: () => undefined,
+    workRun: () => undefined,
+    update: () => null,
+    startsPaused: () => undefined,
+    unavailable: () => null,
+  };
+
+  it("gives the card the gate and its head, and the handler refuses what the precheck refuses", async () => {
+    const gate = await waiting();
+    const checks = cardPrechecks(s.w.office, sources);
+    const head = mergeGate(s.w.office, gate)!.head.slice(0, 12);
+    expect(checks.approve("DIPO-7", {})).toMatchObject({ ok: true, args: { gate, head } });
+    expect(checks.reject("DIPO-7", { note: "no" })).toMatchObject({
+      ok: true,
+      args: { gate, head },
+    });
+    // The same refusal from both, for a reject without a note.
+    const noNote = checks.reject("DIPO-7", { note: "  " });
+    expect(noNote).toMatchObject({ ok: false });
+    const g = gatesOf(s);
+    expect(await refused(g.gates.reject(g.ctx(), { gate, note: "  " }))).toBe("gate.noteRequired");
+    expect(
+      (gatePrecheck(s.w.office, gate, { decision: "reject", note: "  " }) as CommandError).message,
+    ).toBe((noNote as { refusal: string }).refusal);
+  });
+
+  it("refuses the card for a gate decided by rule, with the handler's own words", async () => {
+    s = await storyWorld();
+    await s.tick();
+    const rule = mergeGatesOfRun(s.w.office, s.run)[0]!.gate;
+    const checks = cardPrechecks(s.w.office, sources);
+    expect(checks.approve("DIPO-7", {})).toMatchObject({
+      ok: false,
+      refusal: expect.stringContaining("no merge gate of DIPO-7 waits"),
+    });
+    const g = gatesOf(s);
+    const refusal = gatePrecheck(s.w.office, rule, { decision: "approve" }) as CommandError;
+    expect(refusal.error.code).toBe("gate.notWaitingOnMaintainer");
+    expect(await refused(g.gates.approve(g.ctx(), { gate: rule }))).toBe(refusal.error.code);
+  });
+
+  it("keeps the release-path gate refused by gate.approve, at the card and at the handler", async () => {
+    s = await storyWorld();
+    s.git.release.set(H1, [".github/workflows/ci.yml"]);
+    await s.tick();
+    const gate = mergeGatesOfRun(s.w.office, s.run)[0]!.gate;
+    const checks = cardPrechecks(s.w.office, sources);
+    expect(checks.approve("DIPO-7", { note: "ok" })).toMatchObject({
+      ok: false,
+      refusal: expect.stringContaining("release path"),
+    });
+    const g = gatesOf(s);
+    expect(await refused(g.gates.approve(g.ctx(), { gate, note: "ok" }))).toBe(
+      "gate.handMergeOnly",
+    );
+  });
+
+  it("refuses the Yes of an approve or reject whose head moved, with the head moved message, and sends nothing", async () => {
+    const gate = await waiting();
+    const checks = cardPrechecks(s.w.office, sources);
+    const bound = checks.approve("DIPO-7", {}) as unknown as { args: { head: string } };
+    const { head } = bound.args;
+    // The card was read: now a push gives the PR a new head.
+    const H2 = "2".repeat(40);
+    s.w.office.immediate(() =>
+      s.w.office.run("update story_prs set head_sha = $head where office_id = $office_id", {
+        head: H2,
+      }),
+    );
+    const g = gatesOf(s);
+    for (const attempt of [
+      () => g.gates.approve(g.ctx(), { gate, head }),
+      () => g.gates.reject(g.ctx(), { gate, note: "x", head }),
+    ]) {
+      const error = await attempt().then(
+        () => null,
+        (thrown: unknown) => thrown as CommandError,
+      );
+      expect(error?.error.code).toBe("gate.notWaitingOnMaintainer");
+      expect(error?.message).toContain("the head moved: review the new gate");
+    }
+    expect(mergeGate(s.w.office, gate)?.decision).toBeNull();
+    expect(g.kicks).toEqual([]);
+    expect(g.rejects).toEqual([]);
+    expect(g.entries).toEqual([]);
+  });
+
+  it("refuses the Yes with the head moved message when the gate was superseded by a new head", async () => {
+    const gate = await waiting();
+    const head = mergeGate(s.w.office, gate)!.head.slice(0, 12);
+    s.w.office.immediate(() =>
+      supersedeMergeGate(s.w.office, gate, "2".repeat(40), s.w.t.clock.now()),
+    );
+    const g = gatesOf(s);
+    const error = await g.gates.approve(g.ctx(), { gate, head }).then(
+      () => null,
+      (thrown: unknown) => thrown as CommandError,
+    );
+    expect(error?.message).toContain("the head moved: review the new gate");
+    expect(g.kicks).toEqual([]);
+  });
+
+  it("decides a gate whose head is the one the card showed", async () => {
+    const gate = await waiting();
+    const head = mergeGate(s.w.office, gate)!.head.slice(0, 12);
+    const g = gatesOf(s);
+    expect((await g.gates.approve(g.ctx(), { gate, head })).result.decision).toBe("approved");
   });
 });

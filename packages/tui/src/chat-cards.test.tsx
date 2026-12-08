@@ -61,6 +61,9 @@ const drop: ChatCardView = {
   at: AT,
 };
 
+/** A command card for `text`. */
+const lineCard = (text: string) => ({ kind: "command", line: text, effect: "x" }) as const;
+
 describe("what a card sends", () => {
   it("sends each of the four kinds as the maintainer's own command with origin chat", () => {
     const office = OFFICES.dipsaus as OfficeId;
@@ -324,6 +327,40 @@ describe("the cards of the chat view", () => {
         args: { stories: ["DIPO-9"] },
       }),
     ).toMatchObject({ command: "work.run", confirmed: false, args: { stories: ["DIPO-9"] } });
+  });
+
+  it("sends an approve with its gate and head, a reject and an update confirmed, and resume-starts (DIPO-604)", () => {
+    const office = OFFICES.dipsaus as OfficeId;
+    const gate = "gat_01J9ZK5Q8W3V4X6Y7Z8A9B0P01";
+    expect(
+      cardRequest(lineCard("dipo approve DIPO-9"), office, REQUEST, {
+        command: "gate.approve",
+        args: { gate, head: "abcdef012345" },
+      }),
+    ).toMatchObject({
+      command: "gate.approve",
+      confirmed: false,
+      origin: "chat",
+      args: { gate, head: "abcdef012345" },
+    });
+    expect(
+      cardRequest(lineCard("dipo reject DIPO-9 --note x"), office, REQUEST, {
+        command: "gate.reject",
+        args: { gate, head: "abcdef012345", note: "x" },
+      }),
+    ).toMatchObject({ command: "gate.reject", confirmed: true });
+    expect(
+      cardRequest(lineCard("dipo update"), office, REQUEST, {
+        command: "daemon.update",
+        args: { office },
+      }),
+    ).toMatchObject({ command: "daemon.update", confirmed: true, args: { office } });
+    expect(
+      cardRequest(lineCard("dipo daemon resume-starts"), office, REQUEST, {
+        command: "daemon.resumeStarts",
+        args: {},
+      }),
+    ).toMatchObject({ command: "daemon.resumeStarts", confirmed: false, args: {} });
   });
 
   it("asks to copy a copy-only command card with two choices, and 1 copies (DIPO-578)", async () => {

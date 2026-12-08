@@ -12,6 +12,7 @@ import { EngineBehindCache } from "../../src/create/engine-behind";
 import { DaemonLifecycle } from "../../src/create/lifecycle";
 import type { EngineCommitsRead } from "../../src/git/build-commit";
 import { createLogger, type Logger } from "../../src/log/logger";
+import { resumeStartsPrecheck } from "../../src/run/starts-paused";
 
 describe("daemon.status build commit (DIPO-198)", () => {
   const OFFICE = "off_01J9ZK5Q8W3V4X6Y7Z00000001" as OfficeId;
@@ -190,5 +191,26 @@ describe("daemon.resumeStarts (0020)", () => {
       stateReason: "damaged",
       databaseUnavailable: { reason: "damaged" },
     });
+  });
+});
+
+describe("resumeStartsPrecheck, which daemon.resumeStarts and the chat's card share (DIPO-604, 0026)", () => {
+  const paused = {
+    reason: "plan-limit",
+    detail: "x",
+    since: 0,
+    until: null,
+    lifts: "later",
+  } as const;
+
+  it("refuses with the handler's database.unavailable, and a card for an office whose starts are not paused", () => {
+    const unavailable = { code: "database.unavailable", message: "damaged", details: { a: 1 } };
+    expect(resumeStartsPrecheck({ unavailable, paused })?.error.code).toBe("database.unavailable");
+    expect(resumeStartsPrecheck({ unavailable: null, paused: null })?.message).toBe(
+      "The office's starts are not paused.",
+    );
+    expect(resumeStartsPrecheck({ unavailable: null, paused })).toBeNull();
+    // The command leaves `paused` out: lifting nothing is no error (0005).
+    expect(resumeStartsPrecheck({ unavailable: null })).toBeNull();
   });
 });

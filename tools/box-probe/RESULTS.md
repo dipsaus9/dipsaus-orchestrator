@@ -1,4 +1,8 @@
-# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587)
+# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587, DIPO-604)
+
+## Pending: an update from a card (0026, DIPO-604)
+
+DIPO-604 is set to test-before-merge. At its gate the maintainer runs 0026's probe **P9** (an update from a card ends the thread's session and the thread goes on; **U9**) by hand on a scratch office: the chat offers `dipo update` as a card with the office idle and again with a story run open (refused with `1 story run`), the maintainer answers 1 Yes with no run, and then sends a message in the same thread (a fresh session answers from the thread's record, and no box of the thread is left). The builder writes the result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of this probe is recorded here.
 
 ## Pending: the state probes of wave 2, second half (0025, DIPO-587)
 
