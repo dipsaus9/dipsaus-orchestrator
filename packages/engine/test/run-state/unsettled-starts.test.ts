@@ -77,7 +77,7 @@ const flush = async (): Promise<void> => {
 };
 
 describe("a second drain while a start is unsettled (DIPO-606)", () => {
-  it("with caps.parallelRuns 1 starts no second session, and the next one once the first ended", async () => {
+  it("with caps.parallelRuns 1 starts no second session", async () => {
     const first = waitingFix("DIPO-1", 1);
     const second = waitingFix("DIPO-2", 2);
     const p = places(1);

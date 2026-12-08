@@ -23,6 +23,7 @@ import type { RunEnd } from "../records/lifecycle";
 import { endRunMarked } from "../ingest/markers";
 import { type ParkOutcome } from "./park";
 import type { StoredRun } from "../records/run-records";
+import { forgetWorkerNotes } from "../prompts/notes";
 import { releaseClaim } from "../worktree/records";
 
 export class ReconcileStops {
@@ -121,6 +122,7 @@ export class ReconcileStops {
         ending,
         keepBranch: true,
       });
+      if (run.branch !== null) forgetWorkerNotes(office, run.branch);
     }
     presetEndReasons(office, run.runId, RECONCILE_STOP_REASON);
     const entries = withWorkViews(office, [noticeEntry(run, notice)]);

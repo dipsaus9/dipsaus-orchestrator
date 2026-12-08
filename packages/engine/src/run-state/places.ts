@@ -599,8 +599,11 @@ export class Places {
     }
     const run = first.runId === null ? null : findRun(office, first.runId);
     if (run === null) return null;
-    // A reopened run that is no longer waiting was started or ended meanwhile.
-    if (first.kind !== START_KINDS.review && run.waiting !== first.kind) return null;
+    // A reopened run that is no longer waiting was started or ended meanwhile. A review waits either
+    // as a pending review (an ended run) or as a reopened run waiting for it; a run that is neither
+    // had its review started meanwhile and is not started again.
+    const waits = run.waiting === first.kind;
+    if (first.kind === START_KINDS.review ? run.endedAt === null && !waits : !waits) return null;
     // Every slot is held, or a start ahead of this one waits for the free one (0002).
     if (this.#slotTaken(officeId, office, first) !== null) return null;
     if (this.#deps.starters[first.kind] === undefined) return null;

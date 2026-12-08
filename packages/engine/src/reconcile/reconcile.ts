@@ -66,6 +66,7 @@ import type { IndexResult } from "../stories/index-stories";
 import type { StoryStore } from "../story-store/store";
 import { readsOnBranch } from "../stories/index-stories";
 import { lifecycleOf } from "../views/story";
+import { forgetWorkerNotes } from "../prompts/notes";
 import { type ClaimRecord, liveClaims, releaseClaim } from "../worktree/records";
 import { RECONCILE_STOP_REASON } from "../run/control-types";
 
@@ -486,6 +487,7 @@ function endWithNotice(
         ending,
         keepBranch: true,
       });
+      if (run.branch !== null) forgetWorkerNotes(deps.office, run.branch);
     }
     appendEntries(
       deps.office,

@@ -286,8 +286,6 @@ describe("one auto-merge round that hands off two conflicts (DIPO-606)", () => {
     await settles("the fix rounds' drains", x.fix.idle());
     await settles("the places' drains", x.places.idle());
     await settles("the auto-merge queue", x.merge.whenIdle(x.officeId));
-    // A drain the second hand-off fired may still wait for the first's lift: drain once more.
-    await settles("a last drain", x.places.drain(x.officeId));
     expect(x.lifts.toSorted()).toEqual(x.stories.map((s) => s.branch).toSorted());
     expect(x.started.toSorted()).toEqual(x.stories.map((s) => s.run).toSorted());
     expect(x.warned).toEqual([]);
