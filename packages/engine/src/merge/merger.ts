@@ -142,6 +142,10 @@ export class AutoMerge {
    * the office's round queue, after any round that runs, so no round turns auto-merge on between
    * the two. Throws, writing nothing, when auto-merge cannot be turned off. Never call it from
    * inside a round: it would wait for that round.
+   *
+   * The rule between this queue and the places' (`Places.serialized`): nothing inside one awaits
+   * the other. A round starts its fix-round hand-offs without awaiting them, and the places'
+   * drain runs the lifts and parks that come here outside its serialized steps (DIPO-606).
    */
   guarded<T>(office: OfficeId, branch: string, write: () => Promise<T>): Promise<T> {
     const handle = this.#deps.offices.get(office);

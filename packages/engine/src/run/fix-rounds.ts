@@ -33,6 +33,8 @@
 //   own (no feedback held behind the wait, no developer session to continue, a status commit that
 //   failed `FIX_LIFT_TRIES` times in a row) parks the story `worker-failed` instead of holding the
 //   worker place.
+//   The places run this starter outside their serialized queue: its lift, its parks and the base
+//   catch-up's status restore are guarded writes that wait in the auto-merge queue (DIPO-606).
 // - Recovery (`recover`, the daemon's recovery step): every run open at In Review with its verdict
 //   in and a live claim gets `consider`.
 

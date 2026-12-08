@@ -25,7 +25,15 @@
 //   (`pre-start-caps.ts`) before the starter is called.
 // - `Places.drain` starts the waiting sessions in start order while slots are free, each through
 //   the starter of its kind after claiming its place in one transaction (`claimPlace`). It runs
-//   after each worker exit decision, at office load, and every minute while anything waits.
+//   after each worker exit decision, at office load, and every minute while anything waits. Each
+//   decision (the slot check and the claim, or the pre-start cap check) is one serialized step;
+//   the starter and the caps park run after that step, outside the serialized queue, since they
+//   write to the story branch through the auto-merge guard (`merge/guard.ts`), whose queue may wait
+//   for a round that waits for this one (DIPO-606). A claimed run holds its slot while its starter
+//   runs, and a run whose start or park is under way is skipped by every other drain, so a second
+//   drain never starts more than `caps.parallelRuns` sessions or a second start of the same run.
+//   A start that has not settled within `PLACE_START_DEADLINE_MS` logs one warning naming the run
+//   and the start kind, and changes nothing else.
 // - Pickups that are starting (DIPO-314, DIPO-456). `work.run` decides its starts in one
 //   synchronous command and answers; from that decision until its run row is in, each start holds
 //   a slot here (`reservePickup`, in memory), so no drain, resume or other pickup takes it while its
@@ -40,7 +48,7 @@ import type { OfficeHandle } from "../db/office";
 import { background } from "../platform/background";
 import { workRefOf } from "../views/work";
 
-import { REVIEWER_ROLE } from "../records/caps";
+import { type FiredCap, REVIEWER_ROLE } from "../records/caps";
 import type { RunEnding } from "../run/control-types";
 import { preStartEnding, reachedCaps, resolvePreStartIntent } from "./pre-start-caps";
 import {
@@ -86,6 +94,15 @@ const ORDER: Readonly<Record<StartKind, { readonly place: Place; readonly rank: 
 
 /** While anything waits for a place, the office is drained again this often. */
 export const PLACE_TICK_MS = 60_000;
+
+/**
+ * How long a place start may take before it logs a warning: 10 minutes. A start runs the In
+ * Progress commit and its push (git steps of up to `GIT_STEP_DEADLINE_MS`, 2 minutes each), a
+ * wait in the auto-merge queue for one round (`gh` calls of up to `CALL_DEADLINE_MS`), a base
+ * catch-up, the box's preparation (up to `SAFE_CHAIN_READY_TIMEOUT_MS`, 3 minutes) and the host
+ * launch (`HOST_LAUNCH_DEADLINE_MS`); one past all of them together is stuck, not slow.
+ */
+export const PLACE_START_DEADLINE_MS = 10 * 60_000;
 
 /** The office load step that starts what waited for a place across a restart. */
 export const PLACES_STEP = "places/drain";
@@ -344,6 +361,8 @@ export interface PlacesDeps {
 
 interface Drained {
   busy: Promise<unknown>;
+  /** The runs whose start or caps park runs now, outside the serialized queue, until settled. */
+  readonly launching: Map<RunId, Promise<unknown>>;
   timer: TimerHandle | null;
   /** Pickups past their claim row and before their run row, by run, with their story. */
   readonly starting: Map<RunId, string>;
@@ -437,9 +456,13 @@ export class Places {
     return [...(this.#offices.get(officeId)?.starting.values() ?? [])];
   }
 
-  /** Starts what waits for a free slot in the office, once any drain under way finished. */
+  /**
+   * Starts what waits for a free slot in the office; resolves once its own starts and the ones of
+   * other drains it found under way settled. Each decision is a serialized step; the starts run
+   * outside it (see the file comment).
+   */
   drain(officeId: OfficeId): Promise<number> {
-    return this.serialized(officeId, () => this.#drain(officeId, this.#state(officeId)));
+    return this.#drain(officeId, this.#state(officeId));
   }
 
   /**
@@ -448,6 +471,10 @@ export class Places {
    * two queued starts cannot both take it; a new pickup decides synchronously and holds its slot
    * through `reservePickup` (DIPO-456). A step must never await `drain` or
    * `serialized` of the same office: it would wait on itself. Fire a drain with `void` instead.
+   *
+   * The rule between this queue and the auto-merge queue (`AutoMerge.guarded`): nothing inside one
+   * awaits the other. A step never awaits a guarded write (a lift, a park, a catch-up's status
+   * restore), and an auto-merge round never awaits a step here (DIPO-606).
    */
   serialized<T>(officeId: OfficeId, fn: () => Promise<T>): Promise<T> {
     const state = this.#state(officeId);
@@ -497,7 +524,7 @@ export class Places {
   #state(officeId: OfficeId): Drained {
     let state = this.#offices.get(officeId);
     if (state === undefined) {
-      state = { busy: Promise.resolve(), timer: null, starting: new Map() };
+      state = { busy: Promise.resolve(), timer: null, starting: new Map(), launching: new Map() };
       this.#offices.set(officeId, state);
     }
     return state;
@@ -516,50 +543,133 @@ export class Places {
     }
     const starts = startOrder([...waitingStarts(office), ...(this.#deps.pending?.(office) ?? [])]);
     const waiting = starts.length > 0;
+    const others = new Set<Promise<unknown>>();
+    const mine: Promise<unknown>[] = [];
     let started = 0;
     for (const first of starts) {
-      // Every slot is held, or a start ahead of this one waits for the free one (0002).
-      if (this.#slotTaken(officeId, office, first) !== null) continue;
-      const run = first.runId === null ? null : findRun(office, first.runId);
-      if (run === null) continue;
-      const starter = this.#deps.starters[first.kind];
-      if (starter === undefined) continue;
-      if (await this.#parkedForCaps(office, run, first)) continue;
-      // The office's starts paused: the session keeps waiting (0020).
-      if (this.#deps.startsPaused?.(officeId) != null) break;
-      // A pickup decided while the caps were checked may hold the slot now (DIPO-456).
-      if (this.#slotTaken(officeId, office, first) !== null) continue;
-      const claimedAt = this.#deps.clock.now();
-      office.immediate(() => claimPlace(office, run.runId, claimedAt));
-      let ok = false;
-      try {
-        ok = await starter(officeId, findRun(office, run.runId) ?? run, first);
-      } catch (error) {
-        this.#deps.warn?.("starting a session that waited for its place failed", {
-          office: officeId,
-          run: run.runId,
-          kind: first.kind,
-          reason: messageOf(error),
+      const decided = await this.serialized(officeId, async () =>
+        this.#decide(officeId, office, state, first, others),
+      );
+      if (decided === "paused") break;
+      if (decided === null) continue;
+      const { run } = decided;
+      // Not awaited before the next decision: a start that waits (for the auto-merge queue, a
+      // box) never holds the starts after it, and its claim holds its slot meanwhile.
+      const launch = (
+        decided.kind === "park"
+          ? this.#parkForCaps(office, run, first, decided.fired)
+          : this.#start(officeId, office, run, first, decided.claimedAt)
+      )
+        .then((ok) => {
+          if (ok) started += 1;
+        })
+        .finally(() => {
+          if (state.launching.get(run.runId) === launch) state.launching.delete(run.runId);
         });
-      }
-      if (ok) started += 1;
-      else this.#requeue(office, run.runId, first, claimedAt);
+      state.launching.set(run.runId, launch);
+      mine.push(launch);
     }
+    // A start another drain runs now counts for this one's caller too.
+    await Promise.allSettled([...mine, ...others]);
     if (waiting) this.#arm(officeId, state);
     else this.#disarm(state);
     return started;
   }
 
   /**
-   * The shared pre-start cap check (DIPO-205): a fix or conflict wait whose run reached its caps
-   * parks `budget-exceeded` and starts nothing; true when it parked.
+   * One serialized step: whether `first` starts now. Null when it does not (no free slot, its
+   * start or park under way in another drain, gone, no starter); "paused" when the office's starts
+   * paused; a caps park to write; or its place claimed at `claimedAt`. Never awaits anything.
    */
-  async #parkedForCaps(office: OfficeHandle, run: StoredRun, start: PlaceStart): Promise<boolean> {
+  #decide(
+    officeId: OfficeId,
+    office: OfficeHandle,
+    state: Drained,
+    first: PlaceStart,
+    others: Set<Promise<unknown>>,
+  ):
+    | null
+    | "paused"
+    | { readonly kind: "park"; readonly run: StoredRun; readonly fired: FiredCap }
+    | { readonly kind: "start"; readonly run: StoredRun; readonly claimedAt: number } {
+    const busy = first.runId === null ? undefined : state.launching.get(first.runId);
+    if (busy !== undefined) {
+      others.add(busy);
+      return null;
+    }
+    const run = first.runId === null ? null : findRun(office, first.runId);
+    if (run === null) return null;
+    // A reopened run that is no longer waiting was started or ended meanwhile.
+    if (first.kind !== START_KINDS.review && run.waiting !== first.kind) return null;
+    // Every slot is held, or a start ahead of this one waits for the free one (0002).
+    if (this.#slotTaken(officeId, office, first) !== null) return null;
+    if (this.#deps.starters[first.kind] === undefined) return null;
+    const fired = this.#capsFired(office, run, first);
+    if (fired !== null) return { kind: "park", run, fired };
+    // The office's starts paused: the session keeps waiting (0020).
+    if (this.#deps.startsPaused?.(officeId) != null) return "paused";
+    const claimedAt = this.#deps.clock.now();
+    office.immediate(() => claimPlace(office, run.runId, claimedAt));
+    return { kind: "start", run, claimedAt };
+  }
+
+  /**
+   * The starter of `first` for the claimed run, outside the serialized queue; a start that did not
+   * happen waits again (`#requeue`). One warning when it has not settled within its deadline.
+   */
+  async #start(
+    officeId: OfficeId,
+    office: OfficeHandle,
+    run: StoredRun,
+    first: PlaceStart,
+    claimedAt: number,
+  ): Promise<boolean> {
+    const starter = this.#deps.starters[first.kind];
+    if (starter === undefined) return false;
+    const late = this.#deps.clock.setTimeout(() => {
+      this.#deps.warn?.("a session that waited for its place has not started within its deadline", {
+        office: officeId,
+        run: run.runId,
+        kind: first.kind,
+        deadlineMs: PLACE_START_DEADLINE_MS,
+      });
+    }, PLACE_START_DEADLINE_MS);
+    let ok = false;
+    try {
+      ok = await starter(officeId, findRun(office, run.runId) ?? run, first);
+    } catch (error) {
+      this.#deps.warn?.("starting a session that waited for its place failed", {
+        office: officeId,
+        run: run.runId,
+        kind: first.kind,
+        reason: messageOf(error),
+      });
+    } finally {
+      this.#deps.clock.clearTimeout(late);
+    }
+    if (!ok) this.#requeue(office, run.runId, first, claimedAt);
+    return ok;
+  }
+
+  /**
+   * The shared pre-start cap check (DIPO-205): the cap a fix or conflict wait's run reached, or
+   * null; such a wait parks `budget-exceeded` and starts nothing.
+   */
+  #capsFired(office: OfficeHandle, run: StoredRun, start: PlaceStart): FiredCap | null {
+    if (this.#deps.park === undefined) return null;
+    if (start.kind !== START_KINDS.fix && start.kind !== START_KINDS.conflict) return null;
+    return reachedCaps(office, run, this.#deps.clock.now());
+  }
+
+  /** Parks the run whose caps `#capsFired` found, outside the serialized queue; always false. */
+  async #parkForCaps(
+    office: OfficeHandle,
+    run: StoredRun,
+    start: PlaceStart,
+    fired: FiredCap,
+  ): Promise<false> {
     const park = this.#deps.park;
     if (park === undefined) return false;
-    if (start.kind !== START_KINDS.fix && start.kind !== START_KINDS.conflict) return false;
-    const fired = reachedCaps(office, run, this.#deps.clock.now());
-    if (fired === null) return false;
     try {
       await park(office, run, workRefOf(office, run.runId) ?? undefined, preStartEnding(fired));
       resolvePreStartIntent(office, run, this.#deps.clock.now());
@@ -570,7 +680,7 @@ export class Places {
         reason: messageOf(error),
       });
     }
-    return true;
+    return false;
   }
 
   /**
