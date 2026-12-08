@@ -39,8 +39,10 @@
 // - While auto-merge is on (`#watch`), each round reads the PR, its labels and the head's CI. dipo
 //   turns auto-merge off (`gh pr merge --disable-auto`) and then:
 //   - on a conflict, merges the base into the branch as git leaves it, markers and all, pushes, and
-//     hands the conflict to the worker as one fix round (`FixRounds.conflict`); a conflict in a path
-//     the worker cannot write parks the story `conflict`;
+//     hands the conflict to the worker as one fix round (`FixRounds.conflict`), started without
+//     waiting for it: the round queues in the places' serialized queue, whose drain may wait for
+//     this round's queue (a guarded lift), so a round never awaits it (DIPO-606); a conflict in a
+//     path the worker cannot write parks the story `conflict`;
 //   - on red required checks (on a by-rule PR, the close-out head's), leaves the fix round to the
 //     CI path (`StoryPrs`, `FixRounds.consider`), whose lift sets the story In Progress again; the
 //     next close-out writes the final summary anew;
@@ -78,6 +80,7 @@ import type { NewEntry } from "../changelog/log";
 import type { OfficeConfig } from "../config";
 import type { OfficeHandle } from "../db/office";
 import type { Logger } from "../log/logger";
+import { background } from "../platform/background";
 import {
   type AutoMergeHost,
   CodeHostError,
@@ -1190,10 +1193,21 @@ export class StoryMerges {
       ),
     ]);
     await this.#deps.prSync(office, run.runId).catch(() => undefined);
-    const queued = await this.#deps.conflict?.(office, run.runId, { head: merged.commit, item });
-    if (queued !== true) {
-      ctx.logger?.warn("the conflict was not handed to the worker", { run: run.runId });
+    const conflict = this.#deps.conflict;
+    const warn = (message: string, fields: Readonly<Record<string, unknown>>) =>
+      ctx.logger?.warn(message, fields);
+    if (conflict === undefined) {
+      warn("the conflict was not handed to the worker", { run: run.runId });
+      return;
     }
+    // Started, never awaited: the round must not wait on the places' serialized queue (DIPO-606).
+    void background(() => conflict(office, run.runId, { head: merged.commit, item }), {
+      failed: "the conflict was not handed to the worker",
+      fields: { office, run: run.runId },
+      log: warn,
+    }).then((queued) => {
+      if (queued === false) warn("the conflict was not handed to the worker", { run: run.runId });
+    });
   }
 
   /** The merge was made on the branch but not recorded: nothing is pushed or handed over. */

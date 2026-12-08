@@ -3,10 +3,10 @@ id: DIPO-606
 title: >-
   dipo's auto-merge round and run queue never wait on each other, and a restart
   keeps a fix round open
-status: Refined
+status: Done
 assignee: []
 created_date: '2026-12-08 13:53'
-updated_date: '2026-12-08 13:56'
+updated_date: '2026-12-08 14:16'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -71,10 +71,10 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 One auto-merge round that hands off conflicts of two stories In Review starts both fix rounds, and no promise of the round, the drain or the fix starter waits on another
-- [ ] #2 No guarded write (lift, park, strand, catch-up status restore) is awaited inside Places.serialized, and the conflict hand-off inside a round does not await the run queue; a failed hand-off is logged as a warning naming the run
-- [ ] #3 A second drain while a start is unsettled never starts more sessions than caps.parallelRuns allows
-- [ ] #4 Reconcile ends a run as done only when decideDone says the story is Done on the base or its PR merged; a reopened fix-round or conflict run whose branch says Done stays open
-- [ ] #5 A run reconcile ends without a merge never leaves its claim open: the claim is released or the story is parked, so dipo run or dipo resume takes it again
-- [ ] #6 A place start that has not settled within its deadline logs one warning naming the run and start kind
+- [x] #1 One auto-merge round that hands off conflicts of two stories In Review starts both fix rounds, and no promise of the round, the drain or the fix starter waits on another
+- [x] #2 No guarded write (lift, park, strand, catch-up status restore) is awaited inside Places.serialized, and the conflict hand-off inside a round does not await the run queue; a failed hand-off is logged as a warning naming the run
+- [x] #3 A second drain while a start is unsettled never starts more sessions than caps.parallelRuns allows
+- [x] #4 Reconcile ends a run as done only when decideDone says the story is Done on the base or its PR merged; a reopened fix-round or conflict run whose branch says Done stays open
+- [x] #5 A run reconcile ends without a merge never leaves its claim open: the claim is released or the story is parked, so dipo run or dipo resume takes it again
+- [x] #6 A place start that has not settled within its deadline logs one warning naming the run and start kind
 <!-- AC:END -->

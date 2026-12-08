@@ -24,6 +24,7 @@ import {
   RECORDED_BY_HAND,
 } from "../../src/reconcile";
 import { endRun, findRun } from "../../src/records/run-records";
+import { insertStoryPr } from "../../src/records/story-prs";
 import { openPark } from "../../src/run/park";
 import { desk, DESK_SOURCES } from "../../src/overview/desk";
 import { storyView } from "../../src/views/story";
@@ -156,13 +157,63 @@ if (process.env["DIPO_TEST_CI"] === "1") {
       withWorld(undefined, async (w) => {
         const key = keyOf(w.o.office, "TASK-1");
         const claimed = await claim(w.o, w.o.office, "TASK-1", key);
-        await setBranch(w.o, claimed, { id: "TASK-1", status: "Done" });
+        await setBranch(w.o, claimed, { id: "TASK-1", status: "Ready" });
         const report = await w.rescan();
         expect(w.calls).toEqual([
           { kind: "stop", run: claimed.runId, code: RECONCILE_NOTICES.runStopped },
         ]);
         expect(report?.findings.map((f) => f.code)).toEqual([RECONCILE_NOTICES.runStopped]);
         expect(findRun(w.o.office, claimed.runId)?.endedAt).not.toBeNull();
+      }));
+
+    // DIPO-606: a run reopened for a fix round after its close-out reads Done on its branch only.
+    it("keeps open a run whose branch says Done while the base says In Review and its PR is open", () =>
+      withWorld([{ id: "TASK-1", status: "In Review" }], async (w) => {
+        const key = keyOf(w.o.office, "TASK-1");
+        const claimed = await claim(w.o, w.o.office, "TASK-1", key);
+        await setBranch(w.o, claimed, { id: "TASK-1", status: "Done" });
+        await w.rescan();
+        expect(w.calls).toEqual([]);
+        expect(findRun(w.o.office, claimed.runId)?.endedAt).toBeNull();
+        expect(liveClaimOf(w.o.office, key)?.runId).toBe(claimed.runId);
+      }));
+
+    it("ends a run done whose story is Done on the base", () =>
+      withWorld([{ id: "TASK-1", status: "Done" }], async (w) => {
+        const key = keyOf(w.o.office, "TASK-1");
+        const claimed = await claim(w.o, w.o.office, "TASK-1", key);
+        await setBranch(w.o, claimed, { id: "TASK-1", status: "Done" });
+        await w.rescan();
+        expect(w.calls).toEqual([
+          { kind: "stop", run: claimed.runId, code: RECONCILE_NOTICES.runStopped },
+        ]);
+      }));
+
+    it("ends a run done whose own PR merged, though the base still says In Review", () =>
+      withWorld([{ id: "TASK-1", status: "In Review" }], async (w) => {
+        const key = keyOf(w.o.office, "TASK-1");
+        const claimed = await claim(w.o, w.o.office, "TASK-1", key);
+        const head = await setBranch(w.o, claimed, { id: "TASK-1", status: "Done" });
+        w.o.office.immediate(() =>
+          insertStoryPr(w.o.office, {
+            runId: claimed.runId,
+            key,
+            number: 9,
+            url: "https://github.com/o/r/pull/9",
+            branch: claimed.branch,
+            base: "main",
+            headSha: head,
+            state: "merged",
+            title: "feat(TASK-1): done",
+            bodyHash: "hash",
+            openedAt: 0,
+            closedAt: 1,
+          }),
+        );
+        await w.rescan();
+        expect(w.calls).toEqual([
+          { kind: "stop", run: claimed.runId, code: RECONCILE_NOTICES.runStopped },
+        ]);
       }));
 
     it("leaves a run In Progress on its branch alone, though the base still says Ready", () =>
@@ -497,7 +548,7 @@ if (process.env["DIPO_TEST_CI"] === "1") {
               addStory(office, o.s.ids, { story: "TASK-1" as never }, 0),
             );
             const claimed = await claim(o, office, "TASK-1", key as StoryKey, {
-              task: { id: "TASK-1", status: "Done" },
+              task: { id: "TASK-1", status: "Ready" },
             });
             runId = claimed.runId;
             expect(calls).toEqual([]);
