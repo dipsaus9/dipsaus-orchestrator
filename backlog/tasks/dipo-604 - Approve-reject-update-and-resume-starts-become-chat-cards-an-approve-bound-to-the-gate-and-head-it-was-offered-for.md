@@ -3,10 +3,10 @@ id: DIPO-604
 title: >-
   Approve, reject, update and resume-starts become chat cards, approve bound to
   gate and head
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-07 12:46'
-updated_date: '2026-12-07 13:04'
+updated_date: '2026-12-08 07:36'
 labels:
   - 'tier:M'
   - 'role:developer'
