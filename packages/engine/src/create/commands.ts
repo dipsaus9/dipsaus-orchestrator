@@ -21,6 +21,7 @@ import { StoryTests, TEST_BOX_DIR } from "../run/tests";
 import { gitBranchTips, gitChangedFiles, NextUp } from "../run/next-up";
 import { WorkRun } from "../run/work-run";
 import { RunProfiles } from "../scan/feature";
+import { type CardPrecheckSources, cardPrechecks } from "../run/card-prechecks";
 import { StoryDiscard } from "../run/discard";
 import { writeDone } from "../story-store/planning";
 import { StoryTeardown } from "../worktree/done";
@@ -48,7 +49,12 @@ export interface CommandServices {
  * The worker start of a claimed run (DIPO-74): setup, prompts, launch checks, the worker host and
  * ingestion, with the `claude` the daemon resolved on its PATH.
  */
-function runsOf(core: Core, story: StoryServices, partners: EnginePartners): EngineRuns {
+function runsOf(
+  core: Core,
+  story: StoryServices,
+  partners: EnginePartners,
+  prechecks: CardPrecheckSources,
+): EngineRuns {
   const { deps, offices } = core;
   const nextRequestId = createUlid(deps.clock);
   return buildRuns({
@@ -87,6 +93,8 @@ function runsOf(core: Core, story: StoryServices, partners: EnginePartners): Eng
     // The office's starts paused lifts, and its parks resume, only while the engine schedules
     // work (0020).
     scheduling: () => core.lifecycle.schedules(),
+    // A chat card that resumes or runs a story is held to its command's precheck (0026).
+    planningPrechecks: (office) => cardPrechecks(office, prechecks),
     // A planning session files the proposals the maintainer confirms through the lane (DIPO-450).
     planningLane: (office) => story.lane.planning(office),
     // ... and checks its role proposals against the role files on the base (DIPO-474).
@@ -425,11 +433,18 @@ export function buildCommandServices(
   story: StoryServices,
   partners: EnginePartners,
 ): CommandServices {
-  const runs = runsOf(core, story, partners);
+  // Built after the chat: the card prechecks read them when a card is checked, not before.
+  const later: { runs?: EngineRuns; workRun?: WorkRun } = {};
+  const runs = runsOf(core, story, partners, {
+    resumption: () => later.runs?.resumption,
+    workRun: () => later.workRun,
+  });
+  later.runs = runs;
   const reconciler = reconcilerOf(core, story, runs);
   const runProfiles = runProfilesOf(core, story, runs, reconciler);
   const autoMerge = autoMergeOf(core, story, runs);
   const workRun = workRunOf(core, story, runs, runProfiles);
+  later.workRun = workRun;
   listenForIdeas(core, runs);
   return {
     runs,

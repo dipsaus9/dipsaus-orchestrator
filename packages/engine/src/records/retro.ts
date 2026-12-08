@@ -29,13 +29,15 @@ type Row = Retro["byTier"][number];
 export interface RetroOptions {
   readonly period: RetroPeriod;
   readonly now: number;
+  /** The days to count instead of the period's, for a window the periods do not name (the chat's day). */
+  readonly days?: number;
 }
 
 const PERIOD_DAYS: Readonly<Record<RetroPeriod, number | null>> = { "7d": 7, "30d": 30, all: null };
 
 /** The first millisecond the period counts; 0 for all time and when no period is given. */
 function sinceOf(options: RetroOptions | undefined): number {
-  const days = options === undefined ? null : PERIOD_DAYS[options.period];
+  const days = options === undefined ? null : (options.days ?? PERIOD_DAYS[options.period]);
   return options === undefined || days === null ? 0 : options.now - days * DAY_MS;
 }
 

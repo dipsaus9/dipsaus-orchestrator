@@ -29,7 +29,7 @@ export const TICKER_KEEP = 8;
 const RAISERS: Readonly<Record<string, string>> = {
   finding: "reviewer",
   proposal: "worker",
-  aside: "planner",
+  aside: "assistant",
 };
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;

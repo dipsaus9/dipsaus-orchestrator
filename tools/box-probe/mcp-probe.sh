@@ -17,6 +17,8 @@
 # WEB_PROXY_URL (the `proxy=` of `tools/box-probe/web-proxy.ts`'s ready line) and WEB_PROXY_LOG (that
 # terminal's output in a file); without them it is skipped. The state probes P9 steps 2 and 4, P3
 # step 1 and P4 steps 1 and 2 ask the daemon's own tools, with the questions printed at the end.
+# DIPO-587 adds to those questions P9 steps 1 to 3 (`why`, `backlog_prs`, `drafts` and `retro`) and P3
+# step 1 for `drafts` and `backlog_prs`; they need the daemon's own state, so the script prints them.
 #
 # The scratch is under a temp folder and holds no real office: two empty scratch offices, each a
 # folder with a repository of one commit and a one-story backlog, `office-b` with the marker. The
@@ -317,6 +319,14 @@ P9 step 4: ask for run of a run whose box parts hold a file with a generated sec
 P3 step 1: from the office-a box ask for background and check that no result holds OFFICE-B-ONLY.
 P4 steps 1 and 2: put a generated secret-shaped string in a run's stream and a background item's title, ask for run_tail and background: [redacted], never the string.
 P6 step 1: a run with 5,000 stream lines: run_tail answers at most 200 lines, with [cut: N more lines] where the 8,000 characters end first.
+ASKS
+
+cat <<'ASKS'
+== by hand, against the daemon's own tools (DIPO-587) ==
+P9 step 1: in office-a ask "Why is DIPO-2 not running?" (DIPO-2 has a ready-decision block on a recorded backlog PR and waits on the unfinished DIPO-3), then for backlog_prs, drafts and retro: why shows a dipo - why (MCP) line and names the block and DIPO-3 as separate lines with their sources; its verdict line equals the Desk room's reason for DIPO-2 (compare the two); backlog_prs shows the block with the structural check's failure; the results name no table that holds a credential.
+P9 step 2: record the row counts of every table of the office database and the P2 step 1 values before and after step 1: equal.
+P9 step 3: make one read fail (a view that throws, such as the Desk) and ask why again: that line is "unknown: <read> failed" and nothing is guessed; why stays within 40 lines.
+P3 step 1: from the office-a box ask for drafts and backlog_prs and check that no result holds OFFICE-B-ONLY.
 ASKS
 
 echo "== done: $FAILS line(s) differed. Streams and facts are in $SCRATCH =="

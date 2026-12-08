@@ -204,6 +204,15 @@ export function openEntries(office: OfficeHandle): JournalEntry[] {
     .map(toEntry);
 }
 
+/** The entries that wait or failed, in journal order; only those of `key` when given (the chat's reads, DIPO-587). */
+export function liveEntries(office: OfficeHandle, key?: StoryKey): JournalEntry[] {
+  return allEntries(office).filter(
+    (entry) =>
+      (OPEN_STATES.includes(entry.state) || entry.state === "failed") &&
+      (key === undefined || entry.key === key),
+  );
+}
+
 /** Every entry, in journal order. */
 export function allEntries(office: OfficeHandle): JournalEntry[] {
   return office

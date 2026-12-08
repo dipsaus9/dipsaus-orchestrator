@@ -87,10 +87,10 @@ async function started(w: PlanningWorld) {
 }
 
 describe("the interviewing standard (DIPO-455)", () => {
-  const prompt = renderSystemFile("planning-box", ROLE_TEMPLATES.planner);
+  const prompt = renderSystemFile("assistant-box", ROLE_TEMPLATES.assistant);
 
   it("is in the planning prompt, one rule at a time", () => {
-    expect(ROLE_TEMPLATES.planner).toContain("Ask, never assume");
+    expect(ROLE_TEMPLATES.assistant).toContain("Ask, never assume");
     for (const rule of [
       "Ask, never assume",
       "Each question stands on its own",
@@ -105,7 +105,7 @@ describe("the interviewing standard (DIPO-455)", () => {
   });
 
   it("tells the session how to write a question block", () => {
-    expect(CONTRACT_TEMPLATES["planning-box"]).toContain("dipo-questions");
+    expect(CONTRACT_TEMPLATES["assistant-box"]).toContain("dipo-questions");
     expect(prompt).toContain("`<question_schema>`");
     expect(prompt).toContain("always offers one");
   });

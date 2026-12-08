@@ -2,7 +2,7 @@
 // maintainer talks to turn by turn, until they end it. It implements `planning.start`,
 // `planning.message` and `planning.end` through the worker port only, so nothing here names the model:
 //
-// - `planning.start { kind, goal }` opens it: a `runs` row of kind `session`, role `planner`, with
+// - `planning.start { kind, goal }` opens it: a `runs` row of kind `session`, role `assistant`, with
 //   no story, branch or key, then a box made as a reviewer's (`BoxWorkers.planning`): a read-only
 //   copy of the base branch's tip with the backlog, nothing mounted, the box firewall and web
 //   proxy, and the model proxy. The worker port plans kind `planning`, which has only the reading,
@@ -213,7 +213,7 @@ import {
   threadSettings,
   recordLastAnswer,
 } from "../records/planning-record";
-import { PLANNER_ROLE } from "../records/caps";
+import { ASSISTANT_ROLE } from "../records/caps";
 import type { RunEnd } from "../records/lifecycle";
 import { currentProfileId, endRun, insertRun, recordConfigSnapshot } from "../records/run-records";
 import { activeSignals } from "../records/signals";
@@ -260,7 +260,13 @@ import {
 } from "./planning-proposals";
 import { openStoriesOfRole } from "../records/role-stories";
 import { claimHost, connectWhenBound, unclaimedSessionWhy } from "./hosts";
-import { type CardFacts, cardRefusalMessage, cardView, readCards } from "./chat-cards";
+import {
+  type CardFacts,
+  type CardPrechecks,
+  cardRefusalMessage,
+  cardView,
+  readCards,
+} from "./chat-cards";
 import { openQuestionViews } from "../run-state/questions";
 import { type HostStarter, runLaunchPaths } from "./launch";
 import { sessionUuid } from "./prompts";
@@ -590,6 +596,8 @@ export interface PlanningSessionsDeps {
   readonly decisionFiles?: (
     office: OfficeId,
   ) => ReadonlyMap<string, string | undefined> | undefined;
+  /** The prechecks of the commands a card sends, bound to the office (0026); none without them. */
+  readonly prechecks?: (office: OfficeHandle) => CardPrechecks | undefined;
   readonly onChanged?: (office: OfficeId) => void;
   /** The session held an idea from an aside block (DIPO-452): the audit takes it now. */
   readonly onIdea?: (office: OfficeId) => void;
@@ -2623,7 +2631,7 @@ export class PlanningSessions {
     return readUsage(open.handle, {
       run: open.run,
       agent: open.agent,
-      role: PLANNER_ROLE,
+      role: ASSISTANT_ROLE,
       tier: "",
       budgetLimit: 0,
     }).run.outputTokens;
@@ -2737,7 +2745,9 @@ export class PlanningSessions {
   /** What the cards of an answer are checked against: the office's stories and open questions. */
   #cardFacts(open: Open): CardFacts {
     const { handle } = open;
+    const prechecks = this.#deps.prechecks?.(handle);
     return {
+      ...(prechecks === undefined ? {} : { prechecks }),
       story: (id) => {
         const found = handle.deferred(() => resolveStoryRef(handle, id.toUpperCase()));
         const view = found.ok ? handle.deferred(() => storyView(handle, found.key)) : null;
@@ -2833,12 +2843,13 @@ export class PlanningSessions {
     for (const office of offices) {
       const handle = this.#deps.offices.get(office);
       if (handle === undefined) continue;
+      // A run a daemon of before 0026 left open carries the old label `planner`.
       const followed = new Set(this.liveRuns());
       const left = handle
         .all<{ run_id: string }>(
           `select run_id from runs where office_id = $office_id and kind = 'session'
-             and role = $role and ended_at is null`,
-          { role: PLANNER_ROLE },
+             and role in ($role, 'planner') and ended_at is null`,
+          { role: ASSISTANT_ROLE },
         )
         .filter((row) => !followed.has(row.run_id));
       for (const row of left) {
@@ -3004,7 +3015,7 @@ export class PlanningSessions {
         key: null,
         story: null,
         tier: null,
-        role: PLANNER_ROLE,
+        role: ASSISTANT_ROLE,
         model: open.model,
         startSha: null,
         branch: null,
@@ -3114,7 +3125,7 @@ export class PlanningSessions {
       open.rolesSchema = takesRoleProposals(open.context);
     }
     const taskMessage = placed === null ? firstMessage : `${firstMessage}\n\n${placed.text}`;
-    const systemFile = renderSystemFile("planning-box", ROLE_TEMPLATES.planner);
+    const systemFile = renderSystemFile("assistant-box", ROLE_TEMPLATES.assistant);
     const spec: WorkerSpec = {
       run,
       agent,
@@ -3239,7 +3250,7 @@ export class PlanningSessions {
     recordAgent(handle, {
       agentId: agent,
       runId: run,
-      role: PLANNER_ROLE,
+      role: ASSISTANT_ROLE,
       model: open.model,
       effort: open.effort,
       sessionId: spec.session.id,
@@ -3317,7 +3328,7 @@ export class PlanningSessions {
       ingestor.track({
         run,
         agent,
-        role: PLANNER_ROLE,
+        role: ASSISTANT_ROLE,
         tier: "",
         budgetLimit: 0,
         model: spec.model,
@@ -3665,7 +3676,7 @@ export class PlanningSessions {
         : readUsage(handle, {
             run: open.run,
             agent: open.agent,
-            role: PLANNER_ROLE,
+            role: ASSISTANT_ROLE,
             tier: "",
             budgetLimit: 0,
           }).run;
@@ -3770,7 +3781,7 @@ export class PlanningSessions {
           : readUsage(open.handle, {
               run: session.run,
               agent: open.agent,
-              role: PLANNER_ROLE,
+              role: ASSISTANT_ROLE,
               tier: "",
               budgetLimit: 0,
             }).run;
@@ -3805,7 +3816,7 @@ export class PlanningSessions {
       ...(open.contextTokens === null ? {} : { tokens: open.contextTokens }),
       window: PLANNING_CONTEXT_WINDOW,
       parts: {
-        instructions: tokensOf(ROLE_TEMPLATES.planner),
+        instructions: tokensOf(ROLE_TEMPLATES.assistant),
         facts: tokensOf(open.lastBlock ?? ""),
         messages: talk,
       },

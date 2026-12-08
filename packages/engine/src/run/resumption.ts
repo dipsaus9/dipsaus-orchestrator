@@ -19,6 +19,7 @@ import type { OfficeHandle } from "../db/office";
 import type { QuestionParkResumer } from "../questions/answers";
 
 import { RunOutcomes, type OutcomeParts } from "./outcomes";
+import type { StoryIdentity } from "../records/story-keys";
 import { openPark } from "./park";
 import { ParkResumes, type ParkResumeOptions, type ResumeRequest } from "./park-resume";
 import type { RunOutcomesDeps } from "./outcome-types";
@@ -107,6 +108,18 @@ export class Resumption {
   /** `work.resume { story, note?, budget? }` (`WorkResumeCommand.run`). */
   resumeCommand(ctx: AsyncCommandContext, args: ResumeArgs): Promise<CommandOutcome<ResumeResult>> {
     return this.#command.run(ctx, args);
+  }
+
+  /**
+   * The card's precheck of `work.resume` (0026): the refusal the command would give, or the caps
+   * a top-up shows; the same checks the command makes before it acts.
+   */
+  precheck(
+    office: OfficeHandle,
+    story: StoryIdentity,
+    args: ResumeArgs,
+  ): ReturnType<WorkResumeCommand["precheck"]> {
+    return this.#command.precheck(office, story, args);
   }
 
   /**

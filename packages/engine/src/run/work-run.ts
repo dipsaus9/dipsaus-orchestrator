@@ -417,6 +417,18 @@ const ABORTED_BECAUSE: Readonly<Record<string, string>> = {
   pickupCheckFailed: "it failed its pickup check on the base and goes back to Refined",
 };
 
+/** Why a story would be skipped, by skip reason: the words of a run card's precheck (0026). */
+const SKIP_WHY: Readonly<Record<string, string>> = {
+  parked: "it is parked on the base",
+  notReady: "it is not Ready on the base",
+  notRunnable:
+    "it cannot start (not on the base, Done or merged, claimed, or a backlog change for it is pending)",
+  dependency: "a dependency is not Done on the base",
+  capacity: "no run slot is free",
+  pickupCheckFailed: "it fails its pickup check on the base",
+  starting: "its start is already under way",
+};
+
 /** `git.fetchFailed` and other git refusals as command errors; anything else as it is. */
 function commandErrorOf(error: unknown): unknown {
   if (error instanceof GitError) return new CommandError(error.code, error.message, error.details);
@@ -614,12 +626,22 @@ export class WorkRun {
   }
 
   /**
-   * `work.run`: decides at once from the base as last read (steps 1 to 4) and answers; each
-   * started story's claim and launch run after the answer (`#start`).
+   * The refusals of `work.run` before any story is looked at (steps 1 and 2): an invalid
+   * configuration, the office's starts paused, a base not read or refused, an unresolved verify.
+   * Reads only; `refresh` says that the caller asks for the base to be read again (DIPO-456).
    */
-  run(ctx: CommandContext, args: Args): CommandOutcome<Result> {
+  #gate(
+    handle: OfficeHandle,
+    named: boolean,
+  ):
+    | { readonly refusal: CommandError; readonly refresh: boolean }
+    | {
+        readonly snapshot: BaseSnapshot;
+        readonly read: BaseRead;
+        readonly config: OfficeConfig;
+        readonly configHash: string;
+      } {
     const deps = this.#deps;
-    const handle = ctx.office;
     const office = handle.officeId;
     const blocks = deps.offices.configBlocksRuns(office);
     const config = deps.offices.config(office);
@@ -629,37 +651,55 @@ export class WorkRun {
         blocks.length > 0
           ? blocks.map((error) => error.message).join("; ")
           : "the office has no valid configuration yet";
-      throw new CommandError(
-        "config.invalid",
-        `New runs are refused until \`dipo office reload-config\` reads a valid configuration: ${why}`,
-        { office },
-      );
+      return {
+        refusal: new CommandError(
+          "config.invalid",
+          `New runs are refused until \`dipo office reload-config\` reads a valid configuration: ${why}`,
+          { office },
+        ),
+        refresh: false,
+      };
     }
     // The office's starts paused refuses the run (0020). A run that names its stories is the
     // explicit run that repeats the launch checks (DIPO-43, DIPO-74), so an adapter pause they lift
     // when they pass lets it go on; a sticky one (DIPO-271: the box token) and a plan limit do not.
     const paused = deps.startsPaused(office);
-    if (paused !== null && !repeatsChecks(paused, args.stories !== undefined, deps)) {
-      throw startsPausedRefusal("New runs are refused", paused, { office });
+    if (paused !== null && !repeatsChecks(paused, named, deps)) {
+      return {
+        refusal: startsPausedRefusal("New runs are refused", paused, { office }),
+        refresh: false,
+      };
     }
-
     const snapshot = this.#snapshots.get(office);
     if (snapshot === undefined || snapshot.read === null) {
-      void this.refreshBase(office);
-      if (snapshot?.refusal != null) throw snapshot.refusal;
-      throw refused(office, "base", BASE_NOT_READ);
+      return {
+        refusal: snapshot?.refusal ?? refused(office, "base", BASE_NOT_READ),
+        refresh: true,
+      };
     }
-    if (snapshot.refusal !== null) {
-      // The next run decides from a base read again.
-      void this.refreshBase(office);
-      throw snapshot.refusal;
-    }
+    // The next run decides from a base read again.
+    if (snapshot.refusal !== null) return { refusal: snapshot.refusal, refresh: true };
     const verify = deps.profiles.verifyResolved(handle);
-    if (verify !== null) throw refused(office, "verify", verify);
+    if (verify !== null) return { refusal: refused(office, "verify", verify), refresh: false };
+    return { snapshot, read: snapshot.read, config, configHash };
+  }
+
+  /**
+   * `work.run`: decides at once from the base as last read (steps 1 to 4) and answers; each
+   * started story's claim and launch run after the answer (`#start`).
+   */
+  run(ctx: CommandContext, args: Args): CommandOutcome<Result> {
+    const handle = ctx.office;
+    const office = handle.officeId;
+    const gate = this.#gate(handle, args.stories !== undefined);
+    if ("refusal" in gate) {
+      if (gate.refresh) void this.refreshBase(office);
+      throw gate.refusal;
+    }
+    const { snapshot, read, config, configHash } = gate;
     // A gate the pass could not evaluate: the claim's re-check decides this time.
     if (!snapshot.complete) void this.refreshBase(office);
 
-    const read = snapshot.read;
     const candidates: Candidate[] =
       args.stories === undefined
         ? pickupOrder(read.views).flatMap((view) => {
@@ -681,6 +721,68 @@ export class WorkRun {
   }
 
   /**
+   * The precheck of `work.run` for one named story, from the base as last read, writing nothing
+   * (0026): null when the run would start it, else why not: the command's refusal, or the skip
+   * the run would answer with. These are the checks `run` decides with.
+   */
+  precheck(handle: OfficeHandle, candidate: Candidate): string | null {
+    const gate = this.#gate(handle, true);
+    if ("refusal" in gate) return gate.refusal.message;
+    const verdict = this.#verdict(handle, gate, candidate, null);
+    if ("startable" in verdict) return null;
+    const { reason, detail } = verdict.skip;
+    return `it would be skipped (${reason}): ${detail?.join("; ") ?? SKIP_WHY[reason] ?? reason}`;
+  }
+
+  /**
+   * One candidate's verdict (step 3, from the base as read): a skip, with `refine` when the story
+   * goes back to Refined after the answer, or what the claim needs. `already` is why a story
+   * after the first one finds no slot (`ONE_STORY`).
+   */
+  #verdict(
+    handle: OfficeHandle,
+    base: {
+      readonly snapshot: BaseSnapshot;
+      readonly read: BaseRead;
+      readonly config: OfficeConfig;
+    },
+    candidate: Candidate,
+    already: string | null,
+  ): { readonly skip: Skip; readonly refine: boolean } | { readonly startable: Startable } {
+    const { snapshot, read, config } = base;
+    const full = this.#slotTaken(handle, config) ?? already;
+    const checked = this.#precheck(handle, {
+      candidate,
+      status: read.statuses.get(candidate.story),
+      view: read.views.find((view) => view.id === candidate.story),
+      unparsed: read.unparsed.includes(candidate.story),
+      checkout: read.checkout,
+      roles: read.roles,
+      full,
+      config,
+    });
+    if (typeof checked === "string" && checked !== "gate") {
+      return { skip: skipOf(checked, full), refine: false };
+    }
+    if (typeof checked === "object" && "tooLarge" in checked) {
+      return { skip: { reason: "pickupCheckFailed" }, refine: true };
+    }
+    const gate = snapshot.gates.get(candidate.story);
+    if (checked === "gate" || (gate !== undefined && !gate.passed)) {
+      // The gate's answer on the base as read; the stored decision and the move to Refined
+      // follow after the answer on the base as it is then.
+      if (checked === "gate" && gate?.passed === true) {
+        return { skip: { reason: "notRunnable" }, refine: false };
+      }
+      // The gate messages come with the move to Refined (`story.state`), as before.
+      return { skip: { reason: "pickupCheckFailed" }, refine: true };
+    }
+    // Only what the claim needs is left here.
+    if (typeof checked !== "object") return { skip: { reason: "notRunnable" }, refine: false };
+    return { startable: checked };
+  }
+
+  /**
    * Decides the candidates in order (step 3 on): every named story while a slot is free, or the
    * first startable one when `oneStory`. Each started story holds its slot from here; its start,
    * and the move to Refined of a story whose pickup check failed, run after the answer.
@@ -695,7 +797,6 @@ export class WorkRun {
     const { config, configHash, oneStory } = run;
     const handle = ctx.office;
     const office = handle.officeId;
-    const views = new Map(read.views.map((view) => [view.id, view]));
     const started: Started[] = [];
     const skipped: Skipped[] = [];
     // What runs after the answer: started only once every candidate is decided.
@@ -703,46 +804,22 @@ export class WorkRun {
     const releases: (() => void)[] = [];
     try {
       for (const candidate of candidates) {
-        const full =
-          this.#slotTaken(handle, config) ?? (oneStory && started.length > 0 ? ONE_STORY : null);
-        const checked = this.#precheck(handle, {
+        const verdict = this.#verdict(
+          handle,
+          { snapshot, read, config },
           candidate,
-          status: read.statuses.get(candidate.story),
-          view: views.get(candidate.story),
-          unparsed: read.unparsed.includes(candidate.story),
-          checkout: read.checkout,
-          roles: read.roles,
-          full,
-          config,
-        });
-        if (typeof checked === "string" && checked !== "gate") {
-          skipped.push({ ...candidate, ...skipOf(checked, full) });
-          continue;
-        }
-        if (typeof checked === "object" && "tooLarge" in checked) {
-          skipped.push({ ...candidate, reason: "pickupCheckFailed" });
-          after.push({
-            job: () => this.#refineOnFreshBase(this.#afterAnswer(ctx), candidate, config),
-          });
-          continue;
-        }
-        const gate = snapshot.gates.get(candidate.story);
-        if (checked === "gate" || (gate !== undefined && !gate.passed)) {
-          // The gate's answer on the base as read; the stored decision and the move to Refined
-          // follow after the answer on the base as it is then.
-          if (checked === "gate" && gate?.passed === true) {
-            skipped.push({ ...candidate, reason: "notRunnable" });
-            continue;
+          oneStory && started.length > 0 ? ONE_STORY : null,
+        );
+        if ("skip" in verdict) {
+          skipped.push({ ...candidate, ...verdict.skip });
+          if (verdict.refine) {
+            after.push({
+              job: () => this.#refineOnFreshBase(this.#afterAnswer(ctx), candidate, config),
+            });
           }
-          // The gate messages come with the move to Refined (`story.state`), as before.
-          skipped.push({ ...candidate, reason: "pickupCheckFailed" });
-          after.push({
-            job: () => this.#refineOnFreshBase(this.#afterAnswer(ctx), candidate, config),
-          });
           continue;
         }
-        // Only what the claim needs is left here.
-        if (typeof checked !== "object") continue;
+        const checked = verdict.startable;
         const runId = RunId.parse(ctx.ids.next("run"));
         const agent = ctx.ids.next("agt") as AgentId;
         // From the decision until the run row the start holds its slot (DIPO-314, DIPO-456).

@@ -10,7 +10,13 @@ import { parseYamlDocument } from "../platform/yaml";
 export const ROLES_DIR = ".dipo/roles";
 
 /** Roles that stay engine code (0001); a file with one of these names is an error. */
-export const RESERVED_ROLES: readonly string[] = ["reviewer", "planner", "auditor", "scanner"];
+export const RESERVED_ROLES: readonly string[] = [
+  "reviewer",
+  "assistant",
+  "planner",
+  "auditor",
+  "scanner",
+];
 
 /** The role file format version this dipo reads (0017). */
 export const ROLE_FILE_VERSION = 1;

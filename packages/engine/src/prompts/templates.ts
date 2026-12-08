@@ -8,7 +8,7 @@ import designKind from "./contract/kind/design.md" with { type: "text" };
 import docsKind from "./contract/kind/docs.md" with { type: "text" };
 import auditBoxContract from "./contract/audit-box.md" with { type: "text" };
 import implementBoxContract from "./contract/implement-box.md" with { type: "text" };
-import planningBoxContract from "./contract/planning-box.md" with { type: "text" };
+import assistantBoxContract from "./contract/assistant-box.md" with { type: "text" };
 import reviewBoxContract from "./contract/review-box.md" with { type: "text" };
 import scanContract from "./contract/scan.md" with { type: "text" };
 import ciFeedback from "./feedback/ci.md" with { type: "text" };
@@ -16,7 +16,7 @@ import reportFeedback from "./feedback/report.md" with { type: "text" };
 import verifyFeedback from "./feedback/verify.md" with { type: "text" };
 import auditorRole from "./roles/auditor.md" with { type: "text" };
 import developerRole from "./roles/developer.md" with { type: "text" };
-import plannerRole from "./roles/planner.md" with { type: "text" };
+import assistantRole from "./roles/assistant.md" with { type: "text" };
 import reviewerRole from "./roles/reviewer.md" with { type: "text" };
 import scannerRole from "./roles/scanner.md" with { type: "text" };
 import area from "./task/area.md" with { type: "text" };
@@ -63,8 +63,8 @@ export const CONTRACT_TEMPLATES = {
   "review-box": reviewBoxContract,
   // The scan fallback session (0013, DIPO-310): no tools, structured output only.
   scan: scanContract,
-  // The maintainer's planning session (DIPO-447): read-only tools, turn by turn, text answers.
-  "planning-box": planningBoxContract,
+  // The chat thread's session (DIPO-447, 0026): read-only tools, turn by turn, text answers.
+  "assistant-box": assistantBoxContract,
   // An idea's audit session (DIPO-452): the planning tools, one structured answer.
   "audit-box": auditBoxContract,
 } as const;
@@ -81,8 +81,8 @@ export const ROLE_TEMPLATES = {
   reviewer: reviewerRole,
   // Used only by the `scan` kind (DIPO-310).
   scanner: scannerRole,
-  // Used only by the `planning-box` kind (DIPO-447).
-  planner: plannerRole,
+  // Used only by the `assistant-box` kind (DIPO-447, 0026).
+  assistant: assistantRole,
   // Used only by the `audit-box` kind (DIPO-452).
   auditor: auditorRole,
 } as const;

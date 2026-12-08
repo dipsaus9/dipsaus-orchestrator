@@ -2954,6 +2954,54 @@
                     },
                     "required": ["command", "args"]
                   },
+                  "caps": {
+                    "type": "object",
+                    "properties": {
+                      "before": {
+                        "type": "object",
+                        "properties": {
+                          "budgetTokens": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "maxTurns": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "maxMinutes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": ["budgetTokens", "maxTurns", "maxMinutes"]
+                      },
+                      "after": {
+                        "type": "object",
+                        "properties": {
+                          "budgetTokens": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "maxTurns": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "maxMinutes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": ["budgetTokens", "maxTurns", "maxMinutes"]
+                      }
+                    },
+                    "required": ["before", "after"]
+                  },
                   "at": {
                     "type": "string",
                     "format": "date-time",

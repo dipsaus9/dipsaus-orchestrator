@@ -1,0 +1,34 @@
+=== K6 Chat, full screen: a resume card with a top-up and a run card, asked as the CLI asks before it acts · 112 cols × 30 rows ===
+[acc]**dipo**[/][dim] / dipsaus-orchestrator / [/]Chat                                     [ok]●[/] dipo live[dim]    $0.91 this thread    10:16[/]
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[subtle] thread 2 of 3 · Unblock the skills-and-plugins decision · opus · high effort[/]
+
+[subtle] ── in Floor · on DIPO-300 ──[/]
+
+[subtle]>[/] Can DIPO-300 go on?
+
+[success]⏺[/] **Search**(pattern: "DIPO-300", path: "backlog")
+[subtle]  ⎿  Found 2 files[/]
+
+⏺ DIPO-300 parked on its token budget at 10:02 and resumes only with a top-up. With +50% it has 450,000
+  tokens, 90 turns and 45 minutes, which clears the cap it hit. DIPO-301 is Ready and a slot is free.
+
+[suggest]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+[suggest] **dipo command**[/]
+
+   dipo resume DIPO-300 --note "more room" --budget +50%
+   token budget 300,000 → 450,000 · turns 60 → 90 · minutes 30 → 45
+[subtle]   Resumes DIPO-300 with 50% more room on every cap. The box and branch are kept.[/]
+
+ Do you want to run it?
+[suggest] ❯ 1. Yes[/]
+   2. Copy the command
+   3. No, and tell dipo what to do differently [subtle](esc)[/]
+
+
+
+
+
+--- notes ---
+A command card whose line the engine resolved asks "Do you want to run it?" (DIPO-595). A resume with a top-up shows the run's caps before and after it, in the words of `dipo resume --budget`, on the line under the command, and 1 Yes sends it confirmed (the card is the confirmation). A run card (`dipo run DIPO-301`) is the same card with no caps line.
+A card its command's precheck refuses is not shown; dipo tells the model why and the model writes another (0026). The precheck runs when the answer is read and again when the Yes arrives; a Yes the command refuses turns the card into `✗ … not sent:` with the command's reason and `^R` to try again.
