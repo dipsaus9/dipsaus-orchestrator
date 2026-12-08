@@ -170,6 +170,7 @@ export interface RunsOptions {
   readonly planningLane?: RunPorts["planningLane"];
   readonly planningRoleFiles?: RunPorts["planningRoleFiles"];
   readonly planningDecisionFiles?: RunPorts["planningDecisionFiles"];
+  readonly planningPrechecks?: RunPorts["planningPrechecks"];
   /** Reads a process's start time: whether a worker host still runs (DIPO-57). */
   readonly probe: ProcessProbe;
   /** Starts the processes of the runs: boxes, the Keychain, the worker. */
@@ -1146,6 +1147,9 @@ function boxRunPorts(options: RunsOptions, parts: RunPortParts): Partial<RunPort
     ...(options.planningRoleFiles === undefined
       ? {}
       : { planningRoleFiles: options.planningRoleFiles }),
+    ...(options.planningPrechecks === undefined
+      ? {}
+      : { planningPrechecks: options.planningPrechecks }),
     ...(options.planningDecisionFiles === undefined
       ? {}
       : { planningDecisionFiles: options.planningDecisionFiles }),

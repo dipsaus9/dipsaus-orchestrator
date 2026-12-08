@@ -197,23 +197,41 @@ const CARD_OUTPUT = [
   "left: DIPO-116 will never run, because its work moved to 519 and 518.\n",
 ].join("");
 
+/** What one chat of a card screen holds: the maintainer's message, the story, the answer and the tool's summary. */
+interface CardScene {
+  readonly message: string;
+  readonly item: string;
+  readonly output: string;
+  readonly found: string;
+}
+
+const DROP_SCENE: CardScene = {
+  message: "How about now?",
+  item: "DIPO-519",
+  output: CARD_OUTPUT,
+  found: "Found 3 files",
+};
+
 /** The chat of 02-chat-card.txt at 10:16, with the drop card asking. */
-async function openAsking(cards: readonly ChatCardView[] = [DROP_CARD]) {
+async function openAsking(
+  cards: readonly ChatCardView[] = [DROP_CARD],
+  scene: CardScene = DROP_SCENE,
+) {
   const planning = planningView({
     state: "waiting",
     usage: { ...planningView().usage, estimatedCost: 0.91 },
     messages: [
       {
         run: RUN,
-        text: "How about now?",
+        text: scene.message,
         outputOffset: 0,
         at: ago(60),
-        context: { room: "floor", item: "DIPO-519" },
+        context: { room: "floor", item: scene.item },
       },
     ],
     cards: [...cards],
   });
-  const view = await openChat(planning, CARD_OUTPUT, new Date(2026, 10, 30, 10, 16).getTime());
+  const view = await openChat(planning, scene.output, new Date(2026, 10, 30, 10, 16).getTime());
   const office = view.session.active(STREAM);
   office?.options.onEvent(activity(60, { kind: "tool-start", id: "toolu_1", tool: "Grep" }));
   office?.options.onEvent(
@@ -221,7 +239,7 @@ async function openAsking(cards: readonly ChatCardView[] = [DROP_CARD]) {
       kind: "tool-end",
       id: "toolu_1",
       tool: "Grep",
-      summary: "Found 3 files",
+      summary: scene.found,
       ok: true,
     }),
   );
@@ -234,6 +252,41 @@ describe("a card asks as 02-chat-card.txt draws it", () => {
   it("shows the command card with its numbered choices in the place of the input, cell for cell", async () => {
     const { ui } = await openAsking();
     expectScreen(ui, "02-chat-card.txt");
+  });
+});
+
+describe("a resume card with a top-up asks as 06-chat-card-top-up.txt draws it (DIPO-595)", () => {
+  it("shows the caps before and after under the command, cell for cell", async () => {
+    const topUp: ChatCardView = {
+      n: 1,
+      card: {
+        kind: "command",
+        line: 'dipo resume DIPO-300 --note "more room" --budget +50%',
+        effect: "Resumes DIPO-300 with 50% more room on every cap. The box and branch are kept.",
+      },
+      target: 'dipo resume DIPO-300 --note "more room" --budget +50%',
+      consequence: "",
+      run: {
+        command: "work.resume",
+        args: { story: "DIPO-300", note: "more room", budget: { share: 50 } },
+      },
+      caps: {
+        before: { budgetTokens: 300_000, maxTurns: 60, maxMinutes: 30 },
+        after: { budgetTokens: 450_000, maxTurns: 90, maxMinutes: 45 },
+      },
+      at: ago(30),
+    };
+    const { ui } = await openAsking([topUp], {
+      message: "Can DIPO-300 go on?",
+      item: "DIPO-300",
+      output: [
+        "[tool] Grep backlog DIPO-300\n",
+        "DIPO-300 parked on its token budget at 10:02 and resumes only with a top-up. With +50% it has 450,000\n",
+        "tokens, 90 turns and 45 minutes, which clears the cap it hit. DIPO-301 is Ready and a slot is free.\n",
+      ].join(""),
+      found: "Found 2 files",
+    });
+    expectScreen(ui, "06-chat-card-top-up.txt");
   });
 });
 

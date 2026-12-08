@@ -1774,3 +1774,71 @@ describe("the base a run decides from (DIPO-456)", () => {
     world.configErrors = [];
   });
 });
+
+/** The precheck of the named story, from the base as read first. */
+async function precheck(id: string): Promise<string | null> {
+  await world.workRun.refreshBase(world.officeId);
+  const key = world.keys.get(id) as StoryKey;
+  return world.workRun.precheck(world.office, { story: StoryId.parse(id), key });
+}
+
+describe("the precheck a run card and work.run share (DIPO-595, 0026)", () => {
+  it("says null for a story the run would start, and the skip it would answer with otherwise", async () => {
+    story("TASK-1", "Ready");
+    story("TASK-2", "Refined");
+    story("TASK-3", "Parked");
+    story("TASK-4", "Done");
+    story("TASK-5", "Ready", {
+      dependencies: [{ id: "TASK-2", state: "resolved", status: "Refined" }],
+    });
+    expect(await precheck("TASK-1")).toBeNull();
+    const asked = await Promise.all(["TASK-2", "TASK-3", "TASK-4", "TASK-5"].map(precheck));
+    expect(asked.map((text) => /\((\w+)\)/.exec(text ?? "")?.[1])).toEqual([
+      "notReady",
+      "parked",
+      "notRunnable",
+      "dependency",
+    ]);
+    expect(asked[0]).toContain("it would be skipped");
+    expect(asked[0]).toContain("not Ready on the base");
+    // The run skips each for the same reason, and starts nothing for them.
+    const result = resultOf(await run({ stories: ["TASK-2", "TASK-3", "TASK-4", "TASK-5"] }));
+    expect(result.skipped.map((s) => s.reason)).toEqual([
+      "notReady",
+      "parked",
+      "notRunnable",
+      "dependency",
+    ]);
+    expect(world.claims).toEqual([]);
+  });
+
+  it("says the office is full when no slot is free, as the run's capacity skip does", async () => {
+    story("TASK-1", "Ready");
+    story("TASK-2", "Ready");
+    limitTo(1);
+    expect(resultOf(await run({ stories: ["TASK-1"] })).started).toHaveLength(1);
+    const asked = await precheck("TASK-2");
+    expect(asked).toContain("(capacity)");
+    expect(asked).toContain(fullText(1, "TASK-1"));
+    const result = resultOf(await run({ stories: ["TASK-2"] }));
+    expect(result.skipped.map((s) => [s.reason, s.detail])).toEqual([
+      ["capacity", [fullText(1, "TASK-1")]],
+    ]);
+  });
+
+  it("gives the refusal text the command gives while the office refuses every run", async () => {
+    story("TASK-1", "Ready");
+    world.verify =
+      "Verify is unresolved: the office has no run profile yet. Run `dipo office rescan`.";
+    expect(await precheck("TASK-1")).toBe(world.verify);
+    expect(await codeOf({ stories: ["TASK-1"] })).toMatchObject({ message: world.verify });
+    world.verify = null;
+    world.configErrors = [{ message: "tiers.S.loops must be an integer" }];
+    const asked = await precheck("TASK-1");
+    expect(asked).toContain("tiers.S.loops must be an integer");
+    expect(await codeOf({ stories: ["TASK-1"] })).toMatchObject({ message: asked });
+    world.configErrors = [];
+    expect(world.claims).toEqual([]);
+    expect(await precheck("TASK-1")).toBeNull();
+  });
+});

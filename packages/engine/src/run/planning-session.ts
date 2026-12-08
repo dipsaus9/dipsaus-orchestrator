@@ -259,7 +259,13 @@ import {
 } from "./planning-proposals";
 import { openStoriesOfRole } from "../records/role-stories";
 import { claimHost, connectWhenBound, unclaimedSessionWhy } from "./hosts";
-import { type CardFacts, cardRefusalMessage, cardView, readCards } from "./chat-cards";
+import {
+  type CardFacts,
+  type CardPrechecks,
+  cardRefusalMessage,
+  cardView,
+  readCards,
+} from "./chat-cards";
 import { openQuestionViews } from "../run-state/questions";
 import { type HostStarter, runLaunchPaths } from "./launch";
 import { sessionUuid } from "./prompts";
@@ -589,6 +595,8 @@ export interface PlanningSessionsDeps {
   readonly decisionFiles?: (
     office: OfficeId,
   ) => ReadonlyMap<string, string | undefined> | undefined;
+  /** The prechecks of the commands a card sends, bound to the office (0026); none without them. */
+  readonly prechecks?: (office: OfficeHandle) => CardPrechecks | undefined;
   readonly onChanged?: (office: OfficeId) => void;
   /** The session held an idea from an aside block (DIPO-452): the audit takes it now. */
   readonly onIdea?: (office: OfficeId) => void;
@@ -2710,7 +2718,9 @@ export class PlanningSessions {
   /** What the cards of an answer are checked against: the office's stories and open questions. */
   #cardFacts(open: Open): CardFacts {
     const { handle } = open;
+    const prechecks = this.#deps.prechecks?.(handle);
     return {
+      ...(prechecks === undefined ? {} : { prechecks }),
       story: (id) => {
         const found = handle.deferred(() => resolveStoryRef(handle, id.toUpperCase()));
         const view = found.ok ? handle.deferred(() => storyView(handle, found.key)) : null;

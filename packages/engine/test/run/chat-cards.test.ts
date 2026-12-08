@@ -97,7 +97,19 @@ describe("a command card's line resolved to a command (DIPO-578)", () => {
       "dipo park DIPO-512 --note x --force",
       "dipo park DIPO-512 --reason x",
       "dipo park DIPO-512",
-      "dipo resume DIPO-300 --budget +50%",
+      "dipo resume DIPO-300 --budget 50%",
+      "dipo resume DIPO-300 --budget +0%",
+      "dipo resume DIPO-300 --budget +50% --note x",
+      "dipo resume DIPO-300 --budget +50% --force",
+      "dipo run DIPO-116 DIPO-512",
+      "dipo run DIPO-116 --box",
+      "dipo run",
+      "dipo test DIPO-116",
+      "dipo daemon stop",
+      "dipo daemon restart",
+      "dipo config migrate",
+      "dipo login",
+      "dipo office remove x",
       "dipo next confirm DIPO-116 now",
       'dipo park DIPO-512 --note "open',
     ]) {
@@ -252,4 +264,145 @@ describe("a chat session's cards (DIPO-525)", () => {
       expect(viewOf(w)?.cards).toBeUndefined();
       expect(AUTO_REFUSALS_MAX).toBeGreaterThan(0);
     }));
+});
+
+describe("run and resume with a top-up as command cards (DIPO-595)", () => {
+  it("resolves dipo run and dipo resume --budget to their commands with exactly their flags", () => {
+    expect(run("dipo run DIPO-116")).toEqual({
+      command: "work.run",
+      args: { stories: ["DIPO-116"] },
+    });
+    expect(run("dipo resume DIPO-300 --budget +20%")).toEqual({
+      command: "work.resume",
+      args: { story: "DIPO-300", budget: { share: 20 } },
+    });
+    expect(run("dipo resume DIPO-300 --budget +200000")).toEqual({
+      command: "work.resume",
+      args: { story: "DIPO-300", budget: { tokens: 200_000 } },
+    });
+    expect(run('dipo resume DIPO-300 --note "more room" --budget +50%')).toEqual({
+      command: "work.resume",
+      args: { story: "DIPO-300", note: "more room", budget: { share: 50 } },
+    });
+  });
+
+  it("keeps drop, discard, test and every line outside the table copy-only", () => {
+    for (const line of [
+      "dipo drop DIPO-116",
+      "dipo discard DIPO-116 --note x",
+      "dipo test DIPO-116",
+      "dipo test pass DIPO-116",
+      "dipo test fail DIPO-116 --note x",
+      "dipo office rescan",
+      "dipo daemon stop",
+      "dipo update",
+    ]) {
+      expect(run(line)).toBeUndefined();
+      const checked = checkCard({ kind: "command", line, effect: "x" }, facts);
+      expect(checked).toMatchObject({ ok: true });
+      expect(checked).not.toHaveProperty("run");
+    }
+  });
+
+  it("refuses the bypass forms: an extra flag, a chained command, a wrapper and a variable", () => {
+    for (const line of [
+      "dipo run DIPO-116 --force",
+      "dipo run DIPO-116; dipo drop DIPO-116",
+      "dipo run DIPO-116 && dipo drop DIPO-116",
+      "dipo run DIPO-116 | sh",
+      'sh -c "dipo run DIPO-116"',
+      "env dipo run DIPO-116",
+      "sudo dipo run DIPO-116",
+      "dipo run $STORY",
+      "dipo run ${STORY}",
+      "dipo run $(echo DIPO-116)",
+      "dipo resume DIPO-300 --budget +20% --yes",
+      "dipo resume DIPO-300 --budget $AMOUNT",
+      "dipo resume DIPO-300 --budget +20%; dipo drop DIPO-300",
+    ]) {
+      const checked = checkCard({ kind: "command", line, effect: "x" }, facts);
+      expect(checked.ok && "run" in checked ? checked.run : undefined).toBeUndefined();
+    }
+    for (const line of [
+      "dipo run DIPO-116; dipo drop DIPO-116",
+      'sh -c "dipo run DIPO-116"',
+      "env dipo run DIPO-116",
+      "dipo run $STORY",
+    ]) {
+      expect(checkCard({ kind: "command", line, effect: "x" }, facts).ok).toBe(false);
+    }
+  });
+
+  it("holds a command quoted inside a note to being the note's text", () => {
+    expect(run('dipo resume DIPO-300 --note "dipo drop DIPO-116" --budget +20%')).toEqual({
+      command: "work.resume",
+      args: { story: "DIPO-300", note: "dipo drop DIPO-116", budget: { share: 20 } },
+    });
+    for (const line of [
+      'dipo resume DIPO-300 --note "x; dipo drop DIPO-116"',
+      'dipo resume DIPO-300 --note "x && dipo drop DIPO-116"',
+      'dipo resume DIPO-300 --note "$(dipo drop DIPO-116)"',
+    ]) {
+      expect(checkCard({ kind: "command", line, effect: "x" }, facts).ok).toBe(false);
+    }
+  });
+
+  it("refuses a card its command's precheck refuses, and offers the caps of a top-up", () => {
+    const caps = {
+      before: { budgetTokens: 300_000, maxTurns: 60, maxMinutes: 30 },
+      after: { budgetTokens: 450_000, maxTurns: 90, maxMinutes: 45 },
+    };
+    const asked: string[] = [];
+    const withChecks: CardFacts = {
+      ...facts,
+      prechecks: {
+        resume: (story, args) => {
+          asked.push(`resume ${story} ${JSON.stringify(args)}`);
+          return args.budget === undefined
+            ? { ok: false, refusal: "DIPO-300 parked as budget-exceeded. Resume with a top-up." }
+            : { ok: true, caps };
+        },
+        run: (story) =>
+          story === "DIPO-116"
+            ? { ok: true }
+            : { ok: false, refusal: "it would be skipped (capacity): no run slot is free" },
+      },
+    };
+    const card = (line: string) => checkCard({ kind: "command", line, effect: "x" }, withChecks);
+    expect(card("dipo resume DIPO-300 --budget +50%")).toMatchObject({ ok: true, caps });
+    expect(card("dipo resume DIPO-300")).toMatchObject({
+      ok: false,
+      problems: [expect.stringContaining("budget-exceeded")],
+    });
+    expect(card("dipo run DIPO-116")).toMatchObject({ ok: true, run: { command: "work.run" } });
+    expect(card("dipo run DIPO-512")).toMatchObject({
+      ok: false,
+      problems: [expect.stringContaining("no run slot is free")],
+    });
+    expect(asked).toEqual(['resume DIPO-300 {"budget":{"share":50}}', "resume DIPO-300 {}"]);
+    // The typed resume card is held to the same precheck.
+    expect(checkCard({ kind: "resume", story: "DIPO-300" }, withChecks)).toMatchObject({
+      ok: false,
+    });
+  });
+
+  it("refuses a card whose precheck throws, and sends no run", () => {
+    const broken: CardFacts = {
+      ...facts,
+      prechecks: {
+        resume: () => {
+          throw new Error("the park table is unreadable");
+        },
+        run: () => {
+          throw new Error("the base is unreadable");
+        },
+      },
+    };
+    for (const line of ["dipo resume DIPO-300 --budget +50%", "dipo run DIPO-116"]) {
+      const checked = checkCard({ kind: "command", line, effect: "x" }, broken);
+      expect(checked).toMatchObject({ ok: false });
+      expect(JSON.stringify(checked)).toContain("could not check it first");
+      expect(checked).not.toHaveProperty("run");
+    }
+  });
 });
