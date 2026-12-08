@@ -78,6 +78,7 @@ import {
   sweepBoxTokenChecks,
 } from "../run/box-runs";
 import { composeRuns, type ComposedRuns, type RunPorts } from "./compose";
+import { liveEntries } from "../backlog/lane/journal";
 import { snapshotLane } from "../backlog/lane/progress";
 import { backgroundItems } from "../views/background";
 import { deriveOfficeSummary, summarySettings } from "../overview/summary";
@@ -534,6 +535,7 @@ function engineBoxWorkers(
               summarySettings(options.offices.config(office)),
             ),
           version: options.version,
+          journal: liveEntries,
           background: (office, now) => {
             const handle = options.offices.get(office);
             return handle === undefined
