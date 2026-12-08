@@ -85,6 +85,42 @@ describe("a command card's line resolved to a command (DIPO-578)", () => {
     });
   });
 
+  it("resolves the watch list's add, seen, drop and file with exactly their flags (DIPO-600)", () => {
+    expect(
+      run('dipo watchlist add "Slow scan" --evidence "packages/engine/src/scan/index.ts:1 slow"'),
+    ).toEqual({
+      command: "watchlist.add",
+      args: { title: "Slow scan", evidence: "packages/engine/src/scan/index.ts:1 slow" },
+    });
+    for (const action of ["seen", "drop", "file"]) {
+      expect(run(`dipo watchlist ${action} ${IDEA}`)).toEqual({
+        command: `watchlist.${action}`,
+        args: { idea: IDEA },
+      });
+    }
+    expect(run(`dipo watchlist seen ${IDEA.slice(0, 8)}`)).toMatchObject({
+      command: "watchlist.seen",
+    });
+    for (const line of [
+      'dipo watchlist add "Slow scan"',
+      'dipo watchlist add "Slow scan" --evidence "slow"',
+      'dipo watchlist add "Slow scan" --evidence "a.ts:0 slow"',
+      'dipo watchlist add "Slow scan" --evidence "a.ts:1 slow" --force',
+      'dipo watchlist add "Slow scan" --why "a.ts:1 slow"',
+      `dipo watchlist seen ${IDEA} --force`,
+      `dipo watchlist drop ${IDEA} --yes`,
+      `dipo watchlist file ${IDEA} --story DIPO-1`,
+      "dipo watchlist seen",
+      "dipo watchlist seen DIPO-116",
+      "dipo watchlist list",
+      `dipo watchlist remove ${IDEA}`,
+      "dipo watchlist",
+      `dipo watch seen ${IDEA}`,
+    ]) {
+      expect(resolveLine(line, facts)).toBeNull();
+    }
+  });
+
   it("leaves verdicts, drop, discard, other commands and unknown flags copy-only", () => {
     for (const line of [
       "dipo approve DIPO-116",

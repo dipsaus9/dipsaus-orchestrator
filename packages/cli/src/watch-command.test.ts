@@ -210,6 +210,16 @@ describe("dipo watch without a daemon (DIPO-187)", () => {
 });
 
 describe("dipo watch", () => {
+  it("still follows a story's run now that dipo watchlist exists (DIPO-600)", async () => {
+    const ctx = fake({ running: true });
+    const done = main(["watch", "task-1"], ctx.deps);
+    await until(() => ctx.out.includes("--"));
+    expect(ctx.out[0]).toContain("dipo watch: TASK-1 in office");
+    expect(ctx.reads).toContain("office.snapshot");
+    ctx.end({ code: "office.unknown", message: "gone", retryable: false });
+    expect(await done).toBe(1);
+  });
+
   it("tells once that a run reached In Review, which has not ended it (DIPO-373)", async () => {
     let inReview = false;
     const ctx = fake({ running: true, inReview: () => inReview });

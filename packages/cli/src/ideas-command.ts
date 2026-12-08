@@ -104,11 +104,7 @@ function detailLines(idea: IdeaView, now: number): string[] {
 }
 
 /** The ideas as plain-text lines; `label` names the office on the count line. */
-export function formatIdeas(
-  label: string,
-  ideas: readonly IdeaView[],
-  now: number = Date.now(),
-): string[] {
+export function formatIdeas(label: string, ideas: readonly IdeaView[], now: number): string[] {
   if (ideas.length === 0) return [NO_IDEAS];
   const count = (state: IdeaState) => ideas.filter((idea) => idea.state === state).length;
   const lines = [

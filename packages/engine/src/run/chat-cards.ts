@@ -229,12 +229,10 @@ export function resolveLine(line: string, facts: CardFacts): Resolved {
       return withIds(`nextUp.${a}`, [b as string], {});
     case "idea 4":
       return a === "accept" || a === "dismiss" ? refRun(`idea.${a}`, "idea", b) : null;
-    case "watchlist 4":
-    case "watchlist 6":
-      return watchlistRun(words);
     case "note 4":
       return a === "dismiss" ? refRun("note.dismiss", "note", b) : null;
     default:
+      if (verb === "watchlist") return watchlistRun(words);
       return verb === "ready" && words.length >= 3
         ? withIds("story.ready", words.slice(2), {})
         : null;

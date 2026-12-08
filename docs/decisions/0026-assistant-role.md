@@ -186,6 +186,7 @@ DIPO-578's table (0024, `packages/engine/src/run/chat-cards.ts:111`, `resolveLin
 | `dipo daemon resume-starts` | `daemon.resumeStarts` | yes | lifts starts paused (0020) |
 | `dipo idea accept <idea>`, `dipo idea dismiss <idea>` | `idea.*` | | as today |
 | `dipo note dismiss <note>` | `note.dismiss` | | as today |
+| `dipo watchlist add "<title>" --evidence "<file:line> <text>"`, `dipo watchlist seen <id>`, `dipo watchlist drop <id>`, `dipo watchlist file <id>` | `watchlist.*` | yes | the watch list's own commands (0028); `file` only sends the item to the audit and the maintainer's confirm |
 
 **Kept out:** `drop` and `discard`, which open their own prompt as today (0024). `test pass` and `test fail` record that the maintainer tested the head (0002), which a chat cannot witness, so they stay copy-only. `test` itself opens a box and a checklist that live in the Desk's `t`, so it is copy-only too. So are `office *`, `daemon stop` and `restart`, `config migrate`, `login` and every line not in the table. Approve and reject were kept out by DIPO-578 as "the maintainer's own verdicts". With B they become cards, because the Yes is the maintainer's own verdict, sent with origin `chat` and recorded (0024). The release-path gate stays a hand merge on GitHub, which `gate.approve` already refuses (0002).
 

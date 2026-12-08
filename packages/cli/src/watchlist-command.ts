@@ -61,6 +61,11 @@ function split(args: readonly string[]): Split {
 const seenText = (sightings: number, due: boolean) =>
   `seen ${sightings} ${sightings === 1 ? "time" : "times"}${due ? "; due for a story, `dipo watchlist file` sends it through the audit" : ""}`;
 
+/** An engine refusal as the exit code; `"unknown"` lets `withOffice` say the office is unknown. */
+function failed(deps: OfficeCommandDeps, error: EngineError) {
+  return error.code === "office.unknown" ? ("unknown" as const) : engineFailure(deps, error);
+}
+
 export async function watchlistCommand(
   args: readonly string[],
   deps: OfficeCommandDeps,
@@ -120,20 +125,18 @@ export async function watchlistCommand(
   }
   const idea = ref.data;
   return withOffice(deps, options.office, async (session, office) => {
-    const fail = (error: EngineError) =>
-      error.code === "office.unknown" ? ("unknown" as const) : engineFailure(deps, error);
     if (action === "seen") {
       const outcome = await session.command(watchlistSeen, { idea }, { office });
-      if (!outcome.ok) return fail(outcome.error);
+      if (!outcome.ok) return failed(deps, outcome.error);
       const { idea: id, sightings, due } = outcome.result;
       deps.writeLine(`watch item ${short(id)} ${seenText(sightings, due)}`);
     } else if (action === "drop") {
       const outcome = await session.command(watchlistDrop, { idea }, { office });
-      if (!outcome.ok) return fail(outcome.error);
+      if (!outcome.ok) return failed(deps, outcome.error);
       deps.writeLine(`dropped watch item ${short(outcome.result.idea)}`);
     } else {
       const outcome = await session.command(watchlistFile, { idea }, { office });
-      if (!outcome.ok) return fail(outcome.error);
+      if (!outcome.ok) return failed(deps, outcome.error);
       deps.writeLine(
         `watch item ${short(outcome.result.idea)} is held for dipo's audit; if it passes, it reaches your desk as a proposed story (dipo ideas shows it meanwhile)`,
       );
