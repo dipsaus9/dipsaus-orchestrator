@@ -6,72 +6,7 @@ import type { StoryKey } from "@dipsaus-orchestrator/contract";
 import type { OfficeHandle } from "../../db/office";
 
 import type { CheckFailure } from "./check";
-
-export type BacklogPrState = "open" | "merged" | "closed";
-export type CheckState = "pending" | "passed" | "failed";
-
-export interface BacklogPrRecord {
-  readonly number: number;
-  readonly url: string;
-  readonly branch: string;
-  readonly title: string;
-  readonly state: BacklogPrState;
-  /** The head commit the last check ran on, or null before the first. */
-  readonly checkedHead: string | null;
-  /** The base commit the last check diffed the head against, or null before the first. */
-  readonly checkedBase: string | null;
-  /** Why the last check could not run, until a check runs again; null otherwise. */
-  readonly checkError: string | null;
-  readonly check: CheckState;
-  readonly failures: readonly CheckFailure[];
-  /** The keys of the tasks the last check saw changed. */
-  readonly touched: readonly StoryKey[];
-  readonly openedAt: number;
-  readonly updatedAt: number;
-  readonly checkedAt: number | null;
-  readonly closedAt: number | null;
-}
-
-interface PrRow {
-  pr_number: number;
-  url: string;
-  branch: string;
-  title: string;
-  state: BacklogPrState;
-  checked_head: string | null;
-  checked_base: string | null;
-  check_error: string | null;
-  check_state: CheckState;
-  failures: string;
-  touched: string;
-  opened_at: number;
-  updated_at: number;
-  checked_at: number | null;
-  closed_at: number | null;
-}
-
-const COLUMNS = `pr_number, url, branch, title, state, checked_head, checked_base, check_error,
-  check_state, failures, touched, opened_at, updated_at, checked_at, closed_at`;
-
-function toRecord(row: PrRow): BacklogPrRecord {
-  return {
-    number: row.pr_number,
-    url: row.url,
-    branch: row.branch,
-    title: row.title,
-    state: row.state,
-    checkedHead: row.checked_head,
-    checkedBase: row.checked_base,
-    checkError: row.check_error,
-    check: row.check_state,
-    failures: JSON.parse(row.failures) as CheckFailure[],
-    touched: JSON.parse(row.touched) as StoryKey[],
-    openedAt: row.opened_at,
-    updatedAt: row.updated_at,
-    checkedAt: row.checked_at,
-    closedAt: row.closed_at,
-  };
-}
+import { backlogCheckBlocked, findPr, openPrs } from "../../records/backlog-pr-reads";
 
 /** Records a PR the engine opened (or found open for its branch) as open and not yet checked. */
 export function insertPr(
@@ -88,24 +23,6 @@ export function insertPr(
        state = 'open', title = excluded.title, updated_at = excluded.updated_at, closed_at = null`,
     { number: pr.number, url: pr.url, branch: pr.branch, title: pr.title, now },
   );
-}
-
-export function findPr(office: OfficeHandle, number: number): BacklogPrRecord | null {
-  const row = office.get<PrRow>(
-    `select ${COLUMNS} from backlog_prs where office_id = $office_id and pr_number = $number`,
-    { number },
-  );
-  return row === null ? null : toRecord(row);
-}
-
-/** The office's open backlog PRs, oldest first. */
-export function openPrs(office: OfficeHandle): BacklogPrRecord[] {
-  return office
-    .all<PrRow>(
-      `select ${COLUMNS} from backlog_prs where office_id = $office_id and state = 'open'
-       order by opened_at, pr_number`,
-    )
-    .map(toRecord);
 }
 
 export function setTitle(office: OfficeHandle, number: number, title: string, now: number): void {
@@ -223,34 +140,6 @@ export function clearBlocks(
   return cleared;
 }
 
-/** Why `work.run` skips a story: a merged backlog PR failed its check on it. */
-export interface BacklogCheckBlock {
-  readonly reason: "notRunnable";
-  /** The merged backlog PRs whose failed check blocks the story, oldest first. */
-  readonly prs: readonly number[];
-  readonly failures: readonly CheckFailure[];
-}
-
-/**
- * Reports a story a merged backlog PR failed its structural check on, until a later backlog PR
- * that touches it merges with a passing check (0010). `work.run` and the pickup re-check
- * (DIPO-48) skip such a story as `notRunnable`.
- */
-export function backlogCheckBlocked(office: OfficeHandle, key: StoryKey): BacklogCheckBlock | null {
-  const rows = office.all<{ pr_number: number; failures: string }>(
-    `select pr_number, failures from backlog_pr_blocks
-     where office_id = $office_id and key = $key and cleared_at is null
-     order by blocked_at, pr_number`,
-    { key },
-  );
-  if (rows.length === 0) return null;
-  return {
-    reason: "notRunnable",
-    prs: rows.map((row) => row.pr_number),
-    failures: rows.flatMap((row) => JSON.parse(row.failures) as CheckFailure[]),
-  };
-}
-
 /** True when an open block of the story names the `ready-decision` rule (DIPO-577). */
 export function readyDecisionBlocked(office: OfficeHandle, key: StoryKey): boolean {
   return (
@@ -291,3 +180,12 @@ export function clearReadyDecisionBlocks(office: OfficeHandle, key: StoryKey, no
   }
   return cleared;
 }
+
+export { backlogCheckBlocked, findPr, openBlocks, openPrs } from "../../records/backlog-pr-reads";
+export type {
+  BacklogCheckBlock,
+  BacklogPrRecord,
+  BacklogPrState,
+  CheckState,
+  OpenBlock,
+} from "../../records/backlog-pr-reads";

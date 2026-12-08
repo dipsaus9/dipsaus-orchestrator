@@ -7,7 +7,7 @@
 // and changes nothing; a story whose park failed to write (DIPO-401) has that park dismissed, so
 // pickup may take it again; any other story that is not parked answers `story.notParked`.
 
-import { type Lifecycle, workResume } from "@dipsaus-orchestrator/contract";
+import { type Lifecycle, type ResumeCaps, workResume } from "@dipsaus-orchestrator/contract";
 import type { z } from "zod";
 
 import { CommandError } from "../commands/errors";
@@ -22,8 +22,8 @@ import { storyView } from "../views/story";
 
 import { openPark } from "./park";
 import type { ParkStore } from "../records/park-state";
-import { notResumable } from "./park-resume";
-import { parkResumeNeed } from "../records/resume-policy";
+import { resumeRefusal } from "./park-resume";
+import type { OfficeHandle } from "../db/office";
 
 /** `work.resume` on a story that is neither parked nor running (0005). */
 export const NOT_PARKED = "story.notParked";
@@ -55,6 +55,20 @@ export interface HoldResumer {
 
 /** The resume of a parked story with a run (`ParkResumes`, DIPO-155). */
 export interface ParkResumer {
+  /** The precheck of the resume of a park with a run: the refusal, or null (0026). */
+  checkResume(
+    office: OfficeHandle,
+    identity: StoryIdentity,
+    park: NonNullable<ReturnType<typeof openPark>>,
+    args: z.output<typeof workResume.args>,
+  ): CommandError | null;
+  /** What a top-up does to the caps, or the refusal of one that is too small; null without one. */
+  topUpCaps(
+    office: OfficeHandle,
+    identity: StoryIdentity,
+    park: NonNullable<ReturnType<typeof openPark>>,
+    args: z.output<typeof workResume.args>,
+  ): { readonly before: ResumeCaps; readonly after: ResumeCaps } | CommandError | null;
   resume(
     ctx: AsyncCommandContext,
     identity: StoryIdentity,
@@ -73,6 +87,12 @@ export interface ParkResumer {
 
 type ResumeArgs = z.output<typeof workResume.args>;
 type ResumeResult = z.input<typeof workResume.result>;
+
+function notParked(story: string): CommandError {
+  return new CommandError(NOT_PARKED, `${story} is not parked, so there is nothing to resume.`, {
+    story,
+  });
+}
 
 export class WorkResumeCommand {
   /** The story store: the park a pending planning change writes (`plannedPark`, 0010). */
@@ -138,15 +158,12 @@ export class WorkResumeCommand {
           changed: false,
         };
       }
-      throw new CommandError(
-        NOT_PARKED,
-        `${identity.story} is not parked, so there is nothing to resume.`,
-        { story: identity.story },
-      );
+      throw notParked(identity.story);
     }
-    // The table refuses its reason whether the park has a run or not (0020).
-    if (parkResumeNeed(park.reason).kind === "refuse")
-      throw notResumable(identity.story, park.reason);
+    // The precheck, which a chat card shares (0026): the table refuses its reason whether the
+    // park has a run or not (0020).
+    const refusal = this.check(handle, identity, park, args);
+    if (refusal !== null) throw refusal;
     if (park.runId === null) return await this.#resumeHold(ctx, identity, park, args.note);
     const parks = this.#parks();
     if (parks === undefined) {
@@ -155,6 +172,47 @@ export class WorkResumeCommand {
       );
     }
     return await parks.resume(ctx, identity, park, args);
+  }
+
+  /**
+   * The precheck of `work.resume` for a parked story (0026): the refusal the command gives, or
+   * null. A park with no run is lifted by the planning lane, so only its reason can refuse it.
+   */
+  check(
+    handle: OfficeHandle,
+    identity: StoryIdentity,
+    park: NonNullable<ReturnType<typeof openPark>>,
+    args: ResumeArgs,
+  ): CommandError | null {
+    if (park.runId !== null) {
+      const parks = this.#parks();
+      if (parks !== undefined) return parks.checkResume(handle, identity, park, args);
+    }
+    return resumeRefusal({
+      story: identity.story,
+      reason: park.reason,
+      run: "none",
+      topUpMissing: false,
+      topUp: () => notParked(identity.story),
+      paused: null,
+    });
+  }
+
+  /**
+   * The card's precheck of `work.resume` (0026), from the office's state and sending nothing:
+   * the refusal the command would give, or what a top-up does to the caps.
+   */
+  precheck(
+    handle: OfficeHandle,
+    identity: StoryIdentity,
+    args: ResumeArgs,
+  ): CommandError | { readonly caps: { before: ResumeCaps; after: ResumeCaps } | null } {
+    const park = openPark(this.#stories, handle, identity.key);
+    if (park === null) return notParked(identity.story);
+    const refusal = this.check(handle, identity, park, args);
+    if (refusal !== null) return refusal;
+    const caps = this.#parks()?.topUpCaps(handle, identity, park, args) ?? null;
+    return caps instanceof CommandError ? caps : { caps };
   }
 
   /** A park with no run: the planning lane lifts it; the story returns to `park.from`. */

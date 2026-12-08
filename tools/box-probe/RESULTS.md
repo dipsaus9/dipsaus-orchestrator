@@ -1,8 +1,16 @@
+<<<<<<< 0b2bc0eceddcaba578756ecfc15db469875e658e
 # Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-596)
 
 ## Pending: the filing review and the tier and milestone question (0026, DIPO-596)
 
 DIPO-596 is set to test-before-merge. At its gate the maintainer runs 0026's probes **P5** (the filing review finds what it must and passes what is sound: a `duplicate` finding naming DIPO-1, a `cause` finding with the real line, a `criteria` finding and a `pass`; after a second round with a finding left the card asks with it shown; the review session's plan has the audit kind's tools only and no `--mcp-config`, and the office's slot count is unchanged while it runs) and **P8** (the code-built answers reach the model: the filed story has tier S and milestone `m-1`, the chat's next answer and its split proposal do not propose M or `m-2` again, and the `[dipo]` line names the two answers) by hand on a scratch office, as 0026 section 10 sets them up. If P5 misses its duplicate or its false cause, the review prompt (`packages/engine/src/prompts/contract/filing-review-box.md`) is rewritten before this story merges (0026, U5). The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
+=======
+# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587)
+
+## Pending: the state probes of wave 2, second half (0025, DIPO-587)
+
+DIPO-587 is set to test-before-merge. At its gate the maintainer runs 0025's probes by hand on the Mac, with the DIPO-580 script `mcp-probe.sh` extended for them: **P9** steps 1 to 3 (`why`, `backlog_prs`, `drafts` and `retro`: the ready-decision block and the unfinished dependency named as separate lines, the verdict equal to the Desk room's reason, the state and row counts unchanged, a failed read printed as `unknown: <read> failed`) and **P3** step 1 for `drafts` and `backlog_prs` (no result holds `OFFICE-B-ONLY`). They need the daemon's own state, so the script prints the questions. The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
+>>>>>>> d75db32b6547e9d3b4fa9845e5a335a0b75440a5
 
 ## Pending: the state probes of wave 2, first half (0025, DIPO-586)
 

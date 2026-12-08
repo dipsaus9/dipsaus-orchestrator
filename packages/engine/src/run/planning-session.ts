@@ -262,6 +262,7 @@ import {
 } from "./planning-proposals";
 import { openStoriesOfRole } from "../records/role-stories";
 import { claimHost, connectWhenBound, unclaimedSessionWhy } from "./hosts";
+<<<<<<< 0b2bc0eceddcaba578756ecfc15db469875e658e
 import { type CardFacts, cardRefusalMessage, cardView, readCards } from "./chat-cards";
 import {
   asksTierMilestone,
@@ -284,6 +285,15 @@ import {
   withTierMilestone,
 } from "./filing-review";
 import type { AuditSessionRunner } from "./idea-audits";
+=======
+import {
+  type CardFacts,
+  type CardPrechecks,
+  cardRefusalMessage,
+  cardView,
+  readCards,
+} from "./chat-cards";
+>>>>>>> d75db32b6547e9d3b4fa9845e5a335a0b75440a5
 import { openQuestionViews } from "../run-state/questions";
 import { type HostStarter, runLaunchPaths } from "./launch";
 import { sessionUuid } from "./prompts";
@@ -613,10 +623,15 @@ export interface PlanningSessionsDeps {
   readonly decisionFiles?: (
     office: OfficeId,
   ) => ReadonlyMap<string, string | undefined> | undefined;
+<<<<<<< 0b2bc0eceddcaba578756ecfc15db469875e658e
   /** The office's open milestones now, for the tier and milestone question (0026, DIPO-596). */
   readonly milestones?: (office: OfficeHandle) => readonly OpenMilestone[];
   /** The runner of the filing review, a session of the audit kind (0026); without one no review runs. */
   readonly reviewer?: () => AuditSessionRunner | undefined;
+=======
+  /** The prechecks of the commands a card sends, bound to the office (0026); none without them. */
+  readonly prechecks?: (office: OfficeHandle) => CardPrechecks | undefined;
+>>>>>>> d75db32b6547e9d3b4fa9845e5a335a0b75440a5
   readonly onChanged?: (office: OfficeId) => void;
   /** The session held an idea from an aside block (DIPO-452): the audit takes it now. */
   readonly onIdea?: (office: OfficeId) => void;
@@ -3000,7 +3015,9 @@ export class PlanningSessions {
   /** What the cards of an answer are checked against: the office's stories and open questions. */
   #cardFacts(open: Open): CardFacts {
     const { handle } = open;
+    const prechecks = this.#deps.prechecks?.(handle);
     return {
+      ...(prechecks === undefined ? {} : { prechecks }),
       story: (id) => {
         const found = handle.deferred(() => resolveStoryRef(handle, id.toUpperCase()));
         const view = found.ok ? handle.deferred(() => storyView(handle, found.key)) : null;

@@ -127,7 +127,15 @@ export function cardRequest(
     case "ready":
       return { ...base, command: COMMANDS.ready, args: { stories: card.stories } };
     case "command":
-      return run === undefined ? null : { ...base, command: run.command, args: run.args };
+      // A top-up is confirmed by the Yes: the card showed the caps before and after (0026).
+      return run === undefined
+        ? null
+        : {
+            ...base,
+            confirmed: run.command === "work.resume" && run.args.budget !== undefined,
+            command: run.command,
+            args: run.args,
+          };
   }
 }
 

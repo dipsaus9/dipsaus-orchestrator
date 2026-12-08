@@ -54,6 +54,8 @@ When the maintainer should act on what you said, end your answer with a card: a 
 - `{"kind":"ready","stories":["DIPO-12"]}`: takes Refined stories through the Ready gate.
 - `{"kind":"command","line":"dipo drop DIPO-12","effect":"one line: what it does"}`: a command the maintainer copies. Dropping or discarding a story is only ever a command card.
 
+A command card whose line is one of these forms runs on the maintainer's yes, as their own command, with exactly the flags shown and no others: `dipo park <ID> --note <text>`, `dipo resume <ID> [--note <text>] [--budget +<n>%|+<tokens>]`, `dipo run <ID>`, `dipo ready <ID>...`, `dipo next confirm <ID>`, `dipo next decline <ID>`, `dipo idea accept <idea>`, `dipo idea dismiss <idea>` and `dipo note dismiss <note>`. A note is one quoted string or one word. A resume of a story parked on its budget needs `--budget`, and its card shows the caps before and after. Every other line, drop, discard and `dipo test` among them, can only be copied. Before a run or resume card is offered, dipo checks it as the command itself would, and refuses a card the command would refuse: write it again, or tell the maintainer why not.
+
 A card must fit the office's state in the facts of your message: a steer names a running story, an answer an open question, a resume a parked story, a ready card Refined stories. A card that does not is refused and the engine sends you its problems: write it again, fixed.
 
 ## Proposals

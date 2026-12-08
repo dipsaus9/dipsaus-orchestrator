@@ -78,6 +78,7 @@ import {
   sweepBoxTokenChecks,
 } from "../run/box-runs";
 import { composeRuns, type ComposedRuns, type RunPorts } from "./compose";
+import { liveEntries } from "../backlog/lane/journal";
 import { snapshotLane } from "../backlog/lane/progress";
 import { backgroundItems } from "../views/background";
 import { deriveOfficeSummary, summarySettings } from "../overview/summary";
@@ -169,7 +170,11 @@ export interface RunsOptions {
   readonly planningLane?: RunPorts["planningLane"];
   readonly planningRoleFiles?: RunPorts["planningRoleFiles"];
   readonly planningDecisionFiles?: RunPorts["planningDecisionFiles"];
+<<<<<<< 0b2bc0eceddcaba578756ecfc15db469875e658e
   readonly planningMilestones?: RunPorts["planningMilestones"];
+=======
+  readonly planningPrechecks?: RunPorts["planningPrechecks"];
+>>>>>>> d75db32b6547e9d3b4fa9845e5a335a0b75440a5
   /** Reads a process's start time: whether a worker host still runs (DIPO-57). */
   readonly probe: ProcessProbe;
   /** Starts the processes of the runs: boxes, the Keychain, the worker. */
@@ -535,6 +540,7 @@ function engineBoxWorkers(
               summarySettings(options.offices.config(office)),
             ),
           version: options.version,
+          journal: liveEntries,
           background: (office, now) => {
             const handle = options.offices.get(office);
             return handle === undefined
@@ -1145,6 +1151,9 @@ function boxRunPorts(options: RunsOptions, parts: RunPortParts): Partial<RunPort
     ...(options.planningRoleFiles === undefined
       ? {}
       : { planningRoleFiles: options.planningRoleFiles }),
+    ...(options.planningPrechecks === undefined
+      ? {}
+      : { planningPrechecks: options.planningPrechecks }),
     ...(options.planningDecisionFiles === undefined
       ? {}
       : { planningDecisionFiles: options.planningDecisionFiles }),

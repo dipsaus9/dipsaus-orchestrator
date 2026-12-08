@@ -119,6 +119,7 @@ import { recordBranchPush } from "../records/story-prs";
 import { liveRunHostsText, stopHostsOfEndedRun } from "../records/worker-hosts";
 import type { ProcessProbe, SignalProcess } from "../platform/process";
 import {
+  parkResumeNeed,
   resumeRow,
   resumeSession,
   type ResumeSession,
@@ -175,6 +176,47 @@ export function notResumable(story: string, reason: string): CommandError {
     `${story} is parked as ${reason} and cannot be resumed: a part that touched a protected file or held what looks like a secret means its box can no longer be trusted. \`dipo discard ${story} --note <why>\` removes its work.`,
     { story, reason },
   );
+}
+
+/** What `resumeRefusal` reads: the facts of a park's resume, taken from the office's state. */
+export interface ResumeFacts {
+  readonly story: string;
+  readonly reason: string;
+  /**
+   * `none`: a park with no run, which the planning lane lifts; `unusable`: a park whose run is
+   * missing or has not ended; `usable`: a run to resume.
+   */
+  readonly run: "none" | "unusable" | "usable";
+  /** The reason needs a top-up (`budget-exceeded`) and none was given. */
+  readonly topUpMissing: boolean;
+  /** The refusal of a missing top-up, which names the cap that fired. */
+  readonly topUp: () => CommandError;
+  /** The office's starts paused (0020); null when they are not. */
+  readonly paused: StartsPausedState | null;
+}
+
+/**
+ * The precheck of `work.resume` (0026): null when the park may resume, else the refusal the
+ * command gives. Pure over the facts: the handler calls it before it acts, and a chat card calls it
+ * when its answer is read. The reason's own table refuses first, then a park without a usable run,
+ * a missing top-up and the office's starts paused.
+ */
+export function resumeRefusal(facts: ResumeFacts): CommandError | null {
+  const { story, reason } = facts;
+  if (parkResumeNeed(reason).kind === "refuse") return notResumable(story, reason);
+  if (facts.run === "none") return null;
+  if (facts.run === "unusable") {
+    return new CommandError(
+      RESUME_ERRORS.notResumable,
+      `${story} is parked as ${reason} without a run to resume; \`dipo drop ${story}\` or \`dipo discard ${story} --note <why>\` clears it.`,
+      { story, reason },
+    );
+  }
+  if (facts.topUpMissing) return facts.topUp();
+  if (facts.paused !== null) {
+    return startsPausedRefusal(`${story} cannot resume now`, facts.paused, { story });
+  }
+  return null;
 }
 
 /** `engine.notice` codes of a maintainer resume. */
@@ -516,21 +558,14 @@ export class ParkResumes {
     const row = resumeRow(park.reason);
     const story = identity.story;
     const reason = park.reason;
-    if (row.need.kind === "refuse") throw notResumable(story, reason);
-    const run = park.runId === null ? null : findRun(office, park.runId as RunId);
-    if (run === null || run.kind !== "story" || run.endedAt === null) {
-      throw new CommandError(
-        RESUME_ERRORS.notResumable,
-        `${story} is parked as ${reason} without a run to resume; \`dipo drop ${story}\` or \`dipo discard ${story} --note <why>\` clears it.`,
-        { story, reason },
-      );
-    }
-    const need = row.need;
+    // The precheck, which a chat card shares (0026): the table's refusal, a run to resume, a
+    // top-up when the reason needs one and the office's starts not paused.
+    const refusal = this.checkResume(office, identity, park, args);
+    if (refusal !== null) throw refusal;
+    const run = this.#usableRun(office, park) as StoredRun;
+    const need = row.need as Extract<typeof row.need, { kind: "resume" }>;
     const trimmed = args.note?.trim();
     const note = trimmed === undefined || trimmed === "" ? undefined : trimmed;
-    if (need.budget === true && args.budget === undefined) {
-      throw this.#topUpRequired(office, run, story);
-    }
     // An `ambiguous-spec` park resumes with its answer (DIPO-159).
     const answer = need.note === "answer" ? questionAnswer(office, park, note) : null;
     if (need.note === "answer" && answer === null) {
@@ -553,7 +588,6 @@ export class ParkResumes {
         { story, reason },
       );
     }
-    this.#refuseWhilePaused(office.officeId as OfficeId, story);
     if (this.#busy(office, run)) throw await this.#busyRefusal(office, run, story);
     // Held from here (no await before it) to the resume's transaction.
     this.#resuming.add(run.runId);
@@ -563,6 +597,72 @@ export class ParkResumes {
     } finally {
       release();
     }
+  }
+
+  /** The run a park resumes, when it is a story run that has ended; null otherwise. */
+  #usableRun(office: OfficeHandle, park: OpenPark): StoredRun | null {
+    const run = park.runId === null ? null : findRun(office, park.runId as RunId);
+    return run === null || run.kind !== "story" || run.endedAt === null ? null : run;
+  }
+
+  /**
+   * The precheck of `work.resume` for a parked story with a run (0026, `resumeRefusal`), from the
+   * office's state: null when the resume may go on, else the refusal. `resume` calls it before it
+   * acts, and a chat card when its answer is read. Nothing is written or sent.
+   */
+  checkResume(
+    office: OfficeHandle,
+    identity: StoryIdentity,
+    park: OpenPark,
+    args: ResumeArgs,
+  ): CommandError | null {
+    const need = resumeRow(park.reason).need;
+    const run = this.#usableRun(office, park);
+    return resumeRefusal({
+      story: identity.story,
+      reason: park.reason,
+      run: run === null ? "unusable" : "usable",
+      topUpMissing: need.kind === "resume" && need.budget === true && args.budget === undefined,
+      topUp: () => this.#topUpRequired(office, run as StoredRun, identity.story),
+      paused: this.#options.startsPaused?.(office.officeId as OfficeId) ?? null,
+    });
+  }
+
+  /**
+   * What a card's top-up does, as the CLI shows it (0020): the caps before and after, or the
+   * refusal when the top-up leaves a cap reached. Null without a top-up. Throws where the resume
+   * itself would fail unexpectedly; the card is refused then.
+   */
+  topUpCaps(
+    office: OfficeHandle,
+    identity: StoryIdentity,
+    park: OpenPark,
+    args: ResumeArgs,
+  ): { readonly before: ResumeCaps; readonly after: ResumeCaps } | CommandError | null {
+    const budget = args.budget;
+    const run = this.#usableRun(office, park);
+    if (budget === undefined || run === null) return null;
+    const officeId = office.officeId as OfficeId;
+    const legacy = this.#s.deps.caps?.(officeId, run) ?? null;
+    if (legacy === null) throw new Error(`dipo cannot resume ${run.runId} in this office`);
+    const session = resumeSession(park.reason, resumeFacts(office, run, park));
+    // Grant ids are the request's, which a card has none of yet.
+    const planned = this.#plan(
+      { office, requestId: "card", origin: "chat", confirmed: true, client: "card" },
+      run,
+      park.reason,
+      session,
+      budget,
+      legacy,
+    );
+    try {
+      this.#checkCaps(office, run, identity.story, session, planned, legacy, budget);
+    } catch (error) {
+      if (error instanceof CommandError) return error;
+      throw error;
+    }
+    const before = runCaps(office, run, legacy);
+    return { before: developerCaps(before), after: developerCaps(withGrants(before, planned)) };
   }
 
   /** `resume` after the run is held for this request: the rest of step 1, then steps 2 to 5. */
@@ -1351,13 +1451,6 @@ export class ParkResumes {
       `${story} parked as budget-exceeded${cap}. Resume with \`dipo resume ${story} --budget +${SUGGESTED_SHARE}% --note <why>\`.`,
       { story, ...(named === null ? {} : { cap: named.cap }) },
     );
-  }
-
-  /** `run.refused` while the office's starts are paused: no session can start then (0020). */
-  #refuseWhilePaused(officeId: OfficeId, story: string): void {
-    const paused = this.#options.startsPaused?.(officeId) ?? null;
-    if (paused === null) return;
-    throw startsPausedRefusal(`${story} cannot resume now`, paused, { story });
   }
 
   /** True while a session of the run still runs or is being decided. */
