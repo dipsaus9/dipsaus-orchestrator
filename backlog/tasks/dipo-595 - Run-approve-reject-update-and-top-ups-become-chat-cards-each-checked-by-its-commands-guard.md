@@ -3,10 +3,10 @@ id: DIPO-595
 title: >-
   Run and resume with a budget top-up become chat cards, checked by the same
   precheck as their command
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 14:59'
+updated_date: '2026-12-08 07:24'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -23,6 +23,38 @@ references:
   - packages/contract/src/work.ts
   - packages/tui/src/chat-cards.ts
   - docs/design/chat-cli/screens/02-chat-card.txt
+modified_files:
+  - docs/decisions/0009-tui.md
+  - docs/decisions/0024-office-chat.md
+  - docs/design/chat-cli/screens/06-chat-card-top-up.txt
+  - docs/design/chat-cli/spec.md
+  - packages/cli/src/resume-command.test.ts
+  - packages/cli/src/resume-command.ts
+  - packages/contract/schema/commands.schema.json
+  - packages/contract/schema/events.schema.json
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/schema/work.schema.json
+  - packages/contract/src/office.ts
+  - packages/contract/src/work.ts
+  - packages/engine/src/create/commands.ts
+  - packages/engine/src/create/compose.ts
+  - packages/engine/src/create/runs.ts
+  - packages/engine/src/prompts/contract/assistant-box.md
+  - packages/engine/src/run/card-prechecks.ts
+  - packages/engine/src/run/chat-cards.ts
+  - packages/engine/src/run/park-resume.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/engine/src/run/resumption.ts
+  - packages/engine/src/run/work-resume.ts
+  - packages/engine/src/run/work-run.ts
+  - packages/engine/test/prompts/golden/system-assistant-box-assistant.md
+  - packages/engine/test/run/chat-cards.test.ts
+  - packages/engine/test/run/resume-parks.test.ts
+  - packages/engine/test/run/work-run.test.ts
+  - packages/tui/src/chat-cards.test.tsx
+  - packages/tui/src/chat-cards.ts
+  - packages/tui/src/chat-cli.test.tsx
+  - packages/tui/src/chat-talk.ts
 priority: high
 type: feature
 ordinal: 552000
@@ -71,3 +103,18 @@ test_plan:
 - [x] #4 fail-closed on the real path: a resume card the real resume handler's precheck refuses sends nothing, and a precheck that throws refuses its card
 - [x] #5 0024's lines 67 and 69 and 0009's keys line name the run and resume cards and the shared precheck, and docs/design/chat-cli/screens/ shows the new command cards
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-08 07:24 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 286,400 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
