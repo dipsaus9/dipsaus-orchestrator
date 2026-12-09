@@ -135,6 +135,31 @@ function parks(office: OfficeHandle): { reason: string; detail: string; how: str
   );
 }
 
+// A run ended done with its claim live while its story is not Done (DIPO-607).
+async function endedDone(w: World, prState: "open" | "merged"): Promise<ClaimRecord["runId"]> {
+  const key = keyOf(w.o.office, "TASK-1");
+  const claimed = await claim(w.o, w.o.office, "TASK-1", key);
+  const head = await setBranch(w.o, claimed, { id: "TASK-1", status: "Done" });
+  w.o.office.immediate(() => {
+    insertStoryPr(w.o.office, {
+      runId: claimed.runId,
+      key,
+      number: 9,
+      url: "https://github.com/o/r/pull/9",
+      branch: claimed.branch,
+      base: "main",
+      headSha: head,
+      state: prState,
+      title: "feat(TASK-1): x",
+      bodyHash: "hash",
+      openedAt: 0,
+      closedAt: prState === "merged" ? 1 : null,
+    });
+    endRun(w.o.office, claimed.runId, 1, "done");
+  });
+  return claimed.runId;
+}
+
 if (process.env["DIPO_TEST_CI"] === "1") {
   describe("office.json (row 1)", () => {
     it("refuses the office with a notice when office.json names another office", () =>
@@ -215,34 +240,6 @@ if (process.env["DIPO_TEST_CI"] === "1") {
           { kind: "stop", run: claimed.runId, code: RECONCILE_NOTICES.runStopped },
         ]);
       }));
-
-    // DIPO-607: a run a reconcile before DIPO-606 ended done while its story was not Done.
-    const endedDone = async (
-      w: World,
-      prState: "open" | "merged",
-    ): Promise<ClaimRecord["runId"]> => {
-      const key = keyOf(w.o.office, "TASK-1");
-      const claimed = await claim(w.o, w.o.office, "TASK-1", key);
-      const head = await setBranch(w.o, claimed, { id: "TASK-1", status: "Done" });
-      w.o.office.immediate(() => {
-        insertStoryPr(w.o.office, {
-          runId: claimed.runId,
-          key,
-          number: 9,
-          url: "https://github.com/o/r/pull/9",
-          branch: claimed.branch,
-          base: "main",
-          headSha: head,
-          state: prState,
-          title: "feat(TASK-1): x",
-          bodyHash: "hash",
-          openedAt: 0,
-          closedAt: prState === "merged" ? 1 : null,
-        });
-        endRun(w.o.office, claimed.runId, 1, "done");
-      });
-      return claimed.runId;
-    };
 
     it("opens at In Review again a run ended done whose story is In Review on the base, once", () =>
       withWorld([{ id: "TASK-1", status: "In Review" }], async (w) => {

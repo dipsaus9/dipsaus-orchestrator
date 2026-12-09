@@ -54,7 +54,7 @@ const settle = async (): Promise<void> => {
 };
 
 interface Options {
-  /** The run ended done with its claim live, as a reconcile before DIPO-606 left it. */
+  /** The run ended done with its claim live while its story is not Done. */
   readonly endedDone?: boolean;
   /** The recorded merge is not the PR's head: a commit came after it. */
   readonly headMoved?: boolean;
@@ -181,11 +181,19 @@ async function world(options: Options = {}) {
     },
   });
   /** The conflict rounds queued for the merge. */
-  const rounds_ = (): number =>
+  const conflictRounds = (): number =>
     feedbackIntents(rounds.office, s.run).filter(
       (intent) => intent.source === "conflict" && intent.key === MERGED,
     ).length;
-  return { merge, fix, git, officeId, run: s.run as RunId, office: rounds.office, queued: rounds_ };
+  return {
+    merge,
+    fix,
+    git,
+    officeId,
+    run: s.run as RunId,
+    office: rounds.office,
+    queued: conflictRounds,
+  };
 }
 
 describe("a conflict hand-off lost after its push (DIPO-607)", () => {
