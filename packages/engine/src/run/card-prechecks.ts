@@ -9,7 +9,16 @@ import { gatePrecheck } from "../run-state/gate-precheck";
 import { resolveStoryRef } from "../records/story-keys";
 import { openMaintainerMergeGate } from "../run-state/gates";
 import type { SelfUpdate } from "../update/self-update";
-import type { OfficeId } from "@dipsaus-orchestrator/contract";
+import type { OfficeId, StoryId, StoryKey } from "@dipsaus-orchestrator/contract";
+import { answerPrecheck } from "../run-state/answer-precheck";
+import { openQuestionViews } from "../run-state/questions";
+import type { PlanningLane } from "../story-store/planning";
+import { storyView } from "../views/story";
+import { ideaPrecheck, notePrecheck } from "./idea-answers";
+import type { NextUp } from "./next-up";
+import { steerHeld, steerPrecheck } from "./intervene";
+import { parkPrecheck, readyPrecheck, type StoryPlanningDeps } from "./planning";
+import { openPark } from "./park";
 
 import type { CardCheck, CardPrechecks } from "./chat-cards";
 import type { Resumption } from "./resumption";
@@ -25,10 +34,106 @@ export interface CardPrecheckSources {
   readonly startsPaused: () => Pick<StartsPaused, "state"> | undefined;
   /** The lifecycle's `database.unavailable`, or null. */
   readonly unavailable: () => { code: string; message: string; details?: unknown } | null;
+  /** The story store the steer, answer, park and ready prechecks read. */
+  readonly stories: StoryPlanningDeps["stories"];
+  /** The office's planning lane: a failed hold and an open edit are read from it. */
+  readonly lane: (office: OfficeId) => PlanningLane | undefined;
+  /** The next-up offers, built with the commands. */
+  readonly nextUp: () => Pick<NextUp, "precheck"> | undefined;
 }
 
 /** How many characters of a head a card shows and binds. */
 const HEAD_SHOWN = 12;
+
+/** A precheck's refusal as a card's, else `ok` with what it adds. */
+function verdict(
+  refused: CommandError | null,
+  ok: Omit<CardCheck & { ok: true }, "ok">,
+): CardCheck {
+  return refused === null ? { ok: true, ...ok } : { ok: false, refusal: refused.message };
+}
+
+/** The prechecks of the steer, answer, park, ready, next, idea and note commands (DIPO-605). */
+function stateChecks(
+  office: OfficeHandle,
+  sources: CardPrecheckSources,
+): Omit<CardPrechecks, "resume" | "run" | "approve" | "reject" | "update" | "resumeStarts"> {
+  /** A story the office does not know is refused as the executor refuses the command. */
+  const known = (
+    story: string,
+    check: (found: { key: StoryKey; story: StoryId }) => CardCheck,
+  ): CardCheck => {
+    const found = resolveStoryRef(office, story);
+    return found.ok
+      ? check({ key: found.key, story: found.story })
+      : { ok: false, refusal: found.error.message };
+  };
+  return {
+    steer: (story): CardCheck =>
+      known(story, (found) =>
+        verdict(steerPrecheck(office, sources.stories, found, false), {
+          target: found.story,
+          consequence: steerHeld(office, found.key)
+            ? "arrives with the next session's first message, as it runs between two sessions"
+            : "arrives at its next turn",
+        }),
+      ),
+    answer: (question): CardCheck => {
+      const refused = answerPrecheck(office, sources.stories, question);
+      const asked = openQuestionViews(office).find((view) => view.question === question);
+      return verdict(refused, {
+        target: asked?.work.story ?? question,
+        consequence: "answers it and resumes the story",
+      });
+    },
+    park: (story): CardCheck =>
+      known(story, (found) =>
+        verdict(parkPrecheck(office, sources.stories, sources.lane(office.officeId), found), {
+          target: found.story,
+          consequence:
+            openPark(sources.stories, office, found.key) !== null
+              ? "is parked already; nothing changes"
+              : "parks it, and stops its worker",
+        }),
+      ),
+    ready: (story): CardCheck => {
+      const refused = readyPrecheck(office, sources.stories, sources.lane(office.officeId), story);
+      if (refused !== null) return { ok: false, refusal: refused.message };
+      return known(story, (found) => {
+        const view = storyView(office, found.key);
+        const stored =
+          view?.gatePasses === true
+            ? "its stored gate decision passes"
+            : view?.gateMessages?.[0] !== undefined
+              ? `its stored gate decision fails: ${view.gateMessages[0]}`
+              : "the gate decides";
+        return {
+          ok: true,
+          target: found.story,
+          consequence: `goes through the Ready gate; ${stored}`,
+        };
+      });
+    },
+    next: (answer, story): CardCheck => {
+      const nextUp = sources.nextUp();
+      if (nextUp === undefined) throw new Error("this office has no next up");
+      return known(story, (found) =>
+        verdict(nextUp.precheck(office.officeId, found, story), {
+          target: found.story,
+          consequence:
+            answer === "confirm" ? "starts it" : "declines it until its task file changes",
+        }),
+      );
+    },
+    idea: (answer, idea): CardCheck =>
+      verdict(ideaPrecheck(office, answer, idea), {
+        consequence:
+          answer === "accept" ? "files it as a Backlog draft" : "dismisses it and files nothing",
+      }),
+    note: (note): CardCheck =>
+      verdict(notePrecheck(office, note), { consequence: "closes the note" }),
+  };
+}
 
 /** The prechecks of `office`, each as one read of its state. */
 export function cardPrechecks(office: OfficeHandle, sources: CardPrecheckSources): CardPrechecks {
@@ -58,6 +163,7 @@ export function cardPrechecks(office: OfficeHandle, sources: CardPrecheckSources
     };
   };
   return {
+    ...stateChecks(office, sources),
     resume: (story, args): CardCheck => {
       const resumption = sources.resumption();
       if (resumption === undefined) throw new Error("this office has no resume");

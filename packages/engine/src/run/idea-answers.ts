@@ -54,6 +54,12 @@ export const IDEA_AMBIGUOUS = "idea.ambiguous";
 export const IDEA_NOT_OPEN = "idea.notOpen";
 export const NOTE_UNKNOWN = "note.unknown";
 export const NOTE_AMBIGUOUS = "note.ambiguous";
+/**
+ * The refusal of a precheck for an idea or note that was answered already: a card is refused by it,
+ * and the command, which a retry must find settled, goes on and changes nothing (0005).
+ */
+export const IDEA_SETTLED = "idea.settled";
+export const NOTE_SETTLED = "note.settled";
 
 /** The caps of a filed draft's texts, in characters. */
 export const DRAFT_CAPS = {
@@ -235,6 +241,92 @@ function notOpen(idea: IdeaView, why: string): CommandError {
   });
 }
 
+/**
+ * The precheck of `idea.accept` and `idea.dismiss` (0026): the refusal the command gives for the
+ * idea `ref` names, else null. An idea answered the same way already is `idea.settled`, which the
+ * commands do not refuse (a retry finds it settled) and a card does. The commands and a chat card
+ * call it.
+ */
+export function ideaPrecheck(
+  office: OfficeHandle,
+  answer: "accept" | "dismiss",
+  ref: string,
+): CommandError | null {
+  let idea: IdeaView;
+  try {
+    idea = resolveIdea(office, ref);
+  } catch (error) {
+    if (error instanceof CommandError) return error;
+    throw error;
+  }
+  if (answer === "accept") {
+    if (idea.state !== "passed") {
+      return notOpen(
+        idea,
+        idea.state === "held"
+          ? "is still held for its audit; only an idea that passed is filed"
+          : "was rejected by its audit; only an idea that passed is filed",
+      );
+    }
+    if (idea.answer === "dismissed") return notOpen(idea, "was dismissed; nothing is filed for it");
+    if (idea.answer === "accepted") return settled(idea, "was accepted already");
+    return null;
+  }
+  if (idea.answer === "dismissed") return settled(idea, "was dismissed already");
+  // A rejected aside or quick idea waits in the desk's IDEAS until it is dismissed (DIPO-538).
+  const rejectedOnDesk = idea.state === "rejected" && DESK_IDEA_ORIGINS.includes(idea.origin);
+  if (idea.state !== "passed" && !rejectedOnDesk) {
+    return notOpen(
+      idea,
+      idea.state === "held"
+        ? "is still held for its audit; it reaches the desk only once it passed"
+        : "was rejected by its audit and is kept with its reason",
+    );
+  }
+  if (idea.answer === "accepted") {
+    return notOpen(
+      idea,
+      `was accepted and is filed as a Backlog draft${idea.draft === undefined ? "" : ` (${idea.draft})`}; drop the draft in a triage session or with \`dipo drop\``,
+    );
+  }
+  return null;
+}
+
+/** The precheck of `note.dismiss` (0026): the refusal for the note `ref` names, else null. */
+export function notePrecheck(office: OfficeHandle, ref: string): CommandError | null {
+  let note: StoredNote;
+  try {
+    note = resolveNote(office, ref);
+  } catch (error) {
+    if (error instanceof CommandError) return error;
+    throw error;
+  }
+  return note.state === "open"
+    ? null
+    : new CommandError(
+        NOTE_SETTLED,
+        `The decision note ${note.hash.slice(0, 12)} is ${note.state}.`,
+        {
+          note: note.hash,
+          state: note.state,
+        },
+      );
+}
+
+/** Throws the refusal of a precheck, except that of an item answered already. */
+function refuseUnlessSettled(refused: CommandError | null): void {
+  if (refused === null) return;
+  if (refused.error.code !== IDEA_SETTLED && refused.error.code !== NOTE_SETTLED) throw refused;
+}
+
+function settled(idea: IdeaView, why: string): CommandError {
+  return new CommandError(IDEA_SETTLED, `The idea ${idea.id.slice(0, 12)} ${why}.`, {
+    idea: idea.id,
+    state: idea.state,
+    ...(idea.answer === undefined ? {} : { answer: idea.answer }),
+  });
+}
+
 export class IdeaAnswers {
   readonly #deps: IdeaAnswersDeps;
 
@@ -265,16 +357,9 @@ export class IdeaAnswers {
 
   async accept(ctx: AsyncCommandContext, args: IdeaArgs): Promise<CommandOutcome<AcceptResult>> {
     const office = ctx.office;
+    // An idea accepted already is a retry: it goes on and files nothing twice.
+    refuseUnlessSettled(ideaPrecheck(office, "accept", args.idea));
     const idea = resolveIdea(office, args.idea);
-    if (idea.state !== "passed") {
-      throw notOpen(
-        idea,
-        idea.state === "held"
-          ? "is still held for its audit; only an idea that passed is filed"
-          : "was rejected by its audit; only an idea that passed is filed",
-      );
-    }
-    if (idea.answer === "dismissed") throw notOpen(idea, "was dismissed; nothing is filed for it");
     const lane = this.#deps.lane(office.officeId);
     if (lane === undefined) throw new Error(`The office ${office.officeId} has no backlog lane.`);
     let entry = lane.draftOf(idea.id);
@@ -313,25 +398,10 @@ export class IdeaAnswers {
 
   dismiss(ctx: AsyncCommandContext, args: IdeaArgs): Promise<CommandOutcome<DismissResult>> {
     const office = ctx.office;
+    refuseUnlessSettled(ideaPrecheck(office, "dismiss", args.idea));
     const idea = resolveIdea(office, args.idea);
     const result: DismissResult = { idea: idea.id, state: "dismissed" };
     if (idea.answer === "dismissed") return Promise.resolve({ result, changed: false });
-    // A rejected aside or quick idea waits in the desk's IDEAS until it is dismissed (DIPO-538).
-    const rejectedOnDesk = idea.state === "rejected" && DESK_IDEA_ORIGINS.includes(idea.origin);
-    if (idea.state !== "passed" && !rejectedOnDesk) {
-      throw notOpen(
-        idea,
-        idea.state === "held"
-          ? "is still held for its audit; it reaches the desk only once it passed"
-          : "was rejected by its audit and is kept with its reason",
-      );
-    }
-    if (idea.answer === "accepted") {
-      throw notOpen(
-        idea,
-        `was accepted and is filed as a Backlog draft${idea.draft === undefined ? "" : ` (${idea.draft})`}; drop the draft in a triage session or with \`dipo drop\``,
-      );
-    }
     let changed = false;
     ctx.commit(() => {
       changed = answerIdea(office, idea.id, "dismissed", ctx.clock.now());
@@ -344,6 +414,7 @@ export class IdeaAnswers {
 
   dismissNote(ctx: AsyncCommandContext, args: NoteArgs): CommandOutcome<NoteResult> {
     const office = ctx.office;
+    refuseUnlessSettled(notePrecheck(office, args.note));
     const note = resolveNote(office, args.note);
     let changed = false;
     ctx.commit(() => {

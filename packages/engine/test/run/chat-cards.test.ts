@@ -3,6 +3,7 @@
 // card that would drop or discard can only be a command card.
 
 import { describe, expect, it } from "bun:test";
+import { join } from "node:path";
 
 import { ChatCard, PlanningView } from "@dipsaus-orchestrator/contract";
 import { withTempDir } from "@dipsaus-orchestrator/testkit";
@@ -28,20 +29,97 @@ const STORIES: Record<string, string> = {
   "DIPO-9": "Done",
 };
 
+/** The idea and note the office holds open. */
+const OPEN_ITEM = "0123456789abcdef";
+/** The stories a NEXT UP item is offered for. */
+const OFFERED = ["DIPO-116"];
+
+/** What the card asked its prechecks, in order. */
+const asks: string[] = [];
+
+/**
+ * Stand-ins for the prechecks of the steer, answer, park, ready, next, idea and note commands,
+ * which refuse as their commands do; the real ones run against the real handlers in the tests of
+ * each command (DIPO-605).
+ */
+const STATE_CHECKS = {
+  steer: (story: string) => {
+    asks.push(`steer ${story}`);
+    return STORIES[story] === "In Progress"
+      ? { ok: true as const, target: story, consequence: "arrives at its next turn" }
+      : { ok: false as const, refusal: `${story} is ${STORIES[story]}, not running` };
+  },
+  answer: (question: string) => {
+    asks.push(`answer ${question}`);
+    return question === QUESTION
+      ? { ok: true as const, target: "DIPO-300", consequence: "answers it and resumes the story" }
+      : { ok: false as const, refusal: `${question} is not open` };
+  },
+  park: (story: string) => {
+    asks.push(`park ${story}`);
+    return ["Refined", "Ready", "In Progress", "In Review", "Parked"].includes(STORIES[story] ?? "")
+      ? { ok: true as const, target: story, consequence: "parks it" }
+      : {
+          ok: false as const,
+          refusal: `${story} is ${STORIES[story]}; only a Refined story parks`,
+        };
+  },
+  ready: (story: string) => {
+    asks.push(`ready ${story}`);
+    return STORIES[story] === "Refined"
+      ? {
+          ok: true as const,
+          target: story,
+          consequence: "goes through the Ready gate; the gate decides",
+        }
+      : {
+          ok: false as const,
+          refusal: `${story} is ${STORIES[story]}; only a Refined story is set Ready`,
+        };
+  },
+  next: (answer: string, story: string) => {
+    asks.push(`next ${answer} ${story}`);
+    return OFFERED.includes(story)
+      ? { ok: true as const, target: story, consequence: "starts it" }
+      : { ok: false as const, refusal: `${story} is not offered as next up now` };
+  },
+  idea: (answer: string, idea: string) => {
+    asks.push(`idea ${answer} ${idea}`);
+    return idea === OPEN_ITEM
+      ? { ok: true as const, consequence: "files it" }
+      : { ok: false as const, refusal: `The idea ${idea} was dismissed already.` };
+  },
+  note: (note: string) => {
+    asks.push(`note ${note}`);
+    return note === OPEN_ITEM
+      ? { ok: true as const, consequence: "closes the note" }
+      : { ok: false as const, refusal: `The decision note ${note} is dismissed.` };
+  },
+};
+
+/** The prechecks of the commands DIPO-604 adds, which say yes to everything. */
+const OTHER_CHECKS = {
+  ...STATE_CHECKS,
+  approve: () => ({ ok: true as const }),
+  reject: () => ({ ok: true as const }),
+  update: () => ({ ok: true as const }),
+  resumeStarts: () => ({ ok: true as const }),
+};
+
 const facts: CardFacts = {
   story: (id) => {
     const lifecycle = STORIES[id.toUpperCase()];
     return lifecycle === undefined ? null : { id: id.toUpperCase(), lifecycle };
   },
-  question: (id) => (id === QUESTION ? { story: "DIPO-300" } : null),
+  prechecks: {
+    ...OTHER_CHECKS,
+    resume: () => ({ ok: true }),
+    run: () => ({ ok: true }),
+  },
 };
 
-/** The prechecks of the commands DIPO-604 adds, which say yes to everything. */
-const OTHER_CHECKS = {
-  approve: () => ({ ok: true as const }),
-  reject: () => ({ ok: true as const }),
-  update: () => ({ ok: true as const }),
-  resumeStarts: () => ({ ok: true as const }),
+const throwing = (): never => {
+  throw new Error("the base is unreadable");
 };
 
 const block = (value: unknown) => `\`\`\`dipo-card\n${JSON.stringify(value)}\n\`\`\``;
@@ -218,7 +296,7 @@ describe("the cards of an answer (DIPO-525)", () => {
     ).toContain("is not open");
     expect(problemsOf({ kind: "resume", story: "DIPO-512" })).toContain("not parked");
     expect(problemsOf({ kind: "ready", stories: ["DIPO-116", "DIPO-9"] })).toContain(
-      "only a Refined story goes Ready",
+      "only a Refined story is set Ready",
     );
   });
 
@@ -457,6 +535,7 @@ describe("approve, reject, update and resume-starts cards (DIPO-604, 0026)", () 
   const checks: CardFacts = {
     ...facts,
     prechecks: {
+      ...STATE_CHECKS,
       resume: () => ({ ok: true }),
       run: () => ({ ok: true }),
       approve: (story, args) => {
@@ -548,7 +627,7 @@ describe("approve, reject, update and resume-starts cards (DIPO-604, 0026)", () 
     });
     expect(card("dipo daemon resume-starts", refusing)).toMatchObject({ ok: false });
     for (const line of ["dipo approve DIPO-512", "dipo reject DIPO-512 --note x", "dipo update"]) {
-      expect(card(line, facts)).toMatchObject({ ok: false });
+      expect(card(line, { story: facts.story })).toMatchObject({ ok: false });
     }
   });
 
@@ -596,5 +675,174 @@ describe("approve, reject, update and resume-starts cards (DIPO-604, 0026)", () 
       command: "gate.approve",
       args: { story: "DIPO-512", note: "dipo reject DIPO-512" },
     });
+  });
+});
+
+describe("the steer, answer, park, ready, next, idea and note cards are held to their command's precheck (DIPO-605, 0026)", () => {
+  const CARDS: [string, unknown][] = [
+    ["steer", { kind: "steer", story: "DIPO-512", text: "Go on." }],
+    ["answer", { kind: "answer", question: QUESTION, text: "Yes." }],
+    ["park", { kind: "command", line: "dipo park DIPO-512 --note x", effect: "x" }],
+    ["ready", { kind: "ready", stories: ["DIPO-116"] }],
+    ["ready line", { kind: "command", line: "dipo ready DIPO-116", effect: "x" }],
+    ["next confirm", { kind: "command", line: "dipo next confirm DIPO-116", effect: "x" }],
+    ["next decline", { kind: "command", line: "dipo next decline DIPO-116", effect: "x" }],
+    ["idea accept", { kind: "command", line: `dipo idea accept ${OPEN_ITEM}`, effect: "x" }],
+    ["idea dismiss", { kind: "command", line: `dipo idea dismiss ${OPEN_ITEM}`, effect: "x" }],
+    ["note dismiss", { kind: "command", line: `dipo note dismiss ${OPEN_ITEM}`, effect: "x" }],
+  ];
+
+  it("asks each card's precheck at read, with what its line or fields name, and sends the command it resolved", () => {
+    asks.length = 0;
+    for (const [, card] of CARDS) expect(checkCard(card, facts).ok).toBe(true);
+    expect(asks).toEqual([
+      "steer DIPO-512",
+      `answer ${QUESTION}`,
+      "park DIPO-512",
+      "ready DIPO-116",
+      "ready DIPO-116",
+      "next confirm DIPO-116",
+      "next decline DIPO-116",
+      `idea accept ${OPEN_ITEM}`,
+      `idea dismiss ${OPEN_ITEM}`,
+      `note ${OPEN_ITEM}`,
+    ]);
+    expect(run("dipo park DIPO-512 --note x")).toEqual({
+      command: "story.park",
+      args: { story: "DIPO-512", note: "x" },
+    });
+  });
+
+  it("takes the target and the words of a card from its precheck", () => {
+    expect(checkCard(CARDS[1]?.[1], facts)).toMatchObject({
+      ok: true,
+      target: "DIPO-300",
+      consequence: "answers it and resumes the story",
+    });
+    expect(checkCard(CARDS[3]?.[1], facts)).toMatchObject({
+      ok: true,
+      consequence: "goes through the Ready gate; the gate decides",
+    });
+  });
+
+  it("still refuses what its old state checks refused, with the precheck's refusal in place of the card", () => {
+    const refused: [unknown, string][] = [
+      [{ kind: "steer", story: "DIPO-300", text: "x" }, "DIPO-300 is Parked, not running"],
+      [{ kind: "steer", story: "DIPO-9", text: "x" }, "DIPO-9 is Done, not running"],
+      [{ kind: "answer", question: "qst_01J9ZK5Q8W3V4X6Y7Z8A9B0P02", text: "x" }, "is not open"],
+      [{ kind: "ready", stories: ["DIPO-512"] }, "DIPO-512 is In Progress"],
+      [{ kind: "command", line: "dipo park DIPO-9 --note x", effect: "x" }, "DIPO-9 is Done"],
+      [{ kind: "command", line: "dipo ready DIPO-9", effect: "x" }, "DIPO-9 is Done"],
+      [{ kind: "command", line: "dipo next confirm DIPO-512", effect: "x" }, "is not offered"],
+      [{ kind: "command", line: "dipo next decline DIPO-512", effect: "x" }, "is not offered"],
+      [
+        { kind: "command", line: "dipo idea accept 0123456789abcde0", effect: "x" },
+        "dismissed already",
+      ],
+      [
+        { kind: "command", line: "dipo note dismiss 0123456789abcde0", effect: "x" },
+        "is dismissed",
+      ],
+    ];
+    for (const [card, words] of refused) {
+      const read = checkCard(card, facts);
+      expect(read.ok).toBe(false);
+      expect(JSON.stringify(read)).toContain(words);
+      expect(read).not.toHaveProperty("run");
+    }
+  });
+
+  it("reads the state again when the Yes asks: a state change between the read and the Yes refuses it", () => {
+    const state = { ...STORIES };
+    const moving: CardFacts = {
+      ...facts,
+      prechecks: {
+        ...(facts.prechecks as NonNullable<CardFacts["prechecks"]>),
+        steer: (story) =>
+          state[story] === "In Progress"
+            ? { ok: true, target: story }
+            : { ok: false, refusal: `${story} is ${state[story]}, not running` },
+      },
+    };
+    const card = { kind: "steer", story: "DIPO-512", text: "x" };
+    expect(checkCard(card, moving).ok).toBe(true);
+    state["DIPO-512"] = "Done";
+    expect(checkCard(card, moving)).toMatchObject({
+      ok: false,
+      problems: [expect.stringContaining("DIPO-512 is Done")],
+    });
+  });
+
+  it("refuses a card whose precheck throws, and a card with no prechecks to ask, and sends no run", () => {
+    const broken: CardFacts = {
+      ...facts,
+      prechecks: {
+        ...OTHER_CHECKS,
+        resume: () => ({ ok: true }),
+        run: () => ({ ok: true }),
+        steer: throwing,
+        answer: throwing,
+        park: throwing,
+        ready: throwing,
+        next: throwing,
+        idea: throwing,
+        note: throwing,
+      },
+    };
+    for (const [, card] of CARDS) {
+      for (const over of [broken, { story: facts.story }]) {
+        const read = checkCard(card, over);
+        expect(read.ok).toBe(false);
+        expect(JSON.stringify(read)).toContain("could not check it first");
+        expect(read).not.toHaveProperty("run");
+      }
+    }
+  });
+
+  it("holds a line to the story it names: not the card's effect, not a second command, not a quoted one", () => {
+    asks.length = 0;
+    expect(
+      checkCard(
+        { kind: "command", line: "dipo park DIPO-9 --note x", effect: "Parks DIPO-512." },
+        facts,
+      ),
+    ).toMatchObject({ ok: false });
+    expect(asks).toEqual(["park DIPO-9"]);
+    for (const line of [
+      "dipo park DIPO-512 --note x; dipo drop DIPO-512",
+      "dipo park DIPO-512 --note x && dipo drop DIPO-512",
+      "dipo park DIPO-512 --note x | dipo drop DIPO-512",
+      'dipo park DIPO-512 --note "$(dipo drop DIPO-512)"',
+      "dipo park DIPO-512 --note `dipo drop DIPO-512`",
+      "dipo ready DIPO-116; dipo drop DIPO-116",
+      "dipo next confirm DIPO-116 && dipo drop DIPO-116",
+      `dipo note dismiss ${OPEN_ITEM}; dipo drop DIPO-116`,
+    ]) {
+      asks.length = 0;
+      const read = checkCard({ kind: "command", line, effect: "x" }, facts);
+      expect(read.ok).toBe(false);
+      expect(read).not.toHaveProperty("run");
+      expect(asks).toEqual([]);
+    }
+    // A quoted command inside the note is only the note's words: the line stays a park of DIPO-512.
+    expect(run('dipo park DIPO-512 --note "then dipo drop DIPO-116"')).toEqual({
+      command: "story.park",
+      args: { story: "DIPO-512", note: "then dipo drop DIPO-116" },
+    });
+    // Another word after the table's form is not in the table: copy-only, never run.
+    expect(run("dipo park DIPO-512 --note x --budget +10%")).toBeUndefined();
+    expect(run("dipo next confirm DIPO-116 DIPO-512")).toBeUndefined();
+  });
+
+  it("keeps no state check of its own for these kinds", async () => {
+    const source = await Bun.file(join(import.meta.dir, "../../src/run/chat-cards.ts")).text();
+    for (const old of [
+      'lifecycle !== "In Progress"',
+      'lifecycle !== "Refined"',
+      "facts.question(",
+      "only a Refined story goes Ready",
+    ]) {
+      expect(source).not.toContain(old);
+    }
   });
 });

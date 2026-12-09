@@ -49,11 +49,27 @@ export type CardCheck =
       readonly args?: Readonly<Record<string, unknown>>;
       /** What the command does, for the card's line. */
       readonly consequence?: string;
+      /** The story or other item the command acts on, as the office writes it. */
+      readonly target?: string;
     }
   | { readonly ok: false; readonly refusal: string };
 
 /** The prechecks of the commands a card sends (0026), each reading the office's state only. */
 export interface CardPrechecks {
+  /** `work.steer` of the named story: it runs, and its next session or turn takes the text. */
+  steer(story: string): CardCheck;
+  /** `work.answer` of the named question: it is open. */
+  answer(question: string): CardCheck;
+  /** `story.park` of the named story. */
+  park(story: string): CardCheck;
+  /** `story.ready` of one story: Refined, filed on the base, with no edit open. */
+  ready(story: string): CardCheck;
+  /** `nextUp.confirm` or `nextUp.decline` of the named story: a NEXT UP item is offered for it. */
+  next(answer: "confirm" | "decline", story: string): CardCheck;
+  /** `idea.accept` or `idea.dismiss` of the idea: it is open. */
+  idea(answer: "accept" | "dismiss", idea: string): CardCheck;
+  /** `note.dismiss` of the decision note: it is open. */
+  note(note: string): CardCheck;
   /** `work.resume` of the story, with the top-up the card carries. */
   resume(
     story: string,
@@ -71,12 +87,10 @@ export interface CardPrechecks {
   resumeStarts(): CardCheck;
 }
 
-/** What a card is checked against: the office's stories and open questions. */
+/** What a card is checked against: the office's stories, and the commands' prechecks. */
 export interface CardFacts {
   /** The story `id` names: its id as the office writes it and its lifecycle; null when unknown. */
   story(id: string): { readonly id: string; readonly lifecycle: string } | null;
-  /** The open question `id` names, with the story that asked it; null when none is open. */
-  question(id: string): { readonly story: string } | null;
   /** The commands' prechecks; a card is held to them when given (0026). */
   readonly prechecks?: CardPrechecks;
 }
@@ -299,6 +313,40 @@ export function resolveLine(line: string, facts: CardFacts): Resolved {
   }
 }
 
+/** The args of a card's command that its precheck reads. */
+interface CheckArgs {
+  story?: string;
+  stories?: string[];
+  note?: string;
+  budget?: ResumeBudget;
+  question?: string;
+  idea?: string;
+}
+
+/** What asks the precheck of each command a card sends (0026). */
+const CHECKS: Readonly<Record<string, (prechecks: CardPrechecks, args: CheckArgs) => CardCheck>> = {
+  "work.resume": (p, a) =>
+    p.resume(a.story as string, {
+      ...(a.note === undefined ? {} : { note: a.note }),
+      ...(a.budget === undefined ? {} : { budget: a.budget }),
+    }),
+  "work.run": (p, a) => p.run((a.stories as string[])[0] as string),
+  "gate.approve": (p, a) =>
+    p.approve(a.story as string, a.note === undefined ? {} : { note: a.note }),
+  "gate.reject": (p, a) => p.reject(a.story as string, { note: a.note as string }),
+  "daemon.update": (p) => p.update(),
+  "daemon.resumeStarts": (p) => p.resumeStarts(),
+  "work.steer": (p, a) => p.steer(a.story as string),
+  "work.answer": (p, a) => p.answer(a.question as string),
+  "story.park": (p, a) => p.park(a.story as string),
+  "story.ready": (p, a) => readyChecked(p, a.stories as string[]),
+  "nextUp.confirm": (p, a) => p.next("confirm", a.story as string),
+  "nextUp.decline": (p, a) => p.next("decline", a.story as string),
+  "idea.accept": (p, a) => p.idea("accept", a.idea as string),
+  "idea.dismiss": (p, a) => p.idea("dismiss", a.idea as string),
+  "note.dismiss": (p, a) => p.note(a.note as string),
+};
+
 /**
  * A card's command held to its precheck (0026): the problem that refuses the card, or what the
  * precheck adds to it. A precheck that throws refuses the card too, so a card never goes on past
@@ -307,54 +355,55 @@ export function resolveLine(line: string, facts: CardFacts): Resolved {
 function prechecked(
   facts: CardFacts,
   run: ChatCardRun,
+  field = "line",
 ):
   | { readonly problems: string[] }
   | {
       readonly caps?: NonNullable<ChatCardView["caps"]>;
       readonly args?: Readonly<Record<string, unknown>>;
       readonly consequence?: string;
+      readonly target?: string;
     } {
   const { prechecks } = facts;
   // Without them a card that needs the office's state to be sent is not offered.
-  if (prechecks === undefined) return STATE_COMMANDS.has(run.command) ? NO_PRECHECKS : {};
-  const args = run.args as {
-    story?: string;
-    stories?: string[];
-    note?: string;
-    budget?: ResumeBudget;
-  };
+  if (prechecks === undefined) {
+    return STATE_COMMANDS.has(run.command) ? noPrechecks(field) : {};
+  }
+  const check = CHECKS[run.command];
+  if (check === undefined) return {};
   let checked: CardCheck;
   try {
-    if (run.command === "work.resume") {
-      checked = prechecks.resume(args.story as string, {
-        ...(args.note === undefined ? {} : { note: args.note }),
-        ...(args.budget === undefined ? {} : { budget: args.budget }),
-      });
-    } else if (run.command === "work.run") {
-      checked = prechecks.run((args.stories as string[])[0] as string);
-    } else if (run.command === "gate.approve") {
-      checked = prechecks.approve(
-        args.story as string,
-        args.note === undefined ? {} : { note: args.note },
-      );
-    } else if (run.command === "gate.reject") {
-      checked = prechecks.reject(args.story as string, { note: args.note as string });
-    } else if (run.command === "daemon.update") {
-      checked = prechecks.update();
-    } else if (run.command === "daemon.resumeStarts") {
-      checked = prechecks.resumeStarts();
-    } else return {};
+    checked = check(prechecks, run.args as CheckArgs);
   } catch (error) {
     const why = error instanceof Error ? error.message : String(error);
     return {
-      problems: [`line: dipo could not check it first (${cleanText(why)}), so it is not offered`],
+      problems: [
+        `${field}: dipo could not check it first (${cleanText(why)}), so it is not offered`,
+      ],
     };
   }
-  if (!checked.ok) return { problems: [`line: ${cleanText(checked.refusal)}`] };
+  if (!checked.ok) return { problems: [`${field}: ${cleanText(checked.refusal)}`] };
   return {
     ...(checked.caps === undefined ? {} : { caps: checked.caps }),
     ...(checked.args === undefined ? {} : { args: checked.args }),
     ...(checked.consequence === undefined ? {} : { consequence: checked.consequence }),
+    ...(checked.target === undefined ? {} : { target: checked.target }),
+  };
+}
+
+/** `story.ready` of every story it names: the first refusal, else what each one goes through. */
+function readyChecked(prechecks: CardPrechecks, stories: readonly string[]): CardCheck {
+  const checks = stories.map((story) => prechecks.ready(story));
+  const refused = checks.find((check) => !check.ok);
+  if (refused !== undefined) return refused;
+  const oks = checks.flatMap((check) => (check.ok ? [check] : []));
+  return {
+    ok: true,
+    target: oks.map((check) => check.target).join(", "),
+    consequence:
+      oks.length === 1
+        ? (oks[0]?.consequence ?? "")
+        : oks.map((check) => `${check.target} ${check.consequence}`).join("; "),
   };
 }
 
@@ -363,11 +412,22 @@ const STATE_COMMANDS: ReadonlySet<string> = new Set([
   "gate.approve",
   "gate.reject",
   "daemon.update",
+  "work.steer",
+  "work.answer",
+  "story.park",
+  "story.ready",
+  "nextUp.confirm",
+  "nextUp.decline",
+  "idea.accept",
+  "idea.dismiss",
+  "note.dismiss",
 ]);
 
-const NO_PRECHECKS = {
-  problems: ["line: dipo could not check it first (no prechecks here), so it is not offered"],
-};
+function noPrechecks(field: string) {
+  return {
+    problems: [`${field}: dipo could not check it first (no prechecks here), so it is not offered`],
+  };
+}
 
 type CardChecked = ReturnType<typeof cardProblems>;
 
@@ -440,37 +500,54 @@ export function cardProblems(
     case "steer": {
       const story = facts.story(card.story);
       if (story === null) return { problems: [`story: this office has no story ${card.story}`] };
-      if (story.lifecycle !== "In Progress") {
-        return {
-          problems: [
-            `story: ${story.id} is ${story.lifecycle}, not running; a steer reaches only a running story${story.lifecycle === "Parked" ? " (a resume card resumes a parked story with a note)" : ""}`,
-          ],
-        };
-      }
-      return { target: story.id, consequence: "arrives at its next turn" };
+      const checked = prechecked(
+        facts,
+        { command: "work.steer", args: { story: story.id } },
+        "story",
+      );
+      if ("problems" in checked) return checked;
+      return { target: story.id, consequence: checked.consequence ?? "" };
     }
     case "answer": {
-      const asked = facts.question(card.question);
-      if (asked === null) return { problems: [`question: ${card.question} is not open`] };
-      return { target: asked.story, consequence: "answers it and resumes the story" };
+      const checked = prechecked(
+        facts,
+        { command: "work.answer", args: { question: card.question } },
+        "question",
+      );
+      if ("problems" in checked) return checked;
+      return { target: checked.target ?? card.question, consequence: checked.consequence ?? "" };
     }
     case "resume":
       return resumeCardProblems(card, facts);
     case "ready": {
       const problems: string[] = [];
       const ids: string[] = [];
+      const consequences: string[] = [];
       for (const [index, id] of card.stories.entries()) {
         const story = facts.story(id);
         if (story === null) {
           problems.push(`stories.${index}: this office has no story ${id}`);
-        } else if (story.lifecycle !== "Refined") {
-          problems.push(
-            `stories.${index}: ${story.id} is ${story.lifecycle}; only a Refined story goes Ready`,
-          );
-        } else ids.push(story.id);
+          continue;
+        }
+        const checked = prechecked(
+          facts,
+          { command: "story.ready", args: { stories: [story.id] } },
+          `stories.${index}`,
+        );
+        if ("problems" in checked) problems.push(...checked.problems);
+        else {
+          ids.push(story.id);
+          consequences.push(checked.consequence ?? "");
+        }
       }
       if (problems.length > 0) return { problems };
-      return { target: ids.join(", "), consequence: "goes through the Ready gate" };
+      return {
+        target: ids.join(", "),
+        consequence:
+          ids.length === 1
+            ? (consequences[0] ?? "")
+            : ids.map((id, at) => `${id} ${consequences[at]}`).join("; "),
+      };
     }
     case "command":
       return commandCardProblems(card, facts);

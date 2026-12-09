@@ -58,6 +58,7 @@ import { type CodeHost, CodeHostError } from "../platform/host";
 import type { ProcessProbe, SignalProcess } from "../platform/process";
 import {
   type PlanningGate,
+  readyEditOpen,
   readyStories,
   recheckReadyStory,
   type ReadyIdentity,
@@ -130,12 +131,170 @@ type LossesResult = {
 
 /** `story.park` of a story that is neither Refined, Ready, In Progress, In Review nor Parked. */
 export const NOT_PARKABLE = "story.notParkable";
+/** `story.ready`'s precheck refuses a story the command would list as refused. */
+export const NOT_READY = "story.notReady";
 export const STORY_ACTIVE = "story.active";
 export const HAS_DEPENDENTS = "story.hasDependents";
 export const PR_NOT_CLOSED = "story.prNotClosed";
 export const NOT_DROPPABLE = "story.notDroppable";
 /** 0005's retryable code: a worker host of the parked run still runs (0020). */
 export const RUN_HOST_ALIVE = "run.hostAlive";
+
+/** What a park reads of the story: its view, a failed hold, and where it stands. */
+function parkState(
+  office: OfficeHandle,
+  stories: StoryPlanningDeps["stories"],
+  lane: PlanningLane | undefined,
+  key: StoryKey,
+) {
+  const view = storyView(office, key);
+  // A park whose hold failed to write is no park (DIPO-401): the story is where the hold found
+  // it, and this park sends it again.
+  const failed = lane?.failedHold(key);
+  const lifecycle =
+    failed !== undefined && view?.lifecycle === "Parked"
+      ? (failed.from ?? view.lifecycle)
+      : view?.lifecycle;
+  const claim = liveClaimOf(office, key);
+  const running = activeRuns(office).some((run) => run.kind === "story" && run.key === key);
+  return {
+    view,
+    failed,
+    lifecycle,
+    parked: lifecycle === "Parked" || openPark(stories, office, key) !== null,
+    hasRun:
+      running || (claim !== null && (lifecycle === "In Progress" || lifecycle === "In Review")),
+  };
+}
+
+/**
+ * The precheck of `story.park` (0026): the refusal the command gives for the story, else null. A
+ * story already parked passes (the target state, 0005); one with a run parks through run control
+ * when this dipo can (`canParkRun`); any other is Refined or Ready. The command and a chat card
+ * call it.
+ */
+export function parkPrecheck(
+  office: OfficeHandle,
+  stories: StoryPlanningDeps["stories"],
+  lane: PlanningLane | undefined,
+  identity: { readonly key: StoryKey; readonly story: string },
+  canParkRun = true,
+): CommandError | null {
+  const { key, story } = identity;
+  const state = parkState(office, stories, lane, key);
+  if (state.parked) return null;
+  if (state.hasRun) {
+    return canParkRun
+      ? null
+      : new CommandError(NOT_PARKABLE, `${story} has a run, and this dipo cannot park a run.`, {
+          story,
+        });
+  }
+  if (state.view === null || (state.lifecycle !== "Refined" && state.lifecycle !== "Ready")) {
+    return new CommandError(
+      NOT_PARKABLE,
+      `${story} is ${state.lifecycle ?? "unknown"}; only a Refined, Ready, In Progress or In Review story can be parked.`,
+      { story },
+    );
+  }
+  return null;
+}
+
+/** What `story.ready` makes of one story it names, before any gate runs. */
+export type ReadyGuard =
+  | { readonly kind: "error"; readonly error: CommandError }
+  | { readonly kind: "refused"; readonly story: StoryId; readonly messages: string[] }
+  /** A Ready story a structural check blocked, checked on the base again (DIPO-577). */
+  | { readonly kind: "recheck"; readonly story: StoryId; readonly key: StoryKey }
+  | { readonly kind: "choose"; readonly story: StoryId; readonly key: StoryKey };
+
+/**
+ * What `story.ready` does with the story `ref` names: an error for a draft or a story the base does
+ * not hold (its filing PR has not merged), a refusal for one that is not Refined or is held by a
+ * backlog change, a recheck of a blocked Ready story, else the story goes to the gate. The command
+ * and `readyPrecheck` read it.
+ */
+export function readyGuard(
+  office: OfficeHandle,
+  stories: StoryPlanningDeps["stories"],
+  ref: string,
+): ReadyGuard {
+  const id = ref.startsWith("sto_") ? ref : ref.toUpperCase();
+  if (isProvisionalId(id)) {
+    return {
+      kind: "error",
+      error: new CommandError(
+        "story.draft",
+        `${id} is a draft; promote it to a story before it can be set Ready.`,
+        { story: id },
+      ),
+    };
+  }
+  const found = resolveStoryRef(office, id);
+  const view = found.ok ? storyView(office, found.key) : null;
+  if (!found.ok || view === null || view.lifecycle === "Removed") {
+    if (found.ok || found.error.code === "story.unknown") {
+      return {
+        kind: "error",
+        error: new CommandError("story.unknown", `No story has the id ${id}.`, { story: id }),
+      };
+    }
+    return {
+      kind: "error",
+      error: new CommandError(found.error.code, found.error.message, found.error.details),
+    };
+  }
+  const block = view.lifecycle === "Ready" ? stories.readyBlock(office, found.key) : null;
+  if (block?.blocked === true) {
+    // DIPO-577: a Ready story a structural check blocked is checked again on the base.
+    const touching = block.openPrs;
+    if (touching.length > 0 || block.pending) {
+      const why =
+        touching.length > 0
+          ? `the open backlog PR ${touching.map((pr) => `#${pr}`).join(", ")} touches it`
+          : "a backlog change of it is pending";
+      return {
+        kind: "refused",
+        story: found.story,
+        messages: [
+          `${found.story} is held by a structural check, but ${why}; try again once that settled.`,
+        ],
+      };
+    }
+    return { kind: "recheck", story: found.story, key: found.key };
+  }
+  if (view.lifecycle !== "Refined") {
+    return {
+      kind: "refused",
+      story: found.story,
+      messages: [`${found.story} is ${view.lifecycle}; only a Refined story is set Ready.`],
+    };
+  }
+  return { kind: "choose", story: found.story, key: found.key };
+}
+
+/**
+ * The precheck of `story.ready` (0026) for one story: the refusal the command gives for it, else
+ * null: the story is Refined, the base holds it (its filing PR merged) and no edit of it is open
+ * in the lane. The gate itself runs only in the command; a card says what the stored decision for
+ * the story's current content is, or that the gate decides.
+ */
+export function readyPrecheck(
+  office: OfficeHandle,
+  stories: StoryPlanningDeps["stories"],
+  lane: PlanningLane | undefined,
+  ref: string,
+): CommandError | null {
+  const guard = readyGuard(office, stories, ref);
+  if (guard.kind === "error") return guard.error;
+  if (guard.kind === "refused") {
+    return new CommandError(NOT_READY, guard.messages.join(" "), { story: guard.story });
+  }
+  const open = guard.kind === "choose" ? readyEditOpen(lane, guard.key) : null;
+  return open === null
+    ? null
+    : new CommandError(NOT_READY, `${guard.story}: ${open}`, { story: guard.story });
+}
 
 export class StoryPlanning {
   readonly #deps: StoryPlanningDeps;
@@ -250,60 +409,26 @@ export class StoryPlanning {
     const refused: ReadyResult["refused"] = [];
     const rechecked: string[] = [];
     for (const ref of args.stories) {
-      const id = ref.startsWith("sto_") ? ref : ref.toUpperCase();
-      if (isProvisionalId(id)) {
-        throw new CommandError(
-          "story.draft",
-          `${id} is a draft; promote it to a story before it can be set Ready.`,
-          { story: id },
-        );
-      }
-      const found = resolveStoryRef(office, id);
-      const view = found.ok ? storyView(office, found.key) : null;
-      if (!found.ok || view === null || view.lifecycle === "Removed") {
-        if (found.ok || found.error.code === "story.unknown") {
-          throw new CommandError("story.unknown", `No story has the id ${id}.`, { story: id });
-        }
-        throw new CommandError(found.error.code, found.error.message, found.error.details);
-      }
-      if (chosen.some((other) => other.story === found.story)) continue;
-      if (refused.some((other) => other.story === found.story)) continue;
-      const block =
-        view.lifecycle === "Ready" ? this.#deps.stories.readyBlock(office, found.key) : null;
-      if (block?.blocked === true) {
-        // DIPO-577: a Ready story a structural check blocked is checked again on the base.
-        const touching = block.openPrs;
-        if (touching.length > 0 || block.pending) {
-          const why =
-            touching.length > 0
-              ? `the open backlog PR ${touching.map((pr) => `#${pr}`).join(", ")} touches it`
-              : "a backlog change of it is pending";
-          refused.push({
-            story: found.story,
-            messages: [
-              `${found.story} is held by a structural check, but ${why}; try again once that settled.`,
-            ],
-          });
-          continue;
-        }
-        const messages = await recheckReadyStory({ office, gate }, found.key);
+      const guard = readyGuard(office, this.#deps.stories, ref);
+      if (guard.kind === "error") throw guard.error;
+      if (chosen.some((other) => other.story === guard.story)) continue;
+      if (refused.some((other) => other.story === guard.story)) continue;
+      if (guard.kind === "refused") {
+        refused.push({ story: guard.story, messages: guard.messages });
+      } else if (guard.kind === "recheck") {
+        const messages = await recheckReadyStory({ office, gate }, guard.key);
         if (messages.length > 0) {
-          refused.push({ story: found.story, messages });
+          refused.push({ story: guard.story, messages });
         } else {
-          const key = found.key;
+          const { key } = guard;
           ctx.commit((): NewEntry[] => {
             this.#deps.stories.clearReadyBlock(office, key, ctx.clock.now());
             return [];
           });
-          rechecked.push(found.story);
+          rechecked.push(guard.story);
         }
-      } else if (view.lifecycle !== "Refined") {
-        refused.push({
-          story: found.story,
-          messages: [`${found.story} is ${view.lifecycle}; only a Refined story is set Ready.`],
-        });
       } else {
-        chosen.push({ story: found.story, key: found.key });
+        chosen.push({ story: guard.story, key: guard.key });
       }
     }
     const batch = await readyStories({ office, lane, gate }, chosen);
@@ -326,41 +451,30 @@ export class StoryPlanning {
     const identity = identityOf(ctx, args.story);
     const { key, story } = identity;
     const result = { story, key };
-    const view = storyView(office, key);
-    // A park whose hold failed to write is no park (DIPO-401): the story is where the hold found
-    // it, and this park sends it again.
-    const failed = this.#deps.lane(office.officeId)?.failedHold(key);
-    const lifecycle =
-      failed !== undefined && view?.lifecycle === "Parked"
-        ? (failed.from ?? view.lifecycle)
-        : view?.lifecycle;
+    const refused = parkPrecheck(
+      office,
+      this.#deps.stories,
+      this.#deps.lane(office.officeId),
+      identity,
+      this.#deps.parkRun !== undefined,
+    );
+    if (refused !== null) throw refused;
+    const state = parkState(office, this.#deps.stories, this.#deps.lane(office.officeId), key);
+    const { view, failed, lifecycle } = state;
     // Parked already: the target state (0005).
-    if (lifecycle === "Parked" || openPark(this.#deps.stories, office, key) !== null) {
-      return { result, changed: false };
-    }
-    const claim = liveClaimOf(office, key);
-    const running = activeRuns(office).some((run) => run.kind === "story" && run.key === key);
-    if (running || (claim !== null && (lifecycle === "In Progress" || lifecycle === "In Review"))) {
+    if (state.parked) return { result, changed: false };
+    if (state.hasRun) {
       // A story with a run parks through run control, which stops a running worker first.
-      if (this.#deps.parkRun === undefined) {
-        throw new CommandError(
-          NOT_PARKABLE,
-          `${story} has a run, and this dipo cannot park a run.`,
-          { story },
-        );
-      }
-      const parked = await this.#deps.parkRun(ctx, { story: args.story, note: args.note });
+      const { parkRun } = this.#deps;
+      if (parkRun === undefined) throw new Error("the park precheck let a run through");
+      const parked = await parkRun(ctx, { story: args.story, note: args.note });
       return {
         result: { ...result, run: parked.result.run },
         ...(parked.changed === undefined ? {} : { changed: parked.changed }),
       };
     }
     if (view === null || (lifecycle !== "Refined" && lifecycle !== "Ready")) {
-      throw new CommandError(
-        NOT_PARKABLE,
-        `${story} is ${lifecycle ?? "unknown"}; only a Refined, Ready, In Progress or In Review story can be parked.`,
-        { story },
-      );
+      throw new Error("the park precheck let an unparkable story through");
     }
     const from: "Refined" | "Ready" = lifecycle;
     const lane = this.#laneOf(office);

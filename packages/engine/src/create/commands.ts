@@ -441,6 +441,7 @@ export function buildCommandServices(
     runs?: EngineRuns;
     workRun?: WorkRun;
     update?: Pick<SelfUpdate, "precheck"> | null;
+    nextUp?: Pick<NextUp, "precheck">;
   } = {};
   const runs = runsOf(core, story, partners, {
     resumption: () => later.runs?.resumption,
@@ -448,6 +449,9 @@ export function buildCommandServices(
     update: () => later.update,
     startsPaused: () => later.runs?.startsPaused,
     unavailable: () => core.lifecycle.unavailable,
+    stories: core.stories,
+    lane: (office) => story.lane.planning(office),
+    nextUp: () => later.nextUp,
   });
   later.runs = runs;
   const reconciler = reconcilerOf(core, story, runs);
@@ -455,6 +459,8 @@ export function buildCommandServices(
   const autoMerge = autoMergeOf(core, story, runs);
   const workRun = workRunOf(core, story, runs, runProfiles);
   later.workRun = workRun;
+  const nextUp = nextUpOf(core, story, runs, workRun);
+  later.nextUp = nextUp;
   listenForIdeas(core, runs);
   return {
     runs,
@@ -468,7 +474,7 @@ export function buildCommandServices(
     runProfiles,
     storyTests: storyTestsOf(core, story, runs, { runProfiles, autoMerge }),
     workRun,
-    nextUp: nextUpOf(core, story, runs, workRun),
+    nextUp,
     teardown: teardownOf(core, story, runs),
     autoMerge,
     mergeGates: mergeGatesOf(core, story, runs, autoMerge),

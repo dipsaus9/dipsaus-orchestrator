@@ -426,6 +426,9 @@ describe("the precheck a chat card shares with approve and reject (DIPO-604, 002
     update: () => null,
     startsPaused: () => undefined,
     unavailable: () => null,
+    stories: {} as never,
+    lane: () => undefined,
+    nextUp: () => undefined,
   };
 
   it("gives the card the gate and its head, and the handler refuses what the precheck refuses", async () => {
