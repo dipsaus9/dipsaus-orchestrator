@@ -213,7 +213,7 @@ async function world(options: Options = {}) {
         return await fix.conflict(office, runId, input);
       },
       // As the daemon wires it (`create/runs.ts`): the one hand-off marker.
-      handedOff: (_office, runId, head) => fix.handedOff(runId, head),
+      handedOff: (_office, runId, commit) => fix.handedOff(runId, commit),
     },
   });
   /** The conflict rounds queued for the merge. */
