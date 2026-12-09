@@ -16,7 +16,6 @@ export {
   placeOfStart,
   Places,
   PLACES,
-  PLACES_STEP,
   placeTaken,
   slotHolders,
   slotsFullText,

@@ -813,9 +813,15 @@ async function buildDaemon(
   const steering: RunSteering = {
     send: async () => ({ ok: false, reason: "the worker host has exited" }),
   };
+  // The office manager is built after the run services: its loads reach them through this set.
+  const loadedListeners = new Set<(office: OfficeId) => void>();
   const runs = composeRuns({
     stories: backlogLayout,
     clock: officeClock,
+    loaded: (listener) => {
+      loadedListeners.add(listener);
+      return () => loadedListeners.delete(listener);
+    },
     ids: { next: (prefix: IdPrefix) => loaded().ids.next(prefix) },
     offices,
     worker: scriptedPort(),
@@ -962,10 +968,12 @@ async function buildDaemon(
       answers.feature,
       startsPaused.feature,
       resumption.feature,
-      places.feature,
     ],
   });
   setup = s;
+  s.manager.onLoaded((office) => {
+    for (const listener of loadedListeners) listener(office);
+  });
   if (restart.after !== undefined) s.clock.advanceTo(restart.after);
   let officeId = restart.officeId;
   if (officeId === undefined) {

@@ -177,9 +177,6 @@ export function featureList(core: Core, services: Services): FeatureModule[] {
     // The office's starts paused, armed again at load, and `work.resume` (0020).
     runs.startsPaused.feature,
     runs.resumption.feature,
-    // After the outcomes' load step: what waited for a place starts once exits are decided.
-    runs.places.feature,
-    // After the places' drain: the offers count what waited for a slot.
     commands.nextUp.feature,
     office.retention.feature,
     office.usageAlerts.feature,

@@ -1108,6 +1108,8 @@ function baseRunPorts(options: RunsOptions, parts: RunPortParts): Omit<RunPorts,
     release: (office, claim, reason) => options.claims.releaseUnstarted(office, claim, reason),
     // The office's starts paused lifts only while work is scheduled (0020).
     ...(options.scheduling === undefined ? {} : { scheduling: options.scheduling }),
+    // What waited for a place across a restart starts once its office is loaded (DIPO-607).
+    loaded: (listener) => options.offices.onLoaded(listener),
   };
 }
 

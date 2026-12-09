@@ -88,6 +88,11 @@ export interface RunPorts {
   readonly beforeExit?: (runId: string) => Promise<void>;
   /** False while no work is scheduled: the office's starts paused. */
   readonly scheduling?: () => boolean;
+  /**
+   * Hears each office the office manager finished loading (`OfficeManager.onLoaded`): the places
+   * drain it then (DIPO-607).
+   */
+  readonly loaded?: PlacesDeps["loaded"];
   /** Ingestion; every entry it appends reaches `onChanged` at once. */
   readonly ingest: Pick<OfficeIngestOptions, "watchdog"> & {
     /** Hears each run's worker exit. */
@@ -481,6 +486,7 @@ function buildOutcomes(
       fix: (office, run, start) => fixRounds.start(office, run, start),
     },
     ...given("scheduling", ports.scheduling),
+    ...given("loaded", ports.loaded),
     ...given("onChanged", ports.onChanged),
     ...given("warn", ports.warn),
   });

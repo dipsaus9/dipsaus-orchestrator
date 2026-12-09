@@ -104,7 +104,12 @@ describe("the daemon's box workers", () => {
         holds: new AdapterPauses({ clock, notify: () => {} }),
         engineGit: { forOffice: () => undefined },
         claims: {},
-        offices: { config: () => undefined, get: () => undefined, loadedOffices: () => [] },
+        offices: {
+          config: () => undefined,
+          get: () => undefined,
+          loadedOffices: () => [],
+          onLoaded: () => () => {},
+        },
         slots: {},
         base: {},
         database: () => null,
