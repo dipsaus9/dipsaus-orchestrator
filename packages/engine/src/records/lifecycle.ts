@@ -13,8 +13,8 @@
 // and so is `done`, except that a run ended done while its story is not Done stands open at In
 // Review again when reconcile finds it so (DIPO-607); a parked run reopens on resume, or stands
 // open at In Review again when the maintainer's override or a resume with no session lifts the
-// park. `parkedMs` is the time the run
-// stood ended, at In Review or waiting, which its minute cap leaves out.
+// park. `parkedMs` is the time the run stood ended, at In Review or waiting, which its minute cap
+// leaves out.
 
 /** How a run ends (0020). */
 export const RUN_ENDS = ["done", "parked", "dropped"] as const;
