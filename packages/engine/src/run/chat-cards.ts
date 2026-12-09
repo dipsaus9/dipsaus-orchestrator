@@ -249,18 +249,21 @@ function operatorRun(
   return a === "resume-starts" ? { run: { command: "daemon.resumeStarts", args: {} } } : null;
 }
 
+/** The idea and note lines: accept or dismiss an idea, dismiss a note. */
+function ideaOrNoteRun(verb: string, a: string | undefined, b: string | undefined): Resolved {
+  if (verb === "idea") {
+    return a === "accept" || a === "dismiss" ? refRun(`idea.${a}`, "idea", b) : null;
+  }
+  return a === "dismiss" ? refRun("note.dismiss", "note", b) : null;
+}
+
 /**
  * The fixed table of line forms a command card may run (DIPO-578, 0026): park, resume with a note
-<<<<<<< 1d04c959c4927f5ca932722ad3e91e3609f472e0
- * and a top-up, run, ready, next-up, idea and note, approve with an optional note, reject with its
- * note, update and daemon resume-starts, each with exactly its flags. Null leaves the line
- * copy-only: test pass and fail record the maintainer's own test (0002), drop and discard ask at
- * their own prompt, and any other line or flag is not in the table. Problems refuse the card: a story the
-=======
- * and a top-up, run, ready, next-up, idea, note and the watch list's add, seen, drop and file, each with exactly its flags. Null leaves the line copy-only: approve, reject and
- * test pass and fail are the maintainer's own verdicts (0002), drop and discard ask at their own
- * prompt, and any other line or flag is not in the table. Problems refuse the card: a story the
->>>>>>> 5b23272d7e047c2892351d302fbad202002b030c
+ * and a top-up, run, ready, next-up, idea, note, the watch list's add, seen, drop and file,
+ * approve with an optional note, reject with its note, update and daemon resume-starts, each with
+ * exactly its flags. Null leaves the line copy-only: test pass and fail record the maintainer's
+ * own test (0002), drop and discard ask at their own prompt, and any other line or flag is not in
+ * the table. Problems refuse the card: a story the
  * office does not know. An idea or note id the office does not know is refused by its command.
  */
 export function resolveLine(line: string, facts: CardFacts): Resolved {
@@ -286,9 +289,8 @@ export function resolveLine(line: string, facts: CardFacts): Resolved {
       if (a !== "confirm" && a !== "decline") return null;
       return withIds(`nextUp.${a}`, [b as string], {});
     case "idea 4":
-      return a === "accept" || a === "dismiss" ? refRun(`idea.${a}`, "idea", b) : null;
     case "note 4":
-      return a === "dismiss" ? refRun("note.dismiss", "note", b) : null;
+      return ideaOrNoteRun(verb as string, a, b);
     default:
       if (verb === "watchlist") return watchlistRun(words);
       return verb === "ready" && words.length >= 3
