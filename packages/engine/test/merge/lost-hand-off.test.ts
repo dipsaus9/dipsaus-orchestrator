@@ -15,7 +15,7 @@ import { OFFICE_DEFAULTS } from "../../src/config";
 import { AutoMerge, writeCloseOutSummary } from "../../src/merge";
 import type { HostPr } from "../../src/platform/host";
 import { recordReviewVerdict } from "../../src/review/store";
-import { FixRounds, fixRoundQueued, type RunView } from "../../src/run";
+import { FIX_NOTICES, FixRounds, fixRoundQueued, type RunView } from "../../src/run";
 import { feedbackIntents } from "../../src/run/feedback";
 import { recordCatchUp } from "../../src/run/conflicts";
 import type { RunStoryFacts } from "../../src/run/resume";
@@ -23,6 +23,7 @@ import { insertStoryPr } from "../../src/records/story-prs";
 import { findRun } from "../../src/records";
 import { endRun, reopenNotDone } from "../../src/records/run-records";
 import { Places } from "../../src/run-state";
+import { loggedEvents } from "../ingest/helpers";
 import { heldFirstMessage } from "../run/held-session";
 import { REPO } from "../backlog/pr/helpers";
 import { plainTask } from "../prompts/helpers";
@@ -330,6 +331,11 @@ describe("a conflict round queued, then its run ended done before its session (D
     expect(await x.fix.recover(x.officeId)).toBe(1);
     await x.fix.idle();
     await x.places?.idle();
+    // The maintainer sees why the session starts: one notice that dipo restarts its held round.
+    const restarted = loggedEvents(x.office).filter(
+      (event) => event.type === "engine.notice" && JSON.stringify(event).includes(FIX_NOTICES.restarted),
+    );
+    expect(restarted).toHaveLength(1);
     expect(x.sessions).toHaveLength(1);
     expect(x.sessions[0]).toContain(MERGED.slice(0, 12));
     expect(x.queued()).toBe(1);

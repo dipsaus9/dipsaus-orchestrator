@@ -293,10 +293,15 @@ export class FixRounds {
   readonly #liftFailures = new Map<string, number>();
   /** The drains a queued round started, until they finished. */
   readonly #inflight = new Set<Promise<unknown>>();
-  /** The conflict merges handed to `conflict` in this daemon, as `<run>:<merge commit>`. */
+  /**
+   * The conflict merges handed to `conflict` in this daemon, as `<run>:<merge commit>`, marked
+   * whether or not a round was queued: a head is handed off once per daemon, so a refused hand-off
+   * is not retried by every auto-merge tick (each retry would push and notify again); a restart
+   * tries it once more.
+   */
   readonly #handedOff = new Set<string>();
-  /** The runs whose merge of the base and hand-off at In Review run now (`handingOff`). */
-  readonly #handingOff = new Set<string>();
+  /** How many merges of the base and hand-offs at In Review run now per run (`handingOff`). */
+  readonly #handingOff = new Map<string, number>();
 
   constructor(deps: FixRoundsDeps) {
     this.#deps = deps;
@@ -473,7 +478,7 @@ export class FixRounds {
    * auto-merge's lost hand-off check reads (DIPO-607), so no hand-off is made twice.
    */
   handedOff(runId: RunId, head: string): boolean {
-    return this.#handingOff.has(runId) || this.#handedOff.has(`${runId}:${head}`);
+    return (this.#handingOff.get(runId) ?? 0) > 0 || this.#handedOff.has(`${runId}:${head}`);
   }
 
   /**
@@ -481,11 +486,13 @@ export class FixRounds {
    * story In Review), with the run marked as handing off until it settled (`handedOff`).
    */
   async handingOff<T>(runId: RunId, work: () => Promise<T>): Promise<T> {
-    this.#handingOff.add(runId);
+    this.#handingOff.set(runId, (this.#handingOff.get(runId) ?? 0) + 1);
     try {
       return await work();
     } finally {
-      this.#handingOff.delete(runId);
+      const left = (this.#handingOff.get(runId) ?? 1) - 1;
+      if (left > 0) this.#handingOff.set(runId, left);
+      else this.#handingOff.delete(runId);
     }
   }
 
