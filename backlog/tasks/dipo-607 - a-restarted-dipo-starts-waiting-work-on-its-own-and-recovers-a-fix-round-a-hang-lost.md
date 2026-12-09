@@ -3,10 +3,10 @@ id: DIPO-607
 title: >-
   a restarted dipo starts waiting work on its own and recovers a fix round a
   hang lost
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-09 12:49'
-updated_date: '2026-12-09 12:52'
+updated_date: '2026-12-09 14:35'
 labels:
   - 'tier:L'
   - 'role:developer'
