@@ -21,6 +21,8 @@ import type { RunStoryFacts } from "../../src/run/resume";
 import { insertStoryPr } from "../../src/records/story-prs";
 import { findRun } from "../../src/records";
 import { endRun, reopenNotDone } from "../../src/records/run-records";
+import { Places } from "../../src/run-state";
+import { heldFirstMessage } from "../run/held-session";
 import { REPO } from "../backlog/pr/helpers";
 import { plainTask } from "../prompts/helpers";
 import { reviewedAt } from "../run/in-review";
@@ -41,6 +43,9 @@ const OLD = "1".repeat(40);
 const MERGED = "5".repeat(40);
 const CONFLICTS = [{ path: "src/greet.ts", kind: "content" as const }];
 
+/** When on, the story reads Done on the base. */
+const DONE = { on: false };
+
 let w: RoundsWorld | undefined;
 
 afterEach(() => {
@@ -60,6 +65,8 @@ interface Options {
   readonly headMoved?: boolean;
   /** How many hand-offs the fix rounds refuse first. */
   readonly refused?: number;
+  /** The office's places start the fix rounds, each session recording the message it got. */
+  readonly places?: boolean;
 }
 
 /** One story In Review whose recorded conflicted merge is its PR head, with no round queued. */
@@ -132,12 +139,21 @@ async function world(options: Options = {}) {
   git.heads.set(branch, head);
   git.trees.set(OLD, "tree-old");
   git.trees.set(head, "tree-merged");
+  const sessions: string[] = [];
+  const paused = { on: true };
+  let places: Places | null = null;
   const fix = new FixRounds({
     stories: backlogLayout,
     clock: rounds.t.clock,
     offices: { get: () => rounds.office, config: () => OFFICE_DEFAULTS },
-    story: async () => FACTS,
-    sessions: { next: async () => true },
+    story: async () => (DONE.on ? { ...FACTS, view: { ...FACTS.view, status: "Done" } } : FACTS),
+    sessions: {
+      next: async (_office, run) => {
+        sessions.push(heldFirstMessage(rounds.office, run.runId, rounds.t.clock.now()));
+        addAgent(rounds, run.runId, "developer", true);
+        return true;
+      },
+    },
     view: (_office, _handle, run): RunView => ({
       office: officeId,
       runId: run.runId,
@@ -149,8 +165,18 @@ async function world(options: Options = {}) {
       caps: { budgetTokens: 1_000_000, maxTurns: 100, maxMinutes: 60 },
       startedAt: 0,
     }),
-    places: () => undefined,
+    places: () => places ?? undefined,
   });
+  if (options.places === true) {
+    places = new Places({
+      clock: rounds.t.clock,
+      offices: { get: () => rounds.office },
+      limit: () => 3,
+      // Paused until the test lets the round start.
+      startsPaused: () => (paused.on ? "paused" : null),
+      starters: { fix: (office, run, start) => fix.start(office, run, start) },
+    });
+  }
   let refused = options.refused ?? 0;
   const merge = new AutoMerge({
     host,
@@ -188,6 +214,9 @@ async function world(options: Options = {}) {
   return {
     merge,
     fix,
+    places,
+    paused,
+    sessions,
     git,
     officeId,
     run: s.run as RunId,
@@ -248,5 +277,49 @@ describe("a conflict hand-off lost after its push (DIPO-607)", () => {
     expect(await x.merge.recoverHandOffs(x.officeId)).toBe(1);
     await settle();
     expect(x.queued()).toBe(1);
+  });
+});
+
+describe("a conflict round queued, then its run ended done before its session (DIPO-607)", () => {
+  it("starts the developer's session with the held conflict message after reconcile and recovery, once", async () => {
+    const x = await world({ places: true });
+    // The round was queued and the run reopened for it, waiting for the worker place.
+    expect(await x.merge.recoverHandOffs(x.officeId)).toBe(1);
+    await settle();
+    expect(x.queued()).toBe(1);
+    expect(findRun(x.office, x.run)?.waiting).toBe("fix");
+    // An earlier reconcile ended it done before its session started; the message stayed held.
+    x.office.immediate(() => endRun(x.office, x.run, 2, "done"));
+    expect(x.sessions).toEqual([]);
+    // Reconcile opens it at In Review; recovery finds the held round, not a new hand-off.
+    x.office.immediate(() => reopenNotDone(x.office, x.run));
+    expect(await x.merge.recoverHandOffs(x.officeId)).toBe(0);
+    x.paused.on = false;
+    expect(await x.fix.recover(x.officeId)).toBe(1);
+    await x.fix.idle();
+    await x.places?.idle();
+    expect(x.sessions).toHaveLength(1);
+    expect(x.sessions[0]).toContain(MERGED.slice(0, 12));
+    expect(x.queued()).toBe(1);
+    // Delivered: a second recovery queues nothing.
+    expect(await x.fix.recover(x.officeId)).toBe(0);
+    x.places?.close();
+  });
+
+  it("does not start the held round of a story Done on the base", async () => {
+    const x = await world();
+    expect(await x.merge.recoverHandOffs(x.officeId)).toBe(1);
+    await settle();
+    x.office.immediate(() => {
+      endRun(x.office, x.run, 2, "done");
+      reopenNotDone(x.office, x.run);
+    });
+    DONE.on = true;
+    try {
+      expect(await x.fix.recover(x.officeId)).toBe(0);
+      expect(findRun(x.office, x.run)?.waiting).toBeNull();
+    } finally {
+      DONE.on = false;
+    }
   });
 });

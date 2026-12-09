@@ -37,6 +37,12 @@
 //   catch-up's status restore are guarded writes that wait in the auto-merge queue (DIPO-606).
 // - Recovery (`recover`, the daemon's recovery step): every run open at In Review with its verdict
 //   in and a live claim gets `consider`.
+// - A held round. A run that waits In Review while a round's message is still held for it (queued,
+//   never delivered: the run was ended before its session started, then opened at In Review again
+//   by reconcile, DIPO-607) waits for the worker place again for that round (`reopen`, phase
+//   `build`), unless its story is Done on the base or its PR merged. No new message is written:
+//   the fix starter's session delivers the held one. `consider` checks this first, so recovery
+//   and every later trigger find it; once the run waits, it no longer waits In Review.
 // - A recorded conflict (DIPO-608). A run In Review whose latest conflicted merge dipo recorded is
 //   its branch head, with no round queued for that commit (a hand-off a hang cut short, which
 //   GitHub no longer shows as conflicting), gets its conflict round, the item built again from git
@@ -83,7 +89,7 @@ import { resolveIntent, runIntents } from "../records/intents";
 import type { RunView } from "./outcome-types";
 import { type BranchUnpark, type UnparkWriter } from "./park";
 import { heldByPark, type ParkStore } from "../records/park-state";
-import { recordBranchPush } from "../records/story-prs";
+import { findStoryPr, recordBranchPush } from "../records/story-prs";
 import type { Places, PlaceStart } from "../run-state/places";
 import { findRun, openAtInReview, RUN_PHASE_SQL, type StoredRun } from "../records/run-records";
 import type { RunStoryFacts } from "./resume";
@@ -243,6 +249,20 @@ function roundMessages(office: OfficeHandle, runId: RunId) {
   return feedbackIntents(office, runId).filter((item) => ROUND_SOURCES.has(item.source));
 }
 
+/**
+ * The head of the run's newest fix round whose message is still held for its next session (not a
+ * held test note or a catch-up's message), or null.
+ */
+function heldRoundHead(office: OfficeHandle, runId: RunId): string | null {
+  return (
+    roundMessages(office, runId)
+      .filter((item) => item.via === "next" && item.state === "pending")
+      .filter((item) => !item.key.startsWith(HELD_TEST_KEY))
+      .filter((item) => !item.key.startsWith(CATCH_UP_KEY))
+      .at(-1)?.key ?? null
+  );
+}
+
 /** True when a fix round was queued for `head` already: one round per head (0002). */
 export function fixRoundQueued(office: OfficeHandle, runId: RunId, head: string): boolean {
   return roundMessages(office, runId).some((item) => item.key === head);
@@ -310,6 +330,7 @@ export class FixRounds {
     if (office === undefined || config === undefined) return false;
     const run = findRun(office, runId);
     if (run === null || !this.#waitsInReview(office, run, exited)) return false;
+    if (heldRoundHead(office, runId) !== null) return await this.#requeueHeld(office, run);
     // The branch head is dipo's own conflict merge whose round never queued: that round, whatever
     // the verdict and the checks of an older commit say (DIPO-608).
     if (await this.#handRecordedConflict(officeId, office, run)) return true;
@@ -474,11 +495,7 @@ export class FixRounds {
     // Transient: an exit or resume of the run is being decided; the next drain tries again.
     if (this.#deps.guard?.busy(run.runId) === true) return false;
     // The round's message waits held on the one feedback path, with whatever else waits.
-    const head = roundMessages(office, run.runId)
-      .filter((item) => item.via === "next" && item.state === "pending")
-      .filter((item) => !item.key.startsWith(HELD_TEST_KEY))
-      .filter((item) => !item.key.startsWith(CATCH_UP_KEY))
-      .at(-1)?.key;
+    const head = heldRoundHead(office, run.runId) ?? undefined;
     if (head === undefined || heldFeedback(office, run.runId).ids.length === 0) {
       return await this.#strand(
         office,
@@ -716,6 +733,57 @@ export class FixRounds {
     return this.#deps.ci(officeId, run.runId) ?? { kind: "pending", head: null };
   }
 
+  /**
+   * A held round of a run waiting In Review (see the file comment): in one serialized step the run
+   * waits for the worker place again for it. False for a story Done on the base or whose PR merged.
+   */
+  async #requeueHeld(office: OfficeHandle, run: StoredRun): Promise<boolean> {
+    const officeId = office.officeId as OfficeId;
+    if (findStoryPr(office, run.runId)?.state === "merged") return false;
+    let facts: RunStoryFacts;
+    try {
+      facts = await this.#deps.story(officeId, run);
+    } catch (error) {
+      this.#deps.warn?.("reading a story before its held fix round failed", {
+        run: run.runId,
+        reason: messageOf(error),
+      });
+      return false;
+    }
+    if (lifecycleOf("task", facts.view.status) === "Done") return false;
+    const places = this.#deps.places();
+    const step = async (): Promise<boolean> =>
+      this.#writeWith(office, () => {
+        const current = findRun(office, run.runId);
+        if (
+          current === null ||
+          !openAtInReview(current) ||
+          heldRoundHead(office, run.runId) === null
+        ) {
+          return { value: false, entries: [] };
+        }
+        const entries = reopen(office, current, this.#deps.clock.now(), { kind: "fix" });
+        return { value: entries.length > 0, entries };
+      });
+    const queued = places === undefined ? await step() : await places.serialized(officeId, step);
+    if (queued) this.#drain(office, run.runId);
+    return queued;
+  }
+
+  /** A drain of the office after a round was queued, held until it finished (`idle`). */
+  #drain(office: OfficeHandle, runId: RunId): void {
+    const places = this.#deps.places();
+    if (places === undefined) return;
+    // Started by the places when a slot is free; a drain now starts it or arms the tick.
+    const drained = places
+      .drain(office.officeId as OfficeId)
+      .catch((error: unknown) => {
+        this.#deps.warn?.("starting a fix round failed", { run: runId, reason: messageOf(error) });
+      })
+      .finally(() => this.#inflight.delete(drained));
+    this.#inflight.add(drained);
+  }
+
   /** In one serialized step of the office: the round queued, see the file comment. */
   async #queue(
     office: OfficeHandle,
@@ -798,19 +866,7 @@ export class FixRounds {
         return { value: true, entries: [...entries, ...observed, notice] };
       });
     const queued = places === undefined ? await step() : await places.serialized(officeId, step);
-    if (queued && places !== undefined) {
-      // Started by the places when a slot is free; a drain now starts it or arms the tick.
-      const drained = places
-        .drain(officeId)
-        .catch((error: unknown) => {
-          this.#deps.warn?.("starting a fix round failed", {
-            run: run.runId,
-            reason: messageOf(error),
-          });
-        })
-        .finally(() => this.#inflight.delete(drained));
-      this.#inflight.add(drained);
-    }
+    if (queued) this.#drain(office, run.runId);
     return queued;
   }
 
