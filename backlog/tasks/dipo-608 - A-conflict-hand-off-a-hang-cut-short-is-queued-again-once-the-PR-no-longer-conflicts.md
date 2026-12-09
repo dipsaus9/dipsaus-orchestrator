@@ -3,10 +3,10 @@ id: DIPO-608
 title: >-
   A conflict hand-off a hang cut short is queued again once the PR no longer
   conflicts
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-09 12:51'
-updated_date: '2026-12-09 12:51'
+updated_date: '2026-12-09 14:36'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -20,6 +20,12 @@ references:
   - packages/engine/src/create/steps.ts
   - packages/engine/test/merge/two-conflicts.test.ts
   - packages/engine/test/run/fix-rounds.test.ts
+modified_files:
+  - packages/engine/src/create/compose.ts
+  - packages/engine/src/merge/stories.ts
+  - packages/engine/src/merge/story-git.ts
+  - packages/engine/src/run/fix-rounds.ts
+  - packages/engine/test/merge/two-conflicts.test.ts
 type: bug
 ordinal: 564000
 ---
@@ -73,9 +79,24 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A run In Review whose recorded conflicted merge is its branch head and whose round was never queued gets its conflict fix round at the daemon's recovery step, and its developer session starts
-- [ ] #2 The auto-merge round queues that same round for a PR GitHub reports as mergeable, not only for one it reports conflicting
-- [ ] #3 A conflict round already queued or delivered for a head is never queued again for that head
-- [ ] #4 The conflict round is started without being awaited inside the auto-merge round or Places.serialized, and a failure is logged as a warning naming the run
-- [ ] #5 A red CI head that is the recorded conflict merge takes the conflict round, so the story never waits for CI of the reviewed commit
+- [x] #1 A run In Review whose recorded conflicted merge is its branch head and whose round was never queued gets its conflict fix round at the daemon's recovery step, and its developer session starts
+- [x] #2 The auto-merge round queues that same round for a PR GitHub reports as mergeable, not only for one it reports conflicting
+- [x] #3 A conflict round already queued or delivered for a head is never queued again for that head
+- [x] #4 The conflict round is started without being awaited inside the auto-merge round or Places.serialized, and a failure is logged as a warning naming the run
+- [x] #5 A red CI head that is the recorded conflict merge takes the conflict round, so the story never waits for CI of the reviewed commit
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-09 14:36 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 107,047 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->

@@ -19,6 +19,8 @@ import { guardedUnparkWriter } from "../../src/merge/guard";
 import type { HostPr } from "../../src/platform/host";
 import { recordReviewVerdict } from "../../src/review/store";
 import { FixRounds, type RunView } from "../../src/run";
+import { feedbackIntents } from "../../src/run/feedback";
+import { unhandedConflict } from "../../src/run/fix-rounds";
 import { recordCatchUp } from "../../src/run/conflicts";
 import type { RunStoryFacts } from "../../src/run/resume";
 import { Places, START_KINDS } from "../../src/run-state";
@@ -82,6 +84,13 @@ interface Options {
   readonly catchUp?: boolean;
   /** The second story waits for its review instead (a pending review the places start). */
   readonly reviewSecond?: boolean;
+  /**
+   * Dipo's conflict merge is recorded and is the branch head already, its round never queued
+   * (a hand-off a hang cut short, DIPO-608): GitHub reports the PRs mergeable.
+   */
+  readonly recorded?: boolean;
+  /** The CI of the branch head is red (the recorded merge's, with `recorded`). */
+  readonly red?: boolean;
 }
 
 /** Two stories In Review, approved, each with an open PR GitHub reports as conflicting. */
@@ -110,6 +119,7 @@ async function world(options: Options = {}): Promise<{
     const head = String(i + 1).repeat(40);
     const merged = String(i + 5).repeat(40);
     const number = 7 + i;
+    const tipNow = options.recorded === true ? merged : head;
     const now = rounds.t.clock.now();
     rounds.office.immediate(() => {
       reviewedAt(rounds.office, s.run, now);
@@ -120,7 +130,7 @@ async function world(options: Options = {}): Promise<{
         url: `https://github.com/${REPO}/pull/${number}`,
         branch,
         base: "main",
-        headSha: head,
+        headSha: tipNow,
         state: "open",
         title: `feat(${id}): a story`,
         bodyHash: "hash",
@@ -138,36 +148,52 @@ async function world(options: Options = {}): Promise<{
         judged: APPROVED,
         at: now,
       });
+      if (options.recorded === true) {
+        recordCatchUp(
+          rounds.office,
+          s.run,
+          {
+            kind: "merged",
+            base: "main",
+            onto: "b".repeat(40),
+            tip: head,
+            commit: merged,
+            conflicts: [{ path: "src/greet.ts", kind: "content" }],
+          },
+          now,
+        );
+      }
     });
     const pr: HostPr = {
       number,
       url: `https://github.com/${REPO}/pull/${number}`,
       state: "open",
       head: branch,
-      headSha: head,
+      headSha: tipNow,
       base: "main",
       title: `feat(${id}): a story`,
       mergeCommit: null,
-      mergeable: "conflicting",
+      mergeable: options.recorded === true ? "mergeable" : "conflicting",
       autoMerge: false,
     };
     host.prs.set(number, pr);
-    git.heads.set(branch, head);
+    git.heads.set(branch, tipNow);
     git.trees.set(head, `tree-${i}`);
     const conflicts = [{ path: "src/greet.ts", kind: "content" as const }];
-    git.merges.push({
-      kind: "planned",
-      merged: {
-        base: "main",
-        onto: "b".repeat(40),
-        tip: head,
-        commit: merged,
-        conflicts,
-        taskFile: null,
-        outsideBox: true,
-      },
-      item: conflictFeedbackItem({ base: "main", onto: "b".repeat(40), conflicts, hunks: [] }),
-    });
+    if (options.recorded !== true)
+      git.merges.push({
+        kind: "planned",
+        merged: {
+          base: "main",
+          onto: "b".repeat(40),
+          tip: head,
+          commit: merged,
+          conflicts,
+          taskFile: null,
+          outsideBox: true,
+        },
+        item: conflictFeedbackItem({ base: "main", onto: "b".repeat(40), conflicts, hunks: [] }),
+      });
     stories.push({ run: s.run, story: id, branch, number, head, merged });
   }
   const started: RunId[] = [];
@@ -182,6 +208,27 @@ async function world(options: Options = {}): Promise<{
     clock: rounds.t.clock,
     offices: { get: () => rounds.office, config: () => OFFICE_DEFAULTS },
     story: async () => FACTS,
+    ...(options.red === true
+      ? {
+          ci: (_office: OfficeId, runId: RunId) => {
+            const story = stories.find((candidate) => candidate.run === runId);
+            return story === undefined
+              ? null
+              : { kind: "red" as const, head: story.merged, items: [] };
+          },
+        }
+      : {}),
+    // As the daemon composes it (`create/compose.ts`): the item again, while the merge is the head.
+    recordedConflict: async (_office, run, merged) => {
+      const story = stories.find((candidate) => candidate.run === run.runId);
+      if (story === undefined || git.heads.get(story.branch) !== merged.commit) return null;
+      return conflictFeedbackItem({
+        base: merged.base,
+        onto: merged.onto,
+        conflicts: merged.conflicts,
+        hunks: [],
+      });
+    },
     sessions: {
       next: async (_office, run) => {
         if (options.catchUp === true) {
@@ -326,5 +373,71 @@ describe("a fix round whose session start restores the story's status (DIPO-606)
     expect(x.lifts).toEqual([first.branch, `${first.branch} restore`]);
     expect(x.started).toEqual([first.run]);
     expect(x.warned).toEqual([]);
+  });
+});
+
+/** The conflict rounds queued for `head` of the run, from its held messages. */
+function conflictRounds(x: { readonly officeId: OfficeId }, run: RunId, head: string): number {
+  const office = (w as RoundsWorld).office;
+  return feedbackIntents(office, run).filter((m) => m.source === "conflict" && m.key === head)
+    .length;
+}
+
+describe("a recorded conflict merge whose round a hang cut short (DIPO-608)", () => {
+  it("is handed over at the recovery step and its developer session starts", async () => {
+    const x = await world({ recorded: true });
+    expect(await settles("the recovery", x.fix.recover(x.officeId))).toBe(2);
+    await settles("the fix rounds' drains", x.fix.idle());
+    await settles("the places' drains", x.places.idle());
+    expect(x.started.toSorted()).toEqual(x.stories.map((s) => s.run).toSorted());
+    for (const story of x.stories) expect(conflictRounds(x, story.run, story.merged)).toBe(1);
+    expect(x.warned).toEqual([]);
+  });
+
+  it("is handed over by the auto-merge round for a PR GitHub reports mergeable, once", async () => {
+    const x = await world({ recorded: true });
+    await settles("the auto-merge round", x.merge.tick(x.officeId));
+    await settles("the fix rounds' drains", x.fix.idle());
+    await settles("the places' drains", x.places.idle());
+    expect(x.started.toSorted()).toEqual(x.stories.map((s) => s.run).toSorted());
+    await settles("the second round", x.merge.tick(x.officeId));
+    await settles("the fix rounds' drains", x.fix.idle());
+    expect(x.started).toHaveLength(2);
+    for (const story of x.stories) expect(conflictRounds(x, story.run, story.merged)).toBe(1);
+    expect(x.warned).toEqual([]);
+  });
+
+  it("is never queued again for a head whose round was queued", async () => {
+    const x = await world({ recorded: true });
+    const [first] = x.stories;
+    if (first === undefined) throw new Error("no story");
+    const item = conflictFeedbackItem({
+      base: "main",
+      onto: "b".repeat(40),
+      conflicts: [{ path: "src/greet.ts", kind: "content" }],
+      hunks: [],
+    });
+    expect(await x.fix.conflict(x.officeId, first.run, { head: first.merged, item })).toBe(true);
+    const office = (w as RoundsWorld).office;
+    expect(unhandedConflict(office, first.run)).toBeNull();
+    await settles("the fix rounds' drains", x.fix.idle());
+    await settles("the places' drains", x.places.idle());
+    expect(await x.fix.recover(x.officeId)).toBe(1);
+    await settles("the auto-merge round", x.merge.tick(x.officeId));
+    await settles("the fix rounds' drains", x.fix.idle());
+    await settles("the places' drains", x.places.idle());
+    expect(conflictRounds(x, first.run, first.merged)).toBe(1);
+    expect(x.started).toHaveLength(2);
+  });
+
+  it("takes red CI on the merge's head as the conflict round, not waiting for the reviewed commit", async () => {
+    const x = await world({ recorded: true, red: true });
+    const [first] = x.stories;
+    if (first === undefined) throw new Error("no story");
+    expect(await settles("consider", x.fix.consider(x.officeId, first.run))).toBe(true);
+    await settles("the fix rounds' drains", x.fix.idle());
+    await settles("the places' drains", x.places.idle());
+    expect(x.started).toEqual([first.run]);
+    expect(conflictRounds(x, first.run, first.merged)).toBe(1);
   });
 });

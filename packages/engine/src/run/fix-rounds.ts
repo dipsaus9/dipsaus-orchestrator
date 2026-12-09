@@ -37,6 +37,11 @@
 //   catch-up's status restore are guarded writes that wait in the auto-merge queue (DIPO-606).
 // - Recovery (`recover`, the daemon's recovery step): every run open at In Review with its verdict
 //   in and a live claim gets `consider`.
+// - A recorded conflict (DIPO-608). A run In Review whose latest conflicted merge dipo recorded is
+//   its branch head, with no round queued for that commit (a hand-off a hang cut short, which
+//   GitHub no longer shows as conflicting), gets its conflict round, the item built again from git
+//   (`recordedConflict`): at the recovery step, in `consider` (so a red head that is that merge
+//   never waits for the checks of the reviewed commit) and from the auto-merge round.
 
 import {
   type Clock,
@@ -69,6 +74,7 @@ import { withWorkViews, workRefOf } from "../views/work";
 import { findClaim } from "../worktree/records";
 
 import { REVIEWER_ROLE } from "../records/caps";
+import { catchUpsOf, type StoredCatchUp } from "./conflicts";
 import type { RunEnding } from "./control-types";
 import type { DecidingGuard } from "../records/deciding";
 import { feedbackIntents, type FeedbackSource, heldFeedback, sendFeedback } from "./feedback";
@@ -204,6 +210,16 @@ export interface FixRoundsDeps {
   readonly guard?: DecidingGuard;
   /** Reads the story again at its branch tip after the status commit. */
   readonly refreshStory?: (office: OfficeId, key: StoryKey) => Promise<unknown>;
+  /**
+   * The conflict item of a recorded conflicted merge (DIPO-608), built again from git; null when
+   * the merge is no longer the branch head or git cannot tell. Without it no recorded conflict is
+   * handed over here.
+   */
+  readonly recordedConflict?: (
+    office: OfficeId,
+    run: StoredRun,
+    merged: StoredCatchUp,
+  ) => Promise<FixItem | null>;
   readonly onChanged?: (office: OfficeId) => void;
   readonly warn?: (message: string, fields: Readonly<Record<string, unknown>>) => void;
 }
@@ -230,6 +246,19 @@ function roundMessages(office: OfficeHandle, runId: RunId) {
 /** True when a fix round was queued for `head` already: one round per head (0002). */
 export function fixRoundQueued(office: OfficeHandle, runId: RunId, head: string): boolean {
   return roundMessages(office, runId).some((item) => item.key === head);
+}
+
+/**
+ * The run's newest conflicted merge of the base dipo recorded, when no fix round was queued for its
+ * commit (DIPO-608): the hand-off a hang cut short. Null when there is none; the caller checks the
+ * merge is still the branch head.
+ */
+export function unhandedConflict(office: OfficeHandle, runId: RunId): StoredCatchUp | null {
+  const row = catchUpsOf(office, runId)
+    .filter((entry) => entry.kind === "merged" && entry.conflicts.length > 0)
+    .at(-1);
+  if (row === undefined || row.commit === null) return null;
+  return fixRoundQueued(office, runId, row.commit) ? null : row;
 }
 
 export class FixRounds {
@@ -281,6 +310,9 @@ export class FixRounds {
     if (office === undefined || config === undefined) return false;
     const run = findRun(office, runId);
     if (run === null || !this.#waitsInReview(office, run, exited)) return false;
+    // The branch head is dipo's own conflict merge whose round never queued: that round, whatever
+    // the verdict and the checks of an older commit say (DIPO-608).
+    if (await this.#handRecordedConflict(officeId, office, run)) return true;
     const reviewed = run.reviewRoundCap != null;
     // The head's verdict is in: the review period ended with it.
     if (reviewed && !reviewedInReview(office, run)) return false;
@@ -524,6 +556,7 @@ export class FixRounds {
   async recover(officeId: OfficeId): Promise<number> {
     const office = this.#deps.offices.get(officeId);
     if (office === undefined) return 0;
+    let queued = await this.#recoverConflicts(officeId, office);
     const reviewed = office.all<{ run_id: string }>(
       `select r.run_id from runs r where r.office_id = $office_id and r.kind = 'story'
         and r.ended_at is not null and r.end_kind is null
@@ -532,11 +565,69 @@ export class FixRounds {
           and c.run_id = r.run_id and c.released_at is null)
       order by r.ended_at, r.run_id`,
     );
-    let queued = 0;
     for (const row of reviewed) {
       if (await this.consider(officeId, row.run_id as RunId)) queued += 1;
     }
     return queued;
+  }
+
+  /**
+   * Every run open at In Review with a live claim whose recorded conflict merge is its branch head
+   * and whose round was never queued gets it (DIPO-608), in any phase. Returns how many it queued.
+   */
+  async #recoverConflicts(officeId: OfficeId, office: OfficeHandle): Promise<number> {
+    if (this.#deps.recordedConflict === undefined) return 0;
+    const open = office.all<{ run_id: string }>(
+      `select r.run_id from runs r where r.office_id = $office_id and r.kind = 'story'
+        and r.ended_at is not null and r.end_kind is null
+        and exists (select 1 from claims c where c.office_id = r.office_id
+          and c.run_id = r.run_id and c.released_at is null)
+      order by r.ended_at, r.run_id`,
+    );
+    let queued = 0;
+    for (const row of open) {
+      const runId = row.run_id as RunId;
+      if (this.#deciding.has(runId)) continue;
+      this.#deciding.add(runId);
+      try {
+        const run = findRun(office, runId);
+        if (run !== null && (await this.#handRecordedConflict(officeId, office, run))) queued += 1;
+      } finally {
+        this.#deciding.delete(runId);
+      }
+    }
+    return queued;
+  }
+
+  /**
+   * The conflict round of the run's recorded conflict merge (DIPO-608), when it is the branch head
+   * and no round was queued for it: its item is built again from git. True when it was queued.
+   */
+  async #handRecordedConflict(
+    officeId: OfficeId,
+    office: OfficeHandle,
+    run: StoredRun,
+  ): Promise<boolean> {
+    const recorded = this.#deps.recordedConflict;
+    if (recorded === undefined || !this.#waitsInReview(office, run, undefined)) return false;
+    const merged = unhandedConflict(office, run.runId);
+    if (merged === null || merged.commit === null) return false;
+    try {
+      const item = await recorded(officeId, run, merged);
+      if (item === null) return false;
+      return await this.#queue(office, run, {
+        head: merged.commit,
+        items: [item],
+        advisories: [],
+        atOnce: true,
+      });
+    } catch (error) {
+      this.#deps.warn?.("handing a recorded conflict to the worker failed", {
+        run: run.runId,
+        reason: messageOf(error),
+      });
+      return false;
+    }
   }
 
   /** True when `head` has the code tree `verdict` judged; false when that cannot be read. */
