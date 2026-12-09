@@ -25,8 +25,10 @@ import {
   ChatCard,
   cleanText,
   type ChatCardView,
+  IDEA_CAPS,
   parseBudget,
   type ResumeBudget,
+  WatchEvidence,
 } from "@dipsaus-orchestrator/contract";
 
 import { cleanDoorStrings, doorKeysClean } from "../box/door";
@@ -139,6 +141,25 @@ function refRun(command: string, key: string, value: string | undefined): Resolv
     : null;
 }
 
+/**
+ * A watch list line (0028, DIPO-600): `add "<title>" --evidence "<file:line> <text>"`, or `seen`,
+ * `drop` or `file` with an item's hex id; null when the words are not one of those forms.
+ */
+function watchlistRun(words: readonly string[]): Resolved {
+  const [, , action, a, flag, evidence] = words;
+  if (words.length === 6) {
+    if (action !== "add" || flag !== "--evidence") return null;
+    const title = (a ?? "").trim();
+    const checked = WatchEvidence.safeParse(evidence);
+    if (title === "" || Array.from(title).length > IDEA_CAPS.title || !checked.success) return null;
+    return { run: { command: "watchlist.add", args: { title, evidence: checked.data } } };
+  }
+  if (words.length !== 4) return null;
+  return action === "seen" || action === "drop" || action === "file"
+    ? refRun(`watchlist.${action}`, "idea", a)
+    : null;
+}
+
 /** The `--note <text>` flag and its text as args; null when the words are not that. */
 function noteOf(flag: string | undefined, text: string | undefined): { note: string } | null {
   return flag === "--note" && text !== undefined && text !== "" ? { note: text } : null;
@@ -230,10 +251,16 @@ function operatorRun(
 
 /**
  * The fixed table of line forms a command card may run (DIPO-578, 0026): park, resume with a note
+<<<<<<< 1d04c959c4927f5ca932722ad3e91e3609f472e0
  * and a top-up, run, ready, next-up, idea and note, approve with an optional note, reject with its
  * note, update and daemon resume-starts, each with exactly its flags. Null leaves the line
  * copy-only: test pass and fail record the maintainer's own test (0002), drop and discard ask at
  * their own prompt, and any other line or flag is not in the table. Problems refuse the card: a story the
+=======
+ * and a top-up, run, ready, next-up, idea, note and the watch list's add, seen, drop and file, each with exactly its flags. Null leaves the line copy-only: approve, reject and
+ * test pass and fail are the maintainer's own verdicts (0002), drop and discard ask at their own
+ * prompt, and any other line or flag is not in the table. Problems refuse the card: a story the
+>>>>>>> 5b23272d7e047c2892351d302fbad202002b030c
  * office does not know. An idea or note id the office does not know is refused by its command.
  */
 export function resolveLine(line: string, facts: CardFacts): Resolved {
@@ -263,6 +290,7 @@ export function resolveLine(line: string, facts: CardFacts): Resolved {
     case "note 4":
       return a === "dismiss" ? refRun("note.dismiss", "note", b) : null;
     default:
+      if (verb === "watchlist") return watchlistRun(words);
       return verb === "ready" && words.length >= 3
         ? withIds("story.ready", words.slice(2), {})
         : null;

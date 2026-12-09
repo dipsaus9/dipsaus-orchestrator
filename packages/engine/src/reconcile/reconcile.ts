@@ -66,9 +66,12 @@ import type { IndexResult } from "../stories/index-stories";
 import type { StoryStore } from "../story-store/store";
 import { readsOnBranch } from "../stories/index-stories";
 import { lifecycleOf } from "../views/story";
-import { type ClaimRecord, liveClaims } from "../worktree/records";
+import { forgetWorkerNotes } from "../prompts/notes";
+import { type ClaimRecord, liveClaims, releaseClaim } from "../worktree/records";
+import { RECONCILE_STOP_REASON } from "../run/control-types";
 
-import { releaseDoneOnBase } from "./done-on-base";
+import { decideDone } from "../worktree/done-check";
+import { doneAnswerOf, releaseDoneOnBase } from "./done-on-base";
 import { closeHeldNotes } from "./held-notes";
 import { clearCommands, goneWorktrees, readGitFacts } from "../worktree/git-facts";
 
@@ -368,6 +371,9 @@ export async function reconcileOffice(
       why = `${story.story} is ${story.lifecycle} in Backlog.md, no longer In Progress or In Review`;
     }
     if (why === null) continue;
+    // A branch that reads Done is no Done of its own: the one Done check decides (DIPO-606). A run
+    // reopened for a fix round or a conflict hand-off after its close-out stays open.
+    if (story.lifecycle === "Done" && !(await doneForReconcile(deps, pass, run))) continue;
     const notice = runNotice({
       code: RECONCILE_NOTICES.runStopped,
       key: run.key,
@@ -426,6 +432,23 @@ export async function reconcileOffice(
   return { trigger: input.trigger, findings };
 }
 
+/**
+ * True when the one Done check (`decideDone`) says the story of `run` is Done: its own PR merged
+ * or it reads Done on the base. A story that reads Done only on its branch is not.
+ */
+async function doneForReconcile(
+  deps: ReconcileDeps,
+  pass: IndexResult,
+  run: StoredRun,
+): Promise<boolean> {
+  const claim = liveClaims(deps.office).find((candidate) => candidate.runId === run.runId);
+  if (claim === undefined) {
+    const base = pass.read.find((read) => read.story === run.story && read.kind === "task");
+    return decideDone({ claim: null, pr: null, baseStatus: base?.status ?? null }) !== "notDone";
+  }
+  return (await doneAnswerOf(deps, pass, claim)) !== "notDone";
+}
+
 function claimOfKey(claims: readonly ClaimRecord[], key: string): ClaimRecord | undefined {
   return claims.find((claim) => claim.key === key);
 }
@@ -444,7 +467,10 @@ export function reconciledEnding(story: {
   return story.lifecycle === "Parked" ? "parked" : "dropped";
 }
 
-/** Ends a run in the database only, with its notice, when no run control is wired. */
+/**
+ * Ends a run in the database only, with its notice, when no run control is wired; a `dropped`
+ * end releases its claim as run control's does (`ReconcileStops`).
+ */
 function endWithNotice(
   deps: ReconcileDeps,
   run: StoredRun,
@@ -454,6 +480,15 @@ function endWithNotice(
   const at = deps.clock.now();
   deps.office.immediate(() => {
     endRunMarked(deps.office, run.runId, at, ending);
+    if (ending === "dropped") {
+      releaseClaim(deps.office, run.runId, {
+        at,
+        reason: RECONCILE_STOP_REASON,
+        ending,
+        keepBranch: true,
+      });
+      if (run.branch !== null) forgetWorkerNotes(deps.office, run.branch);
+    }
     appendEntries(
       deps.office,
       [

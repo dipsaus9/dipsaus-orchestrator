@@ -8,6 +8,7 @@ export {
   freeSlots,
   PICKUP_START,
   PLACE_NOTICES,
+  PLACE_START_DEADLINE_MS,
   PLACE_TICK_MS,
   placeHolders,
   placeOfRole,

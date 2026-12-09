@@ -46,6 +46,7 @@ import { testCommand } from "./test-commands";
 import { systemTui } from "./tui-command";
 import { updateCommand } from "./update-command";
 import { watchCommand } from "./watch-command";
+import { watchlistCommand } from "./watchlist-command";
 import {
   compiledStamp,
   currentRuntime,
@@ -214,11 +215,12 @@ Usage:
                     proposed stories and decision notes, the stories you hold and the stories next up for
                     a free run slot, each with the command to type; --json
                     prints the engine's list as it is
-  dipo ideas [--state held|passed|rejected] [--office <id>] [--json]
+  dipo ideas [--state held|passed|rejected|watching] [--office <id>] [--json]
                     list the incoming ideas dipo audits before they reach you:
                     each held one with what it waits for, each passed one with
-                    its proposed user story, and each rejected one with its
-                    reason; it never starts the daemon
+                    its proposed user story, each rejected one with its
+                    reason, and each watching one with its sightings and age;
+                    it never starts the daemon
   dipo idea "<text>" [--story <id>] [--office <id>]
                     hand a quick idea to dipo's audit: its first line is its
                     title; --story names the story it is about; if it passes,
@@ -229,6 +231,13 @@ Usage:
                     tech-debt one with no milestone and the label tech-debt)
                     and says which PR took it or why it waits; dismiss closes
                     it, files nothing and keeps it as dismissed by you
+  dipo watchlist add "<title>" --evidence "<file:line> <text>" [--office <id>]
+  dipo watchlist seen|drop|file <id> [--office <id>]
+                    the watch list: gaps you chose not to file yet, at most 20.
+                    add lists one with its first sighting; seen adds today's
+                    sighting, and from the third it is due for a story; drop
+                    removes it; file sends it through the audit like any idea,
+                    so it can reach your desk as a proposed story
   dipo note dismiss <note> [--office <id>]
                     close a worker's decision note from dipo desk; dipo never
                     writes decision records, so add it by hand if you agree
@@ -503,6 +512,10 @@ export async function main(argv: readonly string[], deps: CliDeps): Promise<numb
   if (args[0] === "update") {
     const { version } = versionInfo(deps.stamp, deps.runtime);
     return updateCommand(args.slice(1), { ...deps, version });
+  }
+  if (args[0] === "watchlist") {
+    const { version } = versionInfo(deps.stamp, deps.runtime);
+    return watchlistCommand(args.slice(1), { ...deps, version });
   }
   if (args[0] === "watch") {
     const { version } = versionInfo(deps.stamp, deps.runtime);

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { defineCommand, defineEvent, defineRead } from "./definition";
 import { CommandName } from "./envelope";
 import {
+  IDEA_CAPS,
   IdeaAnswer,
   IdeaDecidedBy,
   IdeaId,
@@ -14,6 +15,7 @@ import {
   IdeaView,
   ProposedStory,
   QUICK_IDEA_MAX,
+  WatchEvidence,
 } from "./ideas";
 import {
   AgentId,
@@ -363,6 +365,58 @@ export const ideaAdd = defineCommand({
     story: StoryRefValue.optional(),
   }),
   result: z.object({ idea: IdeaId, held: z.boolean() }),
+  confirm: false,
+  irreversible: false,
+});
+
+// The watch list (0028, DIPO-600): gaps the chat saw that the maintainer chose not to file yet.
+// An item is an idea held `watching`, without an audit. A sighting is a time; the third marks the
+// item `due` for a story, which only the maintainer's `watchlist.file` turns into one.
+const WatchTitle = z.string().trim().min(1).max(IDEA_CAPS.title);
+const WatchSeen = z.object({ idea: IdeaId, sightings: z.int().positive(), due: z.boolean() });
+
+// (DIPO-600; 0028) [`ideas`]: puts a gap on the watch list with its evidence line and its first
+// sighting, and the open thread it was noted in, if any. The same title and evidence is listed once:
+// `watch.exists` names the item. Errors: `watch.full` (20 items watch already; drop or file one).
+export const watchlistAdd = defineCommand({
+  name: "watchlist.add",
+  level: "office",
+  args: z.object({ title: WatchTitle, evidence: WatchEvidence }),
+  result: WatchSeen,
+  confirm: false,
+  irreversible: false,
+});
+
+// (DIPO-600; 0028) [`ideas`]: adds a sighting, now, to a watching item; `due` is true from the
+// third. Errors: `idea.unknown`, `idea.ambiguous`, `watch.notWatching` (filed or dropped already).
+export const watchlistSeen = defineCommand({
+  name: "watchlist.seen",
+  level: "office",
+  args: z.object({ idea: IdeaRef }),
+  result: WatchSeen,
+  confirm: false,
+  irreversible: false,
+});
+
+// (DIPO-600; 0028) [`ideas`]: removes a watching item. Errors as `watchlist.seen`.
+export const watchlistDrop = defineCommand({
+  name: "watchlist.drop",
+  level: "office",
+  args: z.object({ idea: IdeaRef }),
+  result: z.object({ idea: IdeaId, dropped: z.literal(true) }),
+  confirm: false,
+  irreversible: false,
+});
+
+// (DIPO-600; 0028) [`ideas`]: moves a watching item to `held`, so the audit takes it like any idea
+// and its proposed story reaches the maintainer's confirm (0022). The item keeps its sightings and,
+// once its story is filed, the story it became (`draft` of `office.ideas`). Errors as
+// `watchlist.seen`.
+export const watchlistFile = defineCommand({
+  name: "watchlist.file",
+  level: "office",
+  args: z.object({ idea: IdeaRef }),
+  result: z.object({ idea: IdeaId, state: z.literal("held") }),
   confirm: false,
   irreversible: false,
 });
@@ -2094,6 +2148,10 @@ export const officeCommands = [
   ideaAccept,
   ideaDismiss,
   ideaAdd,
+  watchlistAdd,
+  watchlistSeen,
+  watchlistDrop,
+  watchlistFile,
   noteDismiss,
   nextUpConfirm,
   nextUpDecline,
