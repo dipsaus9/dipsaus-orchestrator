@@ -3,10 +3,10 @@ id: DIPO-604
 title: >-
   Approve, reject, update and resume-starts become chat cards, approve bound to
   gate and head
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07 12:46'
-updated_date: '2026-12-09 09:22'
+updated_date: '2026-12-09 12:47'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -103,11 +103,11 @@ test_plan:
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-12-09 09:09 UTC
+Closed 2026-12-09 12:47 UTC
 - Criteria met: 6 of 6 (as the worker reported them)
 - Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 1, failed 0
-- Budget used: 219,190 of 800,000 tokens
+- Review rounds: 2, failed 0
+- Budget used: 259,195 of 800,000 tokens
 - Runs: 1; resumes: 0
 - Parks: none
 - Grants: none
