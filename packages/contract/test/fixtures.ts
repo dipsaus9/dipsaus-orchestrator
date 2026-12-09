@@ -309,6 +309,22 @@ const officeCommandFixtures: Record<string, { args: unknown; result: unknown }> 
     args: { text: "Show the spend per tier", story: "DIPO-21" },
     result: { idea: ids.proposal, held: true },
   },
+  "watchlist.add": {
+    args: { title: "Slow scan", evidence: "packages/engine/src/scan/index.ts:1 slow" },
+    result: { idea: ids.proposal, sightings: 1, due: false },
+  },
+  "watchlist.seen": {
+    args: { idea: ids.proposal.slice(0, 12) },
+    result: { idea: ids.proposal, sightings: 3, due: true },
+  },
+  "watchlist.drop": {
+    args: { idea: ids.proposal.slice(0, 12) },
+    result: { idea: ids.proposal, dropped: true },
+  },
+  "watchlist.file": {
+    args: { idea: ids.proposal.slice(0, 12) },
+    result: { idea: ids.proposal, state: "held" },
+  },
   "note.dismiss": {
     args: { note: ids.proposal.slice(0, 12) },
     result: { note: ids.proposal, state: "dismissed" },
