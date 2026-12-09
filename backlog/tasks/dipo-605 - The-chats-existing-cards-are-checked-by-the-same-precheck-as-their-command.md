@@ -1,10 +1,10 @@
 ---
 id: DIPO-605
 title: The chat's existing cards are checked by the same precheck as their command
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-07 12:46'
-updated_date: '2026-12-07 13:04'
+updated_date: '2026-12-09 15:51'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -20,6 +20,28 @@ references:
   - packages/engine/src/run/park.ts
   - packages/tui/src/chat-cards.ts
   - packages/engine/src/commands/registry.ts
+modified_files:
+  - docs/decisions/0024-office-chat.md
+  - packages/engine/src/create/commands.ts
+  - packages/engine/src/questions/answers.ts
+  - packages/engine/src/run-state/answer-precheck.ts
+  - packages/engine/src/run/card-prechecks.ts
+  - packages/engine/src/run/chat-cards.ts
+  - packages/engine/src/run/idea-answers.ts
+  - packages/engine/src/run/intervene.ts
+  - packages/engine/src/run/next-up.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/engine/src/run/planning.ts
+  - packages/engine/src/run/ready-stories.ts
+  - packages/engine/test/merge/commands.test.ts
+  - packages/engine/test/questions/worker-questions.test.ts
+  - packages/engine/test/run/chat-cards.test.ts
+  - packages/engine/test/run/idea-answers.test.ts
+  - packages/engine/test/run/intervene.test.ts
+  - packages/engine/test/run/next-up.test.ts
+  - packages/engine/test/run/planning.test.ts
+  - packages/engine/test/run/resume-parks.test.ts
+  - packages/engine/test/run/story-ready.test.ts
 priority: high
 type: feature
 ordinal: 562000
@@ -60,9 +82,24 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 the steer, answer, park, ready, next confirm, next decline, idea and note cards each call their command's precheck at read and at the Yes, and the card module's own state checks for them are removed
-- [ ] #2 the old barrier still catches what it caught: each card the old state checks refused (a steer to a story not In Progress, an answer to a closed question, a park of a Done story, a ready before the filing merged, a next with no NEXT UP item, a closed idea or note) is still refused, with a test for each
-- [ ] #3 each bypass form is refused with a test: a state change between the read and the Yes, a line naming another story than the card, a chained second command, and a quoted command inside a note
-- [ ] #4 fail-closed on the real path: against the real handlers, a card whose precheck refuses or throws sends nothing
-- [ ] #5 0024's line 67 says every card is validated by its command's precheck, shared by the card and the command
+- [x] #1 the steer, answer, park, ready, next confirm, next decline, idea and note cards each call their command's precheck at read and at the Yes, and the card module's own state checks for them are removed
+- [x] #2 the old barrier still catches what it caught: each card the old state checks refused (a steer to a story not In Progress, an answer to a closed question, a park of a Done story, a ready before the filing merged, a next with no NEXT UP item, a closed idea or note) is still refused, with a test for each
+- [x] #3 each bypass form is refused with a test: a state change between the read and the Yes, a line naming another story than the card, a chained second command, and a quoted command inside a note
+- [x] #4 fail-closed on the real path: against the real handlers, a card whose precheck refuses or throws sends nothing
+- [x] #5 0024's line 67 says every card is validated by its command's precheck, shared by the card and the command
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-09 15:51 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 321,783 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->

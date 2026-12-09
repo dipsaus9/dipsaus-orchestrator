@@ -267,7 +267,6 @@ import {
   cardView,
   readCards,
 } from "./chat-cards";
-import { openQuestionViews } from "../run-state/questions";
 import { type HostStarter, runLaunchPaths } from "./launch";
 import { sessionUuid } from "./prompts";
 import { prepareRunTempDirs } from "./temp-dirs";
@@ -2739,12 +2738,6 @@ export class PlanningSessions {
         const found = handle.deferred(() => resolveStoryRef(handle, id.toUpperCase()));
         const view = found.ok ? handle.deferred(() => storyView(handle, found.key)) : null;
         return !found.ok || view === null ? null : { id: found.story, lifecycle: view.lifecycle };
-      },
-      question: (id) => {
-        const asked = handle
-          .deferred(() => openQuestionViews(handle))
-          .find((view) => view.question === id);
-        return asked === undefined ? null : { story: asked.work.story };
       },
     };
   }

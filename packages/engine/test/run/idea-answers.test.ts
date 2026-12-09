@@ -44,6 +44,8 @@ import type { OfficeHandle } from "../../src/db/office";
 import { DESK_CONSEQUENCES } from "../../src/overview/desk";
 import { executeRead } from "../../src/reads/execute";
 import { holdIdea, ideaViews, passIdea, rejectIdea } from "../../src/records/ideas";
+import { cardPrechecks } from "../../src/run/card-prechecks";
+import { checkCard } from "../../src/run/chat-cards";
 import { IdeaAnswers, ideaDraft } from "../../src/run/idea-answers";
 import { storeDecisionNotes, storeProposals } from "../../src/run/report-data";
 import { closeHeldNotes } from "../../src/reconcile/held-notes";
@@ -909,5 +911,139 @@ describe("the desk's IDEAS: asides and quick ideas before they pass (DIPO-538)",
       KNOWN_DESK_KINDS.indexOf("MERGED WHILE PARKED") + 1,
     );
     expect(KNOWN_DESK_KINDS.indexOf("NEXT UP")).toBe(KNOWN_DESK_KINDS.indexOf("IDEA") + 1);
+  });
+});
+
+const sources = {
+  resumption: () => undefined,
+  workRun: () => undefined,
+  update: () => null,
+  startsPaused: () => undefined,
+  unavailable: () => null,
+  stories: {} as never,
+  lane: () => undefined,
+  nextUp: () => undefined,
+};
+
+/** A command card for `line`, read against the real prechecks of this office. */
+const card = (line: string) =>
+  checkCard(
+    { kind: "command", line, effect: "x" },
+    { story: () => null, prechecks: cardPrechecks(w.office, sources) },
+  );
+
+const problem = (line: string): string =>
+  (card(line) as { problems?: string[] }).problems?.[0]?.replace(/^line: /, "") ?? "";
+
+const refusal = (reply: Awaited<ReturnType<typeof send>>): string =>
+  reply.ok ? "" : reply.error.message;
+
+const NOTE = {
+  file: "docs/decisions/0019-review-loop.md",
+  section: "4. The reviewer session",
+  text: "The reviewer also reads the worker's deviations.",
+};
+
+const noteId = (): string => {
+  w.office.immediate(() =>
+    storeDecisionNotes(w.office, { key: w.key, runId: RUN, notes: [NOTE], at: w.t.clock.now() }),
+  );
+  return w.office.get<{ hash: string }>(
+    "select hash from decision_notes where office_id = $office_id",
+  )!.hash;
+};
+
+describe("the precheck an idea or note card shares with its command (DIPO-605, 0026)", () => {
+  it("offers an open idea and refuses a held one with the refusal the command gives", async () => {
+    const open = passed("Split RunOutcomes");
+    expect(card(`dipo idea accept ${open}`)).toMatchObject({
+      ok: true,
+      run: { command: "idea.accept", args: { idea: open } },
+    });
+    expect(card(`dipo idea dismiss ${open}`)).toMatchObject({ ok: true });
+    const held = w.office.immediate(() =>
+      holdIdea(w.office, {
+        origin: "proposal",
+        key: w.key,
+        runId: RUN,
+        title: "Held",
+        text: "Wait.",
+        at: w.t.clock.now(),
+      }),
+    ) as string;
+    for (const answer of ["accept", "dismiss"]) {
+      const reply = await send(`idea.${answer}`, { idea: held });
+      expect(reply).toMatchObject({ ok: false, error: { code: "idea.notOpen" } });
+      expect(problem(`dipo idea ${answer} ${held}`)).toBe(refusal(reply));
+    }
+    expect(w.ops).toEqual([]);
+  });
+
+  it("refuses a closed idea on a card: a dismissed one, an accepted one", async () => {
+    const dismissed = passed("Dismissed one", "m-3", 10);
+    expect(await send("idea.dismiss", { idea: dismissed })).toMatchObject({ ok: true });
+    // The command settles a retry; the card is not offered for what was answered.
+    expect(await send("idea.dismiss", { idea: dismissed })).toMatchObject({
+      ok: true,
+      changed: false,
+    });
+    expect(problem(`dipo idea dismiss ${dismissed}`)).toContain("was dismissed already");
+    const reply = await send("idea.accept", { idea: dismissed });
+    expect(reply).toMatchObject({ ok: false, error: { code: "idea.notOpen" } });
+    expect(problem(`dipo idea accept ${dismissed}`)).toBe(refusal(reply));
+
+    const accepted = passed("Accepted one", "m-3", 20);
+    expect(await send("idea.accept", { idea: accepted })).toMatchObject({ ok: true });
+    const filed = w.ops.length;
+    expect(problem(`dipo idea accept ${accepted}`)).toContain("was accepted already");
+    const dismiss = await send("idea.dismiss", { idea: accepted });
+    expect(dismiss).toMatchObject({ ok: false, error: { code: "idea.notOpen" } });
+    expect(problem(`dipo idea dismiss ${accepted}`)).toBe(refusal(dismiss));
+    // A retry of the accept goes on and files nothing twice.
+    expect(await send("idea.accept", { idea: accepted })).toMatchObject({ ok: true });
+    expect(w.ops).toHaveLength(filed);
+  });
+
+  it("refuses an idea the office does not know, and a state change between the read and the Yes", async () => {
+    const unknown = "0".repeat(12);
+    const reply = await send("idea.accept", { idea: unknown });
+    expect(reply).toMatchObject({ ok: false, error: { code: "idea.unknown" } });
+    expect(problem(`dipo idea accept ${unknown}`)).toBe(refusal(reply));
+    const id = passed("Split RunOutcomes");
+    expect(card(`dipo idea accept ${id}`).ok).toBe(true);
+    expect(await send("idea.dismiss", { idea: id })).toMatchObject({ ok: true });
+    // The Yes finds it closed: the card read again is refused, and the command files nothing.
+    expect(card(`dipo idea accept ${id}`).ok).toBe(false);
+    expect(await send("idea.accept", { idea: id })).toMatchObject({ ok: false });
+    expect(w.ops).toEqual([]);
+  });
+
+  it("offers an open note, refuses a dismissed or unknown one with the command's refusal", async () => {
+    const id = noteId();
+    expect(card(`dipo note dismiss ${id}`)).toMatchObject({
+      ok: true,
+      run: { command: "note.dismiss", args: { note: id } },
+    });
+    expect(await send("note.dismiss", { note: id })).toMatchObject({ ok: true, changed: true });
+    expect(problem(`dipo note dismiss ${id}`)).toContain("is dismissed");
+    expect(await send("note.dismiss", { note: id })).toMatchObject({ ok: true, changed: false });
+    const unknown = "0".repeat(12);
+    const reply = await send("note.dismiss", { note: unknown });
+    expect(reply).toMatchObject({ ok: false, error: { code: "note.unknown" } });
+    expect(problem(`dipo note dismiss ${unknown}`)).toBe(refusal(reply));
+  });
+
+  it("refuses a chained second command and a quoted command inside the line", () => {
+    const id = passed("Split RunOutcomes");
+    for (const line of [
+      `dipo idea dismiss ${id}; dipo drop DIPO-186`,
+      `dipo idea dismiss ${id} && dipo drop DIPO-186`,
+      `dipo idea dismiss "${id}; dipo drop DIPO-186"`,
+      `dipo note dismiss "$(dipo drop DIPO-186)"`,
+    ]) {
+      const read = card(line);
+      expect(read.ok).toBe(false);
+      expect(read).not.toHaveProperty("run");
+    }
   });
 });

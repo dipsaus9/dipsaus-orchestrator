@@ -24,6 +24,7 @@ import { CommandError } from "../commands/errors";
 import type { AsyncCommandContext, CommandOutcome, FeatureModule } from "../commands/registry";
 import type { OfficeHandle } from "../db/office";
 import { openPark } from "../run/park";
+import { answerPrecheck, QUESTION_CLOSED } from "../run-state/answer-precheck";
 import type { ParkStore } from "../records/park-state";
 import { findRun, type StoredRun } from "../records/run-records";
 import { withWorkViews, workRefOf } from "../views/work";
@@ -39,8 +40,7 @@ import {
 /** What `work.answer` replies. */
 type AnswerResult = z.input<typeof workAnswer.result>;
 
-/** The error of `work.answer` for a question that is not waiting (0005). */
-export const QUESTION_CLOSED = "question.closed";
+export { answerPrecheck, QUESTION_CLOSED };
 
 /** An open park of a story, as `openPark` returns it. */
 export type OpenPark = NonNullable<ReturnType<typeof openPark>>;
@@ -94,25 +94,10 @@ export class QuestionAnswers {
     const text = workerAnswerTextOf(args);
     const run = findRun(office, question.runId as RunId);
     const park = run?.key == null ? null : openPark(this.#deps.stories, office, run.key);
-    const now = this.#deps.clock.now();
     const resumer = this.#deps.questionParks?.();
-    if (
-      run === null ||
-      park === null ||
-      park.parkId !== question.parkId ||
-      park.reason !== "ambiguous-spec" ||
-      resumer === undefined
-    ) {
-      ctx.commit(() =>
-        closeQuestion(office, question.questionId, "expired", now)
-          ? this.#closingEntries(office, question)
-          : [],
-      );
-      throw new CommandError(
-        QUESTION_CLOSED,
-        `${question.questionId} is not waiting: its story is no longer parked for it.`,
-        { question: question.questionId, questionOpen: false },
-      );
+    // The precheck passed: its park is open, so these are there.
+    if (run === null || park === null || resumer === undefined) {
+      throw new Error("the answer precheck let a question with no park through");
     }
     // The answer resumes the question park, as `dipo resume <id> --note <answer>` does.
     const resumed = await resumer.resume(ctx, run, park, text);
@@ -150,21 +135,24 @@ export class QuestionAnswers {
         };
       }
     }
-    if (question === null || question.closedAt !== null) {
-      throw new CommandError(QUESTION_CLOSED, `${args.question} is not waiting for an answer.`, {
-        question: args.question,
-      });
-    }
-    if (question.kind === "question" && question.parkId !== null) {
-      return this.#answerParkedWorker(ctx, question, args);
-    }
-    // Every worker question parks (0020), so an open one without a park is one a previous daemon
-    // left; office load expires it.
-    throw new CommandError(
-      QUESTION_CLOSED,
-      `${args.question} is not a question this engine can answer.`,
-      { question: args.question },
+    const refused = answerPrecheck(
+      office,
+      this.#deps.stories,
+      args.question,
+      this.#deps.questionParks?.() !== undefined,
     );
+    if (refused !== null) {
+      // A question whose park ended waits no more; nothing is left open on it.
+      if (question !== null && question.closedAt === null && question.parkId !== null) {
+        ctx.commit(() =>
+          closeQuestion(office, question.questionId, "expired", this.#deps.clock.now())
+            ? this.#closingEntries(office, question)
+            : [],
+        );
+      }
+      throw refused;
+    }
+    return this.#answerParkedWorker(ctx, question as StoredQuestion, args);
   }
 
   /** The command `work.answer`. */

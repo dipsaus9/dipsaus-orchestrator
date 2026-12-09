@@ -25,6 +25,7 @@ import { renderTemplate } from "../prompts/templates";
 
 import { type RunControlDeps, STORY_NOT_RUNNING } from "./control-types";
 import { findSteer, sendFeedback } from "./feedback";
+import type { ParkStore } from "../records/park-state";
 import { openPark } from "./park";
 import { placeOfRun } from "../run-state/places";
 import { activeRuns, type StoredRun } from "../records/run-records";
@@ -88,21 +89,16 @@ export class Interventions {
         changed: false,
       };
     }
+    const refused = steerPrecheck(handle, this.#deps.stories, identity, true);
+    if (refused !== null) throw refused;
     const run = activeStoryRun(handle, identity.key);
     if (run === undefined) {
       // A parked story: the steer waits on the run that parked.
-      const park = openPark(this.#deps.stories, handle, identity.key);
-      if (park?.runId == null) {
-        throw new CommandError(
-          STORY_NOT_RUNNING,
-          `${identity.story} has no worker to steer and is not parked.`,
-          { story: identity.story },
-        );
-      }
-      this.#hold(ctx, park.runId, args.text);
-      return { result: { run: park.runId as SteerResult["run"], delivered: "on-resume" } };
+      const parkedRun = openPark(this.#deps.stories, handle, identity.key)?.runId;
+      if (parkedRun == null) throw new Error("the steer precheck let a story with no run through");
+      this.#hold(ctx, parkedRun, args.text);
+      return { result: { run: parkedRun as SteerResult["run"], delivered: "on-resume" } };
     }
-    this.#refuseUnsteerable(handle, run, identity.story);
     if (standsStill(handle, run) || this.#deciding(run.runId)) {
       this.#hold(ctx, run.runId, args.text);
       return { result: { run: run.runId, delivered: "on-resume" } };
@@ -135,17 +131,48 @@ export class Interventions {
       );
     });
   }
+}
 
-  /** The reviewer gets no maintainer text (0002). */
-  #refuseUnsteerable(office: OfficeHandle, run: StoredRun, story: string): void {
-    if (placeOfRun(office, run) === "reviewer") {
-      throw new CommandError(
-        STORY_NOT_STEERABLE,
-        `${story}'s live session is its reviewer, which takes no maintainer text.`,
-        { story },
-      );
-    }
+/**
+ * The precheck of `work.steer` (0026): the refusal the command gives for the story, else null. The
+ * command and a chat card call it. A story with no run is refused; with `parked` (the command's)
+ * a parked story with the run that parked it is let through, its steer held for the resume, and
+ * a card is not offered one, since only a resume card resumes a parked story. The reviewer gets no
+ * maintainer text (0002).
+ */
+export function steerPrecheck(
+  office: OfficeHandle,
+  stories: ParkStore,
+  identity: { readonly key: string; readonly story: string },
+  parked: boolean,
+): CommandError | null {
+  const { key, story } = identity;
+  const run = activeStoryRun(office, key);
+  if (run === undefined) {
+    const park = openPark(stories, office, key);
+    if (parked && park?.runId != null) return null;
+    return new CommandError(
+      STORY_NOT_RUNNING,
+      park === null
+        ? `${story} has no worker to steer and is not parked.`
+        : `${story} is parked, not running; a steer reaches only a running story (a resume card resumes a parked story with a note).`,
+      { story },
+    );
   }
+  if (placeOfRun(office, run) === "reviewer") {
+    return new CommandError(
+      STORY_NOT_STEERABLE,
+      `${story}'s live session is its reviewer, which takes no maintainer text.`,
+      { story },
+    );
+  }
+  return null;
+}
+
+/** True when a steer to the story's run waits for the next session's first message (0008). */
+export function steerHeld(office: OfficeHandle, key: string): boolean {
+  const run = activeStoryRun(office, key);
+  return run !== undefined && standsStill(office, run);
 }
 
 /** The story's active run, if any. */

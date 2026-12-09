@@ -1910,6 +1910,9 @@ const prechecks = (of: Resumption | undefined) =>
     update: () => null,
     startsPaused: () => undefined,
     unavailable: () => null,
+    stories: {} as never,
+    lane: () => undefined,
+    nextUp: () => undefined,
   });
 
 /** A command card for a line, checked against the story's lifecycle and the real precheck. */
@@ -1918,7 +1921,6 @@ const card = (line: string, of: Resumption | undefined) =>
     { kind: "command", line, effect: "x" },
     {
       story: (id) => (id === "DIPO-1" ? { id, lifecycle: "Parked" } : null),
-      question: () => null,
       prechecks: prechecks(of),
     },
   );
