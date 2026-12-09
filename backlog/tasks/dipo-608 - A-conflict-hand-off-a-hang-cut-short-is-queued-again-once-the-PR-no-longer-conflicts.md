@@ -3,10 +3,10 @@ id: DIPO-608
 title: >-
   A conflict hand-off a hang cut short is queued again once the PR no longer
   conflicts
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-09 12:51'
-updated_date: '2026-12-09 12:51'
+updated_date: '2026-12-09 14:29'
 labels:
   - 'tier:M'
   - 'role:developer'
