@@ -36,6 +36,14 @@ const facts: CardFacts = {
   question: (id) => (id === QUESTION ? { story: "DIPO-300" } : null),
 };
 
+/** The prechecks of the commands DIPO-604 adds, which say yes to everything. */
+const OTHER_CHECKS = {
+  approve: () => ({ ok: true as const }),
+  reject: () => ({ ok: true as const }),
+  update: () => ({ ok: true as const }),
+  resumeStarts: () => ({ ok: true as const }),
+};
+
 const block = (value: unknown) => `\`\`\`dipo-card\n${JSON.stringify(value)}\n\`\`\``;
 
 const problemsOf = (value: unknown): string =>
@@ -123,8 +131,6 @@ describe("a command card's line resolved to a command (DIPO-578)", () => {
 
   it("leaves verdicts, drop, discard, other commands and unknown flags copy-only", () => {
     for (const line of [
-      "dipo approve DIPO-116",
-      "dipo reject DIPO-116 --note x",
       "dipo test pass DIPO-116",
       "dipo test fail DIPO-116 --note x",
       "dipo drop DIPO-116",
@@ -331,7 +337,6 @@ describe("run and resume with a top-up as command cards (DIPO-595)", () => {
       "dipo test fail DIPO-116 --note x",
       "dipo office rescan",
       "dipo daemon stop",
-      "dipo update",
     ]) {
       expect(run(line)).toBeUndefined();
       const checked = checkCard({ kind: "command", line, effect: "x" }, facts);
@@ -392,6 +397,7 @@ describe("run and resume with a top-up as command cards (DIPO-595)", () => {
     const withChecks: CardFacts = {
       ...facts,
       prechecks: {
+        ...OTHER_CHECKS,
         resume: (story, args) => {
           asked.push(`resume ${story} ${JSON.stringify(args)}`);
           return args.budget === undefined
@@ -426,6 +432,7 @@ describe("run and resume with a top-up as command cards (DIPO-595)", () => {
     const broken: CardFacts = {
       ...facts,
       prechecks: {
+        ...OTHER_CHECKS,
         resume: () => {
           throw new Error("the park table is unreadable");
         },
@@ -440,5 +447,154 @@ describe("run and resume with a top-up as command cards (DIPO-595)", () => {
       expect(JSON.stringify(checked)).toContain("could not check it first");
       expect(checked).not.toHaveProperty("run");
     }
+  });
+});
+
+describe("approve, reject, update and resume-starts cards (DIPO-604, 0026)", () => {
+  const GATE = "gat_01J9ZK5Q8W3V4X6Y7Z8A9B0P01";
+  const HEAD = "abcdef012345";
+  const asked: string[] = [];
+  const checks: CardFacts = {
+    ...facts,
+    prechecks: {
+      resume: () => ({ ok: true }),
+      run: () => ({ ok: true }),
+      approve: (story, args) => {
+        asked.push(`approve ${story} ${JSON.stringify(args)}`);
+        return story === "DIPO-512"
+          ? { ok: true, args: { gate: GATE, head: HEAD }, consequence: "approves it" }
+          : { ok: false, refusal: "the gate waits for no maintainer" };
+      },
+      reject: (story, args) => {
+        asked.push(`reject ${story} ${JSON.stringify(args)}`);
+        return { ok: true, args: { gate: GATE, head: HEAD } };
+      },
+      update: () => {
+        asked.push("update");
+        return { ok: true, args: { office: "off_1" } };
+      },
+      resumeStarts: () => {
+        asked.push("resume-starts");
+        return { ok: true };
+      },
+    },
+  };
+  const card = (line: string, over: CardFacts = checks) =>
+    checkCard({ kind: "command", line, effect: "x" }, over);
+
+  it("resolves each line to its command with exactly its flags", () => {
+    expect(run("dipo approve DIPO-512")).toEqual({
+      command: "gate.approve",
+      args: { story: "DIPO-512" },
+    });
+    expect(run('dipo approve DIPO-512 --note "tested by hand"')).toEqual({
+      command: "gate.approve",
+      args: { story: "DIPO-512", note: "tested by hand" },
+    });
+    expect(run("dipo reject DIPO-512 --note x")).toEqual({
+      command: "gate.reject",
+      args: { story: "DIPO-512", note: "x" },
+    });
+    expect(run("dipo update")).toEqual({ command: "daemon.update", args: {} });
+    expect(run("dipo daemon resume-starts")).toEqual({
+      command: "daemon.resumeStarts",
+      args: {},
+    });
+  });
+
+  it("binds an approve and a reject to the gate and the head its precheck read, and asks at read", () => {
+    asked.length = 0;
+    expect(card("dipo approve DIPO-512 --note ok")).toMatchObject({
+      ok: true,
+      consequence: "approves it",
+      run: { command: "gate.approve", args: { gate: GATE, head: HEAD, note: "ok" } },
+    });
+    expect(card("dipo reject DIPO-512 --note redo")).toMatchObject({
+      ok: true,
+      run: { command: "gate.reject", args: { gate: GATE, head: HEAD, note: "redo" } },
+    });
+    expect(card("dipo update")).toMatchObject({
+      ok: true,
+      run: { command: "daemon.update", args: { office: "off_1" } },
+    });
+    expect(card("dipo daemon resume-starts")).toMatchObject({
+      ok: true,
+      run: { command: "daemon.resumeStarts", args: {} },
+    });
+    expect(asked).toEqual([
+      'approve DIPO-512 {"note":"ok"}',
+      'reject DIPO-512 {"note":"redo"}',
+      "update",
+      "resume-starts",
+    ]);
+  });
+
+  it("refuses a card its command's precheck refuses, or one with no precheck to ask", () => {
+    expect(card("dipo approve DIPO-116")).toMatchObject({
+      ok: false,
+      problems: [expect.stringContaining("waits for no maintainer")],
+    });
+    const refusing: CardFacts = {
+      ...checks,
+      prechecks: {
+        ...(checks.prechecks as NonNullable<CardFacts["prechecks"]>),
+        update: () => ({ ok: false, refusal: "not while anything runs: 1 story run" }),
+        resumeStarts: () => ({ ok: false, refusal: "The office's starts are not paused." }),
+      },
+    };
+    expect(card("dipo update", refusing)).toMatchObject({
+      ok: false,
+      problems: [expect.stringContaining("1 story run")],
+    });
+    expect(card("dipo daemon resume-starts", refusing)).toMatchObject({ ok: false });
+    for (const line of ["dipo approve DIPO-512", "dipo reject DIPO-512 --note x", "dipo update"]) {
+      expect(card(line, facts)).toMatchObject({ ok: false });
+    }
+  });
+
+  it("leaves test pass and test fail copy-only", () => {
+    for (const line of ["dipo test pass DIPO-512", "dipo test fail DIPO-512 --note x"]) {
+      expect(resolveLine(line, checks)).toBeNull();
+      expect(card(line)).not.toHaveProperty("run");
+    }
+  });
+
+  it("refuses the bypass forms: an extra flag, chaining, a quoted command, a wrapper and a variable", () => {
+    for (const line of [
+      "dipo approve DIPO-512 --force",
+      "dipo approve DIPO-512 --note ok --yes",
+      "dipo approve DIPO-512 DIPO-116",
+      "dipo reject DIPO-512",
+      "dipo reject DIPO-512 --note x --admin",
+      "dipo update --yes",
+      "dipo update --office x",
+      "dipo daemon resume-starts --all",
+      "dipo daemon stop",
+    ]) {
+      expect(resolveLine(line, checks)).toBeNull();
+      expect(card(line)).not.toHaveProperty("run");
+    }
+    for (const line of [
+      "dipo update; dipo daemon stop",
+      "dipo approve DIPO-512 && dipo approve DIPO-116",
+      "dipo daemon resume-starts | sh",
+      'dipo approve DIPO-512 --note "x; dipo reject DIPO-512 --note y"',
+      'dipo approve DIPO-512 --note "$(dipo update)"',
+      "sh -c 'dipo update'",
+      "env dipo update",
+      "bash -c dipo update",
+      "VAR=update; dipo $VAR",
+      "dipo $CMD",
+      "dipo update `dipo daemon stop`",
+    ]) {
+      const checked = card(line);
+      expect(checked.ok).toBe(false);
+      expect(checked).not.toHaveProperty("run");
+    }
+    // A quoted command with no shell character stays the note's text.
+    expect(run('dipo approve DIPO-512 --note "dipo reject DIPO-512"')).toEqual({
+      command: "gate.approve",
+      args: { story: "DIPO-512", note: "dipo reject DIPO-512" },
+    });
   });
 });

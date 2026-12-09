@@ -26,6 +26,7 @@ import { StoryDiscard } from "../run/discard";
 import { writeDone } from "../story-store/planning";
 import { StoryTeardown } from "../worktree/done";
 import { join } from "node:path";
+import type { SelfUpdate } from "../update/self-update";
 import type { Core } from "./core";
 import type { EnginePartners } from "./partners";
 import { buildRuns, type EngineRuns } from "./runs";
@@ -43,6 +44,8 @@ export interface CommandServices {
   readonly teardown: StoryTeardown;
   readonly autoMerge: AutoMerge;
   readonly mergeGates: MergeGates;
+  /** Gives the update service, built with the features, to the chat's update card (DIPO-604). */
+  connectUpdate(update: Pick<SelfUpdate, "precheck"> | null): void;
 }
 
 /**
@@ -434,10 +437,17 @@ export function buildCommandServices(
   partners: EnginePartners,
 ): CommandServices {
   // Built after the chat: the card prechecks read them when a card is checked, not before.
-  const later: { runs?: EngineRuns; workRun?: WorkRun } = {};
+  const later: {
+    runs?: EngineRuns;
+    workRun?: WorkRun;
+    update?: Pick<SelfUpdate, "precheck"> | null;
+  } = {};
   const runs = runsOf(core, story, partners, {
     resumption: () => later.runs?.resumption,
     workRun: () => later.workRun,
+    update: () => later.update,
+    startsPaused: () => later.runs?.startsPaused,
+    unavailable: () => core.lifecycle.unavailable,
   });
   later.runs = runs;
   const reconciler = reconcilerOf(core, story, runs);
@@ -462,5 +472,8 @@ export function buildCommandServices(
     teardown: teardownOf(core, story, runs),
     autoMerge,
     mergeGates: mergeGatesOf(core, story, runs, autoMerge),
+    connectUpdate: (update) => {
+      later.update = update;
+    },
   };
 }

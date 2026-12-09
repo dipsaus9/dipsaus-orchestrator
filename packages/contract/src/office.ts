@@ -264,10 +264,15 @@ export const storyDrop = defineCommand({
 
 // (DIPO-140): the maintainer's decision on a gate, such as a merge gate that waits
 // for the maintainer (0002).
+//
+// `head` is the short sha of the head a chat card showed the maintainer (DIPO-604, 0026): a
+// decision that names one is refused when the story PR's head is another.
+const GateHead = z.string().regex(/^[0-9a-f]{7,40}$/, "expected the short sha of the head");
+
 export const gateApprove = defineCommand({
   name: "gate.approve",
   level: "office",
-  args: z.object({ gate: GateId, note: z.string().optional() }),
+  args: z.object({ gate: GateId, note: z.string().optional(), head: GateHead.optional() }),
   result: z.object({ gate: GateId, decision: z.literal("approved") }),
   confirm: false,
   irreversible: false,
@@ -277,7 +282,7 @@ export const gateApprove = defineCommand({
 export const gateReject = defineCommand({
   name: "gate.reject",
   level: "office",
-  args: z.object({ gate: GateId, note: z.string().min(1) }),
+  args: z.object({ gate: GateId, note: z.string().min(1), head: GateHead.optional() }),
   result: z.object({ gate: GateId, decision: z.literal("rejected") }),
   confirm: true,
   irreversible: false,

@@ -138,37 +138,55 @@ export class SelfUpdate {
     return parts.length === 0 ? null : parts.join(" and ");
   }
 
-  /** The update the desk offers for `office`: behind the build, idle and replaceable; else null. */
-  offer(office: OfficeId): UpdateOffer | null {
-    const { binary, lifecycle } = this.#deps;
-    if (binary === undefined || lifecycle.state !== "running" || lifecycle.updating) return null;
-    const behind = this.#deps.behind(office);
-    if (behind === undefined || behind.commits === 0 || this.busy() !== null) return null;
-    return { commits: behind.commits, titles: behind.titles };
-  }
-
-  /** Runs the update of `office`; throws `CommandError` with `update.refused` or `update.failed`. */
-  async run(office: OfficeId): Promise<UpdateResult> {
+  /**
+   * The precheck of `daemon.update` (0026, DIPO-604), pure over the daemon's state: the refusal
+   * the command gives, or null. `run` calls it, and a chat card calls it when its answer is read.
+   * It holds when `office`'s base has engine commits after this build, the daemon runs and is not
+   * updating, and no story run or session is open in any office. `paused` is true once `run`
+   * itself holds the update's pause.
+   */
+  precheck(office: OfficeId, paused = false): CommandError | null {
     const { lifecycle, binary } = this.#deps;
     if (binary === undefined) {
-      throw this.#refused(
+      return this.#refused(
         "unavailable",
         "dipo runs from source; only a built binary updates itself",
       );
     }
     if (lifecycle.state !== "running") {
-      throw this.#refused("unavailable", `the daemon is ${lifecycle.state}; update when it runs`);
+      return this.#refused("unavailable", `the daemon is ${lifecycle.state}; update when it runs`);
     }
+    if (!paused && lifecycle.updating) return this.#refused("updating", "dipo is already updating");
+    const busy = this.busy();
+    if (busy !== null) return this.#refused("busy", `not while anything runs: ${busy}`);
+    const behind = this.#deps.behind(office);
+    if (behind === undefined || behind.commits === 0) {
+      return this.#refused("current", "the base has no engine commits after this build");
+    }
+    return null;
+  }
+
+  /** The update the desk offers for `office`: behind the build, idle and replaceable; else null. */
+  offer(office: OfficeId): UpdateOffer | null {
+    if (this.precheck(office) !== null) return null;
+    const behind = this.#deps.behind(office);
+    return behind === undefined ? null : { commits: behind.commits, titles: behind.titles };
+  }
+
+  /** Runs the update of `office`; throws `CommandError` with `update.refused` or `update.failed`. */
+  async run(office: OfficeId): Promise<UpdateResult> {
+    const { lifecycle } = this.#deps;
+    const refused = this.precheck(office);
+    if (refused !== null) throw refused;
+    // The precheck found the binary.
+    const binary = this.#deps.binary as string;
     // Pause first, then look: a start that slips in between would otherwise run during the swap.
     if (!lifecycle.beginUpdate()) throw this.#refused("updating", "dipo is already updating");
     let replaced = false;
     try {
-      const busy = this.busy();
-      if (busy !== null) throw this.#refused("busy", `not while anything runs: ${busy}`);
-      const behind = this.#deps.behind(office);
-      if (behind === undefined || behind.commits === 0) {
-        throw this.#refused("current", "the base has no engine commits after this build");
-      }
+      const again = this.precheck(office, true);
+      if (again !== null) throw again;
+      const behind = this.#deps.behind(office) as BehindFact;
       // The commit built is this one, whatever the base does meanwhile.
       const result = await this.#build(office, behind, binary);
       replaced = true;

@@ -1904,7 +1904,13 @@ describe("a resume that resolves a park reports changed (DIPO-388)", () => {
 
 /** The card prechecks of the real resumption, reading this office. */
 const prechecks = (of: Resumption | undefined) =>
-  cardPrechecks(w.f.office, { resumption: () => of, workRun: () => undefined });
+  cardPrechecks(w.f.office, {
+    resumption: () => of,
+    workRun: () => undefined,
+    update: () => null,
+    startsPaused: () => undefined,
+    unavailable: () => null,
+  });
 
 /** A command card for a line, checked against the story's lifecycle and the real precheck. */
 const card = (line: string, of: Resumption | undefined) =>

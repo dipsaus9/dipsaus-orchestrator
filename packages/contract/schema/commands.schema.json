@@ -869,6 +869,10 @@
         },
         "note": {
           "type": "string"
+        },
+        "head": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,40}$"
         }
       },
       "required": ["gate"]
@@ -897,6 +901,10 @@
         "note": {
           "type": "string",
           "minLength": 1
+        },
+        "head": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,40}$"
         }
       },
       "required": ["gate", "note"]

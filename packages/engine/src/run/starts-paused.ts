@@ -448,6 +448,31 @@ export const STARTS_PAUSED_NOTICES = {
 /** The command line that lifts the office's starts paused by hand. */
 export const LIFT_COMMAND = "dipo daemon resume-starts";
 
+/**
+ * The precheck of `daemon.resumeStarts` (0026, DIPO-604), pure: the refusal the command gives, or
+ * null. `unavailable` is the lifecycle's `database.unavailable`; without the state database nothing
+ * lifts. A chat card also passes `paused`, the office's starts paused (`StartsPaused.state`), and
+ * is refused when nothing is: the command itself leaves it out, since lifting nothing is no error
+ * (0005).
+ */
+export function resumeStartsPrecheck(input: {
+  readonly unavailable: {
+    readonly code: string;
+    readonly message: string;
+    readonly details?: unknown;
+  } | null;
+  readonly paused?: StartsPausedState | null;
+}): CommandError | null {
+  const { unavailable, paused } = input;
+  if (unavailable !== null) {
+    return new CommandError(unavailable.code, unavailable.message, unavailable.details);
+  }
+  if (paused === null) {
+    return new CommandError("startsPaused.none", "The office's starts are not paused.");
+  }
+  return null;
+}
+
 export type StartsPausedReason = "plan-limit" | "adapter";
 
 /** The office's starts paused, as the gates, the refusals and the desk read it. */

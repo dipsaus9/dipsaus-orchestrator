@@ -116,6 +116,7 @@ export function featureList(core: Core, services: Services): FeatureModule[] {
   const selfUpdate = selfUpdateOf(core, office, commands.runs.planning);
   const { runs } = commands;
   commands.nextUp.holdForUpdate((id) => selfUpdate?.offer(id) ?? null);
+  commands.connectUpdate(selfUpdate);
   return [
     // The desk shows the office's starts paused first (0020), and a stuck planning lane among
     // its hand actions (DIPO-401).
