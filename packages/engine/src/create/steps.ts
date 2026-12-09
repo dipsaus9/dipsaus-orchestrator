@@ -306,7 +306,7 @@ function tempSweepStep(services: Services): RecoveryStep {
 
 /** The recovery steps in their one order; the migrations step is always first. */
 export function recoveryList(core: Core, services: Services): RecoverySteps {
-  const { runs, storyTests, autoMerge } = services.commands;
+  const { runs, storyTests } = services.commands;
   const steps = new RecoverySteps(migrationsStep(core));
   for (const step of [
     loadOfficesStep(core),
@@ -333,18 +333,12 @@ export function recoveryList(core: Core, services: Services): RecoverySteps {
       },
     },
     // Fix rounds (DIPO-148): a round delivered just before the stop is marked so, and a reviewed
-    // head whose CI will not tell again gets its round decided. A conflict hand-off a stop or a
-    // hang lost after its push is handed off again (DIPO-607).
+    // head whose CI will not tell again gets its round decided.
     {
       name: FIX_ROUNDS_RECOVERY_STEP,
       run: async (context: Parameters<RecoveryStep["run"]>[0]) => {
         const queued = await runs.recoverFixRounds();
         if (queued > 0) context.logger.info("queued fix rounds a stopped daemon left", { queued });
-        let handed = 0;
-        for (const office of core.offices.loadedOffices()) {
-          handed += await autoMerge.recoverHandOffs(office);
-        }
-        if (handed > 0) context.logger.info("handed off conflicts a stop or hang lost", { handed });
       },
     },
     ...(core.deps.recoverySteps ?? []),

@@ -168,6 +168,16 @@ async function world(options: Options = {}) {
       startedAt: 0,
     }),
     places: () => places ?? undefined,
+    // As the daemon wires it (`create/compose.ts`): the item of a recorded merge at the branch head.
+    recordedConflict: async (_office, run, merged) =>
+      (await git.head(officeId, run.branch as string)) === merged.commit
+        ? conflictFeedbackItem({
+            base: merged.base,
+            onto: merged.onto,
+            conflicts: merged.conflicts,
+            hunks: [],
+          })
+        : null,
   });
   if (options.places === true) {
     places = new Places({
@@ -253,10 +263,9 @@ describe("a conflict hand-off lost after its push (DIPO-607)", () => {
 
   it("gets its conflict round from the recovery step, once", async () => {
     const x = await world();
-    expect(await x.merge.recoverHandOffs(x.officeId)).toBe(1);
-    await settle();
+    expect(await x.fix.recover(x.officeId)).toBe(1);
     expect(x.queued()).toBe(1);
-    expect(await x.merge.recoverHandOffs(x.officeId)).toBe(0);
+    expect(await x.fix.recover(x.officeId)).toBe(0);
     await x.merge.tick(x.officeId);
     await settle();
     expect(x.queued()).toBe(1);
@@ -264,10 +273,10 @@ describe("a conflict hand-off lost after its push (DIPO-607)", () => {
 
   it("is handed off once per head, though its round was not queued", async () => {
     const x = await world({ refused: 1 });
-    expect(await x.merge.recoverHandOffs(x.officeId)).toBe(1);
+    await x.merge.tick(x.officeId);
     await settle();
     expect(x.queued()).toBe(0);
-    expect(await x.merge.recoverHandOffs(x.officeId)).toBe(0);
+    expect(await x.fix.recover(x.officeId)).toBe(0);
     await x.merge.tick(x.officeId);
     await settle();
     expect(x.queued()).toBe(0);
@@ -279,7 +288,7 @@ describe("a conflict hand-off lost after its push (DIPO-607)", () => {
     // As `inReviewConflictOf` (`create/compose.ts`) runs it: recorded and pushed, then handed over.
     await x.fix.handingOff(x.run, async () => {
       await x.merge.tick(x.officeId);
-      expect(await x.merge.recoverHandOffs(x.officeId)).toBe(0);
+      expect(await x.fix.recover(x.officeId)).toBe(0);
       expect(pushes()).toBe(0);
       const item = conflictFeedbackItem({
         base: "main",
@@ -297,7 +306,7 @@ describe("a conflict hand-off lost after its push (DIPO-607)", () => {
 
   it("is left alone when a commit came after the recorded merge", async () => {
     const x = await world({ headMoved: true });
-    expect(await x.merge.recoverHandOffs(x.officeId)).toBe(0);
+    expect(await x.fix.recover(x.officeId)).toBe(0);
     await x.merge.tick(x.officeId);
     await settle();
     expect(x.queued()).toBe(0);
@@ -305,9 +314,9 @@ describe("a conflict hand-off lost after its push (DIPO-607)", () => {
 
   it("is handed off once reconcile reopened a run that ended done while not Done", async () => {
     const x = await world({ endedDone: true });
-    expect(await x.merge.recoverHandOffs(x.officeId)).toBe(0);
+    expect(await x.fix.recover(x.officeId)).toBe(0);
     x.office.immediate(() => reopenNotDone(x.office, x.run));
-    expect(await x.merge.recoverHandOffs(x.officeId)).toBe(1);
+    expect(await x.fix.recover(x.officeId)).toBe(1);
     await settle();
     expect(x.queued()).toBe(1);
   });
@@ -317,7 +326,7 @@ describe("a conflict round queued, then its run ended done before its session (D
   it("starts the developer's session with the held conflict message after reconcile and recovery, once", async () => {
     const x = await world({ places: true });
     // The round was queued and the run reopened for it, waiting for the worker place.
-    expect(await x.merge.recoverHandOffs(x.officeId)).toBe(1);
+    expect(await x.fix.recover(x.officeId)).toBe(1);
     await settle();
     expect(x.queued()).toBe(1);
     expect(findRun(x.office, x.run)?.waiting).toBe("fix");
@@ -326,14 +335,17 @@ describe("a conflict round queued, then its run ended done before its session (D
     expect(x.sessions).toEqual([]);
     // Reconcile opens it at In Review; recovery finds the held round, not a new hand-off.
     x.office.immediate(() => reopenNotDone(x.office, x.run));
-    expect(await x.merge.recoverHandOffs(x.officeId)).toBe(0);
+    await x.merge.tick(x.officeId);
+    await settle();
+    expect(x.queued()).toBe(1);
     x.paused.on = false;
     expect(await x.fix.recover(x.officeId)).toBe(1);
     await x.fix.idle();
     await x.places?.idle();
     // The maintainer sees why the session starts: one notice that dipo restarts its held round.
     const restarted = loggedEvents(x.office).filter(
-      (event) => event.type === "engine.notice" && JSON.stringify(event).includes(FIX_NOTICES.restarted),
+      (event) =>
+        event.type === "engine.notice" && JSON.stringify(event).includes(FIX_NOTICES.restarted),
     );
     expect(restarted).toHaveLength(1);
     expect(x.sessions).toHaveLength(1);
@@ -346,8 +358,7 @@ describe("a conflict round queued, then its run ended done before its session (D
 
   it("does not start the held round of a story Done on the base", async () => {
     const x = await world();
-    expect(await x.merge.recoverHandOffs(x.officeId)).toBe(1);
-    await settle();
+    expect(await x.fix.recover(x.officeId)).toBe(1);
     x.office.immediate(() => {
       endRun(x.office, x.run, 2, "done");
       reopenNotDone(x.office, x.run);

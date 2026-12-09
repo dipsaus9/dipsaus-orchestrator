@@ -217,23 +217,6 @@ export class AutoMerge {
     return run;
   }
 
-  /**
-   * The daemon's recovery step (DIPO-607): the conflict hand-offs a stop or a hang lost are
-   * finished (`StoryMerges.recoverHandOffs`), in the office's round queue after any round that
-   * runs. Returns how many were handed off.
-   */
-  recoverHandOffs(office: OfficeId): Promise<number> {
-    const handle = this.#deps.offices.get(office);
-    const stories = this.#stories;
-    if (handle === undefined || stories === null) return Promise.resolve(0);
-    const state = this.#stateOf(office);
-    const step = async (): Promise<number> =>
-      stories.recoverHandOffs(this.#context(office, state, handle));
-    const run = state.busy.then(step, step);
-    state.busy = run.catch(() => undefined);
-    return run;
-  }
-
   /** Resolves once the office's running round, if any, has finished. */
   async whenIdle(office: OfficeId): Promise<void> {
     await this.#offices.get(office)?.busy;

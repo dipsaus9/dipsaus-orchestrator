@@ -45,11 +45,13 @@
 //   the PR's head: a held message reaches no session but through a round, and the worker's next
 //   session needs it whatever came after it on the branch. `consider` checks this first, so recovery
 //   and every later trigger find it; once the run waits, it no longer waits In Review.
-// - A recorded conflict (DIPO-608). A run In Review whose latest conflicted merge dipo recorded is
-//   its branch head, with no round queued for that commit (a hand-off a hang cut short, which
-//   GitHub no longer shows as conflicting), gets its conflict round, the item built again from git
-//   (`recordedConflict`): at the recovery step, in `consider` (so a red head that is that merge
-//   never waits for the checks of the reviewed commit) and from the auto-merge round.
+// - A recorded conflict (DIPO-607, DIPO-608). A run In Review whose latest conflicted merge dipo
+//   recorded is its branch head, with no round queued for that commit (`unhandedConflict`: a
+//   hand-off a stop or a hang cut short, whether or not GitHub shows the PR as conflicting), gets
+//   its conflict round, the item built again from git (`recordedConflict`): at the recovery step,
+//   in `consider` (so a red head that is that merge never waits for the checks of the reviewed
+//   commit) and from the auto-merge round (`StoryMerges`). A merge whose hand-off ran or runs in
+//   this daemon (`handedOff`, also one at a story In Review) is left to it.
 
 import {
   type Clock,
@@ -668,6 +670,8 @@ export class FixRounds {
     if (recorded === undefined || !this.#waitsInReview(office, run, undefined)) return false;
     const merged = unhandedConflict(office, run.runId);
     if (merged === null || merged.commit === null) return false;
+    // A hand-off of it ran or runs in this daemon (the auto-merge round's, one at In Review).
+    if (this.handedOff(run.runId, merged.commit)) return false;
     try {
       const item = await recorded(officeId, run, merged);
       if (item === null) return false;
