@@ -84,6 +84,8 @@ interface World {
   readonly reconciler: Reconciler;
   readonly calls: RunCall[];
   readonly refused: string[];
+  /** The runs reconcile opened at In Review again, as it handed them to the fix rounds. */
+  readonly reopened: string[];
   /** One `office.rescan` as far as reconcile goes: an index pass, then reconcile. */
   rescan(): ReturnType<Reconciler["reconcile"]>;
 }
@@ -94,6 +96,7 @@ function withWorld(
 ): Promise<void> {
   const { runs, calls } = fakeRuns();
   const refused: string[] = [];
+  const reopened: string[] = [];
   let reconciler: Reconciler | undefined;
   return withReconcileOffice(
     {
@@ -105,6 +108,7 @@ function withWorld(
           stories: index,
           runs,
           refuse: (_office, text) => refused.push(text),
+          reopened: (_office, run) => reopened.push(run),
         });
         return [reconciler.feature];
       },
@@ -116,6 +120,7 @@ function withWorld(
         reconciler: r,
         calls,
         refused,
+        reopened,
         rescan: async () => {
           await o.index.indexStories(o.officeId);
           return r.reconcile(o.officeId);
@@ -254,6 +259,8 @@ if (process.env["DIPO_TEST_CI"] === "1") {
         const again = lastSeq(w.o.office);
         await w.rescan();
         expect(codes(w.o.office, again)).not.toContain(RECONCILE_NOTICES.runReopened);
+        // Its fix round is decided at once, not at the next restart.
+        expect(w.reopened).toEqual([run]);
         expect(w.calls).toEqual([]);
       }));
 
@@ -261,6 +268,7 @@ if (process.env["DIPO_TEST_CI"] === "1") {
       withWorld([{ id: "TASK-1", status: "In Review" }], async (w) => {
         const run = await endedDone(w, "merged");
         await w.rescan();
+        expect(w.reopened).toEqual([]);
         expect(findRun(w.o.office, run)?.ending).toBe("done");
       }));
 

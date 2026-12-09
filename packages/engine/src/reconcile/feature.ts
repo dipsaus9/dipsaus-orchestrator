@@ -65,6 +65,8 @@ export interface ReconcilerDeps {
   readonly prs?: PrStateHost | null;
   /** Checks and deletes the boxes of ended runs after a release (0008). */
   readonly finishBoxes?: () => Promise<unknown>;
+  /** Hears each run reconcile opened at In Review again (DIPO-607); it must not await it. */
+  readonly reopened?: ReconcileDeps["reopened"];
   /** Reconcile appended entries outside a command; subscribers catch up. */
   readonly onOfficeChanged?: (office: OfficeId) => void;
   readonly logger?: Logger;
@@ -180,6 +182,7 @@ export class Reconciler {
           ...(this.#deps.host === undefined ? {} : { host: this.#deps.host }),
           ...(this.#deps.prs === undefined ? {} : { prs: this.#deps.prs }),
           ...(this.#deps.finishBoxes === undefined ? {} : { finishBoxes: this.#deps.finishBoxes }),
+          ...(this.#deps.reopened === undefined ? {} : { reopened: this.#deps.reopened }),
           ...(releaseClaim === undefined
             ? {}
             : { releaseClaim: (claim, reason) => releaseClaim(office, claim, reason) }),

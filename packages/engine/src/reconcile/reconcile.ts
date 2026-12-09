@@ -24,7 +24,8 @@
 // 3b. A run that ended done while its claim is live, its story In Review on `_base` and the one
 //    Done check says not Done (the host answering when asked) was ended too early: it stands open
 //    at In Review again, its end cleared, with a notice (DIPO-607), so the fix rounds and the
-//    auto-merge take it up. Once open it is no longer ended done, so a later pass leaves it.
+//    auto-merge take it up; the fix rounds decide its round at once (`reopened`). Once open it is
+//    no longer ended done, so a later pass leaves it.
 // 4. Park state, Backlog.md's (DIPO-360, 0001, 0007): whether a story is parked, why and from
 //    where is what Backlog.md holds (`backlogPark`: status Parked with an F16 record, or an open
 //    planning-lane operation's), never the `parks` table, which is run detail and history. An
@@ -40,6 +41,7 @@ import {
   type Clock,
   FieldBlockPark,
   type OfficeId,
+  type RunId,
   type StoryKey,
 } from "@dipsaus-orchestrator/contract";
 
@@ -158,6 +160,12 @@ export interface ReconcileDeps {
   readonly prs?: PrStateHost | null;
   /** Checks and deletes the boxes of ended runs after a release (0008). */
   readonly finishBoxes?: () => Promise<unknown>;
+  /**
+   * Hears each run reconcile opened at In Review again (step 3b): the fix rounds decide its round
+   * (`FixRounds.consider`), started without waiting for it, so a rescan's reopen does not wait
+   * for the next restart (DIPO-607).
+   */
+  readonly reopened?: (office: OfficeId, runId: RunId) => void;
 }
 
 export interface ReconcileInput {
@@ -408,6 +416,7 @@ export async function reconcileOffice(
         return [];
       },
     );
+    deps.reopened?.(deps.officeId, run.runId);
   }
 
   stories = storiesOf(office);
