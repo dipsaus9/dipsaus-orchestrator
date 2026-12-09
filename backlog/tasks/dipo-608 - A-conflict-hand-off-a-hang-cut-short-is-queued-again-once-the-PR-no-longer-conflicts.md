@@ -3,10 +3,10 @@ id: DIPO-608
 title: >-
   A conflict hand-off a hang cut short is queued again once the PR no longer
   conflicts
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-09 12:51'
-updated_date: '2026-12-09 14:29'
+updated_date: '2026-12-09 14:35'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -73,9 +73,9 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A run In Review whose recorded conflicted merge is its branch head and whose round was never queued gets its conflict fix round at the daemon's recovery step, and its developer session starts
-- [ ] #2 The auto-merge round queues that same round for a PR GitHub reports as mergeable, not only for one it reports conflicting
-- [ ] #3 A conflict round already queued or delivered for a head is never queued again for that head
-- [ ] #4 The conflict round is started without being awaited inside the auto-merge round or Places.serialized, and a failure is logged as a warning naming the run
-- [ ] #5 A red CI head that is the recorded conflict merge takes the conflict round, so the story never waits for CI of the reviewed commit
+- [x] #1 A run In Review whose recorded conflicted merge is its branch head and whose round was never queued gets its conflict fix round at the daemon's recovery step, and its developer session starts
+- [x] #2 The auto-merge round queues that same round for a PR GitHub reports as mergeable, not only for one it reports conflicting
+- [x] #3 A conflict round already queued or delivered for a head is never queued again for that head
+- [x] #4 The conflict round is started without being awaited inside the auto-merge round or Places.serialized, and a failure is logged as a warning naming the run
+- [x] #5 A red CI head that is the recorded conflict merge takes the conflict round, so the story never waits for CI of the reviewed commit
 <!-- AC:END -->
