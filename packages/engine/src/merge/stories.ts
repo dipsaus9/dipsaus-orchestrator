@@ -62,16 +62,14 @@
 // - Stages after a run's start read the run's configuration snapshot (`runConfigOf`): `autoMerge`
 //   and `waitLabels` of the run.
 //
-// The conflict hand-off records the merge before the branch moves to it. A crash after the record
-// leaves the branch at the merge's tip or at the merge; the next hand-off finds the record
-// (`#cutShort`), moves the branch when it has not moved, and pushes and hands it over then.
-//
-// A hand-off lost after its push (the daemon stopped or hung before the fix round was queued,
-// DIPO-607) leaves the PR head at the recorded merge, with no round queued for that head. Its
-// verdict is on the head before the merge and its checks on the merge are red, so neither the
-// approved gate nor the CI path's round ever takes it. Each round therefore finishes such a
-// hand-off first, before the approved gate (`#lostHandOff`), while auto-merge is off for the PR,
-// and the daemon's recovery step does the same (`recoverHandOffs`); each head is handed off once.
+// The conflict hand-off records the merge before the branch moves to it. A stop or a hang after
+// the record leaves the branch at the merge's tip or at the merge, with no fix round queued for
+// it (DIPO-607). Its verdict is on the head before the merge and its checks on the merge are red,
+// so neither the approved gate nor the CI path's round would ever take it. Each round therefore
+// finishes such a hand-off first, before the approved gate, while auto-merge is off for the PR
+// (`#lostHandOff`): it moves the branch when it has not moved, and pushes and hands it over then.
+// The daemon's recovery step does the same (`recoverHandOffs`). A merge whose hand-off ran or runs
+// in this daemon, here or at a story In Review (`FixRounds.handedOff`), is not handed off again.
 
 import type {
   Clock,
@@ -191,6 +189,11 @@ export interface StoryMergeDeps {
   ) => Promise<unknown>;
   /** Records a merge of the base dipo made (`StoryConflicts.recorded`): catch-up row, hand-off. */
   readonly recordMerge?: (office: OfficeId, run: StoredRun, merged: CatchUpMerged) => Promise<void>;
+  /**
+   * True when a hand-off of the merge `head` ran in this daemon or one of the run runs now
+   * (`FixRounds.handedOff`); without it only a queued round counts.
+   */
+  readonly handedOff?: (office: OfficeId, runId: RunId, head: string) => boolean;
   /** Hands a conflict to the worker as one fix round (`FixRounds.conflict`). */
   readonly conflict?: (
     office: OfficeId,
@@ -297,8 +300,6 @@ function stopText(stop: Stop): string {
 
 export class StoryMerges {
   readonly #deps: StoryMergeDeps;
-  /** The conflict merges handed off since the daemon started, as `<run>:<merge commit>`. */
-  readonly #handedOff = new Set<string>();
 
   constructor(deps: StoryMergeDeps) {
     this.#deps = deps;
@@ -375,7 +376,7 @@ export class StoryMerges {
     // A conflict merge of dipo's on the branch whose round never queued, though GitHub no longer
     // shows the PR as conflicting (DIPO-608); a conflicting one goes to `#conflict` below.
     if (view.mergeable !== "conflicting") await this.#recordedHandOff(ctx, run);
-    const lost = await this.#lostHandOff(ctx, run, stored);
+    const lost = await this.#lostHandOff(ctx, run);
     if (lost !== null) return this.#handOff(ctx, run, stored, lost);
     if (!(await this.#approvedGate(ctx, pr))) return;
     if (view.mergeable === "conflicting") return this.#conflict(ctx, run, stored);
@@ -404,7 +405,7 @@ export class StoryMerges {
       if (view.state !== "open" || view.autoMerge === true || view.headSha !== stored.headSha) {
         continue;
       }
-      const lost = await this.#lostHandOff(ctx, run, stored);
+      const lost = await this.#lostHandOff(ctx, run);
       if (lost === null) continue;
       await this.#handOff(ctx, run, stored, lost);
       handed += 1;
@@ -413,24 +414,27 @@ export class StoryMerges {
   }
 
   /**
-   * The conflict hand-off a stop or a hang lost after its push (see the file comment): the run's
-   * newest conflicted merge dipo recorded is the PR's head and its branch's, no fix round was
-   * queued for that head, and it was not handed off since the daemon started. Its conflict item is
+   * The run's newest conflicted merge dipo recorded whose hand-off did not finish (see the file
+   * comment): the branch is still at the tip the merge was made on, or at the merge itself; no fix
+   * round was queued for the merge; and no hand-off of it ran or runs in this daemon
+   * (`handedOff`). The branch is moved to the merge when it has not moved, and the conflict item is
    * built again from git. Null otherwise.
    */
   async #lostHandOff(
     ctx: StoryMergeContext,
     run: StoredRun,
-    stored: StoryPrRecord,
   ): Promise<{ merged: CatchUpMerged; item: FixItem } | null> {
+    const git = this.#deps.git;
+    const branch = run.branch as string;
     const row = catchUpsOf(ctx.office, run.runId)
       .filter((entry) => entry.kind === "merged" && entry.conflicts.length > 0)
       .at(-1);
     const commit = row?.commit ?? null;
-    if (row === undefined || commit === null || commit !== stored.headSha) return null;
-    if (this.#handedOff.has(`${run.runId}:${commit}`)) return null;
+    if (row === undefined || commit === null) return null;
+    if (this.#deps.handedOff?.(ctx.officeId, run.runId, commit) === true) return null;
     if (fixRoundQueued(ctx.office, run.runId, commit)) return null;
-    if ((await this.#deps.git.head(ctx.officeId, run.branch as string)) !== commit) return null;
+    const tip = await git.head(ctx.officeId, branch);
+    if (tip === null || (tip !== row.tip && tip !== commit)) return null;
     const merged: CatchUpMerged = {
       base: row.base,
       onto: row.onto,
@@ -440,7 +444,10 @@ export class StoryMerges {
       taskFile: null,
       outsideBox: true,
     };
-    const item = await this.#deps.git.conflictItem(ctx.officeId, this.#mergeRun(ctx, run), merged);
+    if (tip === row.tip && !(await git.moveBranch(ctx.officeId, branch, commit, row.tip))) {
+      return null;
+    }
+    const item = await git.conflictItem(ctx.officeId, this.#mergeRun(ctx, run), merged);
     return { merged, item };
   }
 
@@ -1187,14 +1194,14 @@ export class StoryMerges {
 
   /**
    * The base merged into the branch with its markers, pushed, and one fix round with its item. The
-   * merge is recorded before the branch moves to it, so a hand-off a crash cut short is found again
-   * at the next round (`#cutShort`) and finished, never planned twice.
+   * merge is recorded before the branch moves to it, so a hand-off a stop cut short is found again
+   * (`#lostHandOff`) and finished, never planned twice.
    */
   async #conflict(ctx: StoryMergeContext, run: StoredRun, stored: StoryPrRecord): Promise<void> {
     const git = this.#deps.git;
     const office = ctx.officeId;
     const branch = run.branch as string;
-    const resumed = await this.#cutShort(ctx, run);
+    const resumed = await this.#lostHandOff(ctx, run);
     if (resumed !== null) return this.#handOff(ctx, run, stored, resumed);
     if (!(await git.fetch(office))) return;
     const merge = await git.conflictMerge(office, this.#mergeRun(ctx, run));
@@ -1217,38 +1224,6 @@ export class StoryMerges {
     await this.#handOff(ctx, run, stored, { merged, item });
   }
 
-  /**
-   * A conflicted merge of the base dipo recorded for the run whose hand-off a crash cut short: the
-   * branch is still at the tip it was made on, or at the merge itself. The branch is moved to it
-   * when it is not yet, and the conflict item is built again from git. Null when there is none.
-   */
-  async #cutShort(
-    ctx: StoryMergeContext,
-    run: StoredRun,
-  ): Promise<{ merged: CatchUpMerged; item: FixItem } | null> {
-    const git = this.#deps.git;
-    const branch = run.branch as string;
-    const tip = await git.head(ctx.officeId, branch);
-    const row = catchUpsOf(ctx.office, run.runId)
-      .filter((entry) => entry.kind === "merged" && entry.conflicts.length > 0)
-      .at(-1);
-    if (tip === null || row?.commit == null || (row.tip !== tip && row.commit !== tip)) return null;
-    const merged: CatchUpMerged = {
-      base: row.base,
-      onto: row.onto,
-      tip: row.tip,
-      commit: row.commit,
-      conflicts: row.conflicts,
-      taskFile: null,
-      outsideBox: true,
-    };
-    if (tip === row.tip && !(await git.moveBranch(ctx.officeId, branch, row.commit, row.tip))) {
-      return null;
-    }
-    const item = await git.conflictItem(ctx.officeId, this.#mergeRun(ctx, run), merged);
-    return { merged, item };
-  }
-
   /** The merge on the branch pushed, the PR updated, and the conflict handed to the worker. */
   async #handOff(
     ctx: StoryMergeContext,
@@ -1259,7 +1234,6 @@ export class StoryMerges {
     const office = ctx.officeId;
     const branch = run.branch as string;
     const { merged } = hand;
-    this.#handedOff.add(`${run.runId}:${merged.commit}`);
     const pushed = await this.#push(ctx, run, branch);
     ctx.write(() => [
       notice(

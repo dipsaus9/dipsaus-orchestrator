@@ -903,6 +903,7 @@ async function buildDaemon(
         );
       },
       conflict: (office, runId, input) => fixRounds.conflict(office, runId, input),
+      handedOff: (_office, runId, head) => fixRounds.handedOff(runId, head),
       // Unguarded, as the daemon wires it: the auto-merge parks inside its own round.
       park: { writer: rawParkWriter, implemented },
       itemMax: () => 3_000,

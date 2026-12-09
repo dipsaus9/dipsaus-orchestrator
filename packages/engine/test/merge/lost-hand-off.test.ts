@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 
 import type { OfficeId, RunId } from "@dipsaus-orchestrator/contract";
 
+import { conflictFeedbackItem } from "../../src/box/collisions";
 import { OFFICE_DEFAULTS } from "../../src/config";
 import { AutoMerge, writeCloseOutSummary } from "../../src/merge";
 import type { HostPr } from "../../src/platform/host";
@@ -200,10 +201,19 @@ async function world(options: Options = {}) {
       conflict: async (office, runId, input) => {
         if (refused > 0) {
           refused -= 1;
-          return false;
+          // The fix rounds refuse it (a session of the run still runs), and mark it handed off.
+          const agent = addAgent(rounds, runId, "developer", true);
+          const queued = await fix.conflict(office, runId, input);
+          rounds.office.run(
+            "update agents set ended_at = 1 where office_id = $office_id and agent_id = $agent",
+            { agent },
+          );
+          return queued;
         }
         return await fix.conflict(office, runId, input);
       },
+      // As the daemon wires it (`create/runs.ts`): the one hand-off marker.
+      handedOff: (_office, runId, head) => fix.handedOff(runId, head),
     },
   });
   /** The conflict rounds queued for the merge. */
@@ -260,6 +270,28 @@ describe("a conflict hand-off lost after its push (DIPO-607)", () => {
     await x.merge.tick(x.officeId);
     await settle();
     expect(x.queued()).toBe(0);
+  });
+
+  it("is left alone while a merge of the base at In Review hands it off, and after", async () => {
+    const x = await world();
+    const pushes = () => x.git.calls.filter((call) => call.startsWith("push")).length;
+    // As `inReviewConflictOf` (`create/compose.ts`) runs it: recorded and pushed, then handed over.
+    await x.fix.handingOff(x.run, async () => {
+      await x.merge.tick(x.officeId);
+      expect(await x.merge.recoverHandOffs(x.officeId)).toBe(0);
+      expect(pushes()).toBe(0);
+      const item = conflictFeedbackItem({
+        base: "main",
+        onto: "b".repeat(40),
+        conflicts: CONFLICTS,
+        hunks: [],
+      });
+      expect(await x.fix.conflict(x.officeId, x.run, { head: MERGED, item })).toBe(true);
+    });
+    await x.merge.tick(x.officeId);
+    await settle();
+    expect(pushes()).toBe(0);
+    expect(x.queued()).toBe(1);
   });
 
   it("is left alone when a commit came after the recorded merge", async () => {
