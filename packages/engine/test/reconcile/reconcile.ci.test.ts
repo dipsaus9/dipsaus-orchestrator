@@ -216,6 +216,64 @@ if (process.env["DIPO_TEST_CI"] === "1") {
         ]);
       }));
 
+    // DIPO-607: a run a reconcile before DIPO-606 ended done while its story was not Done.
+    const endedDone = async (
+      w: World,
+      prState: "open" | "merged",
+    ): Promise<ClaimRecord["runId"]> => {
+      const key = keyOf(w.o.office, "TASK-1");
+      const claimed = await claim(w.o, w.o.office, "TASK-1", key);
+      const head = await setBranch(w.o, claimed, { id: "TASK-1", status: "Done" });
+      w.o.office.immediate(() => {
+        insertStoryPr(w.o.office, {
+          runId: claimed.runId,
+          key,
+          number: 9,
+          url: "https://github.com/o/r/pull/9",
+          branch: claimed.branch,
+          base: "main",
+          headSha: head,
+          state: prState,
+          title: "feat(TASK-1): x",
+          bodyHash: "hash",
+          openedAt: 0,
+          closedAt: prState === "merged" ? 1 : null,
+        });
+        endRun(w.o.office, claimed.runId, 1, "done");
+      });
+      return claimed.runId;
+    };
+
+    it("opens at In Review again a run ended done whose story is In Review on the base, once", () =>
+      withWorld([{ id: "TASK-1", status: "In Review" }], async (w) => {
+        const run = await endedDone(w, "open");
+        const seq = lastSeq(w.o.office);
+        await w.rescan();
+        expect(codes(w.o.office, seq)).toContain(RECONCILE_NOTICES.runReopened);
+        const reopened = findRun(w.o.office, run);
+        expect(reopened?.ending).toBeNull();
+        expect(reopened?.endedAt).not.toBeNull();
+        expect(liveClaimOf(w.o.office, keyOf(w.o.office, "TASK-1"))?.runId).toBe(run);
+        const again = lastSeq(w.o.office);
+        await w.rescan();
+        expect(codes(w.o.office, again)).not.toContain(RECONCILE_NOTICES.runReopened);
+        expect(w.calls).toEqual([]);
+      }));
+
+    it("leaves ended a run done whose own PR merged", () =>
+      withWorld([{ id: "TASK-1", status: "In Review" }], async (w) => {
+        const run = await endedDone(w, "merged");
+        await w.rescan();
+        expect(findRun(w.o.office, run)?.ending).toBe("done");
+      }));
+
+    it("leaves ended a run done whose story is Done on the base", () =>
+      withWorld([{ id: "TASK-1", status: "Done" }], async (w) => {
+        const run = await endedDone(w, "open");
+        await w.rescan();
+        expect(findRun(w.o.office, run)?.ending).toBe("done");
+      }));
+
     it("leaves a run In Progress on its branch alone, though the base still says Ready", () =>
       withWorld(undefined, async (w) => {
         const key = keyOf(w.o.office, "TASK-1");

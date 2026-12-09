@@ -21,6 +21,10 @@
 // 3. Lifecycle (branch while claimed, base otherwise): an active run whose story is no longer
 //    In Progress or In Review, or was removed, is stopped. A story In Progress with no claim is an
 //    unknown run: a notice, and it is never started.
+// 3b. A run that ended done while its claim is live, its story In Review on `_base` and the one
+//    Done check says not Done (the host answering when asked) was ended too early: it stands open
+//    at In Review again, its end cleared, with a notice (DIPO-607), so the fix rounds and the
+//    auto-merge take it up. Once open it is no longer ended done, so a later pass leaves it.
 // 4. Park state, Backlog.md's (DIPO-360, 0001, 0007): whether a story is parked, why and from
 //    where is what Backlog.md holds (`backlogPark`: status Parked with an F16 record, or an open
 //    planning-lane operation's), never the `parks` table, which is run detail and history. An
@@ -58,6 +62,7 @@ import {
   activeRuns,
   findRun,
   parkedFromInReview,
+  reopenNotDone,
   type StoredRun,
   unparkRun,
 } from "../records/run-records";
@@ -71,7 +76,7 @@ import { type ClaimRecord, liveClaims, releaseClaim } from "../worktree/records"
 import { RECONCILE_STOP_REASON } from "../run/control-types";
 
 import { decideDone } from "../worktree/done-check";
-import { doneAnswerOf, releaseDoneOnBase } from "./done-on-base";
+import { doneAnswerOf, inReviewNotDone, releaseDoneOnBase } from "./done-on-base";
 import { closeHeldNotes } from "./held-notes";
 import { clearCommands, goneWorktrees, readGitFacts } from "../worktree/git-facts";
 
@@ -87,6 +92,8 @@ export const RECONCILE_NOTICES = {
   handChanged: "reconcile.handChanged",
   prunable: "reconcile.prunable",
   runStopped: "reconcile.runStopped",
+  /** A run ended done while its story is not Done stands open at In Review again (DIPO-607). */
+  runReopened: "reconcile.runReopened",
   unknownRun: "reconcile.unknownRun",
   parkClosed: "reconcile.parkClosed",
   parkRecorded: "reconcile.parkRecorded",
@@ -382,6 +389,25 @@ export async function reconcileOffice(
     const ending = reconciledEnding(story);
     if (deps.runs === undefined) endWithNotice(deps, run, notice, ending);
     else await deps.runs.stopForReconcile(office, run, notice, ending);
+  }
+
+  // 3b. Runs ended done too early.
+  for (const claim of claims) {
+    if (handChanged.has(claim.key) || unread.has(claim.key)) continue;
+    const run = findRun(office, claim.runId);
+    if (run === null || run.kind !== "story" || run.ending !== "done") continue;
+    if (!(await inReviewNotDone(deps, pass, claim))) continue;
+    record(
+      {
+        code: RECONCILE_NOTICES.runReopened,
+        key: claim.key,
+        text: `${claim.story} is In Review on the base and not Done, but its run ${run.runId} had ended done; dipo opened it at In Review again, so its fix rounds and its merge go on.`,
+      },
+      () => {
+        reopenNotDone(office, run.runId);
+        return [];
+      },
+    );
   }
 
   stories = storiesOf(office);

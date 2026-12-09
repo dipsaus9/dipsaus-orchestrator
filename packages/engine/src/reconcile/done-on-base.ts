@@ -25,6 +25,7 @@ import { repoOfRemoteUrl } from "../platform/host";
 import { findRun } from "../records/run-records";
 import { findStoryPr } from "../records/story-prs";
 import type { IndexResult } from "../stories/index-stories";
+import { lifecycleOf } from "../views/story";
 import { claimPr, decideDone, type DoneAnswer } from "../worktree/done-check";
 import {
   type DoneElsewhereDeps,
@@ -87,6 +88,23 @@ export async function doneAnswerOf(
     hostFailed: hostError !== null,
     baseStatus: baseStatusIn(pass, claim),
   });
+}
+
+/**
+ * True when the story of a live claim is In Review on `_base` and the one Done check says it is
+ * not Done, with the host answering when it was asked (DIPO-607): a run of it that ended done was
+ * ended too early.
+ */
+export async function inReviewNotDone(
+  deps: ReconcileDeps,
+  pass: IndexResult,
+  claim: ClaimRecord,
+): Promise<boolean> {
+  const baseStatus = baseStatusIn(pass, claim);
+  if (baseStatus === null || lifecycleOf("task", baseStatus) !== "In Review") return false;
+  const { pr, hostError } = await claimPr(deps.prs ?? null, await repoOf(deps), deps.office, claim);
+  if (hostError !== null) return false;
+  return decideDone({ claim, pr, baseStatus }) === "notDone";
 }
 
 function runEnded(deps: ReconcileDeps, claim: ClaimRecord): boolean {
