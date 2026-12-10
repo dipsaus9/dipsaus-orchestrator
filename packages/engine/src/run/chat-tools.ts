@@ -12,12 +12,8 @@
 // then scrubbed (`scrubResultText`). A limit or a failed read is a tool error the model reads.
 //
 // The tools built so far: `story`, `desk`, `queue`, `office`, `history`, `run`, `run_tail`,
-<<<<<<< 2d8e096cd2bf453e93ce7d102d414c121bae6419
-// `background`, `backlog_prs`, `drafts`, `retro`, `why` and the four of git, which read git's objects
-// through the object reader (`git/objects.ts`). Each wave of 0025 adds its own here and to the adapter's list.
-=======
-// `background`, `backlog_prs`, `drafts`, `retro`, `why` and `memory`. Each wave of 0025 adds its own here and to the adapter's list.
->>>>>>> 091f280a155637d807585544b11a5c5ac058a8b8
+// `background`, `backlog_prs`, `drafts`, `retro`, `why`, `memory` and the four of git, which read git's
+// objects through the object reader (`git/objects.ts`). Each wave of 0025 adds its own here and to the adapter's list.
 
 import type {
   BackgroundItem,
@@ -1214,6 +1210,7 @@ export interface ChatToolsDeps {
 /** The context a handler of `office` reads through, as of the call. */
 function readContextOf(deps: ChatToolsDeps, id: OfficeId, office: OfficeHandle): ReadContext {
   const now = deps.clock.now();
+  const git = deps.git?.(id);
   return {
     office,
     now,
@@ -1225,27 +1222,11 @@ function readContextOf(deps: ChatToolsDeps, id: OfficeId, office: OfficeHandle):
       : { background: (at: number) => deps.background?.(id, at) }),
     ...(deps.memory === undefined ? {} : { memory: () => deps.memory?.(id, office, now) }),
     ...(deps.summary === undefined ? {} : { summary: () => deps.summary?.(office, id) }),
+    ...(git === undefined ? {} : { git }),
   };
 }
 
 const toolError = (text: string): McpCallOutcome => ({ kind: "result", text, isError: true });
-
-/** What a handler of `office` reads through, from the daemon's sources (0025). */
-function readContextOf(deps: ChatToolsDeps, office: OfficeHandle, id: OfficeId): ReadContext {
-  const git = deps.git?.(id);
-  return {
-    office,
-    now: deps.clock.now(),
-    ...(deps.desk === undefined ? {} : { desk: deps.desk }),
-    ...(deps.version === undefined ? {} : { version: deps.version }),
-    ...(deps.journal === undefined ? {} : { journal: deps.journal }),
-    ...(deps.background === undefined
-      ? {}
-      : { background: (now: number) => deps.background?.(id, now) }),
-    ...(deps.summary === undefined ? {} : { summary: () => deps.summary?.(office, id) }),
-    ...(git === undefined ? {} : { git }),
-  };
-}
 
 /** dipo's tools behind `/mcp`, with their limits, for every chat session of the daemon. */
 export function createChatTools(deps: ChatToolsDeps): McpTools {
@@ -1305,11 +1286,7 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
       const refused = limits.admit(owner.run, answerTurn(office, owner.thread), deps.clock.now());
       if (refused !== null) return fail(refused, "refused");
       try {
-<<<<<<< 2d8e096cd2bf453e93ce7d102d414c121bae6419
-        const context = readContextOf(deps, office, owner.office as OfficeId);
-=======
         const context = readContextOf(deps, owner.office as OfficeId, office);
->>>>>>> 091f280a155637d807585544b11a5c5ac058a8b8
         const answered = await withinTime(
           Promise.resolve().then(() => tool.run(context, taken)),
           deps.clock,

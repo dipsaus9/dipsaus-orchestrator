@@ -1,16 +1,12 @@
-<<<<<<< 2d8e096cd2bf453e93ce7d102d414c121bae6419
-# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587, DIPO-596, DIPO-597, DIPO-604, DIPO-588)
+# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587, DIPO-596, DIPO-597, DIPO-601, DIPO-604, DIPO-588)
 
 ## Pending: the git probes of wave 3 (0025, DIPO-588)
 
 DIPO-588 is set to test-before-merge. At its gate the maintainer runs, by hand on the Mac, 0025's **P10** steps 1 to 4 and 7 (the git part), **P3** step 1 for `git_show` of `story:DIPO-900` and **P4** steps 1 to 3 for `git_show` and `git_diff`, with the last section of `tools/box-probe/mcp-probe.sh` (set `GIT_PROBE_PORT` to the daemon's model proxy port, `GIT_PROBE_REPO` to a scratch office-a repository and `GIT_PROBE_REPO_B` to office-b's), against the daemon's own `/mcp`. Each check prints its expected line as `ok:` or `DIFFERED:`: no ref, object, file or row changed; no hook, filter or driver ran; no office-b marker; no generated secret in a result. The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
-=======
-# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587, DIPO-596, DIPO-597, DIPO-601, DIPO-604)
 
 ## Pending: the memory tool (0025, 0028, DIPO-601)
 
 DIPO-601 is set to test-before-merge. At its gate the maintainer runs 0025's probes **P2**, **P3**, **P4** and **P6** for the `memory` tool by hand on the Mac, with the DIPO-580 script `mcp-probe.sh` extended for it (it prints the questions): **P2** (a write-shaped call is refused: an extra field, an unknown `kind` or `state` and an `office` input are refused with -32602, and the database, the backlog, `.dipo/memory.md` and the refs are equal before and after), **P3** (office-b's rules and watch items, marked `OFFICE-B-ONLY`, are in no result of the office-a box, and a header or input that names office-b is ignored or refused), **P4** (a generated secret-shaped string in a rule and in a watch item's evidence comes back as `[redacted]` and occurs nowhere in the stream, the call record or the events) and **P6** (40 rules and 20 watch items are cut at 8,000 characters with `[cut: N more lines]`; the 31st call in a minute is a tool error). The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
->>>>>>> 091f280a155637d807585544b11a5c5ac058a8b8
 
 ## Pending: the fix proposal (0026, DIPO-597)
 
