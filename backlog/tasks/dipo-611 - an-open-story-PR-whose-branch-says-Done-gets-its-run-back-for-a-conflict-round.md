@@ -1,10 +1,10 @@
 ---
 id: DIPO-611
 title: an open story PR whose branch says Done gets its run back for a conflict round
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-10 13:48'
-updated_date: '2026-12-10 14:00'
+updated_date: '2026-12-10 14:12'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -17,6 +17,13 @@ references:
   - packages/engine/src/worktree/done-check.ts
   - packages/engine/src/run/fix-rounds.ts
   - packages/engine/src/merge/stories.ts
+modified_files:
+  - packages/engine/src/merge/stories.ts
+  - packages/engine/src/reconcile/done-on-base.ts
+  - packages/engine/src/reconcile/reconcile.ts
+  - packages/engine/test/merge/stories.test.ts
+  - packages/engine/test/reconcile/open-pr-done.test.ts
+  - packages/engine/test/reconcile/reconcile.ci.test.ts
 priority: high
 type: bug
 ordinal: 567000
@@ -61,7 +68,22 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Reconcile reopens a run ended done whose claim is live on its branch, whose story PR is open and that decideDone says is not Done, replacing the In Review check on the base
-- [ ] #2 A run open at In Review whose open PR conflicts with main and has no recorded conflicted merge on its head gets one conflict round per head, without a passed verdict, green checks or auto-merge, even when its branch task file says Done
-- [ ] #3 No branch write happens while auto-merge is on, nothing happens while the host cannot be asked, and a story Done on the base through another branch is still released as today
+- [x] #1 Reconcile reopens a run ended done whose claim is live on its branch, whose story PR is open and that decideDone says is not Done, replacing the In Review check on the base
+- [x] #2 A run open at In Review whose open PR conflicts with main and has no recorded conflicted merge on its head gets one conflict round per head, without a passed verdict, green checks or auto-merge, even when its branch task file says Done
+- [x] #3 No branch write happens while auto-merge is on, nothing happens while the host cannot be asked, and a story Done on the base through another branch is still released as today
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-10 14:12 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 99,499 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->

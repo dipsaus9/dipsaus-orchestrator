@@ -21,8 +21,9 @@
 // 3. Lifecycle (branch while claimed, base otherwise): an active run whose story is no longer
 //    In Progress or In Review, or was removed, is stopped. A story In Progress with no claim is an
 //    unknown run: a notice, and it is never started.
-// 3b. A run that ended done while its claim is live, its story In Review on `_base` and the one
-//    Done check says not Done (the host answering when asked) was ended too early: it stands open
+// 3b. A run that ended done while its claim is live and read on its branch, its story PR is open
+//    and the one Done check says not Done (the host answering; without one nothing happens, a PR
+//    may have merged unseen, DIPO-611) was ended too early: it stands open
 //    at In Review again, its end cleared, with a notice (DIPO-607), so the fix rounds and the
 //    auto-merge take it up; the fix rounds decide its round at once (`reopened`). Once open it is
 //    no longer ended done, so a later pass leaves it.
@@ -78,7 +79,7 @@ import { type ClaimRecord, liveClaims, releaseClaim } from "../worktree/records"
 import { RECONCILE_STOP_REASON } from "../run/control-types";
 
 import { decideDone } from "../worktree/done-check";
-import { doneAnswerOf, inReviewNotDone, releaseDoneOnBase } from "./done-on-base";
+import { doneAnswerOf, openPrNotDone, releaseDoneOnBase } from "./done-on-base";
 import { closeHeldNotes } from "./held-notes";
 import { clearCommands, goneWorktrees, readGitFacts } from "../worktree/git-facts";
 
@@ -404,12 +405,12 @@ export async function reconcileOffice(
     if (handChanged.has(claim.key) || unread.has(claim.key)) continue;
     const run = findRun(office, claim.runId);
     if (run === null || run.kind !== "story" || run.ending !== "done") continue;
-    if (!(await inReviewNotDone(deps, pass, claim))) continue;
+    if (!(await openPrNotDone(deps, pass, claim))) continue;
     record(
       {
         code: RECONCILE_NOTICES.runReopened,
         key: claim.key,
-        text: `${claim.story} is In Review on the base and not Done, but its run ${run.runId} had ended done; dipo opened it at In Review again, so its fix rounds and its merge go on.`,
+        text: `${claim.story} has an open story PR and is not Done, but its run ${run.runId} had ended done; dipo opened it at In Review again, so its fix rounds and its merge go on.`,
       },
       () => {
         reopenNotDone(office, run.runId);

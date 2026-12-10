@@ -36,6 +36,10 @@
 //   reviewed head's CI run (ci.yml's cancel-in-progress); the PR poll watches the pushed head only
 //   and reads no check while GitHub still shows another head, so a check cancelled on the reviewed
 //   head never counts for the close-out head.
+// - A conflicting PR with auto-merge off (DIPO-611): the host's `mergeable === "conflicting"` goes
+//   to the conflict hand-off below before the gate, after the auto-merge return, the head-changed
+//   return and `#recordedHandOff`, so the round needs no passed verdict, green checks or
+//   auto-merge, and the story's task file on its branch (Done after a close-out) does not matter.
 // - While auto-merge is on (`#watch`), each round reads the PR, its labels and the head's CI. dipo
 //   turns auto-merge off (`gh pr merge --disable-auto`) and then:
 //   - on a conflict, merges the base into the branch as git leaves it, markers and all, pushes, and
@@ -378,8 +382,10 @@ export class StoryMerges {
     // dipo's conflict merge at the branch head whose round never queued: that round first, the PR
     // conflicting or not (see the file comment).
     if (await this.#recordedHandOff(ctx, run, stored)) return;
-    if (!(await this.#approvedGate(ctx, pr))) return;
+    // A conflicting PR gets its conflict round whatever its gate says: it gets no CI, so no verdict
+    // or green check may be waited for (DIPO-611).
     if (view.mergeable === "conflicting") return this.#conflict(ctx, run, stored);
+    if (!(await this.#approvedGate(ctx, pr))) return;
     await this.#arm(ctx, pr);
   }
 
