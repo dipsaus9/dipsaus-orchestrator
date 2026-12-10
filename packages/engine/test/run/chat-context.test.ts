@@ -168,7 +168,7 @@ describe("the proposal schemas follow the place (DIPO-524)", () => {
       { files: ROSTER_FILES, openStories: () => [] },
       "plan",
       undefined,
-      "the queue room on TASK-1",
+      { place: "the queue room on TASK-1" },
     );
     expect(read.ok).toBe(false);
     expect(read.ok ? "" : read.problems.join()).toContain(

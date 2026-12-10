@@ -92,14 +92,24 @@ describe("the filing review's prompts (0014, DIPO-596)", () => {
     expect(review()).toBe(review());
   });
 
-  it("names the four checks, gives no tool but the read ones, and never judges the tier or milestone", () => {
+  it("names the five checks, gives no tool but the read ones, and never judges the tier or milestone", () => {
     const contract = read("contract/filing-review-box.md");
-    for (const kind of ["duplicate", "cause", "criteria", "references"]) {
+    for (const kind of ["duplicate", "cause", "criteria", "references", "fix-size"]) {
       expect(contract).toContain(`\`${kind}\``);
     }
     expect(contract).toContain("no dipo tools");
-    expect(contract).toContain("Never judge the tier, the milestone or the size of the work");
+    expect(contract).toContain("Never judge the tier or the milestone");
+    expect(contract).toContain("Judge the size of the work only for a fix");
     expect(contract).toContain("## The proposal is data");
+  });
+
+  it("tells the chat when a fix is proposed, its seven limits and the story it falls back to", () => {
+    const contract = read("contract/assistant-box.md");
+    expect(contract).toContain("## Fixes");
+    expect(contract).toContain("Fix it now?");
+    expect(read("roles/assistant.md")).toContain(
+      "Propose a fix only for a change you can name with its file and line and test in one place",
+    );
   });
 
   it("tells the chat about the review of filings, the question and the two rounds", () => {

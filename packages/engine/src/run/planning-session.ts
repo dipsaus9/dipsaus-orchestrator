@@ -248,6 +248,11 @@ import {
   checkProposal,
   editFieldsOf,
   fileTargetOf,
+  type FixBase,
+  type ProposalChecks,
+  type FixFacts,
+  fixProblems,
+  fixStoryOf,
   PLANNING_REFUSALS_SHOWN,
   readProposals,
   roleAddTargetOf,
@@ -264,6 +269,7 @@ import {
 import { openStoriesOfRole } from "../records/role-stories";
 import { claimHost, connectWhenBound, unclaimedSessionWhy } from "./hosts";
 import {
+  answerCountOf,
   asksTierMilestone,
   type FilingOutcome,
   type AskedProposal,
@@ -273,6 +279,7 @@ import {
   filingReviewTaskMessage,
   findingsMessage,
   isReviewed,
+  MILESTONE_HEADER,
   type OpenMilestone,
   outcomeOf,
   reviewView,
@@ -619,6 +626,8 @@ export interface PlanningSessionsDeps {
   readonly decisionFiles?: (
     office: OfficeId,
   ) => ReadonlyMap<string, string | undefined> | undefined;
+  /** What a fix's limits are read from on the base of the office (0026); none passes without it. */
+  readonly fixBase?: (office: OfficeId) => FixBase | undefined;
   /** The office's open milestones now, for the tier and milestone question (0026, DIPO-596). */
   readonly milestones?: (office: OfficeHandle) => readonly OpenMilestone[];
   /** The runner of the filing review, a session of the audit kind (0026); without one no review runs. */
@@ -874,7 +883,9 @@ function roleChangeOf(
 
 /** The title of the new story a proposal files, or null for an edit or a drop. */
 function newStoryTitle(proposal: PlanningProposal): string | null {
-  if (proposal.kind === "story" || proposal.kind === "refine") return proposal.title;
+  if (proposal.kind === "story" || proposal.kind === "refine" || proposal.kind === "fix") {
+    return proposal.title;
+  }
   return proposal.kind === "split" ? proposal.story.title : null;
 }
 
@@ -2283,7 +2294,7 @@ export class PlanningSessions {
       this.#roleFacts(open),
       this.#proposalKind(open),
       this.#deps.decisionFiles?.(open.office),
-      this.#placeName(open),
+      this.#checks(open),
     );
     if (!checked.ok) {
       throw new CommandError(
@@ -2356,6 +2367,20 @@ export class PlanningSessions {
         this.#checkNewStory(open, item, story.title, story.dependencies ?? []);
         return [await lane.fileStory(fileTargetOf(run, item.n, story))];
       }
+      case "fix": {
+        // The limits again at the Yes (0026): the base and the stories may have moved since the card asked.
+        const problems = fixProblems(proposal, this.#roleFacts(open), this.#fixFacts(open));
+        if (problems.length > 0) {
+          throw new CommandError(
+            "planning.notFiled",
+            `Proposal ${item.n} is no longer a fix: ${problems.join("; ")}.`,
+            { proposal: item.n, problems },
+          );
+        }
+        const story = fixStoryOf(proposal);
+        this.#checkNewStory(open, item, story.title, story.dependencies ?? []);
+        return [await lane.fileStory(fileTargetOf(run, item.n, story))];
+      }
       case "edit": {
         const identity = this.#revisable(handle, proposal.id);
         this.#checkEditRole(open, item, proposal.role, "role");
@@ -2423,6 +2448,33 @@ export class PlanningSessions {
     if (problems.length > 0) {
       throw new CommandError("planning.notFiled", problems.join("; "), { proposal: item.n });
     }
+  }
+
+  /** The place and the fix facts the proposal checks also know (0026). */
+  #checks(open: Open): ProposalChecks {
+    const place = this.#placeName(open);
+    const fixes = this.#fixFacts(open);
+    return {
+      ...(place === undefined ? {} : { place }),
+      ...(fixes === undefined ? {} : { fixes }),
+    };
+  }
+
+  /** What a fix's limits are checked against; none while the base or the config is not loaded (0026). */
+  #fixFacts(open: Open): FixFacts | undefined {
+    const base = this.#deps.fixBase?.(open.office);
+    const config = this.#deps.offices.config(open.office);
+    if (base === undefined || config === undefined) return undefined;
+    const { handle } = open;
+    return {
+      ...base,
+      securityPhrases: config.story.securityPhrases,
+      dependencyDone: (id) =>
+        handle.deferred(() => {
+          const found = resolveStoryRef(handle, id);
+          return found.ok && storyView(handle, found.key)?.lifecycle === "Done";
+        }),
+    };
   }
 
   /** What the role proposals are checked against; none while the office's roles are not loaded. */
@@ -2742,7 +2794,7 @@ export class PlanningSessions {
       this.#roleFacts(open),
       this.#proposalKind(open),
       this.#deps.decisionFiles?.(open.office),
-      this.#placeName(open),
+      this.#checks(open),
     )) {
       if (read.ok) {
         fresh.push(this.#addProposal(open, read.proposal, at));
@@ -2852,7 +2904,8 @@ export class PlanningSessions {
     const at = this.#deps.clock.now();
     let from = 0;
     for (const questions of tierMilestoneBlocks(items, milestones)) {
-      const covered = asked.slice(from, from + questions.length / 2).map((item) => item.n);
+      const count = questions.filter((question) => question.header === MILESTONE_HEADER).length;
+      const covered = asked.slice(from, from + count).map((item) => item.n);
       from += covered.length;
       const seq = open.handle.immediate(() =>
         addPlanningEntry(open.handle, open.session, {
@@ -2878,10 +2931,15 @@ export class PlanningSessions {
     covered: readonly number[],
     answers: readonly string[],
   ): void {
-    const settled = covered.map((n, index) => {
+    let at = 0;
+    const settled = covered.map((n) => {
       const item = open.proposals.find((candidate) => candidate.n === n);
       const was = item === undefined ? null : settableOf(item.proposal);
-      const now = settleAnswers(answers[2 * index] ?? "", answers[2 * index + 1] ?? "");
+      // A fix's one answer is its milestone; its tier is S.
+      const own = was === null ? 2 : answerCountOf(was);
+      const tier = own === 1 ? "S" : (answers[at] ?? "");
+      const now = settleAnswers(tier, answers[at + own - 1] ?? "");
+      at += own;
       if (item === undefined || was === null) {
         throw new CommandError("planning.proposalUnknown", `Proposal ${n} is gone.`, {
           proposal: n,
@@ -2894,7 +2952,7 @@ export class PlanningSessions {
       }
       return { item, was, now };
     });
-    const at = this.#deps.clock.now();
+    const answeredAt = this.#deps.clock.now();
     open.handle.immediate(() => {
       for (const [index, question] of block.questions.entries()) {
         addPlanningEntry(open.handle, open.session, {
@@ -2902,7 +2960,7 @@ export class PlanningSessions {
           subject: question.question,
           proposal: block.seq,
           text: answers[index] ?? "",
-          at,
+          at: answeredAt,
         });
       }
     });

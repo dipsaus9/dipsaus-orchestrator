@@ -54,11 +54,18 @@ export interface Settable {
   readonly tier: Tier;
   readonly milestone: string;
   readonly why: string | null;
+  /** A fix asks only its milestone: its tier is S (0026). */
+  readonly fix?: true;
 }
 
-/** Pure: whether the proposal is a new story that code asks the tier and milestone of. */
+/** Pure: whether the proposal is a new story that code asks the tier and milestone of (a fix, the milestone). */
 export function asksTierMilestone(proposal: PlanningProposal): boolean {
-  return proposal.kind === "story" || proposal.kind === "split" || proposal.kind === "refine";
+  return (
+    proposal.kind === "story" ||
+    proposal.kind === "split" ||
+    proposal.kind === "refine" ||
+    proposal.kind === "fix"
+  );
 }
 
 /** Pure: whether a filing review checks the proposal. */
@@ -72,8 +79,10 @@ export function isReviewed(proposal: PlanningProposal): boolean {
   );
 }
 
-/** Pure: the tier and milestone of a story, split or refine proposal; null for any other. */
+/** Pure: the tier and milestone of a story, split, refine or fix proposal; null for any other. */
 export function settableOf(proposal: PlanningProposal): Settable | null {
+  if (proposal.kind === "fix")
+    return { tier: "S", milestone: proposal.milestone, why: null, fix: true };
   if (proposal.kind === "split") return settableStory(proposal.story, proposal.story.summary.risks);
   if (proposal.kind === "story" || proposal.kind === "refine")
     return settableStory(proposal, proposal.summary.risks);
@@ -94,6 +103,7 @@ export function withTierMilestone(
   tier: (typeof KNOWN_TIERS)[number],
   milestone: string,
 ): PlanningProposal {
+  if (proposal.kind === "fix") return { ...proposal, milestone };
   if (proposal.kind === "split")
     return { ...proposal, story: { ...proposal.story, tier, milestone } };
   if (proposal.kind === "story" || proposal.kind === "refine") {
@@ -108,6 +118,9 @@ export interface AskedProposal {
   readonly title: string;
   readonly settable: Settable;
 }
+
+/** Pure: how many answers settle the proposal, in the order the block asks them. */
+export const answerCountOf = (settable: Settable): number => (settable.fix === true ? 1 : 2);
 
 const TIER_MEANING: Readonly<Record<string, string>> = {
   S: "A small story: few criteria and files",
@@ -130,7 +143,7 @@ export function tierMilestoneBlocks(
   asked: readonly AskedProposal[],
   milestones: readonly OpenMilestone[],
 ): PlanningStoredQuestion[][] {
-  const questions = asked.flatMap((item): PlanningStoredQuestion[] => {
+  const questionsFor = (item: AskedProposal): PlanningStoredQuestion[] => {
     const what = `proposal ${item.n} (${oneLine(item.title, 80)})`;
     const tiers = [
       item.settable.tier,
@@ -141,41 +154,45 @@ export function tierMilestoneBlocks(
       item.settable.milestone,
       ...milestones.map((milestone) => milestone.id).filter((id) => id !== item.settable.milestone),
     ].slice(0, PLANNING_QUESTION_CAPS.questions);
-    return [
-      {
-        header: TIER_HEADER,
-        question: oneLine(`Which tier is ${what}?`, PLANNING_QUESTION_CAPS.question),
-        purpose: "The tier chooses the model and the caps of the story's run (0008).",
-        options: tiers.map((tier, index) => ({
-          label: tier,
-          description: oneLine(
-            index === 0 && item.settable.why !== null
-              ? item.settable.why
-              : (TIER_MEANING[tier] ?? tier),
-            PLANNING_QUESTION_CAPS.description,
-          ),
-          ...(index === 0 ? { recommended: true } : {}),
-        })),
-      },
-      {
-        header: MILESTONE_HEADER,
-        question: oneLine(
-          `Which milestone does ${what} belong to?`,
-          PLANNING_QUESTION_CAPS.question,
+    const tierQuestion: PlanningStoredQuestion = {
+      header: TIER_HEADER,
+      question: oneLine(`Which tier is ${what}?`, PLANNING_QUESTION_CAPS.question),
+      purpose: "The tier chooses the model and the caps of the story's run (0008).",
+      options: tiers.map((tier, index) => ({
+        label: tier,
+        description: oneLine(
+          index === 0 && item.settable.why !== null
+            ? item.settable.why
+            : (TIER_MEANING[tier] ?? tier),
+          PLANNING_QUESTION_CAPS.description,
         ),
-        purpose: "The milestone groups the story in the Queue and in the plan.",
-        options: ids.map((id, index) => ({
-          label: oneLine(id, PLANNING_QUESTION_CAPS.label),
-          description: oneLine(known.get(id) ?? id, PLANNING_QUESTION_CAPS.description),
-          ...(index === 0 ? { recommended: true } : {}),
-        })),
-      },
-    ];
-  });
+        ...(index === 0 ? { recommended: true } : {}),
+      })),
+    };
+    const milestone: PlanningStoredQuestion = {
+      header: MILESTONE_HEADER,
+      question: oneLine(`Which milestone does ${what} belong to?`, PLANNING_QUESTION_CAPS.question),
+      purpose: "The milestone groups the story in the Queue and in the plan.",
+      options: ids.map((id, index) => ({
+        label: oneLine(id, PLANNING_QUESTION_CAPS.label),
+        description: oneLine(known.get(id) ?? id, PLANNING_QUESTION_CAPS.description),
+        ...(index === 0 ? { recommended: true } : {}),
+      })),
+    };
+    return item.settable.fix === true ? [milestone] : [tierQuestion, milestone];
+  };
+  // A proposal's questions are never split between two blocks.
   const blocks: PlanningStoredQuestion[][] = [];
-  for (let at = 0; at < questions.length; at += QUESTIONS_PER_BLOCK) {
-    blocks.push(questions.slice(at, at + QUESTIONS_PER_BLOCK));
+  let open: PlanningStoredQuestion[] = [];
+  for (const item of asked) {
+    const own = questionsFor(item);
+    if (open.length > 0 && open.length + own.length > QUESTIONS_PER_BLOCK) {
+      blocks.push(open);
+      open = [];
+    }
+    open.push(...own);
   }
+  if (open.length > 0) blocks.push(open);
   return blocks;
 }
 
@@ -203,6 +220,9 @@ export function settleAnswers(tier: string, milestone: string): Settled {
 
 /** Pure: the `[dipo]` line that tells the chat what the maintainer settled for a proposal. */
 export function settledLine(n: number, was: Settable, now: Settled & { ok: true }): string {
+  if (was.fix === true) {
+    return `[dipo] The maintainer settled proposal ${n}: milestone ${now.milestone}${now.milestone === was.milestone ? "" : ` (you proposed ${was.milestone})`}; a fix is always tier S. Do not propose ${now.milestone === was.milestone ? "another milestone" : "the old one"} again.`;
+  }
   return `[dipo] The maintainer settled proposal ${n}: tier ${now.tier}${now.tier === was.tier ? "" : ` (you proposed ${was.tier})`}, milestone ${now.milestone}${now.milestone === was.milestone ? "" : ` (you proposed ${was.milestone})`}. Do not propose ${was.tier === now.tier && was.milestone === now.milestone ? "other values" : "the old values"} again.`;
 }
 

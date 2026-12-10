@@ -10,6 +10,7 @@ import {
 } from "@dipsaus-orchestrator/contract";
 
 import { BacklogMerges } from "../backlog/pr/merge";
+import { BACKLOG_FOLDER } from "../backlog/runner";
 import { writeCloseOutSummary } from "../merge/close-out";
 import { MergeGates } from "../merge/commands";
 import { guardedParkWriter, guardedUnparkWriter } from "../merge/guard";
@@ -110,6 +111,11 @@ function runsOf(
     planningRoleFiles: (office) => offices.roleFiles(office),
     // ... and the ADR quotes of its summaries against the decision files there (DIPO-505).
     planningDecisionFiles: (office) => offices.decisionFiles(office),
+    // ... and a fix's limits against the base's code owners file (0026).
+    planningFixBase: (office) => {
+      const codeowners = offices.codeowners(office);
+      return codeowners === undefined ? undefined : { codeowners, storyFolders: [BACKLOG_FOLDER] };
+    },
     // The question code asks before a proposal's card lists the office's open milestones (0026),
     // read through the engine's own `office.milestones`: a milestone with an open story, or none yet.
     planningMilestones: (office) => {

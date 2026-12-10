@@ -45,7 +45,7 @@ import { BRANCH_READ_PREFIX, markScratch } from "../worktree/sweep";
 
 import { closeOutFields, DONE_STATUS } from "./close-out";
 import { adrPathsOf } from "./adr-path";
-import { CODEOWNERS_LOCATIONS, parseCodeowners, releasePathsOf } from "./release-path";
+import { CODEOWNERS_LOCATIONS, parseCodeowners, releasePathsOf } from "../story-store/release-path";
 
 /** The most modified files the close-out writes; the rest are left out. */
 export const MODIFIED_FILES_MAX = 200;

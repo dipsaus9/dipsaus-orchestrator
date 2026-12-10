@@ -706,6 +706,20 @@ function editChecks(edit: EditShape, ctx: z.RefinementCtx): void {
 
 const Why = OneLine(1, proposalCaps.why).describe("one line of why");
 
+// A fix proposal's fields (0026): a story's, without a tier (a fix is always S) and with the cause,
+// one line that names a file and a line, such as `src/probe.ts:12`. The cause also opens the context
+// below the Story line. The seven limits of 0026 are the engine's checks, not the schema's.
+const { tier: _fixTier, ...fixStoryShape } = storyShape;
+const fixShape = {
+  ...fixStoryShape,
+  cause: OneLine(1, proposalCaps.statement)
+    .refine(
+      (text) => /[A-Za-z0-9_./@+-]+:\d+/.test(text),
+      "must name a file and a line, such as src/probe.ts:12",
+    )
+    .describe("one line: why it is broken, with the file and line where it is"),
+};
+
 // A new story's fields.
 export const PlanningStoryFields = z.strictObject(storyShape).superRefine(storyChecks);
 export type PlanningStoryFields = z.infer<typeof PlanningStoryFields>;
@@ -799,6 +813,7 @@ export const PlanningProposal = z.discriminatedUnion("kind", [
     }),
   z.strictObject({ kind: z.literal("role-remove"), name: RoleName, why: Why }),
   z.strictObject({ kind: z.literal("story"), ...storyShape, why: Why }).superRefine(storyChecks),
+  z.strictObject({ kind: z.literal("fix"), ...fixShape, why: Why }).superRefine(storyChecks),
   z
     .strictObject({
       kind: z.literal("edit"),
@@ -964,13 +979,19 @@ export const PlanningProposalState = openEnum(KNOWN_PROPOSAL_STATES);
 export type PlanningProposalState = z.infer<typeof PlanningProposalState>;
 
 // The filing review's answer (0026, DIPO-596): `pass`, or findings, each with its kind, the evidence
-// with file and line, and one line of what to change. The `fix-size` kind comes with the fix proposal.
-export const FILING_FINDING_KINDS = ["duplicate", "cause", "criteria", "references"] as const;
+// with file and line, and one line of what to change. `fix-size` is a fix that does not fit the limits of 0026.
+export const FILING_FINDING_KINDS = [
+  "duplicate",
+  "cause",
+  "criteria",
+  "references",
+  "fix-size",
+] as const;
 
 export const FILING_REVIEW_CAPS = { findings: 8, evidence: 600, change: 300 } as const;
 
 export const FilingFinding = z.strictObject({
-  kind: z.enum(FILING_FINDING_KINDS).describe("which of the four checks the finding is about"),
+  kind: z.enum(FILING_FINDING_KINDS).describe("which of the five checks the finding is about"),
   evidence: OneLine(1, FILING_REVIEW_CAPS.evidence).describe(
     "what you saw, with the file and line, or the story id for a duplicate",
   ),

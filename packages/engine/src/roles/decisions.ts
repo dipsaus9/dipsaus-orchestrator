@@ -3,6 +3,7 @@
 // against them.
 
 import { baseCommit, filesAt } from "../box/image";
+import { CODEOWNERS_LOCATIONS } from "../story-store/release-path";
 
 import type { OfficeGit } from "../git/office";
 
@@ -12,6 +13,11 @@ export const DECISIONS_DIR = "docs/decisions";
 export interface BaseDecisions {
   readonly commit: string;
   readonly files: ReadonlyMap<string, string | undefined>;
+  /**
+   * The CODEOWNERS text at the commit, in the first of GitHub's locations that exists ("" when none
+   * does); null when it exists and cannot be read. A fix's limits are checked against it (0026).
+   */
+  readonly codeowners: string | null;
 }
 
 /**
@@ -46,6 +52,15 @@ export function readBaseDecisions(
           !path.slice(DECISIONS_DIR.length + 1).includes("/"),
       );
     const read = await filesAt(session, commit, paths);
-    return { commit, files: new Map(paths.map((path) => [path, read.get(path)?.text])) };
+    const owners = await filesAt(session, commit, CODEOWNERS_LOCATIONS).catch(() => null);
+    const found =
+      owners === null ? undefined : CODEOWNERS_LOCATIONS.find((path) => owners.has(path));
+    const codeowners =
+      owners === null ? null : found === undefined ? "" : (owners.get(found)?.text ?? null);
+    return {
+      commit,
+      files: new Map(paths.map((path) => [path, read.get(path)?.text])),
+      codeowners,
+    };
   });
 }
