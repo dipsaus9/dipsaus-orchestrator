@@ -3,10 +3,10 @@ id: DIPO-598
 title: >-
   A confirmed fix starts as a story once its filing lands, and the thread and
   the retro follow it
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-10 15:02'
+updated_date: '2026-12-10 15:27'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -67,6 +67,10 @@ test_plan:
     - kind: "manual"
       check: "ask the chat to fix a one-line bug it found and answer 1 Yes on Fix it now?"
       expect: "the thread shows filed DIPO-n, starts when its filing lands, then started and merged; the retro shows one chat fix"
+park:
+  reason: "budget-exceeded"
+  from: "In Progress"
+  note: "turn cap (--max-turns) after 201 turns"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -78,3 +82,16 @@ test_plan:
 - [ ] #4 the ADR lines of 0022, 0024, 0025, 0002, 0010, 0009 and 0007 that 0026 names for the fix's start describe it
 - [ ] #5 the story says the maintainer runs P2, P3 and P6 at its test gate and the builder records them in tools/box-probe/RESULTS.md
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-10 15:27 UTC: budget-exceeded
+- Detail: turn cap (--max-turns) after 201 turns
+- Run: run_01M9G7KJJNB9NH91WKJMNGHSWE
+- Criteria met: 0 of 5 (as the worker reported them)
+- Loops: 0 of 5; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 461,397 of 800,000 tokens; 201 of 200 turns; 24 of 90 minutes
+- Last good commit: f6d40677e6b2c7606a53a588deada4f09b8cb1ce
+<!-- SECTION:NOTES:END -->
