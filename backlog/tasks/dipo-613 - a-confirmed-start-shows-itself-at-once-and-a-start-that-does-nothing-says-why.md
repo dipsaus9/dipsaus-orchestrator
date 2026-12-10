@@ -1,10 +1,10 @@
 ---
 id: DIPO-613
-title: a confirmed start shows itself at once and a start that does nothing says why
+title: a confirm of an offered story starts it or says why it did not
 status: Refined
 assignee: []
 created_date: '2026-12-10 14:11'
-updated_date: '2026-12-10 14:11'
+updated_date: '2026-12-10 14:13'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -14,10 +14,9 @@ dependencies:
 references:
   - packages/engine/src/run/next-up.ts
   - packages/engine/src/run/work-run.ts
-  - packages/engine/src/stories/feature.ts
+  - packages/engine/src/run/chat-cards.ts
+  - packages/tui/src/keys.ts
   - packages/engine/src/worktree/claim.ts
-  - packages/tui/src/overview.tsx
-  - packages/cli/src/run-command.ts
 priority: high
 type: bug
 ordinal: 569000
@@ -26,24 +25,23 @@ ordinal: 569000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Story: As maintainer I want a start I confirm to show at once that it is starting and which step it is on, and a confirm that starts nothing to say why, so that I never confirm twice or wonder whether dipo heard me.
+Story: As maintainer I want a confirm of an offered story to either start it or tell me why it did not, so that I never confirm, see nothing happen and confirm again minutes later.
 
-Why (2026-12-10, maintainer: "when I start a new job it takes a while to respond"): measured from the daemon log and the run steps, a confirm to a building worker takes about 35 seconds, as it did the day before (DIPO-605 and DIPO-608 on 2026-12-09: about 38 seconds), so the start did not get slower. What the maintainer sees during it is the problem:
+Why (2026-12-10, maintainer: "when I start a new job it takes a while to respond"). From the office change log and the daemon log (times UTC):
 
-- About 19 of those seconds pass between the confirm and the box (the claim: branch, worktree, remote check) with no log line and nothing on the TUI; then box, install and worker take about 8 seconds.
-- The TUI kept the NEXT UP item after the confirm (DIPO-610 fixes that the item leaves), and showed no starting state, so the maintainer confirmed again.
-- At 14:03 UTC two confirms and a `dipo run` answered ok and started nothing: the maintainer's Ready PR (#941) had merged at 14:01, but dipo's base is fetched every `polling.fetchSeconds` (300) and still had the old main; the start that worked came after the next fetch, at 14:05. Nothing told the maintainer why the first ones did nothing.
+- 14:01:29 the backlog PR that made DIPO-610, 611 and 612 Ready merged; 14:03:23 dipo's base read them Ready; 14:03:30 next up offered DIPO-611 and DIPO-610.
+- 14:03:37 two `nextUp.confirm` commands answered ok, and nothing followed: no `work.phase setup`, no `run.startAborted` notice, no log line.
+- 14:05:57 and 14:06:00 two more confirms answered ok and each emitted `work.phase setup` in the same second; the workers built about 35 seconds later, as on 2026-12-09. A start that goes on is shown at once (the phase `setup`, DIPO-456); the problem is a confirm that answers ok and starts nothing, silently.
 
-`nextUp.confirm` answers at `work.run`'s decision and the claim and the box follow after the answer (DIPO-456, packages/engine/src/run/next-up.ts, packages/engine/src/run/work-run.ts). An office command that names a story the office does not know already fetches and indexes at once (DIPO-104, packages/engine/src/stories/feature.ts).
+`nextUp.confirm` only accepts an offered story and answers with `work.run`'s decision (packages/engine/src/run/next-up.ts). The CLI prints a skip with its reason (`dipo next confirm`, `dipo run`), but the TUI's confirm paths report any ok confirm as started: the chat card (packages/engine/src/run/chat-cards.ts, the ok answer of `nextUp.confirm`) and the desk key confirm (packages/tui/src/keys.ts). Which client sent the 14:03:37 confirms is not recorded.
 
 Change:
 
-- From the confirm (or `dipo run`) on, the story shows as starting on the TUI Floor and in `dipo watch`, with the step it is on (claim, box, install, worker) from the facts dipo already records, until its worker runs or the start ends; a start that ends without a worker shows why.
-- A confirm or `dipo run` that starts nothing answers with why, and the TUI and CLI show it: never a bare ok.
-- `work.run` with a named story that the cached base does not show as Ready fetches and indexes once before deciding, through the same refresh DIPO-104 uses for an unknown story (one mechanism), so a story made Ready a minute ago starts on the first confirm.
-- Each claim step logs its duration at info, so a slow step can be seen in the daemon log.
+- Find why a confirm of a story offered seven seconds before answered ok and started nothing (a skip in `work.run`'s decision, a confirm that raced the base read that produced the offer, or another path), and fix it if it is a bug; whatever the cause, such a confirm never ends silently: its answer carries the reason.
+- The TUI's confirm paths (the chat card and the desk key) show a confirm that started nothing as not started, with the reason from its answer, never as started.
+- The claim (packages/engine/src/worktree/claim.ts) logs each of its steps with its duration at info (branch, worktree, remote check), with a logger injected, so the roughly 19 seconds between a confirm and the box can be seen in the daemon log.
 
-Depends on DIPO-610 (the TUI reads the desk when its items change).
+Not in this story: a fetch before deciding (0005 says `work.run` and `nextUp.confirm` decide at once from the base as last fetched), and sub-steps of `setup` on the stream (a contract change).
 
 ```dipo
 branch: "DIPO-613/start-shows-itself"
@@ -51,25 +49,22 @@ unknowns: []
 test_plan:
   entries:
     - kind: "automated"
-      check: "(unit) work.run naming a story that is Ready on the remote but Refined on the cached base: it fetches once and starts the story; fails on main"
+      check: "(unit) the cause found for the 14:03:37 confirms, reproduced: a confirm of an offered story in that state either starts it or answers with the reason; fails on main"
     - kind: "automated"
-      check: "(unit) a confirm whose start starts nothing (a skip): the answer and the CLI output name the reason"
+      check: "(unit) the chat card of a nextUp.confirm whose answer starts nothing (a skip): it says not started with the reason, not started; fails on main"
     - kind: "automated"
-      check: "(unit) from a confirm until the worker runs, the office stream carries the story as starting with its step: claim, box, install, worker; a start that fails ends that state with its reason"
+      check: "(unit, TUI) the desk key confirm whose answer starts nothing: the TUI shows the reason, not a started story; fails on main"
     - kind: "automated"
-      check: "(unit, TUI) the Floor shows a starting story with its step from those events, and drops it once the worker runs"
-    - kind: "automated"
-      check: "(unit) a claim logs each of its steps with its duration at info"
+      check: "(unit) a claim logs its branch, worktree and remote-check steps each with a duration at info"
     - kind: "manual"
-      check: "make a story Ready through dipo, then confirm it within a minute of its PR merging, in the TUI"
-      expect: "the first confirm starts it; the TUI shows it as starting at once and moves through its steps to running, with no second confirm needed"
+      check: "make a story Ready through dipo and confirm it from the TUI as soon as it is offered"
+      expect: "the first confirm starts it (phase setup at once), or the TUI says why it did not"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 From a confirm or dipo run until its worker runs, the story shows as starting with its current step in the TUI and dipo watch, and a start that ends without a worker shows why
-- [ ] #2 A confirm or dipo run that starts nothing answers with why, shown in the TUI and the CLI
-- [ ] #3 work.run with a named story the cached base does not show as Ready fetches and indexes once before deciding, through the DIPO-104 refresh
-- [ ] #4 Each claim step logs its duration at info
+- [ ] #1 A confirm of an offered story either starts it or answers with why not; the cause of the 2026-12-10 14:03:37 confirms that answered ok and started nothing is found and fixed or named
+- [ ] #2 The TUI's chat card and desk key confirm show a confirm that started nothing as not started, with its reason
+- [ ] #3 The claim logs its branch, worktree and remote-check steps each with a duration at info
 <!-- AC:END -->
