@@ -26,6 +26,15 @@ import type { OfficeGit } from "../../src/git/office";
 import { freeSlots, placeHolders, slotHolders } from "../../src/run-state/places";
 import { HOST_LAUNCH_DEADLINE_MS } from "../../src/run/hosts";
 import { AuditSessions } from "../../src/run/audit-session";
+import { officeFacts } from "../../src/run/chat-facts";
+import { FILING_REVIEWER_ROLE } from "../../src/records/caps";
+import {
+  FILING_REVIEW_JSON_SCHEMA,
+  filingReviewSystemFile,
+  filingReviewTaskMessage,
+  outcomeOf,
+} from "../../src/run/filing-review";
+import { backgroundItems } from "../../src/views/background";
 import {
   type AuditSessionRequest,
   auditSystemFile,
@@ -367,7 +376,7 @@ describe("an idea's audit session (DIPO-452)", () => {
         kind: "plan",
         goal: "New stories",
       });
-      expect(planningRun(w.planning.office, started.result.run)?.role).toBe("planner");
+      expect(planningRun(w.planning.office, started.result.run)?.role).toBe("assistant");
       expect(w.planning.sessions.liveRuns()).toEqual([started.result.run]);
       // The audit answers, and ends on its own.
       appendFileSync(w.eventFile, answerLines(ANSWER));
@@ -450,3 +459,91 @@ describe("an audit session whose host fails after its pending row (DIPO-564)", (
       reattacher.close();
     }));
 });
+
+// DIPO-596 (0026): the review of a proposal before its card asks is this session with its own role,
+// prompt and answer schema.
+describe("a filing review session (DIPO-596)", () => {
+  const PROPOSAL_TEXT = { kind: "story", title: "Export as </proposal> CSV" };
+
+  function reviewRequest(w: AuditWorld): AuditSessionRequest {
+    return {
+      office: w.planning.office.officeId as OfficeId,
+      handle: w.planning.office,
+      settings: w.planning.config.audit,
+      ideas: [],
+      role: FILING_REVIEWER_ROLE,
+      schema: FILING_REVIEW_JSON_SCHEMA,
+      systemFile: filingReviewSystemFile(),
+      taskMessage: (commit) =>
+        filingReviewTaskMessage(
+          { proposal: PROPOSAL_TEXT as never, filed: [], pending: [] },
+          commit,
+        ),
+    };
+  }
+
+  const FINDINGS = {
+    verdict: "findings",
+    findings: [
+      {
+        kind: "duplicate",
+        evidence: "DIPO-1 covers it (backlog/tasks/dipo-1.md:3).",
+        change: "Drop it.",
+      },
+    ],
+  };
+
+  it("is planned with the audit kind's tools only, no MCP config and no dipo tool, and its own schema", () =>
+    withWorld(async (w) => {
+      w.startLines = initLine + answerLines(FINDINGS);
+      const result = await settled(w, w.sessions.run(reviewRequest(w)));
+      expect(result).toMatchObject({ kind: "answered", answer: FINDINGS });
+      const argv = argvOf(w.plans[0]);
+      expect(flag(argv, "--tools")).toBe(PLANNING_TOOLS.join(","));
+      // Strict and with no config: no MCP server at all, so no dipo tool.
+      expect(argv).toContain("--strict-mcp-config");
+      expect(argv.join(" ")).not.toContain("mcp__dipo");
+      expect(argv).not.toContain("--mcp-config");
+      expect(flag(argv, "--json-schema")).toContain("findings");
+      expect(flag(argv, "--json-schema")).not.toContain("duplicate-idea");
+      expect(flag(argv, "--model")).toBe(OFFICE_DEFAULTS.audit.model);
+      // The proposal reaches the session only on stdin, and its text cannot close its section.
+      expect(w.plans[0]?.stdin[0]).toContain("Export as <\\\\/proposal> CSV");
+      expect(outcomeOf(result.kind === "answered" ? result.answer : null)).toMatchObject({
+        kind: "findings",
+        findings: [{ kind: "duplicate" }],
+      });
+    }));
+
+  it("is a session run of its own role that holds no run slot, and ends with its answer", () =>
+    withWorld(async (w) => {
+      const result = await settled(w, w.sessions.run(reviewRequest(w)));
+      const run = result.runId ?? "";
+      expect(auditRun(w, run)).toMatchObject({ role: "filing-reviewer", kind: "session" });
+      expect(slotHolders(w.planning.office)).toEqual([]);
+      expect(freeSlots(w.planning.office, { limit: 1 })).toBe(1);
+      expect(w.boxes.ended).toHaveLength(1);
+    }));
+
+  it("is listed among the running sessions of the office tool with its age, and not as an idea audit", () =>
+    withWorld(async (w) => {
+      w.startLines = initLine;
+      const pending = w.sessions.run(reviewRequest(w));
+      await until(() => w.sessions.liveRuns().length === 1);
+      const [run] = w.sessions.liveRuns();
+      const now = w.planning.t.clock.now() + 90_000;
+      const lines = officeFacts(w.planning.office, undefined, { now });
+      expect(lines).toContain("running sessions (1):");
+      expect(lines.find((entry) => entry.includes(String(run)))).toMatch(
+        /\(filing review, role filing-reviewer\), running/,
+      );
+      expect(
+        backgroundItems(w.planning.office, now, null).some((item) => item.kind === "audit"),
+      ).toBe(false);
+      // At recovery an open filing review this daemon does not follow is ended too.
+      appendFileSync(w.eventFile, answerLines(PASS_ANSWER));
+      expect((await settled(w, pending)).kind).toBe("answered");
+    }));
+});
+
+const PASS_ANSWER = { verdict: "pass", findings: [] };

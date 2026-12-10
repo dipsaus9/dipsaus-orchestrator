@@ -21,6 +21,8 @@ import {
 } from "@dipsaus-orchestrator/contract";
 
 import { CommandError } from "../../src/commands/errors";
+import { cardPrechecks } from "../../src/run/card-prechecks";
+import { checkCard } from "../../src/run/chat-cards";
 import { executeCommand, type ExecutorDeps } from "../../src/commands/execute";
 import { stateOfficeDirectory } from "../../src/commands/offices";
 import { buildRegistry } from "../../src/commands/registry";
@@ -1897,5 +1899,121 @@ describe("a resume that resolves a park reports changed (DIPO-388)", () => {
     expect(once.changed).toBe(true);
     const second = await resume(resuming, { note: "again" }, ctx(false, "req_retry_388"));
     expect(second.changed).toBe(false);
+  });
+});
+
+/** The card prechecks of the real resumption, reading this office. */
+const prechecks = (of: Resumption | undefined) =>
+  cardPrechecks(w.f.office, {
+    resumption: () => of,
+    workRun: () => undefined,
+    update: () => null,
+    startsPaused: () => undefined,
+    unavailable: () => null,
+    stories: {} as never,
+    lane: () => undefined,
+    nextUp: () => undefined,
+  });
+
+/** A command card for a line, checked against the story's lifecycle and the real precheck. */
+const card = (line: string, of: Resumption | undefined) =>
+  checkCard(
+    { kind: "command", line, effect: "x" },
+    {
+      story: (id) => (id === "DIPO-1" ? { id, lifecycle: "Parked" } : null),
+      prechecks: prechecks(of),
+    },
+  );
+
+describe("the precheck a resume card and work.resume share (DIPO-595, 0026)", () => {
+  const story = { story: StoryId.parse("DIPO-1") };
+
+  it("gives the card the refusal the handler gives for a budget-exceeded park with no top-up", async () => {
+    park("budget-exceeded", "In Progress", "turn cap reached: 61 of 60 turns");
+    usage(61, 100_000);
+    const of = resumption();
+    const asked = of.precheck(w.f.office, { ...story, key: w.key }, { ...story, note: "more" });
+    expect(asked).toBeInstanceOf(CommandError);
+    const error = await refusal(of, { note: "more" });
+    expect(error.error.code).toBe("resume.topUpRequired");
+    expect((asked as CommandError).message).toBe(error.message);
+    const read = card("dipo resume DIPO-1 --note more", of);
+    expect(read).toMatchObject({ ok: false });
+    expect(JSON.stringify(read)).toContain("--budget +50%");
+    // At the Yes the handler refuses again and sends nothing.
+    expect(w.lifts).toEqual([]);
+    expect(grants()).toEqual([]);
+    expect(w.sessions).toEqual([]);
+  });
+
+  it("shows the caps before and after a top-up, those the CLI confirms, and resumes with them at the Yes", async () => {
+    park("budget-exceeded");
+    usage(61, 100_000);
+    const of = resumption();
+    const read = card('dipo resume DIPO-1 --note "more room" --budget +50%', of);
+    const caps = {
+      before: { budgetTokens: 300_000, maxTurns: 60, maxMinutes: 30 },
+      after: { budgetTokens: 450_000, maxTurns: 90, maxMinutes: 45 },
+    };
+    expect(read).toMatchObject({
+      ok: true,
+      caps,
+      run: {
+        command: "work.resume",
+        args: { story: "DIPO-1", note: "more room", budget: { share: 50 } },
+      },
+    });
+    // The CLI's confirmation shows the same caps.
+    const unconfirmed = await refusal(of, { budget: { share: 50 }, note: "more room" });
+    expect(unconfirmed.error.details).toEqual(caps);
+    expect(grants()).toEqual([]);
+    // The Yes sends the command confirmed, and the story resumes with the higher cap.
+    await resume(of, { budget: { share: 50 }, note: "more room" }, ctx(true));
+    expect(grants()).toHaveLength(1);
+    expect(runCaps(w.f.office, findRun(w.f.office, w.f.run) as never).budgetTokens).toBe(450_000);
+  });
+
+  it("refuses a top-up that leaves a cap reached, as the handler does", async () => {
+    park("budget-exceeded");
+    usage(100, 100_000);
+    const of = resumption();
+    const read = card("dipo resume DIPO-1 --note x --budget +10%", of);
+    expect(read).toMatchObject({ ok: false });
+    const error = await refusal(of, { budget: { share: 10 }, note: "x" }, ctx(true));
+    expect(error.error.code).toBe("resume.topUpTooSmall");
+    expect(JSON.stringify(read)).toContain(error.message.slice(0, 40));
+  });
+
+  it("refuses a scope-violation park and a story that is not parked, as the handler does", async () => {
+    park("scope-violation");
+    const of = resumption();
+    const read = card("dipo resume DIPO-1", of);
+    expect(read).toMatchObject({ ok: false });
+    expect((await refusal(of)).error.code).toBe("resume.notResumable");
+    expect(JSON.stringify(read)).toContain("cannot be resumed");
+    expect(w.lifts).toEqual([]);
+  });
+
+  it("refuses while the office's starts are paused, as the handler does", async () => {
+    park("worker-failed");
+    w.paused = {
+      reason: "plan-limit",
+      detail: "plan limit until later",
+      since: 0,
+      until: 1,
+      lifts: "It lifts by itself.",
+    };
+    const of = resumption();
+    expect(card("dipo resume DIPO-1", of)).toMatchObject({ ok: false });
+    expect((await refusal(of)).error.code).toBe("run.refused");
+    w.paused = null;
+    expect(card("dipo resume DIPO-1", of)).toMatchObject({ ok: true });
+  });
+
+  it("refuses the card when the precheck cannot be made", () => {
+    park("worker-failed");
+    const read = card("dipo resume DIPO-1", undefined);
+    expect(read).toMatchObject({ ok: false });
+    expect(JSON.stringify(read)).toContain("could not check it first");
   });
 });

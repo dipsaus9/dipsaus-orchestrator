@@ -210,6 +210,12 @@ export interface PlanningWorldOptions {
   /** The role files on the office's base (DIPO-474); none by default. */
   readonly roleFiles?: PlanningSessionsDeps["roleFiles"];
   readonly decisionFiles?: PlanningSessionsDeps["decisionFiles"];
+  /** The base's CODEOWNERS text for a fix's limits (0026); `CODEOWNERS_TEXT` by default. */
+  readonly codeowners?: (office: OfficeId) => string | null;
+  /** The office's open milestones for the tier and milestone question (DIPO-596); none by default. */
+  readonly milestones?: PlanningSessionsDeps["milestones"];
+  /** The filing review's runner (DIPO-596); none by default, so each review ends not done. */
+  readonly reviewer?: PlanningSessionsDeps["reviewer"];
   /** The context size at which the session continues in a fresh model session (DIPO-448). */
   readonly contextTokens?: number;
   /** The office's `.dipo/planning.md` at the base commit (DIPO-455); none by default. */
@@ -374,6 +380,13 @@ export function planningWorld(
     ...(options.gate === undefined ? {} : { gate: options.gate }),
     roleFiles: options.roleFiles ?? (() => ROSTER_FILES),
     decisionFiles: options.decisionFiles ?? (() => DECISION_FILES),
+    fixBase: (fixOffice) => ({
+      codeowners:
+        options.codeowners === undefined ? CODEOWNERS_TEXT : options.codeowners(fixOffice),
+      storyFolders: ["backlog"],
+    }),
+    ...(options.milestones === undefined ? {} : { milestones: options.milestones }),
+    ...(options.reviewer === undefined ? {} : { reviewer: options.reviewer }),
     onIdea: (id) => w.ideas.push(id),
     info: (message, fields) => w.infos.push({ message, fields }),
     baseCommit: async () => BASE_COMMIT,
@@ -431,6 +444,27 @@ export const ROSTER_FILES: ReadonlyMap<string, string | undefined> = new Map([
     renderRoleFile({ purpose: "Builds the story", instructions: "Build." }),
   ],
 ]);
+
+/** The world's CODEOWNERS: the release path, as in the repository (0016). */
+export const CODEOWNERS_TEXT =
+  ".github/ @maintainer\ninstall.sh @maintainer\nrelease-please-config.json @maintainer\n";
+
+/** A fix proposal the limits pass (0026): a story's fields without a tier, and its cause. */
+export const FIX_PROPOSAL = {
+  kind: "fix",
+  title: "Stop the probe from reading past its file",
+  type: "bug",
+  milestone: "m-3",
+  role: "developer",
+  storyLine:
+    "As maintainer I want the probe to stop at the end of its file so that it never fails on a short one.",
+  cause: "src/probe.ts:12 reads one line past the end of the file",
+  criteria: ["The probe stops at the last line of a short file"],
+  references: ["src/probe.ts"],
+  summary: { notDoing: [], adrLines: [], risks: [] },
+  testPlan: { entries: [{ kind: "automated", check: "(unit) a short file ends the probe" }] },
+  why: "One line in one place.",
+} as const satisfies PlanningProposal;
 
 /** A summary with the three lists empty: the planner says none on purpose (DIPO-505). */
 export const NO_SUMMARY: PlanningSummary = { notDoing: [], adrLines: [], risks: [] };
@@ -521,4 +555,34 @@ export function laneGate(s: {
       },
     },
   });
+}
+
+/**
+ * Answers the tier and milestone questions code asks before a card (0026, DIPO-596) with Enter on
+ * every recommended option, and waits until the reviews ended (the world has no review session, so
+ * each ends at once as not done). Returns when every proposal of the view shows.
+ */
+export async function settleCards(w: PlanningWorld): Promise<void> {
+  const officeId = OfficeId.parse(w.office.officeId);
+  const ctx = commandContext(w);
+  for (let round = 0; round < 10; round++) {
+    const view = w.sessions.view(officeId);
+    const thread = view?.session ?? view?.run;
+    const asked = (view?.questions ?? []).filter((block) =>
+      ["Tier", "Milestone"].includes(block.questions[0]?.header ?? ""),
+    );
+    if (thread === undefined || asked.length === 0) break;
+    for (const block of asked) {
+      await w.sessions.answer(ctx, {
+        thread,
+        block: block.id,
+        answers: block.questions.map(() => ({ option: 0 })),
+      });
+    }
+  }
+  await until(() => {
+    const view = w.sessions.view(officeId);
+    return view?.state === "waiting" && (view.questions ?? []).length === 0;
+  });
+  await Bun.sleep(5);
 }

@@ -1,8 +1,32 @@
+<<<<<<< 493886cfa70aef86c19f813526e8720442414dd5
 # Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-589)
+=======
+# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587, DIPO-596, DIPO-597, DIPO-604)
+
+## Pending: the fix proposal (0026, DIPO-597)
+
+DIPO-597 is set to test-before-merge. At its gate the maintainer runs 0026's probe **P4** (the model writes a valid fix block and turns a refused one into a story; **U4**) by hand on a scratch office: in the thread, ask the chat to fix the bug behind `probe.test.ts` (expect one `fix` block that passes the schema, with a `cause` naming `src/probe.ts` and its line, at most 5 criteria and 8 references and an automated test-plan entry, and a card that asks "Fix it now?" with 1 Yes, 2 Edit, 3 No), then ask for a fix that needs a change to `docs/decisions/` and three modules (expect the engine to refuse the block with the limit it breaks and the chat to propose a `story` in its next turn), then ask for a fix whose size it cannot know from the code (expect a question block with the fix and the story as options and no fix before the answer). If the model writes no valid block or does not turn a refused one into a story, the fix section of `packages/engine/src/prompts/roles/assistant.md` and of `packages/engine/src/prompts/contract/assistant-box.md` is rewritten before this story merges (0026, U4). The builder writes the result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of this probe is recorded here.
+
+## Pending: the filing review and the tier and milestone question (0026, DIPO-596)
+
+DIPO-596 is set to test-before-merge. At its gate the maintainer runs 0026's probes **P5** (the filing review finds what it must and passes what is sound: a `duplicate` finding naming DIPO-1, a `cause` finding with the real line, a `criteria` finding and a `pass`; after a second round with a finding left the card asks with it shown; the review session's plan has the audit kind's tools only and no `--mcp-config`, and the office's slot count is unchanged while it runs) and **P8** (the code-built answers reach the model: the filed story has tier S and milestone `m-1`, the chat's next answer and its split proposal do not propose M or `m-2` again, and the `[dipo]` line names the two answers) by hand on a scratch office, as 0026 section 10 sets them up. If P5 misses its duplicate or its false cause, the review prompt (`packages/engine/src/prompts/contract/filing-review-box.md`) is rewritten before this story merges (0026, U5). The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
+
+## Pending: an update from a card (0026, DIPO-604)
+
+DIPO-604 is set to test-before-merge. At its gate the maintainer runs 0026's probe **P9** (an update from a card ends the thread's session and the thread goes on; **U9**) by hand on a scratch office: the chat offers `dipo update` as a card with the office idle and again with a story run open (refused with `1 story run`), the maintainer answers 1 Yes with no run, and then sends a message in the same thread (a fresh session answers from the thread's record, and no box of the thread is left). The builder writes the result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of this probe is recorded here.
+
+## Pending: the state probes of wave 2, second half (0025, DIPO-587)
+
+DIPO-587 is set to test-before-merge. At its gate the maintainer runs 0025's probes by hand on the Mac, with the DIPO-580 script `mcp-probe.sh` extended for them: **P9** steps 1 to 3 (`why`, `backlog_prs`, `drafts` and `retro`: the ready-decision block and the unfinished dependency named as separate lines, the verdict equal to the Desk room's reason, the state and row counts unchanged, a failed read printed as `unknown: <read> failed`) and **P3** step 1 for `drafts` and `backlog_prs` (no result holds `OFFICE-B-ONLY`). They need the daemon's own state, so the script prints the questions. The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
+>>>>>>> 9114146049023889641c7e1fdca58708e01a654c
 
 ## Pending: the state probes of wave 2, first half (0025, DIPO-586)
 
 DIPO-586 is set to test-before-merge. At its gate the maintainer runs 0025's probes by hand on the Mac, with the DIPO-580 script `mcp-probe.sh` extended for them: **P9** steps 2 and 4 (`history`, `run`, `office`), **P3** step 1 for `background`, **P4** steps 1 and 2 for `run_tail` and `background`, **P6** step 1 for `run_tail` (a line count of 0 and of 5000 refused with -32602) and **P8** (the route with the web proxy's variables set and `NO_PROXY` as dipo sets it, the open half of **U4**). The script runs P6 step 1 and P8 itself (P8 with `WEB_PROXY_URL` and `WEB_PROXY_LOG`) and prints the questions for the others. The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
+
+## Pending: the assistant role's probes (0026, DIPO-594)
+
+DIPO-594 is set to test-before-merge. At its gate the maintainer runs 0026's probes **P1** (the assistant role changes only the appended prompt: the two plans differ only in the appended system prompt file, and `system/init` lists the same tools and MCP servers; **U1**) and **P7** (the longer L1+L2 still caches: the second request reads it from the cache; **U7**), by hand on a scratch office as `probe.sh` does. The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
 
 ## Pending: the state probes of wave 1 (0025, DIPO-582)
 

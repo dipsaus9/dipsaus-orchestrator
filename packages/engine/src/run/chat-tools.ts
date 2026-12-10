@@ -12,20 +12,27 @@
 // then scrubbed (`scrubResultText`). A limit or a failed read is a tool error the model reads.
 //
 // The tools built so far: `story`, `desk`, `queue`, `office`, `history`, `run`, `run_tail`,
+<<<<<<< 493886cfa70aef86c19f813526e8720442414dd5
 // `background`, `pr` and `ci_log`. Each wave of 0025 adds its own here and to the adapter's list.
+=======
+// `background`, `backlog_prs`, `drafts`, `retro` and `why`. Each wave of 0025 adds its own here and to the adapter's list.
+>>>>>>> 9114146049023889641c7e1fdca58708e01a654c
 
 import type {
   BackgroundItem,
   Clock,
   DeskItem,
+  StoryKey,
   OfficeId,
   OfficeSummary,
 } from "@dipsaus-orchestrator/contract";
 
+import type { LiveJournalEntry } from "../records/backlog-pr-reads";
 import type { McpCallOutcome, McpToolListing, McpTools } from "../box/mcp";
 import type { ProxyOwner } from "../box/model-proxy";
 import { isSecretPath, scrubResultText } from "../context/secrets";
 import type { OfficeHandle } from "../db/office";
+<<<<<<< 493886cfa70aef86c19f813526e8720442414dd5
 import { actionsJobOf, type GithubReads, type HostPr, type PrCheck } from "../platform/host";
 import { storedFeedbackOf } from "../records/open-feedback";
 import { storyFilesOf } from "../records/verify-records";
@@ -39,9 +46,19 @@ import {
   storyPrNumber,
   type StoredPr,
 } from "./chat-stored-prs";
+=======
+import { openQuestions } from "../run-state/questions";
+import { retro, retroLines } from "../records/retro";
+import { storedFeedbackOf } from "../records/open-feedback";
+import { storyFilesOf } from "../records/verify-records";
+
+import { backlogPrFacts } from "../views/backlog-prs";
+import { draftFacts } from "../views/drafts";
+>>>>>>> 9114146049023889641c7e1fdca58708e01a654c
 import { storyHistory } from "../views/history";
 import { latestRunOf, runRecord } from "../views/run-record";
 import { resolveStoryRef } from "../records/story-keys";
+import { whyOf } from "../views/why";
 
 import {
   backgroundLog,
@@ -82,6 +99,12 @@ export interface ReadContext {
   readonly github?: GithubReads;
   /** The daemon's version, for the `office` tool; absent where the engine gives none. */
   readonly version?: string;
+  /**
+   * The lane's journal entries that wait or failed, of `key` when given; the journal is read only
+   * inside `backlog/` (0010), so the composition root gives the reader. Absent where the engine
+   * gives none.
+   */
+  readonly journal?: (office: OfficeHandle, key?: StoryKey) => readonly LiveJournalEntry[];
   /**
    * The background items now, from the office's own handle: the board lives in memory there, so
    * the read-only connection cannot see it; absent where the engine gives none.
@@ -300,7 +323,7 @@ export const QUEUE_TOOL: ChatTool = {
 export const OFFICE_TOOL: ChatTool = {
   name: "office",
   description:
-    "The office's health: run slots used and free, parked and Ready stories, what waits on the maintainer, open questions and the last activity.",
+    "The office's health: slots used and free, parked and Ready stories, what waits on the maintainer, running sessions with their age (a filing review too), open questions and the last activity.",
   properties: {},
   required: [],
   run: (context) => ({
@@ -744,6 +767,134 @@ export const BACKGROUND_TOOL: ChatTool = {
   },
 };
 
+/** The `backlog_prs` tool (0025): the backlog PRs, the blocks their checks left and the lane's journal. */
+export const BACKLOG_PRS_TOOL: ChatTool = {
+  name: "backlog_prs",
+  description:
+    "The backlog PRs the office recorded: check state, the stories a failed check blocks (a ready-decision block among them) with the structural check's failures, and the lane's journal. pr: one PR.",
+  properties: {
+    pr: {
+      type: "string",
+      pattern: "^[1-9][0-9]{0,8}$",
+      description: "A PR number the office recorded.",
+    },
+  },
+  required: [],
+  run: (context, input) => {
+    const number = input["pr"] === undefined ? undefined : Number(input["pr"]);
+    const first = `backlog_prs${number === undefined ? "" : ` #${number}`} ${asOf(context.now)}`;
+    const { journal } = context;
+    const facts = backlogPrFacts(
+      context.office,
+      number,
+      CHAT_LIST_MAX,
+      (key) => journal?.(context.office, key) ?? [],
+    );
+    if (facts.missing) return { first, lines: ["no such backlog PR in this office"] };
+    return {
+      first,
+      lines: fenced(
+        "the backlog PRs, with titles and task text from the backlog",
+        facts.lines.join("\n"),
+      ),
+    };
+  },
+};
+
+/** The `drafts` tool (0025): the drafts and the ideas with their audit result and their thread. */
+export const DRAFTS_TOOL: ChatTool = {
+  name: "drafts",
+  description:
+    "The drafts and the ideas of this office, each with its audit result and the place in the thread that filed it. item: one draft id or the start of one idea id.",
+  properties: {
+    item: {
+      type: "string",
+      pattern: "^[A-Za-z0-9-]{1,64}$",
+      description: "A draft id such as DRAFT-3, or the start of an idea id.",
+    },
+  },
+  required: [],
+  run: (context, input) => {
+    const item = input["item"];
+    const first = `drafts${item === undefined ? "" : ` ${item}`} ${asOf(context.now)}`;
+    const facts = draftFacts(context.office, item, CHAT_LIST_MAX);
+    if (facts.missing) return { first, lines: ["no such draft or idea in this office"] };
+    return {
+      first,
+      lines: fenced(
+        "the drafts and ideas, with titles from the maintainer, workers and the audit",
+        facts.lines.join("\n"),
+      ),
+    };
+  },
+};
+
+/** The days each period of the `retro` tool counts, and the contract's period its window sits in. */
+const RETRO_WINDOWS = {
+  day: { days: 1, period: "7d" },
+  week: { days: 7, period: "7d" },
+  month: { days: 30, period: "30d" },
+} as const;
+
+/** The `retro` tool (0025): 0022's retro figures for a period, counted by code. */
+export const RETRO_TOOL: ChatTool = {
+  name: "retro",
+  description:
+    "The retro's figures for a period, counted by code: why stories parked, rounds and loops, cost, Ready to merged, rework and rejected ideas. period is day, week or month (default week).",
+  properties: {
+    period: {
+      type: "string",
+      pattern: "^(day|week|month)$",
+      description: "day, week or month (default week).",
+    },
+  },
+  required: [],
+  run: (context, input) => {
+    const word = (input["period"] ?? "week") as keyof typeof RETRO_WINDOWS;
+    const window = RETRO_WINDOWS[word];
+    const figures = retro(context.office, {
+      period: window.period,
+      days: window.days,
+      now: context.now,
+    });
+    return {
+      first: `retro of the last ${word} ${asOf(context.now)}`,
+      lines: retroLines({ ...figures, period: undefined }),
+    };
+  },
+};
+
+/** The `why` tool (0025): one digest of why a story waits, in the Desk's order. */
+export const WHY_TOOL: ChatTool = {
+  name: "why",
+  description:
+    "Why a story is not running, in one call and the Desk's order: the verdict with the Desk's reason, the Ready gate, the chain, backlog PR blocks, claims, run slots, the run and the PR's checks.",
+  properties: {
+    story: { type: "string", pattern: STORY_PATTERN, description: "A story id, such as DIPO-12." },
+  },
+  required: ["story"],
+  run: (context, input) => {
+    const story = input["story"] ?? "";
+    const first = `why ${story} ${asOf(context.now)}`;
+    const why = whyOf(context.office, story, {
+      now: context.now,
+      ...(context.desk === undefined
+        ? {}
+        : { desk: () => context.desk?.(context.office, context.now) ?? [] }),
+      ...(context.summary === undefined ? {} : { summary: context.summary }),
+      questions: (run: string) => openQuestions(context.office, run),
+      ...(context.journal === undefined
+        ? {}
+        : { journal: (key: StoryKey) => context.journal?.(context.office, key) ?? [] }),
+      ...(context.background === undefined
+        ? {}
+        : { background: () => context.background?.(context.now) }),
+    });
+    if (why === null) return { first, lines: ["no such story in this office"] };
+    return { first, lines: why.lines };
+  },
+};
+
 /** The tools built so far (0025), in the order `tools/list` names them. */
 export const CHAT_TOOLS: readonly ChatTool[] = [
   STORY_TOOL,
@@ -754,8 +905,15 @@ export const CHAT_TOOLS: readonly ChatTool[] = [
   RUN_TOOL,
   RUN_TAIL_TOOL,
   BACKGROUND_TOOL,
+<<<<<<< 493886cfa70aef86c19f813526e8720442414dd5
   PR_TOOL,
   CI_LOG_TOOL,
+=======
+  BACKLOG_PRS_TOOL,
+  DRAFTS_TOOL,
+  RETRO_TOOL,
+  WHY_TOOL,
+>>>>>>> 9114146049023889641c7e1fdca58708e01a654c
 ];
 
 /** Pure: a tool as `tools/list` names it, with its strict schema. */
@@ -925,6 +1083,8 @@ export interface ChatToolsDeps {
   readonly summary?: (office: OfficeHandle, id: OfficeId) => OfficeSummary | undefined;
   /** The daemon's version, for the `office` tool. */
   readonly version?: string;
+  /** The lane's journal entries that wait or failed, for the `backlog_prs` and `why` tools. */
+  readonly journal?: ReadContext["journal"];
   /** The background items of an office now, for the `background` tool. */
   readonly background?: (office: OfficeId, now: number) => readonly BackgroundItem[] | undefined;
   /** Records each call on the run (0025); a failure to record never fails the call. */
@@ -1016,7 +1176,25 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
       const refused = limits.admit(owner.run, answerTurn(office, owner.thread), deps.clock.now());
       if (refused !== null) return fail(refused, "refused");
       try {
+<<<<<<< 493886cfa70aef86c19f813526e8720442414dd5
         const context = readContext(deps, live, owner, office);
+=======
+        const context: ReadContext = {
+          office,
+          now: deps.clock.now(),
+          ...(deps.desk === undefined ? {} : { desk: deps.desk }),
+          ...(deps.version === undefined ? {} : { version: deps.version }),
+          ...(deps.journal === undefined ? {} : { journal: deps.journal }),
+          ...(deps.background === undefined
+            ? {}
+            : {
+                background: (now: number) => deps.background?.(owner.office as OfficeId, now),
+              }),
+          ...(deps.summary === undefined
+            ? {}
+            : { summary: () => deps.summary?.(office, owner.office as OfficeId) }),
+        };
+>>>>>>> 9114146049023889641c7e1fdca58708e01a654c
         const answered = await withinTime(
           Promise.resolve().then(() => tool.run(context, taken)),
           deps.clock,

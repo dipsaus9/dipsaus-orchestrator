@@ -197,23 +197,41 @@ const CARD_OUTPUT = [
   "left: DIPO-116 will never run, because its work moved to 519 and 518.\n",
 ].join("");
 
+/** What one chat of a card screen holds: the maintainer's message, the story, the answer and the tool's summary. */
+interface CardScene {
+  readonly message: string;
+  readonly item: string;
+  readonly output: string;
+  readonly found: string;
+}
+
+const DROP_SCENE: CardScene = {
+  message: "How about now?",
+  item: "DIPO-519",
+  output: CARD_OUTPUT,
+  found: "Found 3 files",
+};
+
 /** The chat of 02-chat-card.txt at 10:16, with the drop card asking. */
-async function openAsking(cards: readonly ChatCardView[] = [DROP_CARD]) {
+async function openAsking(
+  cards: readonly ChatCardView[] = [DROP_CARD],
+  scene: CardScene = DROP_SCENE,
+) {
   const planning = planningView({
     state: "waiting",
     usage: { ...planningView().usage, estimatedCost: 0.91 },
     messages: [
       {
         run: RUN,
-        text: "How about now?",
+        text: scene.message,
         outputOffset: 0,
         at: ago(60),
-        context: { room: "floor", item: "DIPO-519" },
+        context: { room: "floor", item: scene.item },
       },
     ],
     cards: [...cards],
   });
-  const view = await openChat(planning, CARD_OUTPUT, new Date(2026, 10, 30, 10, 16).getTime());
+  const view = await openChat(planning, scene.output, new Date(2026, 10, 30, 10, 16).getTime());
   const office = view.session.active(STREAM);
   office?.options.onEvent(activity(60, { kind: "tool-start", id: "toolu_1", tool: "Grep" }));
   office?.options.onEvent(
@@ -221,7 +239,7 @@ async function openAsking(cards: readonly ChatCardView[] = [DROP_CARD]) {
       kind: "tool-end",
       id: "toolu_1",
       tool: "Grep",
-      summary: "Found 3 files",
+      summary: scene.found,
       ok: true,
     }),
   );
@@ -234,6 +252,41 @@ describe("a card asks as 02-chat-card.txt draws it", () => {
   it("shows the command card with its numbered choices in the place of the input, cell for cell", async () => {
     const { ui } = await openAsking();
     expectScreen(ui, "02-chat-card.txt");
+  });
+});
+
+describe("a resume card with a top-up asks as 06-chat-card-top-up.txt draws it (DIPO-595)", () => {
+  it("shows the caps before and after under the command, cell for cell", async () => {
+    const topUp: ChatCardView = {
+      n: 1,
+      card: {
+        kind: "command",
+        line: 'dipo resume DIPO-300 --note "more room" --budget +50%',
+        effect: "Resumes DIPO-300 with 50% more room on every cap. The box and branch are kept.",
+      },
+      target: 'dipo resume DIPO-300 --note "more room" --budget +50%',
+      consequence: "",
+      run: {
+        command: "work.resume",
+        args: { story: "DIPO-300", note: "more room", budget: { share: 50 } },
+      },
+      caps: {
+        before: { budgetTokens: 300_000, maxTurns: 60, maxMinutes: 30 },
+        after: { budgetTokens: 450_000, maxTurns: 90, maxMinutes: 45 },
+      },
+      at: ago(30),
+    };
+    const { ui } = await openAsking([topUp], {
+      message: "Can DIPO-300 go on?",
+      item: "DIPO-300",
+      output: [
+        "[tool] Grep backlog DIPO-300\n",
+        "DIPO-300 parked on its token budget at 10:02 and resumes only with a top-up. With +50% it has 450,000\n",
+        "tokens, 90 turns and 45 minutes, which clears the cap it hit. DIPO-301 is Ready and a slot is free.\n",
+      ].join(""),
+      found: "Found 2 files",
+    });
+    expectScreen(ui, "06-chat-card-top-up.txt");
   });
 });
 
@@ -772,5 +825,161 @@ describe("Shift-Tab and Chat full screen (DIPO-572)", () => {
     await ui.waitFor("? for shortcuts");
     await ui.press("tab");
     await ui.waitFor("tab to type here");
+  });
+});
+
+/** The block code builds before a proposal's card (0026, DIPO-596): Tier and Milestone. */
+const TIER_BLOCK = {
+  id: "q7",
+  at: ago(20),
+  questions: [
+    {
+      header: "Tier",
+      question: "Which tier is proposal 1 (Export the stories as a CSV file)?",
+      purpose: "The tier chooses the model and the caps of the story's run (0008).",
+      options: [
+        {
+          label: "M",
+          description: "It touches one command and its tests.",
+          recommended: true,
+        },
+        { label: "S", description: "A small story: few criteria and files" },
+        { label: "L", description: "A large story: many criteria and files" },
+      ],
+    },
+    {
+      header: "Milestone",
+      question: "Which milestone does proposal 1 (Export the stories as a CSV file) belong to?",
+      purpose: "The milestone groups the story in the Queue and in the plan.",
+      options: [
+        { label: "m-7", description: "Assistant", recommended: true },
+        { label: "m-8", description: "Onboarding" },
+        { label: "m-11", description: "Tech debt" },
+      ],
+    },
+  ],
+};
+
+describe("the tier and milestone question draws 06-tier-milestone.txt", () => {
+  it("shows the code-built Tier question first, with the proposed tier recommended, cell for cell", async () => {
+    const planning = planningView({
+      state: "waiting",
+      messages: [
+        {
+          run: RUN,
+          text: "Propose the CSV export as a story.",
+          outputOffset: 0,
+          at: ago(60),
+          context: { room: "floor" },
+        },
+      ],
+      questions: [TIER_BLOCK],
+    });
+    const { ui } = await openChat(planning, "I propose the export as one story of tier M.\n");
+    await ui.waitFor("Which tier");
+    await Bun.sleep(150);
+    expectScreen(ui, "06-tier-milestone.txt", "K6 Tier and milestone");
+  });
+});
+
+/** A story proposal of the planning view, its summary and review as the card shows them. */
+const REVIEWED = {
+  n: 1,
+  proposal: {
+    kind: "story",
+    title: "Export the stories as a CSV file",
+    type: "feature",
+    milestone: "m-7",
+    tier: "M",
+    role: "developer",
+    storyLine:
+      "As maintainer I want to export the stories as a CSV file so that I can share the backlog with people outside dipo.",
+    criteria: ["The export writes one CSV row per active story"],
+    references: ["packages/cli/src/export-command.ts"],
+    testPlan: { entries: [{ kind: "automated", check: "(unit) one CSV row per story" }] },
+    summary: {
+      notDoing: ["It does not export archived stories."],
+      adrLines: [],
+      risks: [{ kind: "tier", text: "It touches one command and its tests." }],
+    },
+    why: "The maintainer shares the backlog every week by hand.",
+  },
+  state: "open",
+  review: {
+    round: 2,
+    findings: [
+      {
+        kind: "duplicate",
+        evidence: "DIPO-1 exports the stories already (backlog/tasks/dipo-1.md:3).",
+        change: "Drop it, or say how it differs from DIPO-1.",
+      },
+    ],
+  },
+  at: ago(20),
+};
+
+describe("a proposal's card draws 06-tier-milestone.txt with its review line", () => {
+  it("shows the open findings of the review under the summary, cell for cell", async () => {
+    const planning = planningView({
+      state: "waiting",
+      messages: [
+        {
+          run: RUN,
+          text: "Propose the CSV export as a story.",
+          outputOffset: 0,
+          at: ago(60),
+          context: { room: "floor" },
+        },
+      ],
+      proposals: [REVIEWED as never],
+    });
+    const { ui } = await openChat(planning, "I propose the export as one story of tier M.\n");
+    await ui.waitFor("Export the stories");
+    await Bun.sleep(150);
+    expectScreen(ui, "06-tier-milestone.txt", "K6 A proposal's card");
+  });
+});
+
+/** A fix proposal of the planning view: a story's fields without a tier, and its cause. */
+const FIX = {
+  n: 1,
+  proposal: {
+    kind: "fix",
+    title: "Stop the probe from reading past its file",
+    type: "bug",
+    milestone: "m-7",
+    role: "developer",
+    storyLine:
+      "As maintainer I want the probe to stop at the end of its file so that it never fails on a short one.",
+    cause: "src/probe.ts:12 reads one line past the end of the file",
+    criteria: ["The probe stops at the last line of a short file"],
+    references: ["src/probe.ts"],
+    testPlan: { entries: [{ kind: "automated", check: "(unit) a short file ends the probe" }] },
+    summary: { notDoing: [], adrLines: [], risks: [] },
+    why: "One line in one place.",
+  },
+  state: "open",
+  at: ago(20),
+};
+
+describe("a fix proposal's card draws 07-fix-card.txt", () => {
+  it("asks Fix it now? with Yes, Edit and No, cell for cell", async () => {
+    const planning = planningView({
+      state: "waiting",
+      messages: [
+        {
+          run: RUN,
+          text: "The probe fails on a short file. Fix it.",
+          outputOffset: 0,
+          at: ago(60),
+          context: { room: "floor" },
+        },
+      ],
+      proposals: [FIX as never],
+    });
+    const { ui } = await openChat(planning, "I propose a fix: the cause is src/probe.ts:12.\n");
+    await ui.waitFor("Fix it now?");
+    await Bun.sleep(150);
+    expectScreen(ui, "07-fix-card.txt", "K7 A fix proposal's card");
   });
 });

@@ -18,6 +18,7 @@ import {
   type BackgroundState,
   type LaneCi,
   type LaneProgress,
+  type StoryKey,
   type TestView,
 } from "@dipsaus-orchestrator/contract";
 
@@ -25,6 +26,7 @@ import { appendEntries, type NewEntry } from "../changelog/log";
 import { CommandError } from "../commands/errors";
 import type { OfficeHandle } from "../db/office";
 import { AUDITOR_ROLE } from "../records/caps";
+import { findStoryByKey } from "../records/story-keys";
 import { openTestViews } from "./test-records";
 
 /** The event a change travels in. */
@@ -166,11 +168,12 @@ export function clockTime(ms: number): string {
   return `${twoDigits(at.getHours())}:${twoDigits(at.getMinutes())}`;
 }
 
-function storyPrItem(fact: StoryPrFact): BackgroundItem {
+function storyPrItem(office: OfficeHandle, fact: StoryPrFact): BackgroundItem {
+  const name = findStoryByKey(office, fact.key as StoryKey)?.story ?? fact.key;
   const ref = `PR #${fact.number}`;
   const base = { kind: "story-pr", ref, since: iso(fact.since), url: fact.url } as const;
   if (fact.merged === true) {
-    return { ...base, subject: `${fact.key} merged`, state: "done", ci: fact.ci };
+    return { ...base, subject: `${name} merged`, state: "done", ci: fact.ci };
   }
   if (fact.ci === "failed") {
     const attempt =
@@ -182,7 +185,7 @@ function storyPrItem(fact: StoryPrFact): BackgroundItem {
     const goes = fact.of === undefined ? "" : `; after attempt ${fact.of} it goes to your Desk`;
     return {
       ...base,
-      subject: `${fact.key} · CI failed${check}${attempt}`,
+      subject: `${name} · CI failed${check}${attempt}`,
       state: "failed",
       ci: "failed",
       next: !left
@@ -195,7 +198,7 @@ function storyPrItem(fact: StoryPrFact): BackgroundItem {
   if (fact.ci === "passed") {
     return {
       ...base,
-      subject: `${fact.key} · CI passed`,
+      subject: `${name} · CI passed`,
       state: "waiting",
       ci: "passed",
       next: fact.autoMerge === true ? "auto-merges now" : "waits for its merge gate",
@@ -203,7 +206,7 @@ function storyPrItem(fact: StoryPrFact): BackgroundItem {
   }
   return {
     ...base,
-    subject: `${fact.key} · CI ${fact.ci === "running" ? "running" : "not read yet"}`,
+    subject: `${name} · ${fact.ci === "running" ? "CI running" : "no checks yet"}`,
     state: "running",
     ci: fact.ci,
     ...(fact.autoMerge === true ? { next: "auto-merges when green" } : {}),
@@ -334,7 +337,7 @@ function gatherBackground(
     if (fact.merged === true && now - fact.since >= BACKGROUND_DONE_KEEP_MS)
       board.prs.delete(number);
   }
-  const items: BackgroundItem[] = [...board.prs.values()].map(storyPrItem);
+  const items: BackgroundItem[] = [...board.prs.values()].map((fact) => storyPrItem(office, fact));
   const backlog = lane === null ? null : backlogPrItem(lane, now);
   if (backlog !== null) items.push(backlog);
   items.push(...openTestViews(office).map(testItem));

@@ -21,6 +21,12 @@
 // 3. Lifecycle (branch while claimed, base otherwise): an active run whose story is no longer
 //    In Progress or In Review, or was removed, is stopped. A story In Progress with no claim is an
 //    unknown run: a notice, and it is never started.
+// 3b. A run that ended done while its claim is live and read on its branch, its story PR is open
+//    and the one Done check says not Done (the host answering; without one nothing happens, a PR
+//    may have merged unseen, DIPO-611) was ended too early: it stands open
+//    at In Review again, its end cleared, with a notice (DIPO-607), so the fix rounds and the
+//    auto-merge take it up; the fix rounds decide its round at once (`reopened`). Once open it is
+//    no longer ended done, so a later pass leaves it.
 // 4. Park state, Backlog.md's (DIPO-360, 0001, 0007): whether a story is parked, why and from
 //    where is what Backlog.md holds (`backlogPark`: status Parked with an F16 record, or an open
 //    planning-lane operation's), never the `parks` table, which is run detail and history. An
@@ -36,6 +42,7 @@ import {
   type Clock,
   FieldBlockPark,
   type OfficeId,
+  type RunId,
   type StoryKey,
 } from "@dipsaus-orchestrator/contract";
 
@@ -58,6 +65,7 @@ import {
   activeRuns,
   findRun,
   parkedFromInReview,
+  reopenNotDone,
   type StoredRun,
   unparkRun,
 } from "../records/run-records";
@@ -66,9 +74,12 @@ import type { IndexResult } from "../stories/index-stories";
 import type { StoryStore } from "../story-store/store";
 import { readsOnBranch } from "../stories/index-stories";
 import { lifecycleOf } from "../views/story";
-import { type ClaimRecord, liveClaims } from "../worktree/records";
+import { forgetWorkerNotes } from "../prompts/notes";
+import { type ClaimRecord, liveClaims, releaseClaim } from "../worktree/records";
+import { RECONCILE_STOP_REASON } from "../run/control-types";
 
-import { releaseDoneOnBase } from "./done-on-base";
+import { decideDone } from "../worktree/done-check";
+import { doneAnswerOf, openPrNotDone, releaseDoneOnBase } from "./done-on-base";
 import { closeHeldNotes } from "./held-notes";
 import { clearCommands, goneWorktrees, readGitFacts } from "../worktree/git-facts";
 
@@ -84,6 +95,8 @@ export const RECONCILE_NOTICES = {
   handChanged: "reconcile.handChanged",
   prunable: "reconcile.prunable",
   runStopped: "reconcile.runStopped",
+  /** A run ended done while its story is not Done stands open at In Review again (DIPO-607). */
+  runReopened: "reconcile.runReopened",
   unknownRun: "reconcile.unknownRun",
   parkClosed: "reconcile.parkClosed",
   parkRecorded: "reconcile.parkRecorded",
@@ -148,6 +161,12 @@ export interface ReconcileDeps {
   readonly prs?: PrStateHost | null;
   /** Checks and deletes the boxes of ended runs after a release (0008). */
   readonly finishBoxes?: () => Promise<unknown>;
+  /**
+   * Hears each run reconcile opened at In Review again (step 3b): the fix rounds decide its round
+   * (`FixRounds.consider`), started without waiting for it, so a rescan's reopen does not wait
+   * for the next restart (DIPO-607).
+   */
+  readonly reopened?: (office: OfficeId, runId: RunId) => void;
 }
 
 export interface ReconcileInput {
@@ -368,6 +387,9 @@ export async function reconcileOffice(
       why = `${story.story} is ${story.lifecycle} in Backlog.md, no longer In Progress or In Review`;
     }
     if (why === null) continue;
+    // A branch that reads Done is no Done of its own: the one Done check decides (DIPO-606). A run
+    // reopened for a fix round or a conflict hand-off after its close-out stays open.
+    if (story.lifecycle === "Done" && !(await doneForReconcile(deps, pass, run))) continue;
     const notice = runNotice({
       code: RECONCILE_NOTICES.runStopped,
       key: run.key,
@@ -376,6 +398,26 @@ export async function reconcileOffice(
     const ending = reconciledEnding(story);
     if (deps.runs === undefined) endWithNotice(deps, run, notice, ending);
     else await deps.runs.stopForReconcile(office, run, notice, ending);
+  }
+
+  // 3b. Runs ended done too early.
+  for (const claim of claims) {
+    if (handChanged.has(claim.key) || unread.has(claim.key)) continue;
+    const run = findRun(office, claim.runId);
+    if (run === null || run.kind !== "story" || run.ending !== "done") continue;
+    if (!(await openPrNotDone(deps, pass, claim))) continue;
+    record(
+      {
+        code: RECONCILE_NOTICES.runReopened,
+        key: claim.key,
+        text: `${claim.story} has an open story PR and is not Done, but its run ${run.runId} had ended done; dipo opened it at In Review again, so its fix rounds and its merge go on.`,
+      },
+      () => {
+        reopenNotDone(office, run.runId);
+        return [];
+      },
+    );
+    deps.reopened?.(deps.officeId, run.runId);
   }
 
   stories = storiesOf(office);
@@ -426,6 +468,23 @@ export async function reconcileOffice(
   return { trigger: input.trigger, findings };
 }
 
+/**
+ * True when the one Done check (`decideDone`) says the story of `run` is Done: its own PR merged
+ * or it reads Done on the base. A story that reads Done only on its branch is not.
+ */
+async function doneForReconcile(
+  deps: ReconcileDeps,
+  pass: IndexResult,
+  run: StoredRun,
+): Promise<boolean> {
+  const claim = liveClaims(deps.office).find((candidate) => candidate.runId === run.runId);
+  if (claim === undefined) {
+    const base = pass.read.find((read) => read.story === run.story && read.kind === "task");
+    return decideDone({ claim: null, pr: null, baseStatus: base?.status ?? null }) !== "notDone";
+  }
+  return (await doneAnswerOf(deps, pass, claim)) !== "notDone";
+}
+
 function claimOfKey(claims: readonly ClaimRecord[], key: string): ClaimRecord | undefined {
   return claims.find((claim) => claim.key === key);
 }
@@ -444,7 +503,10 @@ export function reconciledEnding(story: {
   return story.lifecycle === "Parked" ? "parked" : "dropped";
 }
 
-/** Ends a run in the database only, with its notice, when no run control is wired. */
+/**
+ * Ends a run in the database only, with its notice, when no run control is wired; a `dropped`
+ * end releases its claim as run control's does (`ReconcileStops`).
+ */
 function endWithNotice(
   deps: ReconcileDeps,
   run: StoredRun,
@@ -454,6 +516,15 @@ function endWithNotice(
   const at = deps.clock.now();
   deps.office.immediate(() => {
     endRunMarked(deps.office, run.runId, at, ending);
+    if (ending === "dropped") {
+      releaseClaim(deps.office, run.runId, {
+        at,
+        reason: RECONCILE_STOP_REASON,
+        ending,
+        keepBranch: true,
+      });
+      if (run.branch !== null) forgetWorkerNotes(deps.office, run.branch);
+    }
     appendEntries(
       deps.office,
       [

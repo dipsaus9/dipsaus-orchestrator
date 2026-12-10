@@ -10,7 +10,7 @@ import type { Event, LaneProgress, PlanningView, RunId } from "@dipsaus-orchestr
 import { goldenSnapshots, OFFICES } from "../test/support/fake-session";
 import { mount } from "../test/support/setup";
 import { NO_ACTIVITY } from "./chat-activity";
-import { conversationRows, type Planning } from "./planning";
+import { conversationRows, type Planning, proposalWords } from "./planning";
 import { clearKeptRows, wrapped } from "./transcript";
 
 const mounted: { unmount(): Promise<void> }[] = [];
@@ -1227,5 +1227,73 @@ describe("the dock's rows (DIPO-560)", () => {
     const rows = conversationRows(state, 40, display, 6, { short: true, draw: true });
     expect(wrapped.parts - before).toBe(1);
     expect(rows).toEqual(size.slice(-6));
+  });
+});
+
+// 0026, DIPO-596: the card shows the open findings of the separate review under its summary, and a
+// review that was not done; a pass shows nothing.
+describe("the review line of a card (DIPO-596)", () => {
+  const FINDING = {
+    kind: "duplicate" as const,
+    evidence: "DIPO-1 already covers it (backlog/tasks/dipo-1.md:3).",
+    change: "Drop it.",
+  };
+
+  it("shows each open finding with its kind, evidence and change, and how many reviews found them", () => {
+    const words = proposalWords({
+      ...proposal(1, "Export", "M"),
+      review: { round: 2, findings: [FINDING] },
+    } as never);
+    expect(words).toContain("review: 1 open finding after 2 reviews");
+    expect(words).toContain(
+      "  - duplicate: DIPO-1 already covers it (backlog/tasks/dipo-1.md:3). Change: Drop it.",
+    );
+  });
+
+  it("shows review: not done with the reason, and nothing for a pass", () => {
+    const notDone = proposalWords({
+      ...proposal(1, "Export", "M"),
+      review: { round: 0, notDone: "its time cap of 10 minutes was reached" },
+    } as never);
+    expect(notDone).toContain("review: not done (its time cap of 10 minutes was reached)");
+    expect(proposalWords(proposal(1, "Export", "M") as never).join("\n")).not.toContain("review:");
+  });
+});
+
+const memoryCard = (body: Record<string, unknown>) => ({
+  n: 1,
+  state: "open" as const,
+  at: AT,
+  proposal: body,
+});
+
+describe("the card of a memory proposal (DIPO-599)", () => {
+  it("shows the action, the rule's text and the why", () => {
+    expect(
+      proposalWords(
+        memoryCard({
+          kind: "memory",
+          action: "add",
+          text: "The code wins.",
+          why: "Decided today.",
+        }) as never,
+      ),
+    ).toEqual(["add rule: The code wins.", "Decided today."]);
+    expect(
+      proposalWords(
+        memoryCard({
+          kind: "memory",
+          action: "edit",
+          rule: "Old.",
+          text: "New.",
+          why: "Sharper.",
+        }) as never,
+      ),
+    ).toEqual(["edit rule: New.", "Sharper."]);
+    expect(
+      proposalWords(
+        memoryCard({ kind: "memory", action: "remove", rule: "Old.", why: "Stale." }) as never,
+      ),
+    ).toEqual(["remove rule: Old.", "Stale."]);
   });
 });

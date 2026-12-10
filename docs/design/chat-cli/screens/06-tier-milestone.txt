@@ -1,0 +1,65 @@
+=== K6 Tier and milestone: code asks them before a proposal's card · 112 cols × 30 rows ===
+[acc]**dipo **[/][dim]/ dipsaus-orchestrator / [/]Chat                                     [ok]● [/]dipo live    [dim]$0.84 this thread    10:14[/]
+[faint]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+ [subtle]thread 2 of 3 · Unblock the skills-and-plugins decision · opus · high effort[/]
+
+ [subtle]── in Floor ──[/]
+
+[subtle]> [/]Propose the CSV export as a story.
+
+⏺ I propose the export as one story of tier M.
+
+
+
+
+
+
+
+ [dim]question 1 of 2 · Tier · 0 answered[/]
+ [acc]**? **[/][hi]**Which tier is proposal 1 (Export the stories as a CSV file)?**[/]
+   [dim]why I ask: The tier chooses the model and the caps of the story's run (0008).[/]
+ [acc]▌ [/]1. [hi]**M **[/][ok](recommended)[/]
+      [dim]It touches one command and its tests.[/]
+   2. [hi]S[/]
+      [dim]A small story: few criteria and files[/]
+   3. [hi]L[/]
+      [dim]A large story: many criteria and files[/]
+   4. Something else: write your own answer
+ [dim]answers[/]
+ [acc]▌ [/]1 [hi]Tier[/]: [dim]not answered[/]
+   2 [dim]Milestone[/]: [dim]not answered[/]
+  [subtle]⏎ pick   ↑↓ option   ←→ question   esc write a message instead[/]
+=== K6 A proposal's card with the review's open findings under its summary · 112 cols × 30 rows ===
+[acc]**dipo **[/][dim]/ dipsaus-orchestrator / [/]Chat                                     [ok]● [/]dipo live    [dim]$0.84 this thread    10:14[/]
+[faint]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+ [subtle]thread 2 of 3 · Unblock the skills-and-plugins decision · opus · high effort[/]
+
+ [subtle]── in Floor ──[/]
+
+[subtle]> [/]Propose the CSV export as a story.
+
+⏺ I propose the export as one story of tier M.
+
+[suggest]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+ [suggest]**dipo proposal story**[/]
+
+   Export the stories as a CSV file · M · developer
+   As maintainer I want to export the stories as a CSV file so that I can share the backlog with people outside
+   dipo.
+   does not do:
+   - It does not export archived stories.
+   ADR lines that change:
+   none
+   risks:
+   - tier: It touches one command and its tests.
+   review: 1 open finding after 2 reviews
+   - duplicate: DIPO-1 exports the stories already (backlog/tasks/dipo-1.md:3). Change: Drop it, or say how it
+   differs from DIPO-1.
+
+ Do you want to file it?
+ [suggest]❯ 1. Yes[/]
+   2. Edit it first
+   3. No, and tell dipo what to do differently [subtle](esc)[/]
+--- notes ---
+Before a story, split or refine proposal shows its card, dipo asks its tier and milestone itself (0026, DIPO-596), in one block of the question dialog (0022): two questions for each proposal, at most four to a block. Each question lists the proposed value first with "(recommended)": the tier with its one line of why as the description, the milestone from the office's open milestones. Enter on the recommended options costs two keys; the answers replace the proposal's values, and the chat's next message starts with a `[dipo]` line that names them. The dialog is the one of Claude's own questions (0009); only its text is code's.
+A separate review session checks the proposal before the card asks (0026). Its open findings show under the card's summary, each with its kind, its evidence and what to change, after at most two reviews; a review that could not run shows `review: not done (<reason>)` in the same place. A pass shows no line, and the review never blocks the card.

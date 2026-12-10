@@ -22,6 +22,7 @@ import { shownByCi } from "../records/criteria";
 import { storedFeedbackOf } from "../records/open-feedback";
 import { runPhase } from "../records/run-records";
 import { outputTail, storyFilesOf } from "../records/verify-records";
+import { FILING_REVIEWER_ROLE } from "../records/caps";
 import { activeStoryViews } from "../views/story";
 import { activeWorkViews, workView } from "../views/work";
 import { backgroundItems } from "../views/background";
@@ -170,7 +171,7 @@ export function ageOf(at: number, now: number): string {
   return `${Math.floor(minutes / (24 * 60))} d`;
 }
 
-/** The runs and sessions that run now with their age: story runs, scans, planning, audits. */
+/** The runs and sessions that run now with their age: story runs, scans, planning, audits, filing reviews. */
 function sessionLines(office: OfficeHandle, now: number): string[] {
   return office
     .all<{
@@ -188,7 +189,7 @@ function sessionLines(office: OfficeHandle, now: number): string[] {
     )
     .map(
       (run) =>
-        `- ${run.run_id} (${run.kind === "story" ? `story ${run.story_id ?? "?"}` : "session"}, role ${run.role}), running ${ageOf(run.started_at, now)}`,
+        `- ${run.run_id} (${run.kind === "story" ? `story ${run.story_id ?? "?"}` : run.role === FILING_REVIEWER_ROLE ? "filing review" : "session"}, role ${run.role}), running ${ageOf(run.started_at, now)}`,
     );
 }
 

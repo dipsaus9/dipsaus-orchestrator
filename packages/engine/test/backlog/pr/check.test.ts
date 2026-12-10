@@ -144,7 +144,7 @@ describe("checkBacklogPr", () => {
       {
         rule: "backlog-only",
         message:
-          "the PR changes paths that are not Backlog files (a .md file under backlog/, backlog/config.yml, or a role file .dipo/roles/<name>.md): src/index.ts",
+          "the PR changes paths that are not Backlog files (a .md file under backlog/, backlog/config.yml, a role file .dipo/roles/<name>.md, or .dipo/memory.md): src/index.ts",
       },
     ]);
   });
@@ -164,7 +164,7 @@ describe("checkBacklogPr", () => {
       {
         rule: "backlog-only",
         message:
-          "the PR changes paths that are not Backlog files (a .md file under backlog/, backlog/config.yml, or a role file .dipo/roles/<name>.md): backlog/x.test.ts, backlog/config.yaml",
+          "the PR changes paths that are not Backlog files (a .md file under backlog/, backlog/config.yml, a role file .dipo/roles/<name>.md, or .dipo/memory.md): backlog/x.test.ts, backlog/config.yaml",
       },
     ]);
   });
@@ -192,7 +192,7 @@ describe("checkBacklogPr", () => {
       {
         rule: "backlog-only",
         message:
-          "the PR changes paths that are not Backlog files (a .md file under backlog/, backlog/config.yml, or a role file .dipo/roles/<name>.md): .dipo/.gitignore",
+          "the PR changes paths that are not Backlog files (a .md file under backlog/, backlog/config.yml, a role file .dipo/roles/<name>.md, or .dipo/memory.md): .dipo/.gitignore",
       },
     ]);
     // Only that one file may be added outside backlog/.

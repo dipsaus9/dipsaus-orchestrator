@@ -48,6 +48,7 @@ import { deriveStoryView, storyView } from "../views/story";
 import { withWorkViews } from "../views/work";
 import { repoOfPrUrl } from "../worktree/release";
 
+import { gatePrecheck, notWaiting } from "../run-state/gate-precheck";
 import {
   autoreleasePending,
   decideMergeGate,
@@ -91,14 +92,6 @@ export interface MergeGatesDeps {
   readonly repark?: ParkWriter;
 }
 
-function notWaiting(gate: string, why: string): CommandError {
-  return new CommandError(
-    "gate.notWaitingOnMaintainer",
-    `The gate ${gate} does not wait for the maintainer: ${why}.`,
-    { gate },
-  );
-}
-
 export class MergeGates {
   readonly #deps: MergeGatesDeps;
 
@@ -129,21 +122,20 @@ export class MergeGates {
   ): Promise<CommandOutcome<{ gate: GateId; decision: "approved" }>> {
     const office = ctx.office;
     const officeId = office.officeId as OfficeId;
-    const { gate, run } = this.#waiting(office, args.gate);
+    // The precheck a chat card shares (0026): the same refusal at the card's read and at its Yes.
+    const checked = gatePrecheck(office, args.gate, {
+      decision: "approve",
+      ...(args.note === undefined ? {} : { note: args.note }),
+      ...(args.head === undefined ? {} : { head: args.head }),
+    });
+    if (checked instanceof CommandError) throw checked;
+    const { gate, run } = checked;
     await this.#forPrHead(office, gate, run);
     const note = args.note?.trim() ?? "";
     if (gate.overrideOf !== null) {
       await this.#override(ctx, gate, run, note);
     } else {
       const pr = findStoryPr(office, run.runId);
-      if (gate.handMerge !== null) {
-        const which = pr === null ? "Its PR" : `PR #${pr.number}`;
-        throw new CommandError(
-          "gate.handMergeOnly",
-          `${which} changes the release path, which needs the maintainer's code owner approval, so dipo never merges it: merge it by hand on GitHub, which closes the gate.`,
-          { gate: gate.gate, ...(pr === null ? {} : { pr: pr.number }) },
-        );
-      }
       if (pr !== null) await this.#mergeableByDipo(gate, pr);
       ctx.commit(() => {
         const entries = decideMergeGate(office, gate.gate, {
@@ -166,14 +158,15 @@ export class MergeGates {
   ): Promise<CommandOutcome<{ gate: GateId; decision: "rejected" }>> {
     const office = ctx.office;
     const officeId = office.officeId as OfficeId;
-    const { gate, run } = this.#waiting(office, args.gate);
+    const checked = gatePrecheck(office, args.gate, {
+      decision: "reject",
+      note: args.note,
+      ...(args.head === undefined ? {} : { head: args.head }),
+    });
+    if (checked instanceof CommandError) throw checked;
+    const { gate, run } = checked;
     await this.#forPrHead(office, gate, run);
     const note = args.note.trim();
-    if (note === "") {
-      throw new CommandError("gate.noteRequired", "A reject needs a note for the worker.", {
-        gate: gate.gate,
-      });
-    }
     ctx.commit(() => {
       const entries = decideMergeGate(office, gate.gate, {
         decision: "rejected",
@@ -222,21 +215,6 @@ export class MergeGates {
     }
   }
 
-  /** The open merge gate `id` that waits for the maintainer, with its story run; else throws. */
-  #waiting(office: OfficeHandle, id: string): { gate: StoredMergeGate; run: StoredRun } {
-    const gate = mergeGate(office, id);
-    if (gate === null) throw notWaiting(id, "it is not a merge gate of this office");
-    if (gate.waitingOn !== "maintainer") throw notWaiting(id, "it is decided by rule");
-    if (gate.decision !== null) {
-      throw notWaiting(id, `it was decided ${gate.decision.decision} by ${gate.decision.by}`);
-    }
-    const run = findRun(office, gate.runId);
-    if (run === null || run.story === null || run.key === null) {
-      throw notWaiting(id, "its story run is gone");
-    }
-    return { gate, run };
-  }
-
   /**
    * Refuses a decision on a gate that no longer holds for the story PR's head: someone or a fix
    * round moved the PR since the gate opened, so the maintainer would decide about another head.
@@ -262,13 +240,6 @@ export class MergeGates {
   ): Promise<void> {
     const office = ctx.office;
     const officeId = office.officeId as OfficeId;
-    if (note === "") {
-      throw new CommandError(
-        "gate.noteRequired",
-        "Approving past a blocked review needs a note (`dipo approve <ID> --note <why>`); it is recorded as the override.",
-        { gate: gate.gate },
-      );
-    }
     const park = openPark(this.#deps.stories, office, run.key as string);
     if (park === null || park.reason !== "review-blocked") {
       throw notWaiting(gate.gate, "its story is no longer parked review-blocked");

@@ -13,6 +13,8 @@
 // - It takes one turn: dipo closes its stdin at its first turn end, so it ends after its answer.
 //   The watchdog watches it as any session; at `audit.maxMinutes` dipo stops it, and a host that
 //   never reports its exit is given up two minutes later. Its box is deleted when it ends.
+// - A filing review (DIPO-596, 0026) is the same session with its own role, `filing-reviewer`, its
+//   own prompt and its own answer schema: the proposal as data, no dipo tools, no run slot.
 // - At daemon stop every audit session still running gets the stop; at daemon start an audit run a
 //   stopped daemon left open is ended (`recover`), and its ideas, still held, are audited again.
 
@@ -39,7 +41,7 @@ import { Ingestor, type IngestAdapter, type IngestedExit } from "../ingest/inges
 import { ensurePrivateDir } from "../platform/paths";
 import { promptParts, recordPromptParts, recordPromptTexts } from "../prompts/parts";
 import { recordAgent } from "../records/agents";
-import { AUDITOR_ROLE } from "../records/caps";
+import { AUDITOR_ROLE, FILING_REVIEWER_ROLE } from "../records/caps";
 import type { RunEnd } from "../records/lifecycle";
 import { currentProfileId, endRun, insertRun, recordConfigSnapshot } from "../records/run-records";
 import { proxyRefusalOf } from "../records/proxy-refusals";
@@ -148,8 +150,8 @@ export class AuditSessions implements AuditSessionRunner {
       const left = handle
         .all<{ run_id: string }>(
           `select run_id from runs where office_id = $office_id and kind = 'session'
-             and role = $role and ended_at is null`,
-          { role: AUDITOR_ROLE },
+             and role in ($auditor, $filing) and ended_at is null`,
+          { auditor: AUDITOR_ROLE, filing: FILING_REVIEWER_ROLE },
         )
         .filter((row) => !followed.has(row.run_id));
       for (const row of left) {
@@ -221,7 +223,7 @@ export class AuditSessions implements AuditSessionRunner {
         key: null,
         story: null,
         tier: null,
-        role: AUDITOR_ROLE,
+        role: request.role ?? AUDITOR_ROLE,
         model: request.settings.model,
         startSha: null,
         branch: null,
@@ -256,7 +258,7 @@ export class AuditSessions implements AuditSessionRunner {
       taskMessage,
       web: false,
       session: { id: sessionUuid(audit.agent) },
-      reportSchema: AUDIT_ANSWER_JSON_SCHEMA,
+      reportSchema: audit.request.schema ?? AUDIT_ANSWER_JSON_SCHEMA,
     };
   }
 
@@ -334,7 +336,7 @@ export class AuditSessions implements AuditSessionRunner {
           recordAgent(handle, {
             agentId: agent,
             runId: run,
-            role: AUDITOR_ROLE,
+            role: request.role ?? AUDITOR_ROLE,
             model: request.settings.model,
             effort: request.settings.effort,
             sessionId: spec.session.id,
@@ -472,7 +474,7 @@ export class AuditSessions implements AuditSessionRunner {
       ingestor.track({
         run,
         agent,
-        role: AUDITOR_ROLE,
+        role: request.role ?? AUDITOR_ROLE,
         tier: "",
         budgetLimit: 0,
         model: spec.model,

@@ -211,9 +211,49 @@ describe("the structural check of a backlog-only PR in CI", () => {
       });
       const result = await check(repo, base, head);
       expect(result.failures.map((failure) => failure.message)).toEqual([
-        "the PR changes paths that are not Backlog files (a .md file under backlog/, backlog/config.yml, or a role file .dipo/roles/<name>.md): .dipo/roles/Designer.md, .dipo/roles/sub/x.md",
+        "the PR changes paths that are not Backlog files (a .md file under backlog/, backlog/config.yml, a role file .dipo/roles/<name>.md, or .dipo/memory.md): .dipo/roles/Designer.md, .dipo/roles/sub/x.md",
       ]);
       expect(result.passed).toBe(false);
+    });
+  }, 60_000);
+
+  it("passes a PR that changes only a valid .dipo/memory.md (DIPO-599)", async () => {
+    await withTempRepo(async (repo) => {
+      const [base, head] = await pr(repo, {
+        ".dipo/memory.md": "# Rules\n\n- The code wins. (2026-12-07) [ADR 28]\n",
+      });
+      const result = await check(repo, base, head);
+      expect(result.failures).toEqual([]);
+      expect(result.passed).toBe(true);
+    });
+  }, 60_000);
+
+  it("fails a .dipo/memory.md with a malformed line or a rule over 240 characters, naming the line (DIPO-599)", async () => {
+    await withTempRepo(async (repo) => {
+      const [base, head] = await pr(repo, {
+        ".dipo/memory.md": `- Fine. (2026-12-07)\nnot a rule\n- ${"x".repeat(241)} (2026-12-07)\n`,
+      });
+      const result = await check(repo, base, head);
+      expect(result.passed).toBe(false);
+      expect(rules(result)).toEqual(["backlog-only", "backlog-only"]);
+      expect(result.failures.map((failure) => failure.message)).toEqual([
+        expect.stringContaining(".dipo/memory.md:2: not a rule"),
+        expect.stringContaining(".dipo/memory.md:3: the rule has 241 characters"),
+      ]);
+    });
+  }, 60_000);
+
+  it("fails a PR that changes .dipo/memory.md and also another path (DIPO-599)", async () => {
+    await withTempRepo(async (repo) => {
+      const [base, head] = await pr(repo, {
+        ".dipo/memory.md": "- The code wins. (2026-12-07)\n",
+        "packages/engine/src/x.ts": "export {};\n",
+      });
+      const result = await check(repo, base, head);
+      expect(result.passed).toBe(false);
+      expect(result.failures.map((failure) => failure.message)).toEqual([
+        "the PR changes paths that are not Backlog files (a .md file under backlog/, backlog/config.yml, a role file .dipo/roles/<name>.md, or .dipo/memory.md): packages/engine/src/x.ts",
+      ]);
     });
   }, 60_000);
 
@@ -225,7 +265,7 @@ describe("the structural check of a backlog-only PR in CI", () => {
       });
       const result = await check(repo, base, head);
       expect(result.failures.map((failure) => failure.message)).toEqual([
-        "the PR changes paths that are not Backlog files (a .md file under backlog/, backlog/config.yml, or a role file .dipo/roles/<name>.md): backlog/x.test.ts",
+        "the PR changes paths that are not Backlog files (a .md file under backlog/, backlog/config.yml, a role file .dipo/roles/<name>.md, or .dipo/memory.md): backlog/x.test.ts",
         `the PR changes entries that are not regular files (a symlink, a submodule or an executable): backlog/link.md, ${path(2)}`,
       ]);
     });

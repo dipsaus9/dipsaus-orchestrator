@@ -98,16 +98,23 @@ export function firedCap(caps: Caps, totals: RunTotals): FiredCap | null {
 export const REVIEWER_ROLE = "reviewer";
 
 /**
- * The role of a planning session's agent (DIPO-447): a session run with no story, whose usage counts
+ * The role of the chat thread's agent (DIPO-447, 0026: the assistant, once the planner): a session run with no story, whose usage counts
  * in the office's usage and spend and against no run cap.
  */
-export const PLANNER_ROLE = "planner";
+export const ASSISTANT_ROLE = "assistant";
 
 /**
  * The role of an idea audit's agent (DIPO-452): a session run with no story and no run slot, whose
  * usage counts in the office's usage and spend like any session's.
  */
 export const AUDITOR_ROLE = "auditor";
+
+/**
+ * The role of a filing review's agent (DIPO-596, 0026): the audit kind's session that checks a
+ * proposal before its card asks. It is a session run like an idea audit's, with no slot and no cap,
+ * and its role keeps its usage apart from the thread's and from the idea audits'.
+ */
+export const FILING_REVIEWER_ROLE = "filing-reviewer";
 
 /**
  * Whether a run has no token cap (DIPO-470, 0008): a session run whose recorded budget is 0, such as

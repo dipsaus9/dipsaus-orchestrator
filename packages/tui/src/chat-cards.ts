@@ -127,7 +127,18 @@ export function cardRequest(
     case "ready":
       return { ...base, command: COMMANDS.ready, args: { stories: card.stories } };
     case "command":
-      return run === undefined ? null : { ...base, command: run.command, args: run.args };
+      // The Yes confirms what the card showed: a top-up with its caps before and after (0026), a
+      // reject, an update (DIPO-604).
+      return run === undefined
+        ? null
+        : {
+            ...base,
+            confirmed:
+              (run.command === "work.resume" && run.args.budget !== undefined) ||
+              CONFIRMED_COMMANDS.includes(run.command),
+            command: run.command,
+            args: run.args,
+          };
   }
 }
 
@@ -197,6 +208,9 @@ export function dropTarget(
 /** The verb a card's lines call it by. */
 const verbOf = (card: ChatCard): string => card.kind;
 
+/** The commands of the table whose contract asks the maintainer first; the card's Yes is that answer. */
+const CONFIRMED_COMMANDS: readonly string[] = ["gate.reject", "daemon.update"];
+
 /** What a resolved command card's command did, as words. */
 const RUN_WORDS: Readonly<Record<string, string>> = {
   "story.park": "parked",
@@ -207,6 +221,10 @@ const RUN_WORDS: Readonly<Record<string, string>> = {
   "idea.accept": "accepted",
   "idea.dismiss": "dismissed",
   "note.dismiss": "dismissed",
+  "gate.approve": "approved",
+  "gate.reject": "rejected",
+  "daemon.update": "updating",
+  "daemon.resumeStarts": "starts resumed",
 };
 
 /** What the reply of the card's command says, as words after the story. */

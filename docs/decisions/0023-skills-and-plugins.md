@@ -4,7 +4,7 @@ Status: accepted on 2026-11-28, with the probes P1 to P3 recorded. First written
 
 ## Decision in short
 
-- A session gets a skill or a plugin only through a **grant** that code reads from files the maintainer reviewed: a story run's grant from the `skills` and `plugins` keys of its role file, the reviewer's, planner's and auditor's from the `grants` block of the office config. The scan session on the Mac gets no grant in the first cut (section 6).
+- A session gets a skill or a plugin only through a **grant** that code reads from files the maintainer reviewed: a story run's grant from the `skills` and `plugins` keys of its role file, the reviewer's, assistant's and auditor's from the `grants` block of the office config. The scan session on the Mac gets no grant in the first cut (section 6).
 - A skill is a folder under `.dipo/skills/<name>/` on the base, and a plugin a folder under `.dipo/plugins/<name>/`. They are read from git's objects at the commit the run claims, as role files are. That commit is the pin; the run records the name and a sha256 of each granted tree, and keeps that grant for all its sessions.
 - The engine copies the granted folders into the session's own box and passes no flag that widens a read-only plan. Every other skill and plugin stays out, including the repository's own `.claude/skills` and the skills bundled with Claude Code, and `system/init` is checked against the grant instead of against nothing.
 - A skill or plugin of the grant holds no executable part: no hooks, no scripts, no MCP or LSP server, no agents, no pre-approved tools, no shell injection. A load-time check refuses it. The box is the guard: the probes showed a skill's hook runs a command even in a box whose kind has no shell.
@@ -49,13 +49,13 @@ Everything else this ADR says about how Claude Code loads a skill or plugin come
   ```yaml
   grants:
     reviewer: { skills: [], plugins: [] }
-    planner:  { skills: [], plugins: [] }
+    assistant: { skills: [], plugins: [] }
     auditor:  { skills: [], plugins: [] }
   ```
 - **B. `skills` and `plugins` inside each existing block** (`review`, `scan`, and new `planning` and `audit` blocks). Spreads one concept over blocks that otherwise hold limits.
 - **C. A list per skill naming the roles that get it.** Inverts the lookup; a role file and the config then say it in opposite directions.
 
-**Recommended: A.** It mirrors the role file's two keys, and it is the one place a reader looks for "who gets what". Every key has a default of an empty list, so no version bump (0017, section 7). There is no `scanner` entry: the scan session gets no grant in the first cut (section 6), so a `scanner` key is refused like any unknown key. The names are resolved and checked on the base tree as in section 1; a missing name or a failing folder refuses the office file, naming the key path, as every other config error does. A reviewer's grant is read at the start of each review session of a run; like a role's, it is the grant of the commit the run claimed.
+**Recommended: A.** It mirrors the role file's two keys, and it is the one place a reader looks for "who gets what". Every key has a default of an empty list, so no version bump (0017, section 7). The chat's entry is `assistant` (0026); `grants.planner` is refused at load with a message that names `grants.assistant`, and no alias reads it (0001). There is no `scanner` entry: the scan session gets no grant in the first cut (section 6), so a `scanner` key is refused like any unknown key. The names are resolved and checked on the base tree as in section 1; a missing name or a failing folder refuses the office file, naming the key path, as every other config error does. A reviewer's grant is read at the start of each review session of a run; like a role's, it is the grant of the commit the run claimed.
 
 ## 3. Sources
 
@@ -80,8 +80,8 @@ Options for how a granted skill or plugin reaches the session:
 
 **Recommended.**
 
-- **Skills: C.** A granted skill is copied to the personal skills folder of the session's box (a developer, reviewer or planning box), so `--plugin-dir` is not needed and the read-only plan check stays as it is. The scan on the Mac gets no grant in the first cut (section 6).
-- **Plugins: B, in the developer box only, for now.** The engine copies the granted plugin to a fixed folder in the box and passes `--plugin-dir <that folder>` once per plugin; `enabledPlugins` is not used because nothing is installed in a box. A read-only session (reviewer, planner, auditor) gets skills only in the first cut: its plan check stays exactly as today, and an office whose `grants.reviewer.plugins` is not empty is refused at load. This is the smallest change that keeps the 0008 rule "no flag that adds plugins" true for every read-only kind. If P2 shows `--plugin-dir` with one exact engine-made path is safe in a read-only box, a later story may widen it; it is not part of this decision.
+- **Skills: C.** A granted skill is copied to the personal skills folder of the session's box (a developer, reviewer or assistant box), so `--plugin-dir` is not needed and the read-only plan check stays as it is. The scan on the Mac gets no grant in the first cut (section 6).
+- **Plugins: B, in the developer box only, for now.** The engine copies the granted plugin to a fixed folder in the box and passes `--plugin-dir <that folder>` once per plugin; `enabledPlugins` is not used because nothing is installed in a box. A read-only session (reviewer, assistant, auditor) gets skills only in the first cut: its plan check stays exactly as today, and an office whose `grants.reviewer.plugins` is not empty is refused at load. This is the smallest change that keeps the 0008 rule "no flag that adds plugins" true for every read-only kind. If P2 shows `--plugin-dir` with one exact engine-made path is safe in a read-only box, a later story may widen it; it is not part of this decision.
 - **D.** The Skill tool joins the tool list of a kind only when the session has a grant. The adapter names it (0008): a developer's and a reviewer's and a planning session's grant adds `Skill` to their `--tools` list; with no grant the list is what it is today. The read-only plan check compares tool names exactly, so the exact list of each kind with a grant is a second allowed list, fixed in code.
 
 **Measured 2026-11-28 (P1, P2).** **U1:** with `--disable-slash-commands`, `system/init` lists `skills: []` and no granted skill loads, in a developer box (Claude Code 2.1.303) and on the Mac (2.1.332), so the plan of a session with a grant drops the flag. **U2:** without the flag, the repository copy's `.claude/skills/probe-project` is listed in a developer box and usable (the session answered `PROJECT-OK` through the Skill tool), so the engine removes `.claude/skills` from a developer box's copy before the session starts; a read-only box, whose plan passes `--setting-sources user`, did not list it. **U3:** a skill copied into `~/.claude/skills` is listed as its plain name (`probe-plain`), a plugin's skill as `<plugin>:<name>` (`probe-pack:pack-skill`). **U5:** a skill of the personal folder is listed in a read-only box whose plan passes no settings flag, and is invoked and used there (P2 step 4 invoked `probe-hook` through the Skill tool); a skill that is not copied there is not listed. An ungranted skill's file stays readable in a developer box as any file of the copy is, without loading.
@@ -111,7 +111,7 @@ A plugin that passes holds a manifest and `skills/<name>/SKILL.md` folders under
 | Session | Where it runs | What a hook or server could reach, were the check bypassed | Guard in addition to the check |
 |---|---|---|---|
 | Developer | In its box, everything allowed (0008) | Only the box, which already holds nothing of the maintainer's | None needed; the box is the boundary. P1 showed a granted skill's hook, handed to the box directly, wrote only inside it |
-| Reviewer, planner, auditor | In a read-only box, tools read, glob, grep and web | The box and its proxies; P2 showed a hook does run a command there although the kind has no shell | The plan check refuses every flag the grant does not need, unchanged (P2: all eleven refused flags, in 44 spellings); `--strict-mcp-config` stays, so a plugin's or a project's MCP server is not loaded; the planner's one `--mcp-config` is dipo's, byte-equal to the string the engine builds, and every other is refused (0025). **Measured 2026-11-28 (U10, P2):** with `--strict-mcp-config` a `--plugin-dir` plugin's `.mcp.json` did not start its server; without the flag it did |
+| Reviewer, assistant, auditor (the filing review of 0026 is an audit and gets the auditor's grant) | In a read-only box, tools read, glob, grep and web | The box and its proxies; P2 showed a hook does run a command there although the kind has no shell | The plan check refuses every flag the grant does not need, unchanged (P2: all eleven refused flags, in 44 spellings); `--strict-mcp-config` stays, so a plugin's or a project's MCP server is not loaded; the planner's one `--mcp-config` is dipo's, byte-equal to the string the engine builds, and every other is refused (0025). **Measured 2026-11-28 (U10, P2):** with `--strict-mcp-config` a `--plugin-dir` plugin's `.mcp.json` did not start its server; without the flag it did |
 | Scan | On the Mac, every tool off, no box | A hook would run as the maintainer, outside any box | No grant (section 6) |
 
 ## 6. The scan session on the Mac
@@ -298,5 +298,7 @@ Steps 6 of P1 and P3 (the engine's load-time check on the probe folders) and ste
 ## Replaced
 
 - `--mcp-config` refused for the planner as for every read-only kind (2026-11-28). Replaced by the planner's one exact `--mcp-config`, dipo's (2026-12-04, DIPO-581, 0025), because the chat reads dipo's state through dipo's tools; the reviewer and the auditor still have none.
+
+- The grant key `grants.planner` (2026-12-04). Replaced by `grants.assistant`, because the chat's role is the assistant; `grants.planner` is refused at load (2026-12-07, DIPO-594, 0026).
 
 The implementation stories replace the rule that no session loads a skill or a plugin (0008) and the `worker.plugins` office key's idea (0017) by this decision, each in that ADR's own Replaced list, in the PR that changes the code (section 8).

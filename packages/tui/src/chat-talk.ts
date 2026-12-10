@@ -73,6 +73,22 @@ interface AskText {
   readonly first?: string;
 }
 
+const capsRow = (label: string, before: number, after: number): string =>
+  `${label} ${before.toLocaleString("en-US")} → ${after.toLocaleString("en-US")}`;
+
+/** The caps a top-up changes, before and after, as `dipo resume --budget` shows them. */
+function capsLines(view: ChatCardView): string[] {
+  const { caps } = view;
+  if (caps === undefined) return [];
+  return [
+    [
+      capsRow("token budget", caps.before.budgetTokens, caps.after.budgetTokens),
+      capsRow("turns", caps.before.maxTurns, caps.after.maxTurns),
+      capsRow("minutes", caps.before.maxMinutes, caps.after.maxMinutes),
+    ].join(" · "),
+  ];
+}
+
 function cardAsk(view: ChatCardView): AskText {
   const { card } = view;
   if (card.kind === "command") {
@@ -80,7 +96,7 @@ function cardAsk(view: ChatCardView): AskText {
     const copyOnly = cardChoices(view) === 2;
     return {
       title: "dipo command",
-      body: [card.line],
+      body: [card.line, ...capsLines(view)],
       effect: card.effect,
       question:
         view.run !== undefined
@@ -113,7 +129,13 @@ function proposalAsk(item: PlanningProposalView, lines: readonly string[]): AskT
     title: `dipo proposal ${item.proposal.kind}`,
     body: lines,
     effect: "",
-    question: item.state === "failed" ? "Do you want to file it again?" : "Do you want to file it?",
+    // A fix is filed as a tier S story on the Yes, and asks as the CLI asks (0026).
+    question:
+      item.proposal.kind === "fix"
+        ? "Fix it now?"
+        : item.state === "failed"
+          ? "Do you want to file it again?"
+          : "Do you want to file it?",
     second: "Edit it first",
   };
 }

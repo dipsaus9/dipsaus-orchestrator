@@ -42,7 +42,14 @@ import {
   squashMergeOnRemote,
 } from "../backlog/lane/helpers";
 import { pass, task } from "../stories/helpers";
-import { blocksOf, commandContext, planningWorld, STORY_PROPOSAL, until } from "./planning-world";
+import {
+  blocksOf,
+  commandContext,
+  planningWorld,
+  settleCards,
+  STORY_PROPOSAL,
+  until,
+} from "./planning-world";
 
 const OTHER = { ...STORY_PROPOSAL, title: "Export the stories as XML" } as const;
 
@@ -69,6 +76,7 @@ describe("story.ready through the real gate and lane (DIPO-482)", () => {
         w.answerText = (n) => (n === 1 ? blocksOf(STORY_PROPOSAL, OTHER) : "Noted.");
         await w.sessions.start(commandContext(w), { kind: "plan", goal: "Export" });
         await until(() => w.sessions.view(s.office.officeId as OfficeId)?.state === "waiting");
+        await settleCards(w);
         const ctx = commandContext(w);
         await w.sessions.confirm(ctx, { proposal: 1 });
         const filing = await w.sessions.confirm(ctx, { proposal: 2 });

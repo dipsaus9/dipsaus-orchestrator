@@ -53,7 +53,7 @@ The chat never writes dipo's state except through a command the maintainer confi
 - A. The chat appends to memory by itself and shows what it kept. Quick, but a wrong rule would apply in every later thread before anyone saw it, and it breaks J1.
 - **B. Every write is a card the maintainer confirms (recommended).**
   - A **rule**: a `memory` proposal, a new kind beside the story and role proposals (0022). It carries `add`, `edit` or `remove`, the rule's text and one line of why. A confirm is filed by the planning lane (0010) as a PR that changes `.dipo/memory.md` only; it needs no Ready gate. It is reviewed as any backlog PR; the rule applies in threads once the PR has merged.
-  - A **watch item**: `dipo watch add`, `dipo watch seen`, `dipo watch drop` and `dipo watch file` are commands of the command set, each a line form in 0026's table of command cards. The card carries the exact line; the maintainer's yes runs it as their own command. `watch file` turns the item into a story proposal that goes through 0022's confirm, and marks the item with the story it became.
+  - A **watch item**: `dipo watchlist add`, `dipo watchlist seen`, `dipo watchlist drop` and `dipo watchlist file` are commands of the command set, each a line form in 0026's table of command cards. The card carries the exact line; the maintainer's yes runs it as their own command. `watchlist file` turns the item into a story proposal that goes through 0022's confirm, and marks the item with the story it became.
 - C. A free write for the watch list only (a note is low risk). It would be the one write the chat makes alone, which the maintainer would have to learn as an exception.
 
 Without asking, the chat may **offer**: a card in its answer, the moment it applies a rule it was not told in this thread, or notes a gap. It may say that it applied a rule and which. It may not write.
@@ -72,7 +72,7 @@ Without asking, the chat may **offer**: a card in its answer, the moment it appl
 ## 5. Show, change, remove and go stale
 
 - **Show.** `/memory` in the chat lists the rules and the watch list. The Roles room shows the rules as it shows `.dipo/planning.md`, and the Retro room shows the watch list with its sightings. The Desk shows a stale or malformed entry in its notices.
-- **Change and remove.** A rule is edited by hand in the file (as `.dipo/planning.md` is) or by a `memory` card; a watch item by its key in its room or by `dipo watch`. The maintainer decides every change.
+- **Change and remove.** A rule is edited by hand in the file (as `.dipo/planning.md` is) or by a `memory` card; a watch item by its key in its room or by `dipo watchlist`. The maintainer decides every change.
 - **Stale.** By code, from facts it knows:
   - a rule whose named path no longer exists or whose ADR is gone, or that was decided more than `memory.ruleDays` (default 180) ago, is shown as `check`;
   - a watch item not seen for `memory.watchDays` (60) is shown as `stale`;
@@ -119,4 +119,6 @@ Also by name, with their lines found when the stories are written: 0010 (the pla
 
 ## Replaced
 
-The implementation stories replace the rule that nothing carries across threads except the repository, in the PR that changes the code.
+The implementation stories replace the rule that nothing carries across threads except the repository, in the PR that changes the code. The rules file and the `memory` card landed with DIPO-599 (2026-12-07) and the watch list with its four commands with DIPO-600 (2026-12-08); the tool and the first message's section are still to come.
+
+- The watch list's commands named `dipo watch add`, `seen`, `drop` and `file` (2026-12-04). Replaced by `dipo watchlist` (2026-12-07, DIPO-600), because `dipo watch [<id>]` already follows a story's run; `dipo watch` is unchanged.

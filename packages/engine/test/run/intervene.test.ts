@@ -30,6 +30,9 @@ import {
 } from "../../src/run";
 import { endRun, findRun, insertRun, runIntents } from "../../src/records";
 import { sendFeedback } from "../../src/run/feedback";
+import { cardPrechecks } from "../../src/run/card-prechecks";
+import { checkCard } from "../../src/run/chat-cards";
+import { steerPrecheck } from "../../src/run/intervene";
 import { Places } from "../../src/run-state/places";
 import { reopen, type RoundKind, stopAtInReview } from "../../src/run-state/rounds";
 import { addStory } from "../../src/records/story-keys";
@@ -407,6 +410,118 @@ describe("work.steer", () => {
     expect(failure(await steer("hello"))).toBe("story.notSteerable");
     expect(w.sent).toEqual([]);
     expect(steers()).toEqual([]);
+  });
+});
+
+const sources = {
+  resumption: () => undefined,
+  workRun: () => undefined,
+  update: () => null,
+  startsPaused: () => undefined,
+  unavailable: () => null,
+  stories: backlogLayout as never,
+  lane: () => undefined,
+  nextUp: () => undefined,
+};
+
+/** A steer card read against the real precheck, as the chat reads it. */
+const card = (story = "DIPO-1") =>
+  checkCard(
+    { kind: "steer", story, text: "Use the helper." },
+    {
+      story: (id) => (id === "DIPO-1" ? { id, lifecycle: "In Progress" } : null),
+      prechecks: cardPrechecks(w.f.office, sources),
+    },
+  );
+
+const identity = () => ({ key: w.work.key, story: "DIPO-1" });
+
+describe("the precheck a steer card shares with work.steer (DIPO-605, 0026)", () => {
+  it("offers a steer to a running story and says when it waits for the next session", async () => {
+    expect(card()).toMatchObject({
+      ok: true,
+      target: "DIPO-1",
+      consequence: "arrives at its next turn",
+    });
+    exitWorker();
+    expect(card()).toMatchObject({
+      ok: true,
+      consequence: expect.stringContaining("next session's first message"),
+    });
+    // The Yes sends the command, which takes it as the card said.
+    expect(ok(await steer("Use the helper.")).delivered).toBe("on-resume");
+  });
+
+  it("refuses what the handler refuses, with its own message, and sends nothing", async () => {
+    w.f.office.immediate(() =>
+      w.f.office.run("update agents set role = 'reviewer' where office_id = $office_id"),
+    );
+    const refused = steerPrecheck(w.f.office, backlogLayout, identity(), false);
+    expect(refused?.error.code).toBe("story.notSteerable");
+    const read = card();
+    expect(read).toEqual({ ok: false, problems: [`story: ${refused?.message}`] });
+    const reply = await steer("hello");
+    expect(failure(reply)).toBe("story.notSteerable");
+    expect(reply.ok ? "" : reply.error.message).toBe(refused?.message ?? "x");
+    expect(w.sent).toEqual([]);
+    expect(steers()).toEqual([]);
+  });
+
+  it("refuses a story with no run and no park as the handler does", async () => {
+    w.f.office.immediate(() =>
+      w.f.office.run(
+        "update runs set ended_at = 1, end_kind = 'done' where office_id = $office_id",
+      ),
+    );
+    const refused = steerPrecheck(w.f.office, backlogLayout, identity(), true);
+    expect(refused?.error.code).toBe("story.notRunning");
+    expect(card()).toMatchObject({ ok: false, problems: [expect.stringContaining("not parked")] });
+    const reply = await steer("hello");
+    expect(reply.ok ? "" : reply.error.message).toBe(refused?.message ?? "x");
+  });
+
+  it("refuses a steer to a parked story on a card, which a resume card resumes with a note", () => {
+    park();
+    // The command holds the steer for the resume; a card is offered only for a running story.
+    expect(steerPrecheck(w.f.office, backlogLayout, identity(), true)).toBeNull();
+    expect(card()).toMatchObject({
+      ok: false,
+      problems: [expect.stringContaining("a resume card resumes a parked story with a note")],
+    });
+  });
+
+  it("sends nothing when the story stopped running between the read and the Yes", async () => {
+    expect(card().ok).toBe(true);
+    w.f.office.immediate(() =>
+      w.f.office.run(
+        "update runs set ended_at = 1, end_kind = 'done' where office_id = $office_id",
+      ),
+    );
+    expect(card().ok).toBe(false);
+    expect(failure(await steer("Use the helper."))).toBe("story.notRunning");
+    expect(w.sent).toEqual([]);
+    expect(steers()).toEqual([]);
+  });
+
+  it("refuses a precheck that cannot be made, and a story the office does not know", () => {
+    const broken = cardPrechecks(w.f.office, { ...sources, stories: undefined as never });
+    expect(
+      checkCard(
+        { kind: "steer", story: "DIPO-1", text: "x" },
+        { story: (id) => ({ id, lifecycle: "In Progress" }), prechecks: broken },
+      ),
+    ).toMatchObject({ ok: true });
+    park();
+    const thrown = checkCard(
+      { kind: "steer", story: "DIPO-1", text: "x" },
+      { story: (id) => ({ id, lifecycle: "In Progress" }), prechecks: broken },
+    );
+    expect(JSON.stringify(thrown)).toContain("could not check it first");
+    expect(thrown.ok).toBe(false);
+    expect(card("DIPO-77")).toMatchObject({
+      ok: false,
+      problems: [expect.stringContaining("no story")],
+    });
   });
 });
 

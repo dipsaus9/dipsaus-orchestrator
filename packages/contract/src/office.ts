@@ -6,6 +6,7 @@ import { z } from "zod";
 import { defineCommand, defineEvent, defineRead } from "./definition";
 import { CommandName } from "./envelope";
 import {
+  IDEA_CAPS,
   IdeaAnswer,
   IdeaDecidedBy,
   IdeaId,
@@ -14,6 +15,7 @@ import {
   IdeaView,
   ProposedStory,
   QUICK_IDEA_MAX,
+  WatchEvidence,
 } from "./ideas";
 import {
   AgentId,
@@ -153,6 +155,21 @@ export const ResumeBudget = z.union([
 ]);
 export type ResumeBudget = z.infer<typeof ResumeBudget>;
 
+/** `+50%` as a share, `+200000` (or `+200,000`, `+200_000`) as tokens; null for anything else. */
+export function parseBudget(text: string): ResumeBudget | null {
+  const share = /^\+(\d+(?:\.\d+)?)%$/.exec(text);
+  if (share !== null) {
+    const value = Number(share[1]);
+    return value > 0 ? { share: value } : null;
+  }
+  const tokens = /^\+(\d[\d,_]*)$/.exec(text);
+  if (tokens !== null) {
+    const value = Number((tokens[1] ?? "").replace(/[,_]/g, ""));
+    return Number.isSafeInteger(value) && value > 0 ? { tokens: value } : null;
+  }
+  return null;
+}
+
 // One grant a resume recorded (0020): a `budget` grant names its tokens, turns and minutes, a
 // `round` grant the counted cap it grows (`loops`, `reviewRounds`, `ciAttempts` or
 // `conflictAttempts`) and its count.
@@ -247,10 +264,15 @@ export const storyDrop = defineCommand({
 
 // (DIPO-140): the maintainer's decision on a gate, such as a merge gate that waits
 // for the maintainer (0002).
+//
+// `head` is the short sha of the head a chat card showed the maintainer (DIPO-604, 0026): a
+// decision that names one is refused when the story PR's head is another.
+const GateHead = z.string().regex(/^[0-9a-f]{7,40}$/, "expected the short sha of the head");
+
 export const gateApprove = defineCommand({
   name: "gate.approve",
   level: "office",
-  args: z.object({ gate: GateId, note: z.string().optional() }),
+  args: z.object({ gate: GateId, note: z.string().optional(), head: GateHead.optional() }),
   result: z.object({ gate: GateId, decision: z.literal("approved") }),
   confirm: false,
   irreversible: false,
@@ -260,7 +282,7 @@ export const gateApprove = defineCommand({
 export const gateReject = defineCommand({
   name: "gate.reject",
   level: "office",
-  args: z.object({ gate: GateId, note: z.string().min(1) }),
+  args: z.object({ gate: GateId, note: z.string().min(1), head: GateHead.optional() }),
   result: z.object({ gate: GateId, decision: z.literal("rejected") }),
   confirm: true,
   irreversible: false,
@@ -343,6 +365,58 @@ export const ideaAdd = defineCommand({
     story: StoryRefValue.optional(),
   }),
   result: z.object({ idea: IdeaId, held: z.boolean() }),
+  confirm: false,
+  irreversible: false,
+});
+
+// The watch list (0028, DIPO-600): gaps the chat saw that the maintainer chose not to file yet.
+// An item is an idea held `watching`, without an audit. A sighting is a time; the third marks the
+// item `due` for a story, which only the maintainer's `watchlist.file` turns into one.
+const WatchTitle = z.string().trim().min(1).max(IDEA_CAPS.title);
+const WatchSeen = z.object({ idea: IdeaId, sightings: z.int().positive(), due: z.boolean() });
+
+// (DIPO-600; 0028) [`ideas`]: puts a gap on the watch list with its evidence line and its first
+// sighting, and the open thread it was noted in, if any. The same title and evidence is listed once:
+// `watch.exists` names the item. Errors: `watch.full` (20 items watch already; drop or file one).
+export const watchlistAdd = defineCommand({
+  name: "watchlist.add",
+  level: "office",
+  args: z.object({ title: WatchTitle, evidence: WatchEvidence }),
+  result: WatchSeen,
+  confirm: false,
+  irreversible: false,
+});
+
+// (DIPO-600; 0028) [`ideas`]: adds a sighting, now, to a watching item; `due` is true from the
+// third. Errors: `idea.unknown`, `idea.ambiguous`, `watch.notWatching` (filed or dropped already).
+export const watchlistSeen = defineCommand({
+  name: "watchlist.seen",
+  level: "office",
+  args: z.object({ idea: IdeaRef }),
+  result: WatchSeen,
+  confirm: false,
+  irreversible: false,
+});
+
+// (DIPO-600; 0028) [`ideas`]: removes a watching item. Errors as `watchlist.seen`.
+export const watchlistDrop = defineCommand({
+  name: "watchlist.drop",
+  level: "office",
+  args: z.object({ idea: IdeaRef }),
+  result: z.object({ idea: IdeaId, dropped: z.literal(true) }),
+  confirm: false,
+  irreversible: false,
+});
+
+// (DIPO-600; 0028) [`ideas`]: moves a watching item to `held`, so the audit takes it like any idea
+// and its proposed story reaches the maintainer's confirm (0022). The item keeps its sightings and,
+// once its story is filed, the story it became (`draft` of `office.ideas`). Errors as
+// `watchlist.seen`.
+export const watchlistFile = defineCommand({
+  name: "watchlist.file",
+  level: "office",
+  args: z.object({ idea: IdeaRef }),
+  result: z.object({ idea: IdeaId, state: z.literal("held") }),
   confirm: false,
   irreversible: false,
 });
@@ -2074,6 +2148,10 @@ export const officeCommands = [
   ideaAccept,
   ideaDismiss,
   ideaAdd,
+  watchlistAdd,
+  watchlistSeen,
+  watchlistDrop,
+  watchlistFile,
   noteDismiss,
   nextUpConfirm,
   nextUpDecline,

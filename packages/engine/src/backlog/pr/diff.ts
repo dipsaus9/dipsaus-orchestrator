@@ -5,6 +5,8 @@
 // then the worktree returns to what it had checked out. The caller runs this inside one item of the
 // office git queue, so nothing else of the office uses `_backlog` meanwhile.
 
+import { filesAt } from "../../box/image";
+import { MEMORY_FILE } from "../../roles/memory";
 import { BASE_CHECKOUT_CONFIG, BASE_CHECKOUT_ENV, type GitLocation } from "../../git/hardened";
 import type { GitSession } from "../../git/office";
 import type { GitStepOptions } from "../../git/runner";
@@ -236,7 +238,11 @@ export async function collectPrDiff(options: CollectOptions): Promise<PrDiff> {
       before: before.get(id) ?? { where: "absent" },
       after: after.get(id) ?? { where: "absent" },
     }));
-    diff = { paths, added, irregular, tasks };
+    // The memory file as the head holds it, for the check to read (DIPO-599).
+    const memory = paths.includes(MEMORY_FILE)
+      ? (await filesAt(git, head, [MEMORY_FILE])).get(MEMORY_FILE)?.text
+      : undefined;
+    diff = { paths, added, irregular, tasks, ...(memory === undefined ? {} : { memory }) };
   } catch (error) {
     await restore().catch((restoreError: unknown) => {
       throw new RestoreError(restoreError, error);

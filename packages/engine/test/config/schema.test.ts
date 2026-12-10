@@ -55,6 +55,8 @@ const KEY_PATHS = [
   "scan.maxMinutes",
   "chat.model",
   "chat.effort",
+  "memory.ruleDays",
+  "memory.watchDays",
   "planning.model",
   "planning.effort",
   "planning.maxTurns",
@@ -252,6 +254,7 @@ describe("defaults", () => {
       testIdleMinutes: 240,
     });
     expect(OFFICE_DEFAULTS.box).toEqual({});
+    expect(OFFICE_DEFAULTS.memory).toEqual({ ruleDays: 180, watchDays: 60 });
     expect(OFFICE_DEFAULTS.prompt.contractMax).toBe(12_000);
     expect(OFFICE_DEFAULTS.polling).toEqual({ prStateSeconds: 60, fetchSeconds: 300 });
     expect(OFFICE_DEFAULTS.privacy).toEqual({

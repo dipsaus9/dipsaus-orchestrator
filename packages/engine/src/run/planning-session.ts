@@ -2,7 +2,7 @@
 // maintainer talks to turn by turn, until they end it. It implements `planning.start`,
 // `planning.message` and `planning.end` through the worker port only, so nothing here names the model:
 //
-// - `planning.start { kind, goal }` opens it: a `runs` row of kind `session`, role `planner`, with
+// - `planning.start { kind, goal }` opens it: a `runs` row of kind `session`, role `assistant`, with
 //   no story, branch or key, then a box made as a reviewer's (`BoxWorkers.planning`): a read-only
 //   copy of the base branch's tip with the backlog, nothing mounted, the box firewall and web
 //   proxy, and the model proxy. The worker port plans kind `planning`, which has only the reading,
@@ -132,6 +132,8 @@ import {
   planningMessage,
   type PlanningProposal,
   type ChatCardView,
+  type FilingFinding,
+  type PlanningStoredQuestion,
   type PlanningProposalView,
   planningStart,
   type PlanningState,
@@ -185,6 +187,7 @@ import {
 import { recordAgent } from "../records/agents";
 import {
   addPlanningEntry,
+  blockIdOf,
   CLOSING_REASONS,
   closeThread,
   type OpenThread,
@@ -212,7 +215,7 @@ import {
   threadSettings,
   recordLastAnswer,
 } from "../records/planning-record";
-import { PLANNER_ROLE } from "../records/caps";
+import { ASSISTANT_ROLE, FILING_REVIEWER_ROLE } from "../records/caps";
 import type { RunEnd } from "../records/lifecycle";
 import { currentProfileId, endRun, insertRun, recordConfigSnapshot } from "../records/run-records";
 import { activeSignals } from "../records/signals";
@@ -245,9 +248,15 @@ import {
   checkProposal,
   editFieldsOf,
   fileTargetOf,
+  type FixBase,
+  type ProposalChecks,
+  type FixFacts,
+  fixProblems,
+  fixStoryOf,
   PLANNING_REFUSALS_SHOWN,
   readProposals,
   roleAddTargetOf,
+  memoryTargetOf,
   roleEditTargetOf,
   type RoleFacts,
   rosterProblems,
@@ -259,8 +268,36 @@ import {
 } from "./planning-proposals";
 import { openStoriesOfRole } from "../records/role-stories";
 import { claimHost, connectWhenBound, unclaimedSessionWhy } from "./hosts";
-import { type CardFacts, cardRefusalMessage, cardView, readCards } from "./chat-cards";
-import { openQuestionViews } from "../run-state/questions";
+import {
+  answerCountOf,
+  asksTierMilestone,
+  type FilingOutcome,
+  type AskedProposal,
+  FILING_REVIEW_JSON_SCHEMA,
+  FILING_REVIEW_ROUNDS,
+  filingReviewSystemFile,
+  filingReviewTaskMessage,
+  findingsMessage,
+  isReviewed,
+  MILESTONE_HEADER,
+  type OpenMilestone,
+  outcomeOf,
+  reviewView,
+  settableOf,
+  type Settable,
+  settleAnswers,
+  settledLine,
+  tierMilestoneBlocks,
+  withTierMilestone,
+} from "./filing-review";
+import type { AuditSessionRunner } from "./idea-audits";
+import {
+  type CardFacts,
+  type CardPrechecks,
+  cardRefusalMessage,
+  cardView,
+  readCards,
+} from "./chat-cards";
 import { type HostStarter, runLaunchPaths } from "./launch";
 import { sessionUuid } from "./prompts";
 import { prepareRunTempDirs } from "./temp-dirs";
@@ -589,6 +626,14 @@ export interface PlanningSessionsDeps {
   readonly decisionFiles?: (
     office: OfficeId,
   ) => ReadonlyMap<string, string | undefined> | undefined;
+  /** What a fix's limits are read from on the base of the office (0026); none passes without it. */
+  readonly fixBase?: (office: OfficeId) => FixBase | undefined;
+  /** The office's open milestones now, for the tier and milestone question (0026, DIPO-596). */
+  readonly milestones?: (office: OfficeHandle) => readonly OpenMilestone[];
+  /** The runner of the filing review, a session of the audit kind (0026); without one no review runs. */
+  readonly reviewer?: () => AuditSessionRunner | undefined;
+  /** The prechecks of the commands a card sends, bound to the office (0026); none without them. */
+  readonly prechecks?: (office: OfficeHandle) => CardPrechecks | undefined;
   readonly onChanged?: (office: OfficeId) => void;
   /** The session held an idea from an aside block (DIPO-452): the audit takes it now. */
   readonly onIdea?: (office: OfficeId) => void;
@@ -664,6 +709,8 @@ interface Open {
   refusals: { readonly at: number; readonly problems: readonly string[] }[];
   /** How many answers in a row dipo refused by itself (`AUTO_REFUSALS_MAX`). */
   autoRefusals: number;
+  /** The question blocks code built for proposals (0026): block id to the proposals it asks about. */
+  readonly asks: Map<string, number[]>;
   /** The `[dipo]` lines the next maintainer message carries before it. */
   notes: string[];
   /** The list of filed stories the session last got (`filedSignature`); null before any (DIPO-480). */
@@ -748,6 +795,9 @@ function filingText(filing: PlannedFiling): string {
   ].join("\n");
 }
 
+/** Where a proposal is before its card asks. */
+type ProposalStage = "ask" | "review" | "revising" | "superseded" | "card";
+
 /** A proposal of an open session (DIPO-450). */
 interface OpenProposal {
   readonly n: number;
@@ -757,6 +807,20 @@ interface OpenProposal {
   edited: boolean;
   changes: readonly PlannedChange[];
   readonly at: number;
+  /**
+   * Where it is before its card asks (0026, DIPO-596): `ask` while code asks its tier and milestone,
+   * `review` while a separate session checks it, `revising` while the chat revises what the review
+   * found, `superseded` once a revision replaced it, and `card` once the maintainer sees it.
+   */
+  stage: ProposalStage;
+  /** How many reviews of it, and of what it replaced, ended in findings. */
+  round: number;
+  /** The findings its card shows: those of the last review. */
+  findings: readonly FilingFinding[];
+  /** Why the review was not done, when it was not. */
+  notDone: string | null;
+  /** Set once the findings reached the chat: the next answer that does not revise it ends the wait. */
+  awaitingTurn: boolean;
 }
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -819,9 +883,15 @@ function roleChangeOf(
 
 /** The title of the new story a proposal files, or null for an edit or a drop. */
 function newStoryTitle(proposal: PlanningProposal): string | null {
-  if (proposal.kind === "story" || proposal.kind === "refine") return proposal.title;
+  if (proposal.kind === "story" || proposal.kind === "refine" || proposal.kind === "fix") {
+    return proposal.title;
+  }
   return proposal.kind === "split" ? proposal.story.title : null;
 }
+
+/** What makes a revision the same proposal as the one the review sent back: its story or its title. */
+const revisionKey = (proposal: PlanningProposal): string =>
+  proposal.kind === "edit" ? proposal.id.toUpperCase() : titleKey(newStoryTitle(proposal) ?? "");
 
 /** The chat of every office, in threads: at most one model session runs per office. */
 export class PlanningSessions {
@@ -840,6 +910,8 @@ export class PlanningSessions {
   readonly #general = new Set<OfficeId>();
   /** The `#pump` running for each office, and the offices it goes round again for. */
   readonly #pumps = new Map<OfficeId, Promise<void>>();
+  /** The filing reviews of each office, one after the other (0026). */
+  readonly #reviews = new Map<OfficeId, Promise<void>>();
   readonly #pumpAgain = new Set<OfficeId>();
   /** True once the daemon stops: nothing more starts. */
   #stopped = false;
@@ -2081,6 +2153,12 @@ export class PlanningSessions {
     if (!read.ok) {
       throw new CommandError("planning.answerInvalid", `${read.problem}.`, { block: args.block });
     }
+    const asked = open.asks.get(block.id);
+    if (asked !== undefined) {
+      // Code's own question (0026): its answers settle the proposals and reach the chat as `[dipo]` lines.
+      this.#answerAsked(open, block, asked, read.answers);
+      return { result: { run: open.run, block: block.id, delivered: "next-turn" }, changed: true };
+    }
     const held = this.#hold(office, {
       thread: open.session,
       text: answersMessage(block.questions, read.answers),
@@ -2180,7 +2258,9 @@ export class PlanningSessions {
         ? `[dipo] The maintainer confirmed proposal ${item.n}, but it could not be filed: ${view.detail ?? "the backlog lane closed it"}.`
         : role !== null
           ? `[dipo] The maintainer confirmed proposal ${item.n}: role \`${role.name}\` ${role.change} in dipo's backlog PR. Do not propose it again.`
-          : `[dipo] The maintainer confirmed proposal ${item.n}${stories.length === 0 ? "; dipo files it in its backlog PR" : `: ${stories.join(" and ")} in dipo's backlog PR`}.${(view.gate ?? []).map((line) => ` ${line.replace(/\.$/, "")}.`).join("")} Do not propose it again.`,
+          : item.proposal.kind === "memory"
+            ? `[dipo] The maintainer confirmed proposal ${item.n}: the memory change (${item.proposal.action}) goes in dipo's backlog PR, and the rule applies in threads once that PR has merged. Do not propose it again.`
+            : `[dipo] The maintainer confirmed proposal ${item.n}${stories.length === 0 ? "; dipo files it in its backlog PR" : `: ${stories.join(" and ")} in dipo's backlog PR`}.${(view.gate ?? []).map((line) => ` ${line.replace(/\.$/, "")}.`).join("")} Do not propose it again.`,
     );
     this.#append(open, () => [this.#updated(open)]);
     return {
@@ -2214,7 +2294,7 @@ export class PlanningSessions {
       this.#roleFacts(open),
       this.#proposalKind(open),
       this.#deps.decisionFiles?.(open.office),
-      this.#placeName(open),
+      this.#checks(open),
     );
     if (!checked.ok) {
       throw new CommandError(
@@ -2260,6 +2340,9 @@ export class PlanningSessions {
     if (open === undefined) throw notOpen("start one with planning.start");
     if (open.ending !== null || open.settled) throw notOpen(`${open.run} is ending`);
     const item = open.proposals.find((candidate) => candidate.n === n);
+    if (item !== undefined && item.stage !== "card") {
+      throw proposalClosed(item, "it is not checked yet, so its card has not asked");
+    }
     if (item === undefined) {
       throw new CommandError(
         "planning.proposalUnknown",
@@ -2281,6 +2364,20 @@ export class PlanningSessions {
     switch (proposal.kind) {
       case "story": {
         const story = storyFieldsOf(proposal);
+        this.#checkNewStory(open, item, story.title, story.dependencies ?? []);
+        return [await lane.fileStory(fileTargetOf(run, item.n, story))];
+      }
+      case "fix": {
+        // The limits again at the Yes (0026): the base and the stories may have moved since the card asked.
+        const problems = fixProblems(proposal, this.#roleFacts(open), this.#fixFacts(open));
+        if (problems.length > 0) {
+          throw new CommandError(
+            "planning.notFiled",
+            `Proposal ${item.n} is no longer a fix: ${problems.join("; ")}.`,
+            { proposal: item.n, problems },
+          );
+        }
+        const story = fixStoryOf(proposal);
         this.#checkNewStory(open, item, story.title, story.dependencies ?? []);
         return [await lane.fileStory(fileTargetOf(run, item.n, story))];
       }
@@ -2324,6 +2421,17 @@ export class PlanningSessions {
         const draft = this.#openDraft(handle, proposal.draft);
         return [await lane.drop({ key: draft.key, story: draft.story }, "draft")];
       }
+      case "memory":
+        return [
+          await lane.changeMemory(
+            memoryTargetOf(
+              run,
+              item.n,
+              proposal,
+              new Date(this.#deps.clock.now()).toISOString().slice(0, 10),
+            ),
+          ),
+        ];
       case "role":
         return [await lane.addRole(roleAddTargetOf(run, item.n, proposal))];
       case "role-edit":
@@ -2340,6 +2448,33 @@ export class PlanningSessions {
     if (problems.length > 0) {
       throw new CommandError("planning.notFiled", problems.join("; "), { proposal: item.n });
     }
+  }
+
+  /** The place and the fix facts the proposal checks also know (0026). */
+  #checks(open: Open): ProposalChecks {
+    const place = this.#placeName(open);
+    const fixes = this.#fixFacts(open);
+    return {
+      ...(place === undefined ? {} : { place }),
+      ...(fixes === undefined ? {} : { fixes }),
+    };
+  }
+
+  /** What a fix's limits are checked against; none while the base or the config is not loaded (0026). */
+  #fixFacts(open: Open): FixFacts | undefined {
+    const base = this.#deps.fixBase?.(open.office);
+    const config = this.#deps.offices.config(open.office);
+    if (base === undefined || config === undefined) return undefined;
+    const { handle } = open;
+    return {
+      ...base,
+      securityPhrases: config.story.securityPhrases,
+      dependencyDone: (id) =>
+        handle.deferred(() => {
+          const found = resolveStoryRef(handle, id);
+          return found.ok && storyView(handle, found.key)?.lifecycle === "Done";
+        }),
+    };
   }
 
   /** What the role proposals are checked against; none while the office's roles are not loaded. */
@@ -2596,7 +2731,7 @@ export class PlanningSessions {
     return readUsage(open.handle, {
       run: open.run,
       agent: open.agent,
-      role: PLANNER_ROLE,
+      role: ASSISTANT_ROLE,
       tier: "",
       budgetLimit: 0,
     }).run.outputTokens;
@@ -2653,27 +2788,22 @@ export class PlanningSessions {
         open.refusals.push({ at, problems: read.problems });
       }
     }
+    const fresh: OpenProposal[] = [];
     for (const read of readProposals(
       text,
       this.#roleFacts(open),
       this.#proposalKind(open),
       this.#deps.decisionFiles?.(open.office),
-      this.#placeName(open),
+      this.#checks(open),
     )) {
       if (read.ok) {
-        open.proposals.push({
-          n: open.proposals.length + 1,
-          proposal: read.proposal,
-          state: "open",
-          edited: false,
-          changes: [],
-          at,
-        });
+        fresh.push(this.#addProposal(open, read.proposal, at));
       } else {
         refused.push(read.problems);
         open.refusals.push({ at, problems: read.problems });
       }
     }
+    this.#beforeCards(open, fresh);
     const refusedCards: (readonly string[])[] = [];
     for (const read of readCards(text, this.#cardFacts(open))) {
       if (read.ok) {
@@ -2706,21 +2836,256 @@ export class PlanningSessions {
     open.notes.push(message);
     return false;
   }
+  // ---- before a card asks (0026, DIPO-596) -------------------------------------------------------
+
+  /**
+   * Adds the proposal as the session's next. A proposal that revises one the review sent back
+   * replaces it and keeps its tier, milestone and round; a new story, split or refine waits for its
+   * tier and milestone; an edit that qualifies, for its review; any other shows at once.
+   */
+  #addProposal(open: Open, proposal: PlanningProposal, at: number): OpenProposal {
+    const revised = this.#revised(open, proposal);
+    const item: OpenProposal = {
+      n: open.proposals.length + 1,
+      proposal,
+      state: "open",
+      edited: false,
+      changes: [],
+      at,
+      stage: "card",
+      round: 0,
+      findings: [],
+      notDone: null,
+      awaitingTurn: false,
+    };
+    if (revised !== undefined) {
+      const was = settableOf(revised.proposal);
+      if (was !== null) item.proposal = withTierMilestone(proposal, was.tier, was.milestone);
+      item.round = revised.round;
+      item.stage = "review";
+      revised.stage = "superseded";
+      revised.state = "declined";
+      revised.awaitingTurn = false;
+    } else if (asksTierMilestone(proposal)) {
+      item.stage = "ask";
+    } else if (isReviewed(proposal)) {
+      item.stage = "review";
+    }
+    open.proposals.push(item);
+    return item;
+  }
+
+  /** The proposal the review sent back that `proposal` revises: the same story, else the only one of its kind. */
+  #revised(open: Open, proposal: PlanningProposal): OpenProposal | undefined {
+    const waiting = open.proposals.filter(
+      (item) => item.stage === "revising" && item.proposal.kind === proposal.kind,
+    );
+    return (
+      waiting.find((item) => revisionKey(item.proposal) === revisionKey(proposal)) ??
+      (waiting.length === 1 ? waiting[0] : undefined)
+    );
+  }
+
+  /** Asks the tier and milestone of the new `fresh` proposals and starts the reviews of the others. */
+  #beforeCards(open: Open, fresh: readonly OpenProposal[]): void {
+    const asked = fresh.filter((item) => item.stage === "ask");
+    if (asked.length > 0) this.#askTierMilestone(open, asked);
+    for (const item of fresh) if (item.stage === "review") this.#startReview(open, item);
+    if (fresh.length > 0) this.#append(open, () => [this.#updated(open)]);
+  }
+
+  /** Stores one code-built question block for each two of `asked`, open until the maintainer answers. */
+  #askTierMilestone(open: Open, asked: readonly OpenProposal[]): void {
+    const items = asked.map((item): AskedProposal => {
+      const settable = settableOf(item.proposal) as Settable;
+      return { n: item.n, title: newStoryTitle(item.proposal) ?? "", settable };
+    });
+    const milestones = this.#deps.milestones?.(open.handle) ?? [];
+    const at = this.#deps.clock.now();
+    let from = 0;
+    for (const questions of tierMilestoneBlocks(items, milestones)) {
+      const count = questions.filter((question) => question.header === MILESTONE_HEADER).length;
+      const covered = asked.slice(from, from + count).map((item) => item.n);
+      from += covered.length;
+      const seq = open.handle.immediate(() =>
+        addPlanningEntry(open.handle, open.session, {
+          kind: "question",
+          run: open.run,
+          subject: blockSubject(questions),
+          text: questions[0]?.question ?? "",
+          at,
+        }),
+      );
+      open.asks.set(blockIdOf(seq), covered);
+    }
+  }
+
+  /** Answers a code-built block: the values replace the proposals', and their reviews start. */
+  #answerAsked(
+    open: Open,
+    block: {
+      readonly id: string;
+      readonly seq: number;
+      readonly questions: readonly PlanningStoredQuestion[];
+    },
+    covered: readonly number[],
+    answers: readonly string[],
+  ): void {
+    let at = 0;
+    const settled = covered.map((n) => {
+      const item = open.proposals.find((candidate) => candidate.n === n);
+      const was = item === undefined ? null : settableOf(item.proposal);
+      // A fix's one answer is its milestone; its tier is S.
+      const own = was === null ? 2 : answerCountOf(was);
+      const tier = own === 1 ? "S" : (answers[at] ?? "");
+      const now = settleAnswers(tier, answers[at + own - 1] ?? "");
+      at += own;
+      if (item === undefined || was === null) {
+        throw new CommandError("planning.proposalUnknown", `Proposal ${n} is gone.`, {
+          proposal: n,
+        });
+      }
+      if (!now.ok) {
+        throw new CommandError("planning.answerInvalid", `Proposal ${n}: ${now.problem}.`, {
+          block: block.id,
+        });
+      }
+      return { item, was, now };
+    });
+    const answeredAt = this.#deps.clock.now();
+    open.handle.immediate(() => {
+      for (const [index, question] of block.questions.entries()) {
+        addPlanningEntry(open.handle, open.session, {
+          kind: "choice",
+          subject: question.question,
+          proposal: block.seq,
+          text: answers[index] ?? "",
+          at: answeredAt,
+        });
+      }
+    });
+    open.asks.delete(block.id);
+    for (const { item, was, now } of settled) {
+      item.proposal = withTierMilestone(item.proposal, now.tier, now.milestone);
+      open.notes.push(settledLine(item.n, was, now));
+      this.#startReview(open, item);
+    }
+    this.#append(open, () => [this.#updated(open)]);
+  }
+
+  /** Queues the filing review of `item`; the office's reviews run one at a time. */
+  #startReview(open: Open, item: OpenProposal): void {
+    item.stage = "review";
+    const run = () => this.#review(open, item);
+    const last = this.#reviews.get(open.office) ?? Promise.resolve();
+    this.#reviews.set(open.office, last.then(run, run));
+  }
+
+  /** Runs the review session of `item` and settles what it said; never rejects. */
+  async #review(open: Open, item: OpenProposal): Promise<void> {
+    if (item.stage !== "review" || open.settled) return;
+    const config = this.#deps.offices.config(open.office);
+    const runner = this.#deps.reviewer?.();
+    let outcome: FilingOutcome;
+    if (config === undefined || runner === undefined) {
+      outcome = { kind: "not-done", reason: "no review session is available" };
+    } else {
+      const input = {
+        proposal: item.proposal,
+        filed: this.#sessionStories(open).map(
+          (story) =>
+            `- ${story.story} (${story.kind}): ${(story.filing === undefined ? "" : filingText(story.filing)).split("\n")[0] ?? ""}`,
+        ),
+        pending: open.proposals
+          .filter(
+            (other) => other !== item && other.state !== "declined" && other.stage !== "superseded",
+          )
+          .map(
+            (other) =>
+              `- proposal ${other.n} (${other.proposal.kind}, ${other.state}): ${newStoryTitle(other.proposal) ?? JSON.stringify(other.proposal).slice(0, 200)}`,
+          ),
+      };
+      try {
+        const result = await runner.run({
+          office: open.office,
+          handle: open.handle,
+          settings: config.audit,
+          ideas: [],
+          role: FILING_REVIEWER_ROLE,
+          schema: FILING_REVIEW_JSON_SCHEMA,
+          systemFile: filingReviewSystemFile(),
+          taskMessage: (commit) => filingReviewTaskMessage(input, commit),
+        });
+        outcome =
+          result.kind === "answered"
+            ? outcomeOf(result.answer)
+            : { kind: "not-done", reason: result.reason };
+      } catch (error) {
+        outcome = { kind: "not-done", reason: messageOf(error) };
+      }
+    }
+    this.#reviewed(open, item, outcome);
+  }
+
+  /**
+   * Settles a review: a pass or a review not done shows the card; findings go back to the chat once
+   * and the card waits for its revision, until `FILING_REVIEW_ROUNDS` reviews ended in findings:
+   * then the card asks with the open findings. A review never blocks the card.
+   */
+  #reviewed(open: Open, item: OpenProposal, outcome: FilingOutcome): void {
+    if (item.stage !== "review") return;
+    item.findings = [];
+    item.notDone = null;
+    item.stage = "card";
+    if (outcome.kind === "not-done") {
+      item.notDone = outcome.reason;
+    } else if (outcome.kind === "findings") {
+      item.round += 1;
+      item.findings = outcome.findings;
+      if (item.round < FILING_REVIEW_ROUNDS && open.ending === null && !open.settled) {
+        item.stage = "revising";
+        const held = this.#hold(open.office, {
+          thread: open.session,
+          text: findingsMessage(item.n, outcome.findings),
+        });
+        void this.#post(open.office, held);
+        void held.done.promise.then(
+          () => {
+            item.awaitingTurn = item.stage === "revising";
+          },
+          () => {
+            if (item.stage === "revising") item.stage = "card";
+            this.#append(open, () => [this.#updated(open)]);
+          },
+        );
+      }
+    }
+    this.#append(open, () => [this.#updated(open)]);
+  }
+
+  /** At a turn end: a proposal sent back whose findings the answer did not revise shows its card. */
+  #settleRevisions(open: Open): void {
+    let changed = false;
+    for (const item of open.proposals) {
+      if (item.stage === "revising" && item.awaitingTurn) {
+        item.stage = "card";
+        item.awaitingTurn = false;
+        changed = true;
+      }
+    }
+    if (changed) this.#append(open, () => [this.#updated(open)]);
+  }
 
   /** What the cards of an answer are checked against: the office's stories and open questions. */
   #cardFacts(open: Open): CardFacts {
     const { handle } = open;
+    const prechecks = this.#deps.prechecks?.(handle);
     return {
+      ...(prechecks === undefined ? {} : { prechecks }),
       story: (id) => {
         const found = handle.deferred(() => resolveStoryRef(handle, id.toUpperCase()));
         const view = found.ok ? handle.deferred(() => storyView(handle, found.key)) : null;
         return !found.ok || view === null ? null : { id: found.story, lifecycle: view.lifecycle };
-      },
-      question: (id) => {
-        const asked = handle
-          .deferred(() => openQuestionViews(handle))
-          .find((view) => view.question === id);
-        return asked === undefined ? null : { story: asked.work.story };
       },
     };
   }
@@ -2747,6 +3112,7 @@ export class PlanningSessions {
           : "filing";
       }
     }
+    const review = reviewView(item.round, item.findings, item.notDone);
     const stories = handle
       .deferred(() => readPlanningRecord(handle, open.session))
       .filter((entry) => entry.kind === "story" && entry.proposal === item.n)
@@ -2759,6 +3125,7 @@ export class PlanningSessions {
       ...(stories.length === 0 || state === "open" || state === "declined" ? {} : { stories }),
       ...(gate.length === 0 ? {} : { gate }),
       ...(detail === undefined ? {} : { detail }),
+      ...(review === null ? {} : { review }),
       at: iso(item.at),
     };
   }
@@ -2806,12 +3173,13 @@ export class PlanningSessions {
     for (const office of offices) {
       const handle = this.#deps.offices.get(office);
       if (handle === undefined) continue;
+      // A run a daemon of before 0026 left open carries the old label `planner`.
       const followed = new Set(this.liveRuns());
       const left = handle
         .all<{ run_id: string }>(
           `select run_id from runs where office_id = $office_id and kind = 'session'
-             and role = $role and ended_at is null`,
-          { role: PLANNER_ROLE },
+             and role in ($role, 'planner') and ended_at is null`,
+          { role: ASSISTANT_ROLE },
         )
         .filter((row) => !followed.has(row.run_id));
       for (const row of left) {
@@ -2910,6 +3278,7 @@ export class PlanningSessions {
       cards: [],
       refusals: [],
       autoRefusals: 0,
+      asks: new Map(),
       notes: [],
       filedSeen: null,
       mergedSince: new Map(),
@@ -2976,7 +3345,7 @@ export class PlanningSessions {
         key: null,
         story: null,
         tier: null,
-        role: PLANNER_ROLE,
+        role: ASSISTANT_ROLE,
         model: open.model,
         startSha: null,
         branch: null,
@@ -3086,7 +3455,7 @@ export class PlanningSessions {
       open.rolesSchema = takesRoleProposals(open.context);
     }
     const taskMessage = placed === null ? firstMessage : `${firstMessage}\n\n${placed.text}`;
-    const systemFile = renderSystemFile("planning-box", ROLE_TEMPLATES.planner);
+    const systemFile = renderSystemFile("assistant-box", ROLE_TEMPLATES.assistant);
     const spec: WorkerSpec = {
       run,
       agent,
@@ -3209,7 +3578,7 @@ export class PlanningSessions {
     recordAgent(handle, {
       agentId: agent,
       runId: run,
-      role: PLANNER_ROLE,
+      role: ASSISTANT_ROLE,
       model: open.model,
       effort: open.effort,
       sessionId: spec.session.id,
@@ -3287,7 +3656,7 @@ export class PlanningSessions {
       ingestor.track({
         run,
         agent,
-        role: PLANNER_ROLE,
+        role: ASSISTANT_ROLE,
         tier: "",
         budgetLimit: 0,
         model: spec.model,
@@ -3332,6 +3701,7 @@ export class PlanningSessions {
     open.outputBase = this.#outputSpent(open);
     if (open.ending !== null) return;
     const refusing = this.#readAnswer(open);
+    this.#settleRevisions(open);
     if (
       open.compacted ||
       (open.contextTokens ?? 0) >= (this.#deps.contextTokens ?? PLANNING_CONTEXT_TOKENS)
@@ -3635,7 +4005,7 @@ export class PlanningSessions {
         : readUsage(handle, {
             run: open.run,
             agent: open.agent,
-            role: PLANNER_ROLE,
+            role: ASSISTANT_ROLE,
             tier: "",
             budgetLimit: 0,
           }).run;
@@ -3683,9 +4053,14 @@ export class PlanningSessions {
       ...(open.ending?.detail === undefined || open.state !== "ended"
         ? {}
         : { detail: open.ending.detail }),
-      ...(open.proposals.length === 0
+      // A proposal shows once code asked its tier and milestone and the review ended (0026).
+      ...(open.proposals.every((item) => item.stage !== "card")
         ? {}
-        : { proposals: open.proposals.map((item) => this.#proposalView(open, item)) }),
+        : {
+            proposals: open.proposals
+              .filter((item) => item.stage === "card")
+              .map((item) => this.#proposalView(open, item)),
+          }),
       ...cardsField(open.cards),
       ...(open.refusals.length === 0
         ? {}
@@ -3740,7 +4115,7 @@ export class PlanningSessions {
           : readUsage(open.handle, {
               run: session.run,
               agent: open.agent,
-              role: PLANNER_ROLE,
+              role: ASSISTANT_ROLE,
               tier: "",
               budgetLimit: 0,
             }).run;
@@ -3775,7 +4150,7 @@ export class PlanningSessions {
       ...(open.contextTokens === null ? {} : { tokens: open.contextTokens }),
       window: PLANNING_CONTEXT_WINDOW,
       parts: {
-        instructions: tokensOf(ROLE_TEMPLATES.planner),
+        instructions: tokensOf(ROLE_TEMPLATES.assistant),
         facts: tokensOf(open.lastBlock ?? ""),
         messages: talk,
       },

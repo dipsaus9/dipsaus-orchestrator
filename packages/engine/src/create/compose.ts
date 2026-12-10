@@ -28,6 +28,7 @@ import { Places, type PlacesDeps } from "../run-state/places";
 import { RunReattacher, type RunReattacherDeps } from "../run/reattach";
 import type { SignalProcess } from "../platform/process";
 import { baseStoryFacts, RunResumer, type RunResumerDeps } from "../run/resume";
+import { branchHeadIn, conflictItemIn } from "../merge/story-git";
 import { gitReviewOps, ReviewLauncher } from "../run/review-launch";
 import { FixRounds, type FixRoundsDeps } from "../run/fix-rounds";
 import { Reviews } from "../run/reviews";
@@ -87,6 +88,11 @@ export interface RunPorts {
   readonly beforeExit?: (runId: string) => Promise<void>;
   /** False while no work is scheduled: the office's starts paused. */
   readonly scheduling?: () => boolean;
+  /**
+   * Hears each office the office manager finished loading (`OfficeManager.onLoaded`): the places
+   * drain it then (DIPO-607).
+   */
+  readonly loaded?: PlacesDeps["loaded"];
   /** Ingestion; every entry it appends reaches `onChanged` at once. */
   readonly ingest: Pick<OfficeIngestOptions, "watchdog"> & {
     /** Hears each run's worker exit. */
@@ -146,6 +152,11 @@ export interface RunPorts {
   readonly planningLane?: PlanningSessionsDeps["lane"];
   readonly planningRoleFiles?: PlanningSessionsDeps["roleFiles"];
   readonly planningDecisionFiles?: PlanningSessionsDeps["decisionFiles"];
+  readonly planningFixBase?: PlanningSessionsDeps["fixBase"];
+  /** The office's open milestones, for the tier and milestone question (0026, DIPO-596). */
+  readonly planningMilestones?: PlanningSessionsDeps["milestones"];
+  /** The prechecks of the commands a chat card sends (0026). */
+  readonly planningPrechecks?: PlanningSessionsDeps["prechecks"];
   /**
    * Copies into a run's box the merges dipo committed on its branch outside the box, before its
    * next developer session (DIPO-324); a failure parks the story instead of starting the worker.
@@ -445,6 +456,8 @@ function buildOutcomes(
     treeKey: (office, run, taskFile, head) =>
       gitReviewOps(ports.git).codeTreeKey(office, taskFile, head),
     ...given("refreshStory", ports.refreshStory),
+    // A recorded conflict merge still the branch head is handed over again (DIPO-608).
+    recordedConflict: recordedConflictOf(ports),
     ...given("onChanged", ports.onChanged),
     ...given("warn", ports.warn),
   });
@@ -476,6 +489,7 @@ function buildOutcomes(
       fix: (office, run, start) => fixRounds.start(office, run, start),
     },
     ...given("scheduling", ports.scheduling),
+    ...given("loaded", ports.loaded),
     ...given("onChanged", ports.onChanged),
     ...given("warn", ports.warn),
   });
@@ -504,6 +518,29 @@ function restoreStatusOf(ports: RunPorts): (office: OfficeId, run: StoredRun) =>
       branch: run.branch,
       to: "In Progress",
     });
+  };
+}
+
+/** The conflict item of a recorded merge that is still the run's branch head, from git (DIPO-608). */
+function recordedConflictOf(ports: RunPorts): NonNullable<FixRoundsDeps["recordedConflict"]> {
+  const itemMax = itemMaxOf(ports);
+  return async (officeId, run, merged) => {
+    const git = ports.git(officeId);
+    if (git === undefined || run.branch === null || merged.commit === null) return null;
+    if ((await branchHeadIn(git, run.branch)) !== merged.commit) return null;
+    return await conflictItemIn(
+      git,
+      {
+        base: merged.base,
+        onto: merged.onto,
+        tip: merged.tip,
+        commit: merged.commit,
+        conflicts: merged.conflicts,
+        taskFile: null,
+        outsideBox: true,
+      },
+      itemMax(officeId, run),
+    );
   };
 }
 
@@ -573,22 +610,24 @@ function inReviewConflictOf(
   fixRounds: FixRounds,
 ): (office: OfficeId, runId: RunId) => Promise<void> {
   const parkIdle = parkIdleOf(ports, control);
-  return async (officeId, runId) => {
-    const office = ports.offices.get(officeId);
-    const run = office === undefined ? null : findRun(office, runId);
-    if (office === undefined || run === null) return;
-    const merge = await baseMerges.inReview(officeId, run);
-    if (merge.kind === "park") {
-      await parkIdle(office, run, { reason: "conflict", detail: merge.detail });
-      return;
-    }
-    if (merge.kind !== "handOff") return;
-    const queued = await fixRounds.conflict(officeId, runId, {
-      head: merge.head,
-      item: merge.item,
+  // Marked handing off throughout, so the auto-merge's lost hand-off check leaves it (DIPO-607).
+  return async (officeId, runId) =>
+    fixRounds.handingOff(runId, async () => {
+      const office = ports.offices.get(officeId);
+      const run = office === undefined ? null : findRun(office, runId);
+      if (office === undefined || run === null) return;
+      const merge = await baseMerges.inReview(officeId, run);
+      if (merge.kind === "park") {
+        await parkIdle(office, run, { reason: "conflict", detail: merge.detail });
+        return;
+      }
+      if (merge.kind !== "handOff") return;
+      const queued = await fixRounds.conflict(officeId, runId, {
+        head: merge.head,
+        item: merge.item,
+      });
+      if (!queued) ports.warn?.("the conflict of a story In Review was not handed over", { runId });
     });
-    if (!queued) ports.warn?.("the conflict of a story In Review was not handed over", { runId });
-  };
 }
 
 /**
@@ -852,6 +891,11 @@ export function composeRuns(input: RunPorts): ComposedRuns {
       ...given("lane", ports.planningLane),
       ...given("roleFiles", ports.planningRoleFiles),
       ...given("decisionFiles", ports.planningDecisionFiles),
+      ...given("fixBase", ports.planningFixBase),
+      ...given("milestones", ports.planningMilestones),
+      // A proposal is reviewed by an audit-kind session before its card asks (0026).
+      reviewer: () => auditSessions,
+      ...given("prechecks", ports.planningPrechecks),
       // An aside the session sends is audited when it arrives (DIPO-452).
       onIdea: (office) => audits.poke(office),
       ...given("tempOwner", ports.tempOwner),

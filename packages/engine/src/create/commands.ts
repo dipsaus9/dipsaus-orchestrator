@@ -2,9 +2,15 @@
 // `createEngine` builds them: the runs, `work.discard`, the idea answers, reconcile, the run profile,
 // the story tests, `work.run`, the Done poll and teardown, the auto-merge and the merge gates.
 
-import { type OfficeId, officeDesk, RequestId } from "@dipsaus-orchestrator/contract";
+import {
+  type OfficeId,
+  officeDesk,
+  officeMilestones,
+  RequestId,
+} from "@dipsaus-orchestrator/contract";
 
 import { BacklogMerges } from "../backlog/pr/merge";
+import { BACKLOG_FOLDER } from "../backlog/runner";
 import { writeCloseOutSummary } from "../merge/close-out";
 import { MergeGates } from "../merge/commands";
 import { guardedParkWriter, guardedUnparkWriter } from "../merge/guard";
@@ -15,6 +21,7 @@ import { gitParkWriter, gitUnparkWriter } from "../run/park";
 import { IdeaAnswers } from "../run/idea-answers";
 import { githubReadsOf } from "../platform/host";
 import { createUlid } from "../platform/ids";
+import { background } from "../platform/background";
 import { signalProcess } from "../platform/process";
 import { planLimitPause } from "../run/starts-paused";
 import { openTestIdsOfRegistered } from "../views/test-records";
@@ -22,10 +29,12 @@ import { StoryTests, TEST_BOX_DIR } from "../run/tests";
 import { gitBranchTips, gitChangedFiles, NextUp } from "../run/next-up";
 import { WorkRun } from "../run/work-run";
 import { RunProfiles } from "../scan/feature";
+import { type CardPrecheckSources, cardPrechecks } from "../run/card-prechecks";
 import { StoryDiscard } from "../run/discard";
 import { writeDone } from "../story-store/planning";
 import { StoryTeardown } from "../worktree/done";
 import { join } from "node:path";
+import type { SelfUpdate } from "../update/self-update";
 import type { Core } from "./core";
 import type { EnginePartners } from "./partners";
 import { buildRuns, type EngineRuns } from "./runs";
@@ -43,13 +52,20 @@ export interface CommandServices {
   readonly teardown: StoryTeardown;
   readonly autoMerge: AutoMerge;
   readonly mergeGates: MergeGates;
+  /** Gives the update service, built with the features, to the chat's update card (DIPO-604). */
+  connectUpdate(update: Pick<SelfUpdate, "precheck"> | null): void;
 }
 
 /**
  * The worker start of a claimed run (DIPO-74): setup, prompts, launch checks, the worker host and
  * ingestion, with the `claude` the daemon resolved on its PATH.
  */
-function runsOf(core: Core, story: StoryServices, partners: EnginePartners): EngineRuns {
+function runsOf(
+  core: Core,
+  story: StoryServices,
+  partners: EnginePartners,
+  prechecks: CardPrecheckSources,
+): EngineRuns {
   const { deps, offices } = core;
   const nextRequestId = createUlid(deps.clock);
   return buildRuns({
@@ -90,12 +106,42 @@ function runsOf(core: Core, story: StoryServices, partners: EnginePartners): Eng
     // The office's starts paused lifts, and its parks resume, only while the engine schedules
     // work (0020).
     scheduling: () => core.lifecycle.schedules(),
+    // A chat card that resumes or runs a story is held to its command's precheck (0026).
+    planningPrechecks: (office) => cardPrechecks(office, prechecks),
     // A planning session files the proposals the maintainer confirms through the lane (DIPO-450).
     planningLane: (office) => story.lane.planning(office),
     // ... and checks its role proposals against the role files on the base (DIPO-474).
     planningRoleFiles: (office) => offices.roleFiles(office),
     // ... and the ADR quotes of its summaries against the decision files there (DIPO-505).
     planningDecisionFiles: (office) => offices.decisionFiles(office),
+    // ... and a fix's limits against the base's code owners file (0026).
+    planningFixBase: (office) => {
+      const codeowners = offices.codeowners(office);
+      return codeowners === undefined ? undefined : { codeowners, storyFolders: [BACKLOG_FOLDER] };
+    },
+    // The question code asks before a proposal's card lists the office's open milestones (0026),
+    // read through the engine's own `office.milestones`: a milestone with an open story, or none yet.
+    planningMilestones: (office) => {
+      const read = core.registry.read(officeMilestones.name);
+      if (read === undefined || read.waits) return [];
+      const { milestones } = officeMilestones.result.parse(
+        read.handle(
+          {
+            clock: deps.clock,
+            requestId: RequestId.parse(nextRequestId()),
+            office,
+            stories: new Map(),
+            registry: core.registry,
+          },
+          { office: office.officeId },
+        ),
+      );
+      return milestones.flatMap((milestone) =>
+        milestone.id === undefined || (milestone.total > 0 && milestone.open.length === 0)
+          ? []
+          : [{ id: milestone.id, title: milestone.title }],
+      );
+    },
     // A planning session's first message holds the office's desk (DIPO-447), read through the
     // engine's own `office.desk`.
     planningDesk: (office) => {
@@ -134,6 +180,13 @@ function reconcilerOf(core: Core, story: StoryServices, runs: EngineRuns): Recon
     // The one Done check reads the merged PR of a claim's branch here, as the Done poll does.
     prs: core.host,
     finishBoxes: () => runs.finishEndedBoxes(),
+    // A run reopened at In Review gets its fix round decided, not awaited (DIPO-607).
+    reopened: (office, runId) =>
+      void background(() => runs.considerFixRound(office, runId), {
+        failed: "deciding the fix round of a run reconcile reopened failed",
+        fields: { office, run: runId },
+        log: (message, fields) => core.logger.warn(message, fields),
+      }),
     adoptBacklogPr: (office) => story.backlogPrs.adopt(office),
     refuse: (office, text) => core.offices.refuse(office, text),
     onOfficeChanged: core.onChanged,
@@ -211,6 +264,7 @@ function autoMergeOf(core: Core, story: StoryServices, runs: EngineRuns): AutoMe
       summary: writeCloseOutSummary,
       recordMerge: (office, stored, merged) => runs.merge.recordMerge(office, stored, merged),
       conflict: (office, runId, input) => runs.merge.conflict(office, runId, input),
+      handedOff: (office, runId, head) => runs.merge.handedOff(office, runId, head),
       park: {
         // Unguarded: the auto-merge parks inside its own round, after auto-merge is off.
         writer: gitParkWriter({ git: gitOf, stories: core.stories }),
@@ -428,11 +482,31 @@ export function buildCommandServices(
   story: StoryServices,
   partners: EnginePartners,
 ): CommandServices {
-  const runs = runsOf(core, story, partners);
+  // Built after the chat: the card prechecks read them when a card is checked, not before.
+  const later: {
+    runs?: EngineRuns;
+    workRun?: WorkRun;
+    update?: Pick<SelfUpdate, "precheck"> | null;
+    nextUp?: Pick<NextUp, "precheck">;
+  } = {};
+  const runs = runsOf(core, story, partners, {
+    resumption: () => later.runs?.resumption,
+    workRun: () => later.workRun,
+    update: () => later.update,
+    startsPaused: () => later.runs?.startsPaused,
+    unavailable: () => core.lifecycle.unavailable,
+    stories: core.stories,
+    lane: (office) => story.lane.planning(office),
+    nextUp: () => later.nextUp,
+  });
+  later.runs = runs;
   const reconciler = reconcilerOf(core, story, runs);
   const runProfiles = runProfilesOf(core, story, runs, reconciler);
   const autoMerge = autoMergeOf(core, story, runs);
   const workRun = workRunOf(core, story, runs, runProfiles);
+  later.workRun = workRun;
+  const nextUp = nextUpOf(core, story, runs, workRun);
+  later.nextUp = nextUp;
   listenForIdeas(core, runs);
   return {
     runs,
@@ -446,9 +520,12 @@ export function buildCommandServices(
     runProfiles,
     storyTests: storyTestsOf(core, story, runs, { runProfiles, autoMerge }),
     workRun,
-    nextUp: nextUpOf(core, story, runs, workRun),
+    nextUp,
     teardown: teardownOf(core, story, runs),
     autoMerge,
     mergeGates: mergeGatesOf(core, story, runs, autoMerge),
+    connectUpdate: (update) => {
+      later.update = update;
+    },
   };
 }

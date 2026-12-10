@@ -9,10 +9,12 @@
 // failed). Until then it is open. An open run is active while a session works or waits for its
 // place (`waiting`, `run-state/places.ts`). At In Review its active period ends (`endedAt`), but
 // the run stays open, in phase review, test or merge (its `phase` run steps), until its story is
-// Done; a review, a fix round or a conflict hand-off makes it active again. `done` and `dropped`
-// are final; a parked run reopens on resume, or stands open at In Review again when the
-// maintainer's override or a resume with no session lifts the park. `parkedMs` is the time the run
-// stood ended, at In Review or waiting, which its minute cap leaves out.
+// Done; a review, a fix round or a conflict hand-off makes it active again. `dropped` is final,
+// and so is `done`, except that a run ended done while its story is not Done stands open at In
+// Review again when reconcile finds it so (DIPO-607); a parked run reopens on resume, or stands
+// open at In Review again when the maintainer's override or a resume with no session lifts the
+// park. `parkedMs` is the time the run stood ended, at In Review or waiting, which its minute cap
+// leaves out.
 
 /** How a run ends (0020). */
 export const RUN_ENDS = ["done", "parked", "dropped"] as const;
@@ -59,6 +61,8 @@ export type RunEvent =
   | { readonly kind: "reopen"; readonly at: number }
   /** A parked run's park is lifted with no session: it stands open at In Review again. */
   | { readonly kind: "unpark" }
+  /** A run ended done whose story is not Done stands open at In Review again (DIPO-607). */
+  | { readonly kind: "not-done" }
   /** An active run waits for its place as `as` from `since`. */
   | { readonly kind: "wait"; readonly as: string; readonly since: number }
   /**
@@ -110,6 +114,8 @@ export function nextRunState(state: RunState | null, event: RunEvent): RunState 
       return state.ending === "parked" && state.endedAt !== null
         ? { ...state, ending: null }
         : null;
+    case "not-done":
+      return state.ending === "done" && state.endedAt !== null ? { ...state, ending: null } : null;
     case "wait":
       return active(state) ? { ...state, waiting: event.as, waitingSince: event.since } : null;
     case "take-place":

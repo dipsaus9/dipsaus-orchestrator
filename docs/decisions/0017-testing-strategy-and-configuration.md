@@ -87,6 +87,7 @@ YAML 1.2, parsed with `Bun.YAML.parse` behind the platform module and validated 
 <repo>/.dipo/
   office.yaml        # the office's configuration (committed)
   roles/<name>.md    # a role: YAML frontmatter plus instructions (committed)
+  memory.md          # the standing rules of the chat's memory, one per line (committed)
   .gitignore         # office.local.yaml
   office.local.yaml  # machine-local; never committed
 <state>/config.yaml  # software settings: daemon.autostart, spend alerts, notify.desk (0005, 0009)
@@ -116,7 +117,7 @@ worktree: { root: "../{repo}.worktrees" }                          # 0010
 scripts: { verify: bun run verify }                                # 0013
 ```
 
-**Role files.** `.dipo/roles/<name>.md` holds one role. The name is the file name without `.md` and is a role name: lowercase letters, digits and hyphens, starting with a letter. `reviewer`, `planner`, `auditor` and `scanner` are reserved because they stay engine code; a file with one of them is an error. The file is YAML frontmatter between `---` lines, then the instructions as Markdown. The frontmatter keys:
+**Role files.** `.dipo/roles/<name>.md` holds one role. The name is the file name without `.md` and is a role name: lowercase letters, digits and hyphens, starting with a letter. `reviewer`, `assistant`, `planner`, `auditor` and `scanner` are reserved because they stay engine code (`planner` stays reserved so that no file takes the name of the role the assistant replaced, 0026); a file with one of them is an error. The file is YAML frontmatter between `---` lines, then the instructions as Markdown. The frontmatter keys:
 
 - `version`: required integer, `1` (section 7).
 - `purpose`: required, one line.
@@ -124,6 +125,8 @@ scripts: { verify: bun run verify }                                # 0013
 - `kind`: optional, one of `code`, `design` or `docs` (0001); a file without it is a code role. Any other value is an error naming the file, the key and the three values. The Ready gate's roster carries each role's kind, and a role that is not `code` is a non-code role.
 
 The frontmatter is a strict schema as in section 6: an unknown key is an error naming the file, the key path and that the key may need a newer dipo. Allowed tools are not a key; the adapter names the tools per kind (0008). The body is the role's instructions, and an empty body is an error. The files are read at the base commit from git's objects, never the checkout, as `office.yaml` is, and again when they change on the base through the same poll. An invalid file leaves only that role out of the roster and raises one notice naming the file and the problem; the other roles and the office's runs are unaffected.
+
+**The memory file.** `.dipo/memory.md` holds the maintainer's standing rules (0028): Markdown with one rule per line, `- <text> (<YYYY-MM-DD>)` and an optional `[path]` or `[ADR n]` after the day; blank lines and `#` headings are free. A rule's text is at most 240 characters and the file holds at most 40 rules. It is read at the base commit from git's objects, as the role files are, and again when it changes on the base. A line that is not a rule, a text over 240 characters and a 41st rule leave out that line only and raise one notice naming the file and the line; a missing file is no rules. The structural check of a backlog PR (0010) applies the same parser and refuses a file with such a line. Its two settings are `memory.ruleDays` (default 180) and `memory.watchDays` (default 60), the days after which a rule or a watch item shows as stale (0028); both are defaults of the schema, so an office file that does not set them needs no re-pin, and one that does is refused by a binary without them until dipo is rebuilt and pinned again.
 
 **The seed.** The developer role starts as a file. Office init (0010) writes `.dipo/roles/developer.md` with `version: 1`, a one-line purpose and the bundled developer instructions as the body, and adds `role:developer` to every open story without a role label. Both steps are planned only while the base's `.dipo/roles/` holds no role file, and each is target-state, so a second init adds no commit. The bundled text stays in the binary as the seed text.
 

@@ -26,6 +26,8 @@ import { buildRegistry } from "../../src/commands/registry";
 import { MemoryRequestTable } from "../../src/commands/requests";
 import { OFFICE_DEFAULTS } from "../../src/config";
 import { QuestionAnswers, type QuestionParkResumer } from "../../src/questions/answers";
+import { cardPrechecks } from "../../src/run/card-prechecks";
+import { checkCard } from "../../src/run/chat-cards";
 import { findQuestion, insertWorkerQuestion, openQuestions } from "../../src/run-state/questions";
 import { type BranchPark, RunControl } from "../../src/run";
 import { insertRun } from "../../src/records";
@@ -295,6 +297,79 @@ describe("a worker's question parks its story at once (AC #1)", () => {
     await w.control.idle();
     expect(parks()).toEqual([{ reason: "ambiguous-spec", detail: "The box has no jq." }]);
     expect(openQuestions(w.f.office, w.f.run)).toEqual([]);
+  });
+});
+
+/** An answer card for `question`, read against the real precheck of this office. */
+const card = (question: string) =>
+  checkCard(
+    { kind: "answer", question, text: "Hello" },
+    {
+      story: () => null,
+      prechecks: cardPrechecks(w.f.office, {
+        resumption: () => undefined,
+        workRun: () => undefined,
+        update: () => null,
+        startsPaused: () => undefined,
+        unavailable: () => null,
+        stories: backlogLayout as never,
+        lane: () => undefined,
+        nextUp: () => undefined,
+      }),
+    },
+  );
+
+const problem = (question: string): string =>
+  (card(question) as { problems?: string[] }).problems?.[0]?.replace(/^question: /, "") ?? "";
+
+const refusal = (reply: CommandReply): string => (reply.ok ? "" : reply.error.message);
+
+describe("the precheck an answer card shares with work.answer (DIPO-605, 0026)", () => {
+  it("offers an open question park's question, naming its story, and the Yes resumes it", async () => {
+    await blockedQuestion();
+    const [question] = openQuestions(w.f.office, w.f.run);
+    expect(card(question?.questionId ?? "")).toMatchObject({
+      ok: true,
+      target: "DIPO-1",
+      consequence: "answers it and resumes the story",
+    });
+    expect(await answer({ question: question?.questionId, text: "Hello" })).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it("refuses a question no park carries, and one another park carries, with the handler's words and no expiry", async () => {
+    w.f.office.immediate(() =>
+      insertWorkerQuestion(w.f.office, {
+        questionId: "qst_01J9ZK5Q8W3V4X6Y7Z8A9B0C1C",
+        runId: w.f.run,
+        agentId: w.f.agent,
+        text: QUESTION,
+        at: w.f.t.clock.now(),
+      }),
+    );
+    const read = problem("qst_01J9ZK5Q8W3V4X6Y7Z8A9B0C1C");
+    // The card only reads: the question is still open when it was refused.
+    expect(findQuestion(w.f.office, "qst_01J9ZK5Q8W3V4X6Y7Z8A9B0C1C")?.closedHow).toBeNull();
+    const reply = await answer({ question: "qst_01J9ZK5Q8W3V4X6Y7Z8A9B0C1C", text: "Hello" });
+    expect(reply).toMatchObject({ ok: false, error: { code: "question.closed" } });
+    expect(read).toBe(refusal(reply));
+    expect(w.resumed).toEqual([]);
+  });
+
+  it("refuses a question that is closed or unknown as the handler does, and sends nothing at the Yes", async () => {
+    await blockedQuestion();
+    const [question] = openQuestions(w.f.office, w.f.run);
+    expect(card(question?.questionId ?? "").ok).toBe(true);
+    const [parkId] = parkIds();
+    // The park is resolved between the read and the Yes: the card read again is refused.
+    w.f.office.immediate(() => resolvePark(w.f.office, parkId ?? -1, "drop", w.f.t.clock.now()));
+    const stale = await answer({ question: question?.questionId, text: "Too late" });
+    expect(stale).toMatchObject({ ok: false, error: { code: "question.closed" } });
+    expect(problem(question?.questionId ?? "")).toBe(refusal(stale));
+    const unknown = await answer({ question: "qst_01J9ZK5Q8W3V4X6Y7Z8A9B0ZZZ", text: "x" });
+    expect(problem("qst_01J9ZK5Q8W3V4X6Y7Z8A9B0ZZZ")).toBe(refusal(unknown));
+    expect(w.resumed).toEqual([]);
   });
 });
 

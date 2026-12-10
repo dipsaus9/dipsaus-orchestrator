@@ -456,14 +456,36 @@ export class NextUp {
 
   /** The offer of the story `ref` resolves to; `nextUp.notOffered` without one. */
   #offered(ctx: CommandContext | AsyncCommandContext, ref: string): NextUpOffer {
-    const story = ctx.stories.get(ref);
-    const offer = this.offers(ctx.office.officeId).find((other) => other.key === story?.key);
+    const found = this.#offerOf(ctx.office.officeId, ctx.stories.get(ref), ref);
+    if (found instanceof CommandError) throw found;
+    return found;
+  }
+
+  /**
+   * The precheck of `nextUp.confirm` and `nextUp.decline` (0026): the refusal when no NEXT UP item
+   * is offered for the story, else null. The handlers and a chat card call it.
+   */
+  precheck(
+    office: OfficeId,
+    story: { readonly story: string; readonly key: string } | undefined,
+    ref: string,
+  ): CommandError | null {
+    const found = this.#offerOf(office, story, ref);
+    return found instanceof CommandError ? found : null;
+  }
+
+  #offerOf(
+    office: OfficeId,
+    story: { readonly story: string; readonly key: string } | undefined,
+    ref: string,
+  ): NextUpOffer | CommandError {
+    const offer = this.offers(office).find((other) => other.key === story?.key);
     if (offer !== undefined) return offer;
     const name = story?.story ?? ref;
-    throw new CommandError(
+    return new CommandError(
       NOT_OFFERED,
       `${name} is not offered as next up now; \`dipo desk\` lists the stories that are`,
-      { office: ctx.office.officeId, story: name },
+      { office, story: name },
     );
   }
 

@@ -13,8 +13,10 @@ import { join } from "node:path";
 
 import {
   type CommandReply,
+  DESK_CHANGED_NOTICE,
   type DeskItem,
   type OfficeId,
+  type ReadReply,
   RequestId,
   RunId,
   StoryId,
@@ -33,13 +35,16 @@ import { MemoryRequestTable } from "../../src/commands/requests";
 import type { OfficeHandle } from "../../src/db/office";
 import { createLogger } from "../../src/log/logger";
 import { desk, DESK_CONSEQUENCES, DESK_SOURCES, type DeskSources } from "../../src/overview/desk";
-import { DeskNotifier } from "../../src/overview/desk-notify";
+import { appendEntries } from "../../src/changelog/log";
+import { DeskNotifier, watchDesk } from "../../src/overview/desk-notify";
 import { systemClock } from "../../src/platform/clock";
 import type { NotificationText } from "../../src/platform/notify";
 import { insertRun } from "../../src/records";
 import { addStory } from "../../src/records/story-keys";
 import { insertStoryPr, setStoryPrState, type StoryPrState } from "../../src/records/story-prs";
 import { freeSlots } from "../../src/run-state";
+import { cardPrechecks } from "../../src/run/card-prechecks";
+import { checkCard } from "../../src/run/chat-cards";
 import type { BaseRead } from "../../src/run/work-run";
 import {
   gitChangedFiles,
@@ -645,6 +650,94 @@ describe("confirm and decline", () => {
   });
 });
 
+/** A next card for `line`, read against the real precheck of this office. */
+const card = (line: string) =>
+  checkCard(
+    { kind: "command", line, effect: "x" },
+    {
+      story: (id) => ({ id, lifecycle: "Ready" }),
+      prechecks: cardPrechecks(w.office, {
+        resumption: () => undefined,
+        workRun: () => undefined,
+        update: () => null,
+        startsPaused: () => undefined,
+        unavailable: () => null,
+        stories: {} as never,
+        lane: () => undefined,
+        nextUp: () => w.nextUp,
+      }),
+    },
+  );
+
+const problem = (line: string): string =>
+  (card(line) as { problems?: string[] }).problems?.[0]?.replace(/^line: /, "") ?? "";
+
+describe("the precheck a next card shares with confirm and decline (DIPO-605, 0026)", () => {
+  it("offers a story with a NEXT UP item and refuses one with none, as the commands refuse it", async () => {
+    story("DIPO-1", { milestone: "m-1" });
+    story("DIPO-2", { milestone: "m-2" });
+    await refresh();
+    expect(card("dipo next confirm DIPO-1")).toMatchObject({
+      ok: true,
+      run: { command: "nextUp.confirm", args: { story: "DIPO-1" } },
+    });
+    expect(card("dipo next decline DIPO-1")).toMatchObject({
+      ok: true,
+      run: { command: "nextUp.decline" },
+    });
+    for (const [verb, name] of [
+      ["confirm", "nextUp.confirm"],
+      ["decline", "nextUp.decline"],
+    ] as const) {
+      const refused = await command(name, { story: "DIPO-2" });
+      expect(refused.ok ? "" : refused.error.code).toBe("nextUp.notOffered");
+      expect(problem(`dipo next ${verb} DIPO-2`)).toBe(refused.ok ? "" : refused.error.message);
+    }
+    expect(w.started).toEqual([]);
+  });
+
+  it("refuses the Yes of a card whose item is gone, and starts nothing", async () => {
+    story("DIPO-1", { milestone: "m-1" });
+    await refresh();
+    expect(card("dipo next confirm DIPO-1").ok).toBe(true);
+    // The maintainer declines it meanwhile: the card read again is refused, and so is the Yes.
+    await command("nextUp.decline", { story: "DIPO-1" });
+    expect(card("dipo next confirm DIPO-1").ok).toBe(false);
+    expect((await command("nextUp.confirm", { story: "DIPO-1" })).ok).toBe(false);
+    expect(w.started).toEqual([]);
+  });
+
+  it("refuses a story with no NEXT UP offer because its line names another story, and a precheck that throws", async () => {
+    story("DIPO-1", { milestone: "m-1" });
+    story("DIPO-2", { milestone: "m-2" });
+    await refresh();
+    // The line names the story it acts on, whatever the card's effect says.
+    const other = card("dipo next confirm DIPO-2");
+    expect(other).toMatchObject({ ok: false });
+    expect(other).not.toHaveProperty("run");
+    expect(problem("dipo next confirm DIPO-2")).toContain("DIPO-2 is not offered as next up");
+    const broken = checkCard(
+      { kind: "command", line: "dipo next confirm DIPO-1", effect: "x" },
+      {
+        story: (id) => ({ id, lifecycle: "Ready" }),
+        prechecks: cardPrechecks(w.office, {
+          resumption: () => undefined,
+          workRun: () => undefined,
+          update: () => null,
+          startsPaused: () => undefined,
+          unavailable: () => null,
+          stories: {} as never,
+          lane: () => undefined,
+          nextUp: () => undefined,
+        }),
+      },
+    );
+    expect(broken.ok).toBe(false);
+    expect(broken).not.toHaveProperty("run");
+    expect(w.started).toEqual([]);
+  });
+});
+
 describe("the item on the desk", () => {
   it("lists the files its references share with running stories' references and changed files, or says none", async () => {
     story("DIPO-1", { milestone: "m-1" });
@@ -767,6 +860,72 @@ describe("review fixes", () => {
     expect(await refresh()).toEqual(["DIPO-1"]);
     await notifier.observe(w.officeId, "demo", read());
     expect(posted.map((one) => one.body.split(" · ")[0])).toEqual(["DIPO-1", "DIPO-1"]);
+  });
+
+  it("puts one office.deskChanged notice on the stream when an offered story goes Done on the base (DIPO-610)", async () => {
+    story("DIPO-1", { milestone: "m-1" });
+    const listeners: ((office: OfficeId) => void)[] = [];
+    const sources = deskSources();
+    const logger = createLogger({
+      clock: systemClock,
+      sinks: [],
+      level: "info",
+      component: "test",
+    });
+    const stop = watchDesk({
+      surface: {
+        onOfficeChanged: (listener) => {
+          listeners.push(listener);
+          return () => undefined;
+        },
+        executeRead: async (request) =>
+          ({
+            ok: true,
+            requestId: request.requestId,
+            result: desk(w.office, () => true, sources),
+          }) as ReadReply,
+        officeSummary: () => undefined,
+      },
+      notifier: new DeskNotifier({ logger }),
+      announce: () =>
+        w.office.immediate(() =>
+          appendEntries(
+            w.office,
+            [
+              {
+                type: "engine.notice",
+                delta: { level: "info", code: DESK_CHANGED_NOTICE, text: "The desk changed" },
+              },
+            ],
+            { at: w.t.clock.now() },
+          ),
+        ),
+      logger,
+      nextId: createUlid(w.t.clock),
+    });
+    const changed = async () => {
+      for (const listener of listeners) listener(w.officeId);
+      for (let i = 0; i < 50; i++) await Bun.sleep(1);
+    };
+    const notices = () =>
+      w.office.all<{ seq: number }>(
+        `select seq from change_log where office_id = $office_id and type = 'engine.notice'
+          and json_extract(delta, '$.code') = $code`,
+        { code: DESK_CHANGED_NOTICE },
+      ).length;
+    expect(await refresh()).toEqual(["DIPO-1"]);
+    await changed();
+    // The first read is a change; the same desk read again adds none.
+    expect(notices()).toBe(1);
+    await changed();
+    expect(notices()).toBe(1);
+    // The offered story goes Done on the base: the offer leaves, and the stream tells it.
+    const index = w.tasks.findIndex((x) => x.id === "DIPO-1");
+    w.tasks[index] = { ...(w.tasks[index] as PlainTask), status: "Done" };
+    expect(await refresh()).toEqual([]);
+    await changed();
+    stop();
+    expect(notices()).toBe(2);
   });
 
   it("lets a decline or confirm made while the base is read win over that read", async () => {

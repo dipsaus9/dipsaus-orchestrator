@@ -15,8 +15,11 @@ import {
   StoryId,
   type StoryKey,
 } from "@dipsaus-orchestrator/contract";
-import { withTempDir } from "@dipsaus-orchestrator/testkit";
+import { ManualClock, withTempDir } from "@dipsaus-orchestrator/testkit";
 
+import { createLogger } from "../../src/log/logger";
+import { DeskNotifier } from "../../src/overview/desk-notify";
+import { resolvePark } from "../../src/run-state/park-records";
 import { storeGateDecision } from "../../src/gate-decisions/decisions";
 import { mergeGateSummary } from "../../src/run-state/gates";
 
@@ -1501,6 +1504,64 @@ describe("the update item on the desk (DIPO-485)", () => {
         expect(
           desk(office, all, sources, at).filter((item) => item.kind === "UPDATE DIPO"),
         ).toEqual([]);
+      } finally {
+        t.state.close();
+      }
+    }));
+});
+
+describe("the desk's change notice over real desk items (DIPO-610)", () => {
+  const logger = createLogger({ clock: new ManualClock(), sinks: [], component: "test" });
+
+  it("tells a change when a Refined story passes the gate and when a park is lifted, and none when the items stay", () =>
+    withTempDir(async (dir) => {
+      const t = await openTestState(dir);
+      try {
+        const office = addOffice(t);
+        const notifier = new DeskNotifier({ logger });
+        const sources = { ...DESK_SOURCES, stories: backlogLayout };
+        const read = () => desk(office, all, sources, t.clock.now());
+        const changed = () => notifier.observe(office.officeId, "demo", read());
+
+        pass(t, office, [task("DIPO-1", { status: "Refined", gateHash: "h1" })]);
+        expect(await changed()).toBe(true); // the first read
+        expect(await changed()).toBe(false);
+
+        // The story passes the gate for its current content: READY TO SET appears.
+        office.immediate(() =>
+          storeGateDecision(office, t.ids, {
+            key: keyOf(office, "DIPO-1"),
+            result: { mode: "ready", passed: true, failures: [] } as never,
+            contentHash: "h1",
+            rosterHash: "r",
+            at: t.clock.now(),
+          }),
+        );
+        expect(read().map((item) => item.kind)).toEqual(["READY TO SET"]);
+        expect(await changed()).toBe(true);
+        expect(await changed()).toBe(false);
+
+        // The story moves on to Ready: READY TO SET leaves.
+        pass(t, office, [task("DIPO-1", { status: "Ready", gateHash: "h1" })]);
+        expect(read()).toEqual([]);
+        expect(await changed()).toBe(true);
+        expect(await changed()).toBe(false);
+
+        // A story is parked: PARKED appears; the park is lifted: it leaves.
+        pass(t, office, [task("DIPO-2", { status: "Parked" })]);
+        const parkId = insertPark(office, "DIPO-2", {
+          reason: "worker-failed",
+          detail: "boom",
+          at: t.clock.now(),
+        });
+        expect(read().map((item) => item.kind)).toEqual(["PARKED"]);
+        expect(await changed()).toBe(true);
+        expect(await changed()).toBe(false);
+        pass(t, office, [task("DIPO-2", { status: "Ready" })]);
+        office.immediate(() => resolvePark(office, parkId, "resume", t.clock.now()));
+        expect(read()).toEqual([]);
+        expect(await changed()).toBe(true);
+        expect(await changed()).toBe(false);
       } finally {
         t.state.close();
       }

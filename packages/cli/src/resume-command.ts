@@ -10,6 +10,7 @@
 
 import { storyRef } from "@dipsaus-orchestrator/client";
 import {
+  parseBudget,
   type ResumeBudget,
   ResumeConfirmDetails,
   type ResumeGrant,
@@ -27,21 +28,6 @@ const YES = /^\s*y(es)?\s*$/i;
  * its push, each git step killed after a minute), then the reply; the session starts after it.
  */
 export const RESUME_TIMEOUT_MS = 180_000;
-
-/** `+50%` as a share, `+200000` (or `+200,000`, `+200_000`) as tokens; null for anything else. */
-export function parseBudget(text: string): ResumeBudget | null {
-  const share = /^\+(\d+(?:\.\d+)?)%$/.exec(text);
-  if (share !== null) {
-    const value = Number(share[1]);
-    return value > 0 ? { share: value } : null;
-  }
-  const tokens = /^\+(\d[\d,_]*)$/.exec(text);
-  if (tokens !== null) {
-    const value = Number((tokens[1] ?? "").replace(/[,_]/g, ""));
-    return Number.isSafeInteger(value) && value > 0 ? { tokens: value } : null;
-  }
-  return null;
-}
 
 function count(value: number): string {
   return value.toLocaleString("en-US");

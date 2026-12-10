@@ -3,10 +3,10 @@ id: DIPO-599
 title: >-
   Standing rules live in .dipo/memory.md and the chat proposes a change as a
   memory card
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 13:04'
+updated_date: '2026-12-08 07:24'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -28,6 +28,45 @@ references:
   - scripts/check-backlog-pr.ts
   - packages/engine/src/prompts/contract/assistant-box.md
   - packages/engine/test/prompts/golden/system-assistant-box-assistant.md
+modified_files:
+  - docs/decisions/0010-backlog-and-git-integration.md
+  - docs/decisions/0017-testing-strategy-and-configuration.md
+  - docs/decisions/0022-planning-sessions.md
+  - docs/decisions/0028-chat-memory.md
+  - packages/contract/schema/commands.schema.json
+  - packages/contract/schema/events.schema.json
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/schema/work.schema.json
+  - packages/contract/src/work.ts
+  - packages/engine/schema/office.schema.json
+  - packages/engine/src/backlog/lane/feature.ts
+  - packages/engine/src/backlog/lane/index.ts
+  - packages/engine/src/backlog/lane/memory.ts
+  - packages/engine/src/backlog/lane/planning.ts
+  - packages/engine/src/backlog/lane/progress.ts
+  - packages/engine/src/backlog/pr/check.ts
+  - packages/engine/src/backlog/pr/diff.ts
+  - packages/engine/src/config/schema.ts
+  - packages/engine/src/office/manager.ts
+  - packages/engine/src/prompts/contract/assistant-box.md
+  - packages/engine/src/roles/base.ts
+  - packages/engine/src/roles/memory.ts
+  - packages/engine/src/run/planning-proposals.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/engine/src/story-store/planning.ts
+  - packages/engine/test/backlog/lane/memory.test.ts
+  - packages/engine/test/backlog/pr/check.test.ts
+  - packages/engine/test/config/load.test.ts
+  - packages/engine/test/config/schema.test.ts
+  - packages/engine/test/office/roles.test.ts
+  - packages/engine/test/prompts/golden/system-assistant-box-assistant.md
+  - packages/engine/test/prompts/planning-contract.test.ts
+  - packages/engine/test/roles/memory.test.ts
+  - packages/engine/test/run/planning-memory.test.ts
+  - packages/tui/src/planning.test.tsx
+  - packages/tui/src/planning.tsx
+  - scripts/check-backlog-pr.test.ts
+  - scripts/check-backlog-pr.ts
 priority: high
 type: feature
 ordinal: 556000
@@ -73,10 +112,25 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 dipo reads .dipo/memory.md from the base commit into rules, and a malformed line, a line over 240 characters or a 41st rule is left out with one notice naming the file and the line
-- [ ] #2 scripts/check-backlog-pr.ts admits a PR that changes only a valid .dipo/memory.md, and refuses one whose .dipo/memory.md has a malformed line or that also changes another path, with a test for each
-- [ ] #3 office config accepts memory.ruleDays (default 180) and memory.watchDays (default 60), and the story says the maintainer re-pins dipo right after merge
-- [ ] #4 the L1 contract lists memory among the proposal kinds and its golden file matches
-- [ ] #5 the lines of 0022, 0010 and 0017 that 0028 names describe the rules file, each with its Replaced line where one is due
-- [ ] #6 a memory proposal of add, edit or remove shows as a card, and the maintainer's Yes journals one planning-lane operation in the office's backlog PR that changes only .dipo/memory.md, with no Ready gate
+- [x] #1 dipo reads .dipo/memory.md from the base commit into rules, and a malformed line, a line over 240 characters or a 41st rule is left out with one notice naming the file and the line
+- [x] #2 scripts/check-backlog-pr.ts admits a PR that changes only a valid .dipo/memory.md, and refuses one whose .dipo/memory.md has a malformed line or that also changes another path, with a test for each
+- [x] #3 office config accepts memory.ruleDays (default 180) and memory.watchDays (default 60), and the story says the maintainer re-pins dipo right after merge
+- [x] #4 the L1 contract lists memory among the proposal kinds and its golden file matches
+- [x] #5 the lines of 0022, 0010 and 0017 that 0028 names describe the rules file, each with its Replaced line where one is due
+- [x] #6 a memory proposal of add, edit or remove shows as a card, and the maintainer's Yes journals one planning-lane operation in the office's backlog PR that changes only .dipo/memory.md, with no Ready gate
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-08 07:24 UTC
+- Criteria met: 6 of 6 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 223,459 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->

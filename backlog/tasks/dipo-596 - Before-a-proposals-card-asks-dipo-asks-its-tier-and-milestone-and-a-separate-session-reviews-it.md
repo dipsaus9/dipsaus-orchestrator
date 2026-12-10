@@ -3,10 +3,10 @@ id: DIPO-596
 title: >-
   Before a proposal's card asks, dipo asks its tier and milestone and a separate
   session reviews it
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 13:04'
+updated_date: '2026-12-10 13:38'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -31,6 +31,57 @@ references:
   - packages/tui/src/question-dialog.ts
   - tools/box-probe/RESULTS.md
   - packages/engine/src/run/chat-tools.ts
+modified_files:
+  - docs/decisions/0002-review-and-testing.md
+  - docs/decisions/0008-worker-adapter.md
+  - docs/decisions/0009-tui.md
+  - docs/decisions/0014-worker-prompt-assembly.md
+  - docs/decisions/0022-planning-sessions.md
+  - docs/decisions/0023-skills-and-plugins.md
+  - docs/decisions/0025-chat-dipo-tools.md
+  - docs/design/chat-cli/README.md
+  - docs/design/chat-cli/screens/06-tier-milestone.txt
+  - docs/design/chat-cli/spec.md
+  - packages/contract/schema/commands.schema.json
+  - packages/contract/schema/events.schema.json
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/schema/work.schema.json
+  - packages/contract/src/work.ts
+  - packages/engine/src/create/commands.ts
+  - packages/engine/src/create/compose.ts
+  - packages/engine/src/create/runs.ts
+  - packages/engine/src/prompts/contract/assistant-box.md
+  - packages/engine/src/prompts/contract/filing-review-box.md
+  - packages/engine/src/prompts/roles/filing-reviewer.md
+  - packages/engine/src/prompts/task/filing-review.md
+  - packages/engine/src/prompts/templates.ts
+  - packages/engine/src/records/caps.ts
+  - packages/engine/src/run/audit-session.ts
+  - packages/engine/src/run/chat-facts.ts
+  - packages/engine/src/run/chat-tools.ts
+  - packages/engine/src/run/filing-review.ts
+  - packages/engine/src/run/idea-audits.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/engine/test/prompts/golden/system-assistant-box-assistant.md
+  - >-
+    packages/engine/test/prompts/golden/system-filing-review-box-filing-reviewer.md
+  - packages/engine/test/prompts/planning-contract.test.ts
+  - packages/engine/test/prompts/task.test.ts
+  - packages/engine/test/run/audit-session.test.ts
+  - packages/engine/test/run/planning-confirm-ready.test.ts
+  - packages/engine/test/run/planning-dependencies.test.ts
+  - packages/engine/test/run/planning-filed-stories.test.ts
+  - packages/engine/test/run/planning-filing-review.test.ts
+  - packages/engine/test/run/planning-filing.test.ts
+  - packages/engine/test/run/planning-proposals.test.ts
+  - packages/engine/test/run/planning-ready.test.ts
+  - packages/engine/test/run/planning-role-change.test.ts
+  - packages/engine/test/run/planning-triage.test.ts
+  - packages/engine/test/run/planning-world.ts
+  - packages/tui/src/chat-cli.test.tsx
+  - packages/tui/src/planning.test.tsx
+  - packages/tui/src/planning.tsx
+  - tools/box-probe/RESULTS.md
 priority: high
 type: feature
 ordinal: 553000
@@ -76,10 +127,25 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 code asks the tier and the milestone of each story, split and refine proposal in one question block before its card, and the answers replace the proposal's values
-- [ ] #2 an audit-kind session with no dipo tools and no run slot reviews each story, split, refine and qualifying edit proposal and answers pass or findings with kind, evidence and change
-- [ ] #3 findings go back to the chat for at most two rounds, then the card asks with the open findings shown; a failed review shows review: not done and never blocks the card
-- [ ] #4 the ADR lines of 0022, 0025, 0008, 0002, 0014, 0023 and 0009 that 0026 names for this part describe the question and the review, with 0022's Replaced line for filing with no review
-- [ ] #5 the story says the maintainer runs P5 and P8 at its test gate and the builder records them in tools/box-probe/RESULTS.md
-- [ ] #6 the office tool lists a running filing review among the running sessions, and docs/design/chat-cli/screens/ shows the tier and milestone dialog and the review line
+- [x] #1 code asks the tier and the milestone of each story, split and refine proposal in one question block before its card, and the answers replace the proposal's values
+- [x] #2 an audit-kind session with no dipo tools and no run slot reviews each story, split, refine and qualifying edit proposal and answers pass or findings with kind, evidence and change
+- [x] #3 findings go back to the chat for at most two rounds, then the card asks with the open findings shown; a failed review shows review: not done and never blocks the card
+- [x] #4 the ADR lines of 0022, 0025, 0008, 0002, 0014, 0023 and 0009 that 0026 names for this part describe the question and the review, with 0022's Replaced line for filing with no review
+- [x] #5 the story says the maintainer runs P5 and P8 at its test gate and the builder records them in tools/box-probe/RESULTS.md
+- [x] #6 the office tool lists a running filing review among the running sessions, and docs/design/chat-cli/screens/ shows the tier and milestone dialog and the review line
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-10 13:38 UTC
+- Criteria met: 6 of 6 (as the worker reported them)
+- Loops: 0; CI attempts: 1 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 0
+- Budget used: 430,280 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 1
+<!-- SECTION:FINAL_SUMMARY:END -->
