@@ -476,6 +476,13 @@ describe("a confirmed fix through the real lane (0026)", () => {
         const confirmed = await w.sessions.confirm(commandContext(w), { proposal: 1 });
         expect(confirmed.result.state).toBe("filed");
         const [id] = confirmed.result.stories;
+        // The Yes journaled the filing with a start of origin chat, for the thread (0026).
+        const filed = allEntries(s.office).filter((entry) => entry.kind === FILE_KIND);
+        expect(filed).toHaveLength(1);
+        expect(filed[0]?.target).toMatchObject({
+          proposal: 1,
+          start: { origin: "chat", thread: viewOf(w)?.run },
+        });
         const worktree = lane.worktreePath();
         const text = fileOf(worktree, id ?? "");
         expect(text).toContain("tier:S");

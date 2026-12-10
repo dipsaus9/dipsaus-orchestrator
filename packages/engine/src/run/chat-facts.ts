@@ -26,6 +26,8 @@ import { FILING_REVIEWER_ROLE } from "../records/caps";
 import { activeStoryViews } from "../views/story";
 import { activeWorkViews, workView } from "../views/work";
 import { backgroundItems } from "../views/background";
+import { originLines } from "../views/origin";
+import { waitingFixKeys } from "../records/fix-waits";
 
 /** The most stream lines the Run room's facts hold (spec P3). */
 export const CHAT_STREAM_LINES = 200;
@@ -193,6 +195,16 @@ function sessionLines(office: OfficeHandle, now: number): string[] {
     );
 }
 
+/** The chat's confirmed fixes waiting for a slot, with the waiting resumes' place in the order (0026). */
+function fixLines(office: OfficeHandle): string[] {
+  const fixes = waitingFixKeys(office);
+  if (fixes.length === 0) return [];
+  return [
+    `fixes waiting for a slot (${fixes.length}; they start after the maintainer's resumes, before next up):`,
+    ...cutList(fixes.map((fix) => `- ${fix.story} starts when a slot frees`)),
+  ];
+}
+
 /** The notices the office recorded, newest first: the code each carries and when it was shown. */
 function noticeLines(office: OfficeHandle): string[] {
   return office
@@ -232,6 +244,7 @@ export function officeFacts(
           ...list(cutList(sessions), "none"),
           "notices:",
           ...list(noticeLines(office), "none"),
+          ...fixLines(office),
         ]),
     `open questions (${questions.length}):`,
     ...list(
@@ -368,6 +381,7 @@ export function storyFactsOf(office: OfficeHandle, story: string): StoryFacts | 
   );
   const lines = [
     ...storyStateLines(view, dependenciesOf(office)),
+    ...originLines(office, view.key),
     ...(work === undefined
       ? ["criteria and rounds: no run is active"]
       : [

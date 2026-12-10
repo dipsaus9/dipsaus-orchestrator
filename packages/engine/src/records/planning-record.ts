@@ -29,7 +29,8 @@ export type PlanningEntryKind =
   | "rewound"
   | "settings"
   | "failed"
-  | "declined";
+  | "declined"
+  | "fix-start";
 
 /** One entry as stored. */
 export interface PlanningEntry {
@@ -245,6 +246,20 @@ export function declineLine(decline: CardDecline): string {
 export function pendingDeclines(entries: readonly PlanningEntry[]): CardDecline[] {
   const last = liveEntries(entries).findLast((entry) => entry.kind === "message");
   return cardDeclines(entries).filter((decline) => decline.seq > (last?.seq ?? 0));
+}
+
+/**
+ * Pure: the lines of the fixes dipo did not start, which no message carried yet: each `fix-start`
+ * entry after the last message of the thread holds the story as subject and why as text (0026).
+ */
+export function pendingFixStartLines(entries: readonly PlanningEntry[], after?: number): string[] {
+  const last = liveEntries(entries).findLast((entry) => entry.kind === "message");
+  return entries
+    .filter((entry) => entry.kind === "fix-start" && entry.seq > (after ?? last?.seq ?? 0))
+    .map(
+      (entry) =>
+        `[dipo] The fix ${entry.subject ?? ""} you proposed was filed Ready, but dipo did not start it: ${entry.text}. It stays Ready; the maintainer starts it with dipo run ${entry.subject ?? ""}.`,
+    );
 }
 
 /** One maintainer message of the office's chat, from any thread (DIPO-545). */
@@ -608,9 +623,12 @@ export function planningRecordText(
   const read = entries.findLast(
     (entry) => entry.kind === "message" && answer !== undefined && entry.seq < answer.seq,
   );
-  const declines = cardDeclines(entries)
-    .filter((decline) => decline.seq > (read?.seq ?? 0))
-    .map(declineLine);
+  const declines = [
+    ...cardDeclines(entries)
+      .filter((decline) => decline.seq > (read?.seq ?? 0))
+      .map(declineLine),
+    ...pendingFixStartLines(entries, read?.seq ?? 0),
+  ];
   const messages = last.map(
     (entry) =>
       `The maintainer's ${last.length === 1 ? "last message" : "message"} (${new Date(entry.at).toISOString()}):\n${entry.text}`,

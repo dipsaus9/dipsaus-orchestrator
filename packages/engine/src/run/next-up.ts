@@ -68,6 +68,8 @@ import type { StoryStore } from "../story-store/store";
 import type { PlainTask } from "../story-store/story";
 import { liveClaimOf, liveClaims } from "../worktree/records";
 
+import { unstartedFixKeys } from "../records/fix-waits";
+
 import type { RunBase } from "./work-run";
 
 /** The error of a confirm or decline of a story the desk does not offer now. */
@@ -553,6 +555,7 @@ export class NextUp {
       declines?.digest ?? "",
       held,
       mergedStoryKeys(office),
+      [...unstartedFixKeys(office)].toSorted(),
       tips,
     ]);
   }
@@ -580,7 +583,10 @@ export class NextUp {
     const now = this.#slots(officeId);
     const merged = new Set(mergedStoryKeys(office));
     const starting = this.#starting(officeId);
+    // A confirmed fix of the chat waits for its slot or stays Ready after a refusal: never offered (0026).
+    const fixes = unstartedFixKeys(office);
     const offers = found.offers
+      .filter((offer) => !fixes.has(offer.key))
       .filter((offer) => !starting.has(offer.key))
       .filter((offer) => liveClaimOf(office, offer.key) === null)
       .filter((offer) => !merged.has(offer.key))

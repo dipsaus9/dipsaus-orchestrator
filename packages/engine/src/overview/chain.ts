@@ -13,6 +13,7 @@ import {
 import type { z } from "zod";
 
 import type { FeatureRegistry, ReadContext } from "../commands/registry";
+import { waitingFixKeys } from "../records/fix-waits";
 import { activeStoryViews } from "../views/story";
 
 /** The state a story has as a dependency: Ready, running and in review stories move by themselves. */
@@ -128,7 +129,8 @@ export function registerChain(registry: FeatureRegistry): void {
     definition: officeChain,
     handle: (ctx: ReadContext) => {
       if (ctx.office === undefined) throw new Error("office.chain runs with its office");
-      return chainOf(activeStoryViews(ctx.office));
+      const fixes = waitingFixKeys(ctx.office).map((fix) => fix.story);
+      return { ...chainOf(activeStoryViews(ctx.office)), ...(fixes.length === 0 ? {} : { fixes }) };
     },
   });
 }

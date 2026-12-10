@@ -1281,7 +1281,12 @@ export type ChainRow = z.infer<typeof ChainRow>;
 export const officeChain = defineRead({
   name: "office.chain",
   args: OfficeArgs,
-  result: z.object({ rows: z.array(ChainRow), nodes: z.array(ChainNode) }),
+  // `fixes` are the chat's confirmed fixes waiting for a slot (0026); UP NEXT names them first.
+  result: z.object({
+    rows: z.array(ChainRow),
+    nodes: z.array(ChainNode),
+    fixes: z.array(StoryId).optional(),
+  }),
 });
 
 // One milestone of the backlog for the Queue (DIPO-532): its counts, its open stories in chain
@@ -1574,6 +1579,7 @@ export const RETRO_ORIGINS = [
   "finding",
   "quick",
   "aside",
+  "fix",
   "unknown",
 ] as const;
 export const RETRO_ORIGIN_WORDS: Readonly<Record<(typeof RETRO_ORIGINS)[number], string>> = {
@@ -1582,6 +1588,7 @@ export const RETRO_ORIGIN_WORDS: Readonly<Record<(typeof RETRO_ORIGINS)[number],
   finding: "reviewer advisory",
   quick: "quick idea",
   aside: "session aside",
+  fix: "chat fix",
   unknown: "unknown",
 };
 

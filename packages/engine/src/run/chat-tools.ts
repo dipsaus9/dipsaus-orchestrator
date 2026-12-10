@@ -39,6 +39,7 @@ import { storyHistory } from "../views/history";
 import { latestRunOf, runRecord } from "../views/run-record";
 import { resolveStoryRef } from "../records/story-keys";
 import { whyOf } from "../views/why";
+import { fixWhyOf } from "../records/fix-waits";
 
 import {
   backgroundLog,
@@ -588,6 +589,7 @@ export const WHY_TOOL: ChatTool = {
         : { desk: () => context.desk?.(context.office, context.now) ?? [] }),
       ...(context.summary === undefined ? {} : { summary: context.summary }),
       questions: (run: string) => openQuestions(context.office, run),
+      fixStart: (key: StoryKey) => fixWhyOf(context.office, key),
       ...(context.journal === undefined
         ? {}
         : { journal: (key: StoryKey) => context.journal?.(context.office, key) ?? [] }),

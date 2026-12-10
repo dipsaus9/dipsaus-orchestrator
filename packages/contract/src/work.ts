@@ -1033,6 +1033,15 @@ export type PlanningProposalReview = z.infer<typeof PlanningProposalReview>;
 // proposal (as the maintainer last edited it, `edited`), its state, and the ids it filed or edited,
 // from the session's record. `gate` says, one line per story the lane filed or edited, what the
 // Ready gate decided as it was filed (DIPO-495): Ready, or Refined with the gate's messages.
+// Where a confirmed fix stands after its filing (0026): `waiting` for its filing to merge or for a
+// slot, then `started`, `merged` or `parked` as its story goes, `refused` (the pickup check said
+// why; the story stays Ready) or `cancelled` (parked or dropped before it started).
+export const PlanningFixStart = z.object({
+  state: z.enum(["waiting", "started", "merged", "parked", "refused", "cancelled"]),
+  why: z.string().optional(),
+});
+export type PlanningFixStart = z.infer<typeof PlanningFixStart>;
+
 export const PlanningProposalView = z.object({
   n: z.int().positive(),
   proposal: PlanningProposal,
@@ -1042,6 +1051,7 @@ export const PlanningProposalView = z.object({
   gate: z.array(z.string()).optional(),
   detail: z.string().optional(),
   review: PlanningProposalReview.optional(),
+  fixStart: PlanningFixStart.optional(),
   at: Timestamp,
 });
 export type PlanningProposalView = z.infer<typeof PlanningProposalView>;

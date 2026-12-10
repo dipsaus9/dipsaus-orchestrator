@@ -442,6 +442,8 @@ function nextUpOf(core: Core, story: StoryServices, runs: EngineRuns, workRun: W
  */
 function listenForIdeas(core: Core, runs: EngineRuns): void {
   core.changes.listen((office) => runs.audits.poke(office));
+  // A confirmed fix's line in its thread follows the story to started, merged or parked (0026).
+  core.changes.listen((office) => runs.planning.refreshFixes(office));
   core.lifecycle.onTransition((change) => {
     if (change.to === "running") runs.audits.retryAll(core.offices.loadedOffices());
   });
@@ -502,6 +504,8 @@ export function buildCommandServices(
   const autoMerge = autoMergeOf(core, story, runs);
   const workRun = workRunOf(core, story, runs, runProfiles);
   later.workRun = workRun;
+  // The chat's confirmed fixes start through the same start as `dipo run <ID>` (0026).
+  runs.fixStarts?.bind((ctx, candidate, as) => workRun.startFix(ctx, candidate, as));
   const nextUp = nextUpOf(core, story, runs, workRun);
   later.nextUp = nextUp;
   listenForIdeas(core, runs);

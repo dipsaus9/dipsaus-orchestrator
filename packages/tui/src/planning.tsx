@@ -1524,6 +1524,49 @@ function filingWords(
 }
 
 /**
+ * Pure: a confirmed fix's line (0026): `fix · filing…`, then `filed DIPO-n · starts when its filing
+ * lands`, or `filed DIPO-n Refined, not started:` with the gate's first message, then where its
+ * story is: started, merged or parked.
+ */
+function fixWords(
+  item: PlanningProposalView,
+  lane: LaneProgress | null,
+  ellipsis: string,
+): { readonly text: string; readonly mark: "pending" | "met" | "failed" } {
+  if (item.state === "filing")
+    return { text: `fix · ${filingWords(item, lane, ellipsis)}`, mark: "pending" };
+  const id = (item.stories ?? []).join(", ");
+  const filed = `filed${id === "" ? "" : ` ${id}`}`;
+  const refined = (item.gate ?? []).find((line) => line.includes(" is Refined: "));
+  if (refined !== undefined) {
+    const why = refined.slice(refined.indexOf(" is Refined: ") + " is Refined: ".length);
+    return { text: `${filed} Refined, not started: ${why}`, mark: "failed" };
+  }
+  const start = item.fixStart;
+  switch (start?.state) {
+    case "started":
+    case "merged":
+    case "parked":
+      return {
+        text: `${filed} · ${start.state}`,
+        mark: start.state === "parked" ? "failed" : "met",
+      };
+    case "refused":
+      return {
+        text: `${filed} · not started: ${start.why ?? "the pickup check refused it"}`,
+        mark: "failed",
+      };
+    case "cancelled":
+      return {
+        text: `${filed} · start cancelled${start.why === undefined ? "" : `: ${start.why}`}`,
+        mark: "failed",
+      };
+    default:
+      return { text: `${filed} · starts when its filing lands`, mark: "met" };
+  }
+}
+
+/**
  * Pure: what the conversation shows of the proposals (DIPO-487): a line for each confirmed one,
  * `filing…` (with the backlog PR it waits on and its CI, from the lane's progress, DIPO-481) and
  * then `filed as DIPO-n`, with what the Ready gate decided. One that still needs a decision asks in
@@ -1535,20 +1578,23 @@ export function filingRows(
   width: number,
   display: Display,
 ): Span[][] {
-  const { ellipsis, met } = glyphs(display.ascii);
+  const glyph = glyphs(display.ascii);
+  const { ellipsis, met } = glyph;
   const rows: Span[][] = [];
   for (const item of view.proposals ?? []) {
     if (item.state !== "filing" && item.state !== "filed") continue;
     const { title } = proposalHead(item.proposal);
     const filed = item.state === "filed";
+    const fix = item.proposal.kind === "fix" ? fixWords(item, lane, ellipsis) : null;
+    const mark = fix === null ? (filed ? met : " ") : glyph[fix.mark];
     rows.push([
       {
         text: truncate(
-          ` ${filed ? met : " "} ${filingWords(item, lane, ellipsis)} · ${title}`,
+          ` ${mark} ${fix === null ? filingWords(item, lane, ellipsis) : fix.text} · ${title}`,
           width,
           ellipsis,
         ),
-        role: filed ? "success" : "subtle",
+        role: fix?.mark === "failed" ? "danger" : filed ? "success" : "subtle",
       },
     ]);
     // What the Ready gate decided as each story was filed: Ready, or Refined and why (DIPO-495).
