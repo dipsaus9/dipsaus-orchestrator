@@ -40,6 +40,8 @@ import { insertRun } from "../../src/records";
 import { addStory } from "../../src/records/story-keys";
 import { insertStoryPr, setStoryPrState, type StoryPrState } from "../../src/records/story-prs";
 import { freeSlots } from "../../src/run-state";
+import { cardPrechecks } from "../../src/run/card-prechecks";
+import { checkCard } from "../../src/run/chat-cards";
 import type { BaseRead } from "../../src/run/work-run";
 import {
   gitChangedFiles,
@@ -642,6 +644,94 @@ describe("confirm and decline", () => {
       ),
     );
     expect(await refresh()).toEqual(["DIPO-1"]);
+  });
+});
+
+/** A next card for `line`, read against the real precheck of this office. */
+const card = (line: string) =>
+  checkCard(
+    { kind: "command", line, effect: "x" },
+    {
+      story: (id) => ({ id, lifecycle: "Ready" }),
+      prechecks: cardPrechecks(w.office, {
+        resumption: () => undefined,
+        workRun: () => undefined,
+        update: () => null,
+        startsPaused: () => undefined,
+        unavailable: () => null,
+        stories: {} as never,
+        lane: () => undefined,
+        nextUp: () => w.nextUp,
+      }),
+    },
+  );
+
+const problem = (line: string): string =>
+  (card(line) as { problems?: string[] }).problems?.[0]?.replace(/^line: /, "") ?? "";
+
+describe("the precheck a next card shares with confirm and decline (DIPO-605, 0026)", () => {
+  it("offers a story with a NEXT UP item and refuses one with none, as the commands refuse it", async () => {
+    story("DIPO-1", { milestone: "m-1" });
+    story("DIPO-2", { milestone: "m-2" });
+    await refresh();
+    expect(card("dipo next confirm DIPO-1")).toMatchObject({
+      ok: true,
+      run: { command: "nextUp.confirm", args: { story: "DIPO-1" } },
+    });
+    expect(card("dipo next decline DIPO-1")).toMatchObject({
+      ok: true,
+      run: { command: "nextUp.decline" },
+    });
+    for (const [verb, name] of [
+      ["confirm", "nextUp.confirm"],
+      ["decline", "nextUp.decline"],
+    ] as const) {
+      const refused = await command(name, { story: "DIPO-2" });
+      expect(refused.ok ? "" : refused.error.code).toBe("nextUp.notOffered");
+      expect(problem(`dipo next ${verb} DIPO-2`)).toBe(refused.ok ? "" : refused.error.message);
+    }
+    expect(w.started).toEqual([]);
+  });
+
+  it("refuses the Yes of a card whose item is gone, and starts nothing", async () => {
+    story("DIPO-1", { milestone: "m-1" });
+    await refresh();
+    expect(card("dipo next confirm DIPO-1").ok).toBe(true);
+    // The maintainer declines it meanwhile: the card read again is refused, and so is the Yes.
+    await command("nextUp.decline", { story: "DIPO-1" });
+    expect(card("dipo next confirm DIPO-1").ok).toBe(false);
+    expect((await command("nextUp.confirm", { story: "DIPO-1" })).ok).toBe(false);
+    expect(w.started).toEqual([]);
+  });
+
+  it("refuses a story with no NEXT UP offer because its line names another story, and a precheck that throws", async () => {
+    story("DIPO-1", { milestone: "m-1" });
+    story("DIPO-2", { milestone: "m-2" });
+    await refresh();
+    // The line names the story it acts on, whatever the card's effect says.
+    const other = card("dipo next confirm DIPO-2");
+    expect(other).toMatchObject({ ok: false });
+    expect(other).not.toHaveProperty("run");
+    expect(problem("dipo next confirm DIPO-2")).toContain("DIPO-2 is not offered as next up");
+    const broken = checkCard(
+      { kind: "command", line: "dipo next confirm DIPO-1", effect: "x" },
+      {
+        story: (id) => ({ id, lifecycle: "Ready" }),
+        prechecks: cardPrechecks(w.office, {
+          resumption: () => undefined,
+          workRun: () => undefined,
+          update: () => null,
+          startsPaused: () => undefined,
+          unavailable: () => null,
+          stories: {} as never,
+          lane: () => undefined,
+          nextUp: () => undefined,
+        }),
+      },
+    );
+    expect(broken.ok).toBe(false);
+    expect(broken).not.toHaveProperty("run");
+    expect(w.started).toEqual([]);
   });
 });
 

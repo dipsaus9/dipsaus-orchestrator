@@ -1414,6 +1414,10 @@ function proposalHead(proposal: PlanningProposalView["proposal"]): {
       return { title: `edit role ${proposal.name}` };
     case "role-remove":
       return { title: `remove role ${proposal.name}` };
+    case "memory":
+      return {
+        title: `${proposal.action} rule: ${proposal.text ?? proposal.rule ?? ""}`,
+      };
     default:
       return { title: String((proposal as { kind?: unknown }).kind ?? "proposal") };
   }

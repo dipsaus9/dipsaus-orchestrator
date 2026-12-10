@@ -21,6 +21,7 @@ import { replay } from "../../src/changelog/replay";
 import { EngineGit } from "../../src/git";
 import { storeGateDecision } from "../../src/gate-decisions/decisions";
 import { rosterHash } from "../../src/gate/hash";
+import { memoryOf } from "../../src/roles/base";
 import { systemSpawn } from "../../src/platform/process";
 import { latestGate } from "../../src/views/story";
 import { keyOf as storyKeyOf } from "../views/helpers";
@@ -115,6 +116,60 @@ describe("the roster from role files on the base", () => {
         const seen = changes();
         await s.manager.reloadIfChanged(office, git);
         expect(changes()).toBe(seen);
+      },
+      { fixture: BACKLOG_FIXTURE },
+    ));
+
+  it("reads .dipo/memory.md from the base, never the checkout, and raises one notice per refused line (DIPO-599)", () =>
+    withBareRemote(
+      async (repo) => {
+        writeRole(repo.dir, "developer", ROLE("Builds"));
+        const lines = [
+          "- Good rule. (2026-12-07)",
+          "a stray sentence",
+          ...Array.from({ length: 40 }, (_, n) => `- Rule ${n}. (2026-12-07)`),
+        ];
+        writeFileSync(join(repo.dir, ".dipo", "memory.md"), `${lines.join("\n")}\n`);
+        await repo.commitAll("add the memory file");
+        await pushMain(repo);
+        // The checkout changes after the commit: the base is what counts.
+        writeFileSync(
+          join(repo.dir, ".dipo", "memory.md"),
+          "- Only in the checkout. (2026-12-09)\n",
+        );
+
+        const engineGit = new EngineGit({ spawn: systemSpawn, env: repo.env });
+        const s = await officeSetup(repo.root, { features: [engineGit.feature] });
+        const office = resultOf<{ office: OfficeId }>(
+          await send(s, "office.open", { path: repo.dir }),
+        ).office;
+        resultOf(await send(s, "fixture.ping", {}, office));
+        const files = s.manager.roleFiles(office);
+        const memory = memoryOf(files ?? new Map());
+        expect(memory.rules).toHaveLength(40);
+        expect(memory.rules[0]?.text).toBe("Good rule.");
+        expect(memory.problems).toEqual([
+          ".dipo/memory.md:2: not a rule; a rule is `- <text> (<YYYY-MM-DD>)` with an optional `[path]` or `[ADR n]`",
+          ".dipo/memory.md:42: more than 40 rules; the rule is left out",
+        ]);
+        // The memory file is no role, and its change does not make the roster invalid.
+        expect(s.manager.roster(office).map((role) => role.name)).toEqual(["developer"]);
+        const notices = () => {
+          const result = replay(s.state.office(office), cursorAt(office, 0));
+          if (!result.ok) throw new Error(result.error.message);
+          return result.entries
+            .filter((entry) => entry.type === "engine.notice")
+            .map((entry) => entry.delta as { code: string; text: string })
+            .filter((notice) => notice.code === "memory.invalid");
+        };
+        expect(notices().map((notice) => notice.text)).toEqual([
+          expect.stringContaining(".dipo/memory.md:2:"),
+          expect.stringContaining(".dipo/memory.md:42:"),
+        ]);
+        const git = engineGit.forOffice(office);
+        await git?.fetch();
+        await s.manager.reloadIfChanged(office, git);
+        expect(notices()).toHaveLength(2);
       },
       { fixture: BACKLOG_FIXTURE },
     ));

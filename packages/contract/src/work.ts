@@ -476,6 +476,7 @@ export const PLANNING_PROPOSAL_CAPS = {
   section: 200,
   quote: 500,
   risks: 10,
+  memoryRule: 240,
 } as const;
 
 // The story types of 0012 F5.
@@ -737,7 +738,39 @@ const roleInstructions = z
   .max(proposalCaps.instructions)
   .describe("the role's instructions, Markdown");
 
+// A rule of the office's memory a planning session proposes to add, edit or remove (DIPO-599, 0028):
+// one line of `.dipo/memory.md`. `rule` is the text of the rule an edit or a removal names, word for
+// word as the file holds it; `text` is the new text of an added or edited rule; `date` (a day,
+// default: the day it is confirmed), `path` and `adr` complete the line. The engine checks the rest.
+const memoryText = OneLine(1, proposalCaps.memoryRule);
+const MemoryDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be a day such as 2026-12-07");
+
+const memoryShape = {
+  action: z.enum(["add", "edit", "remove"]),
+  rule: memoryText.optional().describe("edit and remove: the text of the rule it names"),
+  text: memoryText.optional().describe("add and edit: the rule's text, one statement"),
+  date: MemoryDay.optional().describe("add and edit: the day the maintainer decided it"),
+  path: ProposalPath.optional().describe("add and edit: a path the rule rests on"),
+  adr: z.int().positive().optional().describe("add and edit: the number of an ADR it rests on"),
+};
+
 export const PlanningProposal = z.discriminatedUnion("kind", [
+  z
+    .strictObject({ kind: z.literal("memory"), ...memoryShape, why: Why })
+    .superRefine((memory, ctx) => {
+      const issue = (message: string) => ctx.addIssue({ code: "custom", message });
+      const { action, rule, text, date, path, adr } = memory;
+      if (path !== undefined && adr !== undefined) issue("a rule names a path or an ADR, not both");
+      if (action === "add" && text === undefined) issue("an added rule needs its text");
+      if (action === "add" && rule !== undefined) issue("an added rule has no `rule` to name");
+      if (action !== "add" && rule === undefined) issue(`a ${action} names the rule by its text`);
+      if (action === "remove" && [text, date, path, adr].some((value) => value !== undefined)) {
+        issue("a removal names only the rule");
+      }
+      if (action === "edit" && [text, date, path, adr].every((value) => value === undefined)) {
+        issue("an edit changes at least one field");
+      }
+    }),
   z.strictObject({
     kind: z.literal("role"),
     name: RoleName,

@@ -869,6 +869,10 @@
         },
         "note": {
           "type": "string"
+        },
+        "head": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,40}$"
         }
       },
       "required": ["gate"]
@@ -897,6 +901,10 @@
         "note": {
           "type": "string",
           "minLength": 1
+        },
+        "head": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,40}$"
         }
       },
       "required": ["gate", "note"]
@@ -1118,6 +1126,117 @@
         }
       },
       "required": ["idea", "held"]
+    },
+    "watchlist.add.args": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "pattern": "^[^\\s:]+:[1-9]\\d*(?:[ \\t].*)?$"
+        }
+      },
+      "required": ["title", "evidence"]
+    },
+    "watchlist.add.result": {
+      "type": "object",
+      "properties": {
+        "idea": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "sightings": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "due": {
+          "type": "boolean"
+        }
+      },
+      "required": ["idea", "sightings", "due"]
+    },
+    "watchlist.seen.args": {
+      "type": "object",
+      "properties": {
+        "idea": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8,64}$"
+        }
+      },
+      "required": ["idea"]
+    },
+    "watchlist.seen.result": {
+      "type": "object",
+      "properties": {
+        "idea": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "sightings": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "due": {
+          "type": "boolean"
+        }
+      },
+      "required": ["idea", "sightings", "due"]
+    },
+    "watchlist.drop.args": {
+      "type": "object",
+      "properties": {
+        "idea": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8,64}$"
+        }
+      },
+      "required": ["idea"]
+    },
+    "watchlist.drop.result": {
+      "type": "object",
+      "properties": {
+        "idea": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "dropped": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": ["idea", "dropped"]
+    },
+    "watchlist.file.args": {
+      "type": "object",
+      "properties": {
+        "idea": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8,64}$"
+        }
+      },
+      "required": ["idea"]
+    },
+    "watchlist.file.result": {
+      "type": "object",
+      "properties": {
+        "idea": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "state": {
+          "type": "string",
+          "const": "held"
+        }
+      },
+      "required": ["idea", "state"]
     },
     "note.dismiss.args": {
       "type": "object",
@@ -1966,6 +2085,59 @@
                   },
                   "proposal": {
                     "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "memory"
+                          },
+                          "action": {
+                            "type": "string",
+                            "enum": ["add", "edit", "remove"]
+                          },
+                          "rule": {
+                            "description": "edit and remove: the text of the rule it names",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 240,
+                            "pattern": "^[^\\r\\n]*$"
+                          },
+                          "text": {
+                            "description": "add and edit: the rule's text, one statement",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 240,
+                            "pattern": "^[^\\r\\n]*$"
+                          },
+                          "date": {
+                            "description": "add and edit: the day the maintainer decided it",
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                          },
+                          "path": {
+                            "description": "add and edit: a path the rule rests on",
+                            "type": "string",
+                            "maxLength": 200,
+                            "pattern": "^[A-Za-z0-9_.@+][A-Za-z0-9_./@+-]*$"
+                          },
+                          "adr": {
+                            "description": "add and edit: the number of an ADR it rests on",
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "why": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "pattern": "^[^\\r\\n]*$",
+                            "description": "one line of why"
+                          }
+                        },
+                        "required": ["kind", "action", "why"],
+                        "additionalProperties": false
+                      },
                       {
                         "type": "object",
                         "properties": {
@@ -4169,6 +4341,59 @@
                   },
                   "proposal": {
                     "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "memory"
+                          },
+                          "action": {
+                            "type": "string",
+                            "enum": ["add", "edit", "remove"]
+                          },
+                          "rule": {
+                            "description": "edit and remove: the text of the rule it names",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 240,
+                            "pattern": "^[^\\r\\n]*$"
+                          },
+                          "text": {
+                            "description": "add and edit: the rule's text, one statement",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 240,
+                            "pattern": "^[^\\r\\n]*$"
+                          },
+                          "date": {
+                            "description": "add and edit: the day the maintainer decided it",
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                          },
+                          "path": {
+                            "description": "add and edit: a path the rule rests on",
+                            "type": "string",
+                            "maxLength": 200,
+                            "pattern": "^[A-Za-z0-9_.@+][A-Za-z0-9_./@+-]*$"
+                          },
+                          "adr": {
+                            "description": "add and edit: the number of an ADR it rests on",
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "why": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300,
+                            "pattern": "^[^\\r\\n]*$",
+                            "description": "one line of why"
+                          }
+                        },
+                        "required": ["kind", "action", "why"],
+                        "additionalProperties": false
+                      },
                       {
                         "type": "object",
                         "properties": {
@@ -6416,6 +6641,59 @@
         },
         "edited": {
           "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "memory"
+                },
+                "action": {
+                  "type": "string",
+                  "enum": ["add", "edit", "remove"]
+                },
+                "rule": {
+                  "description": "edit and remove: the text of the rule it names",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "pattern": "^[^\\r\\n]*$"
+                },
+                "text": {
+                  "description": "add and edit: the rule's text, one statement",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "pattern": "^[^\\r\\n]*$"
+                },
+                "date": {
+                  "description": "add and edit: the day the maintainer decided it",
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "path": {
+                  "description": "add and edit: a path the rule rests on",
+                  "type": "string",
+                  "maxLength": 200,
+                  "pattern": "^[A-Za-z0-9_.@+][A-Za-z0-9_./@+-]*$"
+                },
+                "adr": {
+                  "description": "add and edit: the number of an ADR it rests on",
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "why": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300,
+                  "pattern": "^[^\\r\\n]*$",
+                  "description": "one line of why"
+                }
+              },
+              "required": ["kind", "action", "why"],
+              "additionalProperties": false
+            },
             {
               "type": "object",
               "properties": {

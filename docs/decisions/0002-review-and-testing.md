@@ -101,6 +101,7 @@ The maintainer's actions:
 
 - `dipo approve <id> [--note]`: the gate is approved and the merge goes ahead.
 - `dipo reject <id> --note`: a fix round with the note as its item.
+- Both may come from a chat card the maintainer answers Yes (0024), with origin `chat`, for the gate and the head the card names: the Yes is refused when the head moved since, and the release-path gate stays refused by `dipo approve`.
 - A hand merge on GitHub: the Done check records the gate as approved by the maintainer.
 - **Override.** When a story parks `review-blocked`, its merge gate opens as well. `dipo approve <id> --note` overrides the verdict, records the override, and puts the story back In Review on the way to merging. A later code change gets a normal review again.
 

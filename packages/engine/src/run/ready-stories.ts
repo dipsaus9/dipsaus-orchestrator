@@ -43,6 +43,13 @@ export interface ReadyBatch {
   readonly last: PlannedChange | undefined;
 }
 
+/** Why a story with an edit still open in the lane is not set Ready yet; null when none is open. */
+export function readyEditOpen(lane: PlanningLane | undefined, key: StoryKey): string | null {
+  return lane?.isOpen(key, REVISE_KIND) === true
+    ? "an edit of it still waits for its backlog PR to merge; set it Ready after that"
+    : null;
+}
+
 /** The gate for one story and, when it passes, the lane change that sets it Ready. */
 export async function readyStory(
   deps: ReadyStoriesDeps,
@@ -52,11 +59,8 @@ export async function readyStory(
   const { key } = identity;
   const notFiledYet = `${identity.story} is not on the base branch yet; set it Ready once the backlog PR that filed it has merged`;
   if (key === null) return { messages: [notFiledYet] };
-  if (lane.isOpen(key, REVISE_KIND)) {
-    return {
-      messages: ["an edit of it still waits for its backlog PR to merge; set it Ready after that"],
-    };
-  }
+  const open = readyEditOpen(lane, key);
+  if (open !== null) return { messages: [open] };
   let decision;
   try {
     decision = await gate.recordGateDecision(office.officeId, key, "ready");

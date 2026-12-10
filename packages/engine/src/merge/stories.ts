@@ -39,8 +39,10 @@
 // - While auto-merge is on (`#watch`), each round reads the PR, its labels and the head's CI. dipo
 //   turns auto-merge off (`gh pr merge --disable-auto`) and then:
 //   - on a conflict, merges the base into the branch as git leaves it, markers and all, pushes, and
-//     hands the conflict to the worker as one fix round (`FixRounds.conflict`); a conflict in a path
-//     the worker cannot write parks the story `conflict`;
+//     hands the conflict to the worker as one fix round (`FixRounds.conflict`), started without
+//     waiting for it: the round queues in the places' serialized queue, whose drain may wait for
+//     this round's queue (a guarded lift), so a round never awaits it (DIPO-606); a conflict in a
+//     path the worker cannot write parks the story `conflict`;
 //   - on red required checks (on a by-rule PR, the close-out head's), leaves the fix round to the
 //     CI path (`StoryPrs`, `FixRounds.consider`), whose lift sets the story In Progress again; the
 //     next close-out writes the final summary anew;
@@ -78,6 +80,7 @@ import type { NewEntry } from "../changelog/log";
 import type { OfficeConfig } from "../config";
 import type { OfficeHandle } from "../db/office";
 import type { Logger } from "../log/logger";
+import { background } from "../platform/background";
 import {
   type AutoMergeHost,
   CodeHostError,
@@ -94,6 +97,7 @@ import {
 import { reportedCiCriteria } from "../records/criteria";
 import { runConfigOf } from "../records/config-snapshot";
 import { catchUpsOf } from "../run/conflicts";
+import { unhandedConflict } from "../run/fix-rounds";
 import { openPark, type ParkWriter, parkStory } from "../run/park";
 import { heldByPark, type ParkStore } from "../records/park-state";
 import type { RunStoryFacts } from "../run/resume";
@@ -359,6 +363,9 @@ export class StoryMerges {
       this.#headChanged(ctx, run, stored, view.headSha);
       return;
     }
+    // A conflict merge of dipo's on the branch whose round never queued, though GitHub no longer
+    // shows the PR as conflicting (DIPO-608); a conflicting one goes to `#conflict` below.
+    if (view.mergeable !== "conflicting") await this.#recordedHandOff(ctx, run);
     if (!(await this.#approvedGate(ctx, pr))) return;
     if (view.mergeable === "conflicting") return this.#conflict(ctx, run, stored);
     await this.#arm(ctx, pr);
@@ -1178,7 +1185,7 @@ export class StoryMerges {
   ): Promise<void> {
     const office = ctx.officeId;
     const branch = run.branch as string;
-    const { merged, item } = hand;
+    const { merged } = hand;
     const pushed = await this.#push(ctx, run, branch);
     ctx.write(() => [
       notice(
@@ -1190,10 +1197,55 @@ export class StoryMerges {
       ),
     ]);
     await this.#deps.prSync(office, run.runId).catch(() => undefined);
-    const queued = await this.#deps.conflict?.(office, run.runId, { head: merged.commit, item });
-    if (queued !== true) {
-      ctx.logger?.warn("the conflict was not handed to the worker", { run: run.runId });
+    this.#queueConflict(ctx, run, hand);
+  }
+
+  /**
+   * The recorded conflict merge that is the branch head, with no round queued for it (a hand-off a
+   * hang cut short, DIPO-608): its item is built again from git and the round queued, with no
+   * push and no notice. One round per head holds: a head whose round queued is never found again.
+   */
+  async #recordedHandOff(ctx: StoryMergeContext, run: StoredRun): Promise<void> {
+    const merge = unhandedConflict(ctx.office, run.runId);
+    if (merge === null || merge.commit === null) return;
+    const git = this.#deps.git;
+    if ((await git.head(ctx.officeId, run.branch as string)) !== merge.commit) return;
+    const merged: CatchUpMerged = {
+      base: merge.base,
+      onto: merge.onto,
+      tip: merge.tip,
+      commit: merge.commit,
+      conflicts: merge.conflicts,
+      taskFile: null,
+      outsideBox: true,
+    };
+    const item = await git.conflictItem(ctx.officeId, this.#mergeRun(ctx, run), merged);
+    this.#queueConflict(ctx, run, { merged, item });
+  }
+
+  /** Starts the conflict's fix round, never awaited: it must not wait on the places' queue. */
+  #queueConflict(
+    ctx: StoryMergeContext,
+    run: StoredRun,
+    hand: { readonly merged: CatchUpMerged; readonly item: FixItem },
+  ): void {
+    const office = ctx.officeId;
+    const { merged, item } = hand;
+    const conflict = this.#deps.conflict;
+    const warn = (message: string, fields: Readonly<Record<string, unknown>>) =>
+      ctx.logger?.warn(message, fields);
+    if (conflict === undefined) {
+      warn("the conflict was not handed to the worker", { run: run.runId });
+      return;
     }
+    // Started, never awaited: the round must not wait on the places' serialized queue (DIPO-606).
+    void background(() => conflict(office, run.runId, { head: merged.commit, item }), {
+      failed: "the conflict was not handed to the worker",
+      fields: { office, run: run.runId },
+      log: warn,
+    }).then((queued) => {
+      if (queued === false) warn("the conflict was not handed to the worker", { run: run.runId });
+    });
   }
 
   /** The merge was made on the branch but not recorded: nothing is pushed or handed over. */

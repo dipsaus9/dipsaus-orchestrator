@@ -56,7 +56,11 @@ import {
   rejectIdea,
 } from "../records/ideas";
 import { tellBackground } from "../views/background";
+<<<<<<< 8da541a52b5a25161f52fdfcc72ef0072b823162
 import type { JsonSchema } from "../workers/types";
+=======
+import { registerWatchlist } from "./watchlist";
+>>>>>>> fdfa3740d494f2697b884eadeacd0241e037b4b6
 
 /** The characters of an idea's id its `<idea>` tag gives the session. */
 export const AUDIT_ID_CHARS = 12;
@@ -219,7 +223,8 @@ export class IdeaAudits {
   /**
    * `office.ideas`: the held, passed and rejected ideas of the office; `idea.add`: the
    * maintainer's quick idea (`dipo idea`, the TUI's idea key), held with the story it is about if
-   * any and audited at once, since it has no run.
+   * any and audited at once, since it has no run; the watch list's commands (0028), whose `file`
+   * hands an item to this audit.
    */
   get feature(): FeatureModule {
     return {
@@ -232,6 +237,7 @@ export class IdeaAudits {
             return ideaViews(ctx.office, args.state as IdeaState | undefined);
           },
         });
+        registerWatchlist(registry, (office) => this.poke(office));
         registry.addOfficeCommand({
           definition: ideaAdd,
           handle: (ctx, args) => {

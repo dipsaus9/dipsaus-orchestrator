@@ -23,11 +23,13 @@ import { cleanDoorStrings, doorKeysClean } from "../box/door";
 import { checkStoryLine } from "../gate/rules";
 import { editRoleFile, renderRoleFile, roleFilePath } from "../roles/file";
 import { loadRoleFiles } from "../roles/base";
+import { applyMemoryChange, MEMORY_FILE } from "../roles/memory";
 import { parseRoleFile } from "../roles/parse";
 import {
   type FileTarget,
   type RefineTarget,
   type ReviseTarget,
+  type MemoryTarget,
   type RoleAddTarget,
   type RoleEditTarget,
   storyDescription,
@@ -122,6 +124,21 @@ function roleProblems(
   if (text === null) return [`${path}: no YAML frontmatter between --- lines at the top`];
   const loaded = parseRoleFile(path, text);
   return loaded.ok ? [] : [loaded.message];
+}
+
+/** The engine's checks of a memory proposal against the memory file on the base (DIPO-599, 0028). */
+function memoryProblems(
+  proposal: Extract<PlanningProposal, { kind: "memory" }>,
+  facts: RoleFacts | undefined,
+): string[] {
+  if (facts === undefined) return ["this office's memory file is not loaded yet; try again soon"];
+  const { kind: _kind, why: _why, ...change } = proposal;
+  const result = applyMemoryChange(facts.files.get(MEMORY_FILE), {
+    ...change,
+    // The day is the one the maintainer's confirm gives; any day checks the rest.
+    date: change.date ?? "1970-01-01",
+  });
+  return result.ok ? [] : [result.reason];
 }
 
 /** The problem when `role` is not in the roster of the base's role files (DIPO-476). */
@@ -220,6 +237,8 @@ export function proposalProblems(
     case "role-edit":
     case "role-remove":
       return roleProblems(proposal, roles);
+    case "memory":
+      return memoryProblems(proposal, roles);
     case "story":
       return [
         ...lineProblems(proposal.storyLine, proposal.type === "spike", "storyLine"),
@@ -417,6 +436,26 @@ export function refineTargetOf(
   draftTitle: string,
 ): RefineTarget {
   return { ...fileTargetOf(run, proposal, story), draftTitle };
+}
+
+/** Pure: the `memory` target of a confirmed memory proposal; an add or edit without a day gets `today`. */
+export function memoryTargetOf(
+  run: string,
+  proposal: number,
+  memory: Extract<PlanningProposal, { kind: "memory" }>,
+  today: string,
+): MemoryTarget {
+  const { action, rule, text, date, path, adr } = memory;
+  return {
+    run,
+    proposal,
+    action,
+    ...(rule === undefined ? {} : { rule: rule.trim() }),
+    ...(text === undefined ? {} : { text: text.trim() }),
+    ...(action === "add" ? { date: date ?? today } : date === undefined ? {} : { date }),
+    ...(path === undefined ? {} : { path }),
+    ...(adr === undefined ? {} : { adr }),
+  };
 }
 
 /** Pure: the `role-add` target of a confirmed role proposal. */

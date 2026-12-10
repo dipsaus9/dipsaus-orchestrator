@@ -28,6 +28,7 @@ import { Places, type PlacesDeps } from "../run-state/places";
 import { RunReattacher, type RunReattacherDeps } from "../run/reattach";
 import type { SignalProcess } from "../platform/process";
 import { baseStoryFacts, RunResumer, type RunResumerDeps } from "../run/resume";
+import { branchHeadIn, conflictItemIn } from "../merge/story-git";
 import { gitReviewOps, ReviewLauncher } from "../run/review-launch";
 import { FixRounds, type FixRoundsDeps } from "../run/fix-rounds";
 import { Reviews } from "../run/reviews";
@@ -452,6 +453,8 @@ function buildOutcomes(
     treeKey: (office, run, taskFile, head) =>
       gitReviewOps(ports.git).codeTreeKey(office, taskFile, head),
     ...given("refreshStory", ports.refreshStory),
+    // A recorded conflict merge still the branch head is handed over again (DIPO-608).
+    recordedConflict: recordedConflictOf(ports),
     ...given("onChanged", ports.onChanged),
     ...given("warn", ports.warn),
   });
@@ -511,6 +514,29 @@ function restoreStatusOf(ports: RunPorts): (office: OfficeId, run: StoredRun) =>
       branch: run.branch,
       to: "In Progress",
     });
+  };
+}
+
+/** The conflict item of a recorded merge that is still the run's branch head, from git (DIPO-608). */
+function recordedConflictOf(ports: RunPorts): NonNullable<FixRoundsDeps["recordedConflict"]> {
+  const itemMax = itemMaxOf(ports);
+  return async (officeId, run, merged) => {
+    const git = ports.git(officeId);
+    if (git === undefined || run.branch === null || merged.commit === null) return null;
+    if ((await branchHeadIn(git, run.branch)) !== merged.commit) return null;
+    return await conflictItemIn(
+      git,
+      {
+        base: merged.base,
+        onto: merged.onto,
+        tip: merged.tip,
+        commit: merged.commit,
+        conflicts: merged.conflicts,
+        taskFile: null,
+        outsideBox: true,
+      },
+      itemMax(officeId, run),
+    );
   };
 }
 

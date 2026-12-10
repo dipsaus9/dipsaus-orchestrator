@@ -17,6 +17,7 @@ import {
 import { CommandError } from "../commands/errors";
 import type { FeatureModule } from "../commands/registry";
 import type { Logger } from "../log/logger";
+import { resumeStartsPrecheck } from "../run/starts-paused";
 import type { SoftwareStream } from "../software-stream/stream";
 
 import type { DrainRequest } from "./drain";
@@ -163,10 +164,8 @@ export function controlFeature(deps: ControlDeps): FeatureModule {
         handle: () => {
           // Lifts every office's starts paused (0020). Target state (0005): with nothing paused it
           // changes nothing. Without the state database it refuses with `database.unavailable`.
-          const unavailable = lifecycle.unavailable;
-          if (unavailable !== null) {
-            throw new CommandError(unavailable.code, unavailable.message, unavailable.details);
-          }
+          const refused = resumeStartsPrecheck({ unavailable: lifecycle.unavailable });
+          if (refused !== null) throw refused;
           const lifted = deps.liftStartsPaused?.("the maintainer ran dipo daemon resume-starts");
           return { result: { state: lifecycle.state }, changed: (lifted ?? 0) > 0 };
         },

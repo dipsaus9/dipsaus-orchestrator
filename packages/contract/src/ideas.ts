@@ -13,14 +13,16 @@ const Count = z.int().nonnegative();
 const Timestamp = z.iso.datetime();
 
 // Where an idea came from: a worker's follow-up, spike or tool proposal, a reviewer's advisory
-// finding, a planning session's aside, or the maintainer's quick idea.
-export const IDEA_ORIGINS = ["proposal", "finding", "aside", "quick"] as const;
+// finding, a planning session's aside, the maintainer's quick idea, or an item of the watch list
+// (0028) that the maintainer filed.
+export const IDEA_ORIGINS = ["proposal", "finding", "aside", "quick", "watch"] as const;
 export const IdeaOrigin = openEnum(IDEA_ORIGINS);
 export type IdeaOrigin = z.infer<typeof IdeaOrigin>;
 
 // `held` until its audit decides; `passed` with a proposed user story, or `rejected` with its
-// reason. A rejected idea is kept.
-export const IDEA_STATES = ["held", "passed", "rejected"] as const;
+// reason. A rejected idea is kept. `watching` is an item of the watch list (0028): the
+// maintainer's own "not yet", kept without an audit until it is filed or dropped.
+export const IDEA_STATES = ["held", "passed", "rejected", "watching"] as const;
 export const IdeaState = z.enum(IDEA_STATES);
 export type IdeaState = z.infer<typeof IdeaState>;
 
@@ -44,7 +46,15 @@ export const IDEA_CAPS = {
   proposed: 2_000,
   why: 1_000,
   serves: 40,
+  // A watch item's evidence line: `<file>:<line>` and what was seen there.
+  watchEvidence: 300,
 } as const;
+
+/** The most items the watch list holds at once (0028); a 21st is refused until one leaves. */
+export const WATCH_LIMIT = 20;
+
+/** The sightings after which a watch item is due for a story (0028); code marks it, never files it. */
+export const WATCH_DUE_SIGHTINGS = 3;
 
 const caps = IDEA_CAPS;
 const Text = (max: number) => z.string().trim().min(1).max(max);
@@ -140,6 +150,17 @@ export const IdeaRef = z
   .string()
   .regex(/^[0-9a-f]{8,64}$/, "expected an idea id, or at least its first 8 characters");
 
+/**
+ * A watch item's evidence (0028): one line that starts with the file and the line it was seen at,
+ * `<file>:<line>`, and may go on with what was seen there.
+ */
+export const WatchEvidence = z
+  .string()
+  .trim()
+  .min(1)
+  .max(IDEA_CAPS.watchEvidence)
+  .regex(/^[^\s:]+:[1-9]\d*(?:[ \t].*)?$/, "expected `<file>:<line>` and what was seen there");
+
 /** The longest quick idea the maintainer hands to the audit, in characters. */
 export const QUICK_IDEA_MAX = IDEA_CAPS.text;
 
@@ -165,6 +186,12 @@ export const IdeaView = z.object({
   answer: IdeaAnswer.optional(),
   answeredAt: Timestamp.optional(),
   draft: z.string().optional(),
+  // A watch item (0028): the times it was seen, first to last, the thread that first noted it, and
+  // whether it was seen often enough (`WATCH_DUE_SIGHTINGS`) to be offered as a story. A filed item
+  // keeps its sightings, and `draft` is the story it became.
+  sightings: z.array(Timestamp).optional(),
+  thread: z.string().optional(),
+  due: z.boolean().optional(),
 });
 export type IdeaView = z.infer<typeof IdeaView>;
 
@@ -174,6 +201,7 @@ export const IDEA_ORIGIN_WORDS: Readonly<Record<IdeaOrigin, string>> = {
   finding: "a reviewer's advisory finding",
   aside: "a planning session's aside",
   quick: "the maintainer's quick idea",
+  watch: "an item of the watch list",
 };
 
 /** Pure: what an idea's origin says, for an origin this contract may not know yet. */

@@ -1,4 +1,4 @@
-// `dipo ideas [--state held|passed|rejected] [--office <id>] [--json]` (DIPO-452; 0022): reads
+// `dipo ideas [--state held|passed|rejected|watching] [--office <id>] [--json]` (DIPO-452; 0022): reads
 // `office.ideas` and prints a count line, then each idea with its state, id, origin, source story
 // and title, and under it a passed idea's proposed user story, a rejected idea's reason and who
 // gave it, or what a held idea waits for; `--json` prints the read's result; it never starts the
@@ -146,7 +146,7 @@ const IDEAS: IdeaView[] = officeIdeas.result.parse([
 
 describe("dipo ideas (DIPO-452)", () => {
   it("lists the held, passed and rejected ideas with their reasons", () => {
-    expect(formatIdeas("shop", IDEAS)).toEqual([
+    expect(formatIdeas("shop", IDEAS, 0)).toEqual([
       "shop · ideas 5 · held 2 · passed 1 · rejected 2",
       "PASSED   3f2a9c1b7d4e proposal DIPO-140  Cap the PR poll retry",
       "    Found: The poll retries a failed read at once, without a limit.",
@@ -173,24 +173,62 @@ describe("dipo ideas (DIPO-452)", () => {
   it("names a milestone a passed idea serves", () => {
     const [passed] = IDEAS;
     if (passed?.proposal === undefined) throw new Error("no passed idea");
-    const lines = formatIdeas("shop", [
-      { ...passed, proposal: { ...passed.proposal, serves: "m-3" } },
-    ]);
+    const lines = formatIdeas(
+      "shop",
+      [{ ...passed, proposal: { ...passed.proposal, serves: "m-3" } }],
+      0,
+    );
     expect(lines).toContain("    Serves: milestone m-3");
   });
 
   it("says a rejected aside was dismissed from the desk's IDEAS (DIPO-538)", () => {
     const aside = IDEAS[2];
     if (aside === undefined) throw new Error("no rejected aside");
-    expect(formatIdeas("shop", [{ ...aside, answer: "dismissed" }]).slice(1)).toEqual([
+    expect(formatIdeas("shop", [{ ...aside, answer: "dismissed" }], 0).slice(1)).toEqual([
       "REJECTED c1b2c3d4e5f6 aside -  Rename the desk",
       "    Rejected by the audit: No problem in the code: it is a naming taste.",
       "    Dismissed by you.",
     ]);
   });
 
+  it("shows a watching item with its evidence, sightings, age and when it is due (DIPO-600)", () => {
+    const now = Date.parse("2026-12-08T12:00:00Z");
+    const watching: IdeaView = {
+      id: "d1b2c3d4e5f6a7b8".padEnd(64, "0"),
+      origin: "watch",
+      title: "Slow scan",
+      text: "packages/engine/src/scan/index.ts:1 slow",
+      state: "watching",
+      attempts: 0,
+      createdAt: "2026-12-01T12:00:00.000Z",
+      sightings: ["2026-12-01T12:00:00.000Z", "2026-12-08T09:00:00.000Z"],
+    };
+    expect(formatIdeas("shop", [watching], now)).toEqual([
+      "shop · ideas 1 · held 0 · passed 0 · rejected 0 · watching 1",
+      "WATCHING d1b2c3d4e5f6 watch -  Slow scan",
+      "    Evidence: packages/engine/src/scan/index.ts:1 slow",
+      "    Seen 2 times, first 7 days ago, last today.",
+    ]);
+    const due = {
+      ...watching,
+      due: true,
+      sightings: [...(watching.sightings ?? []), "2026-12-08T10:00:00.000Z"],
+    };
+    expect(formatIdeas("shop", [due], now).slice(2)).toEqual([
+      "    Evidence: packages/engine/src/scan/index.ts:1 slow",
+      "    Seen 3 times, first 7 days ago, last today.",
+      "    Due for a story: dipo watchlist file sends it through the audit.",
+    ]);
+  });
+
+  it("reads office.ideas of the watching state", async () => {
+    const { deps, sent } = fake([]);
+    expect(await main(["ideas", "--state", "watching"], deps)).toBe(0);
+    expect(sent).toEqual([{ name: "office.ideas", args: { office: OFFICE, state: "watching" } }]);
+  });
+
   it("says when no idea is held", () => {
-    expect(formatIdeas("shop", [])).toEqual([NO_IDEAS]);
+    expect(formatIdeas("shop", [], 0)).toEqual([NO_IDEAS]);
   });
 
   it("reads office.ideas for the office, with --state, never starting the daemon", async () => {

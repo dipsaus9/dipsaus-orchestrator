@@ -251,6 +251,7 @@ import {
   PLANNING_REFUSALS_SHOWN,
   readProposals,
   roleAddTargetOf,
+  memoryTargetOf,
   roleEditTargetOf,
   type RoleFacts,
   rosterProblems,
@@ -293,8 +294,11 @@ import {
   cardView,
   readCards,
 } from "./chat-cards";
+<<<<<<< 8da541a52b5a25161f52fdfcc72ef0072b823162
 >>>>>>> d75db32b6547e9d3b4fa9845e5a335a0b75440a5
 import { openQuestionViews } from "../run-state/questions";
+=======
+>>>>>>> fdfa3740d494f2697b884eadeacd0241e037b4b6
 import { type HostStarter, runLaunchPaths } from "./launch";
 import { sessionUuid } from "./prompts";
 import { prepareRunTempDirs } from "./temp-dirs";
@@ -2254,7 +2258,9 @@ export class PlanningSessions {
         ? `[dipo] The maintainer confirmed proposal ${item.n}, but it could not be filed: ${view.detail ?? "the backlog lane closed it"}.`
         : role !== null
           ? `[dipo] The maintainer confirmed proposal ${item.n}: role \`${role.name}\` ${role.change} in dipo's backlog PR. Do not propose it again.`
-          : `[dipo] The maintainer confirmed proposal ${item.n}${stories.length === 0 ? "; dipo files it in its backlog PR" : `: ${stories.join(" and ")} in dipo's backlog PR`}.${(view.gate ?? []).map((line) => ` ${line.replace(/\.$/, "")}.`).join("")} Do not propose it again.`,
+          : item.proposal.kind === "memory"
+            ? `[dipo] The maintainer confirmed proposal ${item.n}: the memory change (${item.proposal.action}) goes in dipo's backlog PR, and the rule applies in threads once that PR has merged. Do not propose it again.`
+            : `[dipo] The maintainer confirmed proposal ${item.n}${stories.length === 0 ? "; dipo files it in its backlog PR" : `: ${stories.join(" and ")} in dipo's backlog PR`}.${(view.gate ?? []).map((line) => ` ${line.replace(/\.$/, "")}.`).join("")} Do not propose it again.`,
     );
     this.#append(open, () => [this.#updated(open)]);
     return {
@@ -2401,6 +2407,17 @@ export class PlanningSessions {
         const draft = this.#openDraft(handle, proposal.draft);
         return [await lane.drop({ key: draft.key, story: draft.story }, "draft")];
       }
+      case "memory":
+        return [
+          await lane.changeMemory(
+            memoryTargetOf(
+              run,
+              item.n,
+              proposal,
+              new Date(this.#deps.clock.now()).toISOString().slice(0, 10),
+            ),
+          ),
+        ];
       case "role":
         return [await lane.addRole(roleAddTargetOf(run, item.n, proposal))];
       case "role-edit":
@@ -3022,12 +3039,6 @@ export class PlanningSessions {
         const found = handle.deferred(() => resolveStoryRef(handle, id.toUpperCase()));
         const view = found.ok ? handle.deferred(() => storyView(handle, found.key)) : null;
         return !found.ok || view === null ? null : { id: found.story, lifecycle: view.lifecycle };
-      },
-      question: (id) => {
-        const asked = handle
-          .deferred(() => openQuestionViews(handle))
-          .find((view) => view.question === id);
-        return asked === undefined ? null : { story: asked.work.story };
       },
     };
   }

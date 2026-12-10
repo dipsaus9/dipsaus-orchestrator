@@ -1,3 +1,4 @@
+<<<<<<< 8da541a52b5a25161f52fdfcc72ef0072b823162
 <<<<<<< 0b2bc0eceddcaba578756ecfc15db469875e658e
 # Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-596)
 
@@ -6,6 +7,13 @@
 DIPO-596 is set to test-before-merge. At its gate the maintainer runs 0026's probes **P5** (the filing review finds what it must and passes what is sound: a `duplicate` finding naming DIPO-1, a `cause` finding with the real line, a `criteria` finding and a `pass`; after a second round with a finding left the card asks with it shown; the review session's plan has the audit kind's tools only and no `--mcp-config`, and the office's slot count is unchanged while it runs) and **P8** (the code-built answers reach the model: the filed story has tier S and milestone `m-1`, the chat's next answer and its split proposal do not propose M or `m-2` again, and the `[dipo]` line names the two answers) by hand on a scratch office, as 0026 section 10 sets them up. If P5 misses its duplicate or its false cause, the review prompt (`packages/engine/src/prompts/contract/filing-review-box.md`) is rewritten before this story merges (0026, U5). The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
 =======
 # Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587)
+=======
+# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587, DIPO-604)
+
+## Pending: an update from a card (0026, DIPO-604)
+
+DIPO-604 is set to test-before-merge. At its gate the maintainer runs 0026's probe **P9** (an update from a card ends the thread's session and the thread goes on; **U9**) by hand on a scratch office: the chat offers `dipo update` as a card with the office idle and again with a story run open (refused with `1 story run`), the maintainer answers 1 Yes with no run, and then sends a message in the same thread (a fresh session answers from the thread's record, and no box of the thread is left). The builder writes the result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of this probe is recorded here.
+>>>>>>> fdfa3740d494f2697b884eadeacd0241e037b4b6
 
 ## Pending: the state probes of wave 2, second half (0025, DIPO-587)
 

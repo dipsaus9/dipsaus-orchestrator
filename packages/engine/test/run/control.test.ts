@@ -1111,6 +1111,32 @@ describe("story views and reconcile (DIPO-56)", () => {
     expect(codes).toEqual(["reconcile.runStopped"]);
   });
 
+  // DIPO-606: a run reconcile ends without a merge never leaves its claim open.
+  it("stopForReconcile releases the claim of a dropped run and keeps a parked one's for resume", async () => {
+    const run = findRun(w.f.office, w.f.run);
+    if (run === null) throw new Error("no run");
+    const notice = { code: "reconcile.runStopped", text: "DIPO-1 is Ready in Backlog.md" };
+    await w.control.stopForReconcile(w.f.office, run, notice, "dropped");
+    expect(findRun(w.f.office, w.f.run)?.ending).toBe("dropped");
+    expect(findClaim(w.f.office, w.f.run)).toMatchObject({ releaseReason: "reconciled" });
+    expect(findClaim(w.f.office, w.f.run)?.releasedAt).not.toBeNull();
+    // The branch is kept for the story's next claim, so `dipo run` takes it again (0010).
+    expect(
+      w.f.office.get<{ branch: string }>(
+        "select branch from released_branches where office_id = $office_id",
+      ),
+    ).toEqual({ branch: "DIPO-1/add-a-greeting" });
+  });
+
+  it("stopForReconcile keeps the claim of a run its story's Parked status ends, for dipo resume", async () => {
+    const run = findRun(w.f.office, w.f.run);
+    if (run === null) throw new Error("no run");
+    const notice = { code: "reconcile.runStopped", text: "DIPO-1 is Parked in Backlog.md" };
+    await w.control.stopForReconcile(w.f.office, run, notice, "parked");
+    expect(findRun(w.f.office, w.f.run)?.ending).toBe("parked");
+    expect(findClaim(w.f.office, w.f.run)?.releasedAt).toBeNull();
+  });
+
   it("parkForReconcile parks scope-violation without writing on the branch", async () => {
     const run = findRun(w.f.office, w.f.run);
     if (run === null) throw new Error("no run");
