@@ -6,7 +6,7 @@ import type { GateRole } from "../gate/types";
 import { baseCommit, filesAt } from "../box/image";
 import type { OfficeGit } from "../git/office";
 
-import { MEMORY_FILE, parseMemoryFile, type MemoryFile } from "./memory";
+import { MEMORY_FILE, memoryRefPath, parseMemoryFile, type MemoryFile } from "./memory";
 import { parseRoleFile, ROLES_DIR, type Role } from "./parse";
 
 export interface BaseRoles {
@@ -18,6 +18,8 @@ export interface BaseRoles {
    * role files and, when the base has it, the memory file (DIPO-599), which is no role.
    */
   readonly files: ReadonlyMap<string, string | undefined>;
+  /** The paths the memory file's rules name that exist on the base (DIPO-601); absent when not read. */
+  readonly memoryPaths?: ReadonlySet<string>;
 }
 
 /** The roster the gate reads: a role is a code role when its kind is `code`. */
@@ -80,6 +82,16 @@ export function readBaseRoles(git: OfficeGit): Promise<BaseRoles | null> {
     const files = new Map(paths.map((path) => [path, read.get(path)?.text]));
     const memory = read.get(MEMORY_FILE);
     if (memory?.text !== undefined) files.set(MEMORY_FILE, memory.text);
-    return loadRoleFiles(files);
+    // What the rules point at, so a rule whose path left the base shows as `check` (0028).
+    const named = [
+      ...new Set(
+        parseMemoryFile(memory?.text).rules.flatMap((rule) => {
+          const path = rule.ref === undefined ? null : memoryRefPath(rule.ref);
+          return path === null || path === "" || path.startsWith("-") ? [] : [path];
+        }),
+      ),
+    ];
+    const there = named.length === 0 ? new Map() : await filesAt(session, commit, named);
+    return { ...loadRoleFiles(files), memoryPaths: new Set(there.keys()) };
   });
 }

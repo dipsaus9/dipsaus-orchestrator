@@ -4,6 +4,7 @@
 
 import {
   officeForget,
+  officeMemory,
   officeOpen,
   officeReloadConfig,
   officeRoles,
@@ -33,6 +34,14 @@ export function officeFeature(manager: OfficeManager): FeatureModule {
       registry.addSoftwareCommand({
         definition: officeSetPrivacy,
         handle: (_ctx, args) => manager.setPrivacy(args.office, args.key, args.value),
+      });
+      // `office.memory` (DIPO-601): the rules of the base with their marks, and the watch list.
+      registry.addRead({
+        definition: officeMemory,
+        handle: (ctx, args) => {
+          if (ctx.office === undefined) throw new Error("office.memory runs with its office");
+          return manager.memoryView(args.office, ctx.office, ctx.clock.now());
+        },
       });
       // `office.roles` (DIPO-473): the roster the office holds, no git read.
       registry.addRead({
