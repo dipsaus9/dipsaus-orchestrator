@@ -3,10 +3,10 @@ id: DIPO-610
 title: >-
   an open TUI desk shows every item as soon as it appears and drops it as soon
   as it leaves
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-10 13:41'
-updated_date: '2026-12-10 14:06'
+updated_date: '2026-12-10 14:12'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -62,8 +62,8 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 When an office's desk items change, by the identity the desk notification uses, the office stream gets one office.deskChanged notice, and none when they stay the same
-- [ ] #2 An open TUI desk reads office.desk again on that notice, so an item that appears or leaves shows within a second without reopening the TUI
-- [ ] #3 DESK_EVENTS, DESK_NOTICES and the Parked rule are removed as the TUI's reason to read the desk; the read after a store re-read stays
-- [ ] #4 The desk notification still posts each added item once; dipo watch and the ticker show no line for the notice
+- [x] #1 When an office's desk items change, by the identity the desk notification uses, the office stream gets one office.deskChanged notice, and none when they stay the same
+- [x] #2 An open TUI desk reads office.desk again on that notice, so an item that appears or leaves shows within a second without reopening the TUI
+- [x] #3 DESK_EVENTS, DESK_NOTICES and the Parked rule are removed as the TUI's reason to read the desk; the read after a store re-read stays
+- [x] #4 The desk notification still posts each added item once; dipo watch and the ticker show no line for the notice
 <!-- AC:END -->
