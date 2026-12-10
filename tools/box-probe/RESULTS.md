@@ -1,7 +1,4 @@
-<<<<<<< 493886cfa70aef86c19f813526e8720442414dd5
-# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-589)
-=======
-# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587, DIPO-596, DIPO-597, DIPO-604)
+# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587, DIPO-596, DIPO-597, DIPO-604, DIPO-589)
 
 ## Pending: the fix proposal (0026, DIPO-597)
 
@@ -18,7 +15,6 @@ DIPO-604 is set to test-before-merge. At its gate the maintainer runs 0026's pro
 ## Pending: the state probes of wave 2, second half (0025, DIPO-587)
 
 DIPO-587 is set to test-before-merge. At its gate the maintainer runs 0025's probes by hand on the Mac, with the DIPO-580 script `mcp-probe.sh` extended for them: **P9** steps 1 to 3 (`why`, `backlog_prs`, `drafts` and `retro`: the ready-decision block and the unfinished dependency named as separate lines, the verdict equal to the Desk room's reason, the state and row counts unchanged, a failed read printed as `unknown: <read> failed`) and **P3** step 1 for `drafts` and `backlog_prs` (no result holds `OFFICE-B-ONLY`). They need the daemon's own state, so the script prints the questions. The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
->>>>>>> 9114146049023889641c7e1fdca58708e01a654c
 
 ## Pending: the state probes of wave 2, first half (0025, DIPO-586)
 

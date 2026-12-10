@@ -12,11 +12,7 @@
 // then scrubbed (`scrubResultText`). A limit or a failed read is a tool error the model reads.
 //
 // The tools built so far: `story`, `desk`, `queue`, `office`, `history`, `run`, `run_tail`,
-<<<<<<< 493886cfa70aef86c19f813526e8720442414dd5
-// `background`, `pr` and `ci_log`. Each wave of 0025 adds its own here and to the adapter's list.
-=======
-// `background`, `backlog_prs`, `drafts`, `retro` and `why`. Each wave of 0025 adds its own here and to the adapter's list.
->>>>>>> 9114146049023889641c7e1fdca58708e01a654c
+// `background`, `backlog_prs`, `drafts`, `retro`, `why`, `pr` and `ci_log`. Each wave of 0025 adds its own here and to the adapter's list.
 
 import type {
   BackgroundItem,
@@ -32,11 +28,14 @@ import type { McpCallOutcome, McpToolListing, McpTools } from "../box/mcp";
 import type { ProxyOwner } from "../box/model-proxy";
 import { isSecretPath, scrubResultText } from "../context/secrets";
 import type { OfficeHandle } from "../db/office";
-<<<<<<< 493886cfa70aef86c19f813526e8720442414dd5
-import { actionsJobOf, type GithubReads, type HostPr, type PrCheck } from "../platform/host";
+import { openQuestions } from "../run-state/questions";
+import { retro, retroLines } from "../records/retro";
 import { storedFeedbackOf } from "../records/open-feedback";
 import { storyFilesOf } from "../records/verify-records";
 
+import { backlogPrFacts } from "../views/backlog-prs";
+import { draftFacts } from "../views/drafts";
+import { actionsJobOf, type GithubReads, type HostPr, type PrCheck } from "../platform/host";
 import { GITHUB_CALL_TIMEOUT_MS, GithubFailure, GithubLive } from "./chat-github";
 import {
   officeRepo,
@@ -46,15 +45,6 @@ import {
   storyPrNumber,
   type StoredPr,
 } from "./chat-stored-prs";
-=======
-import { openQuestions } from "../run-state/questions";
-import { retro, retroLines } from "../records/retro";
-import { storedFeedbackOf } from "../records/open-feedback";
-import { storyFilesOf } from "../records/verify-records";
-
-import { backlogPrFacts } from "../views/backlog-prs";
-import { draftFacts } from "../views/drafts";
->>>>>>> 9114146049023889641c7e1fdca58708e01a654c
 import { storyHistory } from "../views/history";
 import { latestRunOf, runRecord } from "../views/run-record";
 import { resolveStoryRef } from "../records/story-keys";
@@ -905,15 +895,12 @@ export const CHAT_TOOLS: readonly ChatTool[] = [
   RUN_TOOL,
   RUN_TAIL_TOOL,
   BACKGROUND_TOOL,
-<<<<<<< 493886cfa70aef86c19f813526e8720442414dd5
-  PR_TOOL,
-  CI_LOG_TOOL,
-=======
   BACKLOG_PRS_TOOL,
   DRAFTS_TOOL,
   RETRO_TOOL,
   WHY_TOOL,
->>>>>>> 9114146049023889641c7e1fdca58708e01a654c
+  PR_TOOL,
+  CI_LOG_TOOL,
 ];
 
 /** Pure: a tool as `tools/list` names it, with its strict schema. */
@@ -1107,6 +1094,7 @@ function readContext(
     now: deps.clock.now(),
     ...(deps.desk === undefined ? {} : { desk: deps.desk }),
     ...(live === undefined ? {} : { github: live.forCall(owner.office) }),
+    ...(deps.journal === undefined ? {} : { journal: deps.journal }),
     ...(deps.version === undefined ? {} : { version: deps.version }),
     ...(deps.background === undefined
       ? {}
@@ -1176,25 +1164,7 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
       const refused = limits.admit(owner.run, answerTurn(office, owner.thread), deps.clock.now());
       if (refused !== null) return fail(refused, "refused");
       try {
-<<<<<<< 493886cfa70aef86c19f813526e8720442414dd5
         const context = readContext(deps, live, owner, office);
-=======
-        const context: ReadContext = {
-          office,
-          now: deps.clock.now(),
-          ...(deps.desk === undefined ? {} : { desk: deps.desk }),
-          ...(deps.version === undefined ? {} : { version: deps.version }),
-          ...(deps.journal === undefined ? {} : { journal: deps.journal }),
-          ...(deps.background === undefined
-            ? {}
-            : {
-                background: (now: number) => deps.background?.(owner.office as OfficeId, now),
-              }),
-          ...(deps.summary === undefined
-            ? {}
-            : { summary: () => deps.summary?.(office, owner.office as OfficeId) }),
-        };
->>>>>>> 9114146049023889641c7e1fdca58708e01a654c
         const answered = await withinTime(
           Promise.resolve().then(() => tool.run(context, taken)),
           deps.clock,

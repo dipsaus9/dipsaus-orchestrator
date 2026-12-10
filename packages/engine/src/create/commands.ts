@@ -93,8 +93,7 @@ function runsOf(
     onChanged: core.onChanged,
     logger: core.logger.child({ component: "runs" }),
     storyStore: core.stories,
-    // The chat's tools read GitHub through four read calls of the daemon's host and no more (0025).
-    github: githubReadsOf(core.host),
+    github: githubReadsOf(core.host), // four read calls of the daemon's host and no more (0025)
     storyPr: story.storyPrs,
     holdResumer: () => story.planning,
     // A story resumed to wait In Review again goes back to the auto-merge (0002).
