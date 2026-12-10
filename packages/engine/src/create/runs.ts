@@ -170,6 +170,7 @@ export interface RunsOptions {
   readonly planningLane?: RunPorts["planningLane"];
   readonly planningRoleFiles?: RunPorts["planningRoleFiles"];
   readonly planningDecisionFiles?: RunPorts["planningDecisionFiles"];
+  readonly planningFixBase?: RunPorts["planningFixBase"];
   readonly planningMilestones?: RunPorts["planningMilestones"];
   readonly planningPrechecks?: RunPorts["planningPrechecks"];
   /** Reads a process's start time: whether a worker host still runs (DIPO-57). */
@@ -1118,6 +1119,11 @@ function baseRunPorts(options: RunsOptions, parts: RunPortParts): Omit<RunPorts,
   };
 }
 
+/** The port a fix's limits read the base through (0026), when the options give one. */
+function fixBasePort(options: RunsOptions): Partial<RunPorts> {
+  return options.planningFixBase === undefined ? {} : { planningFixBase: options.planningFixBase };
+}
+
 /** The run ports of the boxes, the story PR and the conflicts (DIPO-271, DIPO-324, 0002). */
 function boxRunPorts(options: RunsOptions, parts: RunPortParts): Partial<RunPorts> {
   const boxWorkers = parts.boxed?.workers ?? null;
@@ -1160,6 +1166,7 @@ function boxRunPorts(options: RunsOptions, parts: RunPortParts): Partial<RunPort
     ...(options.planningDecisionFiles === undefined
       ? {}
       : { planningDecisionFiles: options.planningDecisionFiles }),
+    ...fixBasePort(options),
     ...(options.planningMilestones === undefined
       ? {}
       : { planningMilestones: options.planningMilestones }),

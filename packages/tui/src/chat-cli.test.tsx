@@ -939,3 +939,47 @@ describe("a proposal's card draws 06-tier-milestone.txt with its review line", (
     expectScreen(ui, "06-tier-milestone.txt", "K6 A proposal's card");
   });
 });
+
+/** A fix proposal of the planning view: a story's fields without a tier, and its cause. */
+const FIX = {
+  n: 1,
+  proposal: {
+    kind: "fix",
+    title: "Stop the probe from reading past its file",
+    type: "bug",
+    milestone: "m-7",
+    role: "developer",
+    storyLine:
+      "As maintainer I want the probe to stop at the end of its file so that it never fails on a short one.",
+    cause: "src/probe.ts:12 reads one line past the end of the file",
+    criteria: ["The probe stops at the last line of a short file"],
+    references: ["src/probe.ts"],
+    testPlan: { entries: [{ kind: "automated", check: "(unit) a short file ends the probe" }] },
+    summary: { notDoing: [], adrLines: [], risks: [] },
+    why: "One line in one place.",
+  },
+  state: "open",
+  at: ago(20),
+};
+
+describe("a fix proposal's card draws 07-fix-card.txt", () => {
+  it("asks Fix it now? with Yes, Edit and No, cell for cell", async () => {
+    const planning = planningView({
+      state: "waiting",
+      messages: [
+        {
+          run: RUN,
+          text: "The probe fails on a short file. Fix it.",
+          outputOffset: 0,
+          at: ago(60),
+          context: { room: "floor" },
+        },
+      ],
+      proposals: [FIX as never],
+    });
+    const { ui } = await openChat(planning, "I propose a fix: the cause is src/probe.ts:12.\n");
+    await ui.waitFor("Fix it now?");
+    await Bun.sleep(150);
+    expectScreen(ui, "07-fix-card.txt", "K7 A fix proposal's card");
+  });
+});

@@ -1397,6 +1397,8 @@ function proposalHead(proposal: PlanningProposalView["proposal"]): {
     case "story":
     case "refine":
       return { title: proposal.title, tier: `${proposal.tier} · ${proposal.role}` };
+    case "fix":
+      return { title: `fix: ${proposal.title}`, tier: `S · ${proposal.role}` };
     case "edit":
       return {
         title: `edit ${proposal.id}${proposal.title === undefined ? "" : `: ${proposal.title}`}`,
@@ -1426,7 +1428,8 @@ function proposalHead(proposal: PlanningProposalView["proposal"]): {
 /** A card's second line: the story line of a story, else why it is proposed. */
 function firstLine(proposal: PlanningProposalView["proposal"]): string {
   const line =
-    (proposal.kind === "story" || proposal.kind === "refine") && proposal.storyLine !== undefined
+    (proposal.kind === "story" || proposal.kind === "refine" || proposal.kind === "fix") &&
+    proposal.storyLine !== undefined
       ? proposal.storyLine
       : (proposal.kind === "role" || proposal.kind === "role-edit") &&
           proposal.purpose !== undefined
@@ -1445,6 +1448,7 @@ function summariesOf(
   switch (proposal.kind) {
     case "story":
     case "refine":
+    case "fix":
     case "edit":
       return proposal.summary === undefined ? [] : [{ label: "", summary: proposal.summary }];
     case "split":
@@ -1595,6 +1599,7 @@ function reviewWords(item: PlanningProposalView): string[] {
 export function proposalWords(item: PlanningProposalView): string[] {
   const { title, tier } = proposalHead(item.proposal);
   const lines = [`${title}${tier === undefined ? "" : ` · ${tier}`}`, firstLine(item.proposal)];
+  if (item.proposal.kind === "fix") lines.push(`cause: ${item.proposal.cause}`);
   const summary = summaryRows(item.proposal, 10_000, "…");
   lines.push(...summary.map((row) => row.text.slice(2)));
   if (summary.length === 0) {

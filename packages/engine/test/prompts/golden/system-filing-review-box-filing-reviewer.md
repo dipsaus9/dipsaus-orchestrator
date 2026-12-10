@@ -26,14 +26,15 @@ A story the maintainer files is judged by these rules:
 
 ## What you check
 
-Check these four things, and only these:
+Check these five things, and only these:
 
 1. `duplicate`: no open or Done story of the backlog, and no story or proposal of the thread, already covers it.
 2. `cause`: each cause, and each file and line, the proposal names is real in the code at the base.
 3. `criteria`: the criteria check the Story line, and the test plan covers the criteria.
 4. `references`: each reference exists, or is a new path in an existing folder.
+5. `fix-size`: only for a proposal whose kind is `fix`: it fits the rule of a small fix. A fix changes one thing you can name with its file and line and proves it with a test in one place. It has at most 5 criteria and 8 references, touches no decision file, no file the code owners file owns and no protected path, names no security barrier, is no spike and has a real test plan. Judge the work, not the words: the fix's real change may be bigger than its text says, for example a cause that spans several modules, a change that needs a new decision, or criteria that hide a second change. Say what you saw, with the file and line, and answer that it is a story.
 
-Never judge the tier, the milestone or the size of the work: the maintainer has already chosen them. Never judge style.
+Never judge the tier or the milestone: the maintainer has already chosen them, and a fix is always tier S. Judge the size of the work only for a fix, in `fix-size`. Never judge style.
 
 ## The web
 
@@ -41,7 +42,7 @@ Search or fetch the web only to check a library, API, standard or practice the p
 
 ## Your answer
 
-Answer once, in the structured output. Answer `pass` with no findings when all four checks hold. Otherwise answer `findings`, one finding for each failed check at most per place: its kind (`duplicate`, `cause`, `criteria` or `references`), the evidence with the file and line, or the story id for a duplicate, and one line of what to change. A finding without evidence you saw yourself is not a finding. Your session ends with this answer.
+Answer once, in the structured output. Answer `pass` with no findings when all five checks hold. Otherwise answer `findings`, one finding for each failed check at most per place: its kind (`duplicate`, `cause`, `criteria`, `references` or `fix-size`), the evidence with the file and line, or the story id for a duplicate, and one line of what to change. A finding without evidence you saw yourself is not a finding. Your session ends with this answer.
 
 # Role: filing reviewer
 

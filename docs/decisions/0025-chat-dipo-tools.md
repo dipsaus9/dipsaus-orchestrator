@@ -212,9 +212,9 @@ However many reads and checks there are, these hold, and each has a probe:
 
 - The chat **cannot write dipo's state**: no tool has a write path to the office database, the central database, the event log or a command (P2, P9).
 - It **cannot write the backlog**: no tool reaches the Backlog CLI, a task file or the store; a check reads the backlog's files from objects and records nothing (P2, P10).
-- It **cannot write a branch or the repository**: no tool runs a git command that writes (no fetch, commit, push, checkout, reset or `gc`), and a check box has its own repository, no remote and no door to take parts out (P9, P10).
+- It **cannot write a branch or the repository**: no tool runs a git command that writes (no fetch, commit, push, checkout, reset or `gc`), and a check box has its own repository, no remote and no door to take parts out (P9, P10). A fix it proposes is built by a story's developer session that the maintainer's yes starts (0026), never by the chat.
 - It **cannot write GitHub**: no comment, label, PR, merge, rerun or approval (P11).
-- It **cannot send a command** and has no way to make the maintainer's yes on a card do more than the card says (0024). Everything it learns from a tool is data; the only thing an answer can carry to the engine is a card or a proposal, which the engine validates and the maintainer confirms.
+- It **cannot send a command** and has no way to make the maintainer's yes on a card do more than the card says (0024). Everything it learns from a tool is data; the only thing an answer can carry to the engine is a card or a proposal, a fix among them, which the engine validates and the maintainer confirms.
 - A check **cannot change the repository it runs on**: it runs in a copy made by `git archive`, in a box with its own local git repository, and what the command writes dies with the box (P10).
 - It cannot read another office, a secret path's content, or a credential (P3, P4).
 

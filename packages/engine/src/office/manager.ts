@@ -131,7 +131,7 @@ class OfficeInstance {
   /** The role files last read from the base (DIPO-471); empty until the base has a commit. */
   roles: BaseRoles = { roles: [], problems: [], files: new Map() };
   /** The decision files last read from the base (DIPO-505); empty until the base has a commit. */
-  decisions: BaseDecisions = { commit: "", files: new Map() };
+  decisions: BaseDecisions = { commit: "", files: new Map(), codeowners: null };
 
   constructor(
     readonly officeId: OfficeId,
@@ -600,6 +600,15 @@ export class OfficeManager implements OfficeDirectory {
   /** The text of every decision file on the base of `office`, by path; undefined when it is not loaded (DIPO-505). */
   decisionFiles(office: OfficeId): ReadonlyMap<string, string | undefined> | undefined {
     return this.#instances.get(office)?.decisions.files;
+  }
+
+  /**
+   * The base's CODEOWNERS text of `office`, "" when it has none, null when it cannot be read;
+   * undefined when the base is not loaded (0026).
+   */
+  codeowners(office: OfficeId): string | null | undefined {
+    const decisions = this.#instances.get(office)?.decisions;
+    return decisions === undefined || decisions.commit === "" ? undefined : decisions.codeowners;
   }
 
   /** The roles and the refused role files of `office` for `office.roles` (DIPO-473). */

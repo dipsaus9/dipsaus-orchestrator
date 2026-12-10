@@ -16,7 +16,7 @@
 //   auto-merge was on waits too. A base the poller read to require no checks waits too: GitHub
 //   would merge at once, so nothing would hold the merge for CI (DIPO-429).
 // - The release path. A PR whose diff changes a path the base's CODEOWNERS gives an owner
-//   (`merge/release-path.ts`) needs the maintainer's code owner approval, which for a PR opened with
+//   (`story-store/release-path.ts`) needs the maintainer's code owner approval, which for a PR opened with
 //   the maintainer's login is the maintainer's merge on the host. Its gate waits for the maintainer
 //   and is marked hand-merge only (`gates.hand_merge` `release-path`): `dipo approve` refuses it,
 //   dipo never turns auto-merge on for it and never passes `--admin`, and only the hand merge

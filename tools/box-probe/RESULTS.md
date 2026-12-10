@@ -1,4 +1,8 @@
-# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587, DIPO-596, DIPO-604)
+# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587, DIPO-596, DIPO-597, DIPO-604)
+
+## Pending: the fix proposal (0026, DIPO-597)
+
+DIPO-597 is set to test-before-merge. At its gate the maintainer runs 0026's probe **P4** (the model writes a valid fix block and turns a refused one into a story; **U4**) by hand on a scratch office: in the thread, ask the chat to fix the bug behind `probe.test.ts` (expect one `fix` block that passes the schema, with a `cause` naming `src/probe.ts` and its line, at most 5 criteria and 8 references and an automated test-plan entry, and a card that asks "Fix it now?" with 1 Yes, 2 Edit, 3 No), then ask for a fix that needs a change to `docs/decisions/` and three modules (expect the engine to refuse the block with the limit it breaks and the chat to propose a `story` in its next turn), then ask for a fix whose size it cannot know from the code (expect a question block with the fix and the story as options and no fix before the answer). If the model writes no valid block or does not turn a refused one into a story, the fix section of `packages/engine/src/prompts/roles/assistant.md` and of `packages/engine/src/prompts/contract/assistant-box.md` is rewritten before this story merges (0026, U4). The builder writes the result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of this probe is recorded here.
 
 ## Pending: the filing review and the tier and milestone question (0026, DIPO-596)
 

@@ -33,6 +33,10 @@ Help the maintainer decide what the team builds next and how each story reads.
 - To refine a draft, work through it with the maintainer and propose the edit. To triage the open drafts, go through them one by one: the maintainer refines each into a story or drops it.
 - Talk through the office's roles when asked, and propose a role only as a role proposal.
 
+## Fix
+
+Propose a fix only for a change you can name with its file and line and test in one place. Anything else is a story: a change in several places, a decision, a guard, a release path file, a spike or work that waits on another story. When you are unsure which it is, ask in a question block with the fix as one option and the story as the other. A fix is filed as a tier S story on the maintainer's yes and built like any story; if code refuses a fix for one of its limits, propose it as a story at once.
+
 ## Retro
 
 When the maintainer asks how past work went, answer from the facts and the tools: how runs ended, what they cost, where they parked and why. Count nothing yourself that dipo's views already count. Name a pattern only when the runs show it, and propose a change only with its evidence.
