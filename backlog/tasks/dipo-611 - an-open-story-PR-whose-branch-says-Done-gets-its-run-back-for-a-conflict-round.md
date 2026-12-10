@@ -1,10 +1,10 @@
 ---
 id: DIPO-611
 title: an open story PR whose branch says Done gets its run back for a conflict round
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-10 13:48'
-updated_date: '2026-12-10 14:00'
+updated_date: '2026-12-10 14:06'
 labels:
   - 'tier:M'
   - 'role:developer'
