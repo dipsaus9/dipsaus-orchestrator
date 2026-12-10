@@ -1502,6 +1502,55 @@ export const officeIdeas = defineRead({
   result: z.array(IdeaView),
 });
 
+// The chat's memory (0028, DIPO-601): the rules of `.dipo/memory.md` on the base with the marks code
+// gives them, and the watch list. `check` is why a rule should be looked at again: its path or ADR is
+// gone from the base, or it was decided more than `memory.ruleDays` ago. A watch item is `stale`
+// when it was not seen for `memory.watchDays`, `due` from its third sighting, `filed` once the
+// maintainer filed it. Code only marks: no entry is dropped or rewritten. The `memory` tool and the
+// views of the rooms read this one answer.
+export const MemoryRuleView = z.object({
+  text: z.string(),
+  date: z.string(),
+  ref: z.string().optional(),
+  line: z.int().positive(),
+  check: z.string().optional(),
+});
+export type MemoryRuleView = z.infer<typeof MemoryRuleView>;
+
+export const MemoryWatchState = z.enum(["watching", "stale", "filed"]);
+export type MemoryWatchState = z.infer<typeof MemoryWatchState>;
+
+export const MemoryWatchView = z.object({
+  id: z.string(),
+  title: z.string(),
+  evidence: z.string(),
+  sightings: z.array(Timestamp),
+  firstSeen: Timestamp,
+  lastSeen: Timestamp,
+  ageDays: Count,
+  state: MemoryWatchState,
+  due: z.boolean().optional(),
+  thread: z.string().optional(),
+  draft: z.string().optional(),
+});
+export type MemoryWatchView = z.infer<typeof MemoryWatchView>;
+
+export const MemoryView = z.object({
+  rules: z.array(MemoryRuleView),
+  // One message per refused line of the memory file, each naming the file and the line.
+  problems: z.array(z.string()),
+  // Newest first.
+  watch: z.array(MemoryWatchView),
+});
+export type MemoryView = z.infer<typeof MemoryView>;
+
+// Changes nothing [`memory`].
+export const officeMemory = defineRead({
+  name: "office.memory",
+  args: OfficeArgs,
+  result: MemoryView,
+});
+
 // The office's earlier maintainer chat messages for the input's up key (DIPO-545, chat-cli),
 // newest first, across threads and daemon restarts; `limit` defaults to 100.
 export const chatHistory = defineRead({
@@ -2190,6 +2239,7 @@ export const officeReads = [
   workPrompt,
   officeDesk,
   officeIdeas,
+  officeMemory,
   officeRetro,
   officeRoles,
   chatHistory,

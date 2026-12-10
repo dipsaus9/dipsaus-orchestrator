@@ -715,6 +715,33 @@ const officeReadFixtures: Record<string, { args: unknown; result: unknown }> = {
       problem: null,
     },
   },
+  "office.memory": {
+    args: { office: ids.office },
+    result: {
+      rules: [
+        {
+          text: "The code wins over a stale mock.",
+          date: "2026-12-01",
+          ref: "docs/design/tui-v2",
+          line: 3,
+          check: "its path is not on the base",
+        },
+      ],
+      problems: [],
+      watch: [
+        {
+          id: "3f2a9c1b7d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8",
+          title: "Cap the PR poll retry",
+          evidence: "src/pr-poll.ts:12 retries without a limit",
+          sightings: ["2026-12-01T10:00:00.000Z", "2026-12-05T10:00:00.000Z"],
+          firstSeen: "2026-12-01T10:00:00.000Z",
+          lastSeen: "2026-12-05T10:00:00.000Z",
+          ageDays: 9,
+          state: "watching",
+        },
+      ],
+    },
+  },
   "chat.threads": {
     args: { office: ids.office },
     result: {

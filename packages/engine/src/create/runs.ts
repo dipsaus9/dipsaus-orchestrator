@@ -170,6 +170,7 @@ export interface RunsOptions {
   readonly planningLane?: RunPorts["planningLane"];
   readonly planningRoleFiles?: RunPorts["planningRoleFiles"];
   readonly planningDecisionFiles?: RunPorts["planningDecisionFiles"];
+  readonly planningMemory?: RunPorts["planningMemory"];
   readonly planningFixBase?: RunPorts["planningFixBase"];
   readonly planningMilestones?: RunPorts["planningMilestones"];
   readonly planningPrechecks?: RunPorts["planningPrechecks"];
@@ -543,6 +544,7 @@ function engineBoxWorkers(
             ),
           version: options.version,
           journal: liveEntries,
+          memory: (office, handle, now) => options.offices.memoryView(office, handle, now),
           background: (office, now) => {
             const handle = options.offices.get(office);
             return handle === undefined
@@ -1166,6 +1168,7 @@ function boxRunPorts(options: RunsOptions, parts: RunPortParts): Partial<RunPort
     ...(options.planningDecisionFiles === undefined
       ? {}
       : { planningDecisionFiles: options.planningDecisionFiles }),
+    ...(options.planningMemory === undefined ? {} : { planningMemory: options.planningMemory }),
     ...fixBasePort(options),
     ...(options.planningMilestones === undefined
       ? {}
