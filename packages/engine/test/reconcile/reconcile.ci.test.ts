@@ -84,6 +84,8 @@ interface World {
   readonly reconciler: Reconciler;
   readonly calls: RunCall[];
   readonly refused: string[];
+  /** The runs reconcile opened at In Review again, as it handed them to the fix rounds. */
+  readonly reopened: string[];
   /** One `office.rescan` as far as reconcile goes: an index pass, then reconcile. */
   rescan(): ReturnType<Reconciler["reconcile"]>;
 }
@@ -94,6 +96,7 @@ function withWorld(
 ): Promise<void> {
   const { runs, calls } = fakeRuns();
   const refused: string[] = [];
+  const reopened: string[] = [];
   let reconciler: Reconciler | undefined;
   return withReconcileOffice(
     {
@@ -105,6 +108,7 @@ function withWorld(
           stories: index,
           runs,
           refuse: (_office, text) => refused.push(text),
+          reopened: (_office, run) => reopened.push(run),
         });
         return [reconciler.feature];
       },
@@ -116,6 +120,7 @@ function withWorld(
         reconciler: r,
         calls,
         refused,
+        reopened,
         rescan: async () => {
           await o.index.indexStories(o.officeId);
           return r.reconcile(o.officeId);
@@ -133,6 +138,31 @@ function parks(office: OfficeHandle): { reason: string; detail: string; how: str
   return office.all(
     "select reason, detail, resolved_how as how from parks where office_id = $office_id order by park_id",
   );
+}
+
+// A run ended done with its claim live while its story is not Done (DIPO-607).
+async function endedDone(w: World, prState: "open" | "merged"): Promise<ClaimRecord["runId"]> {
+  const key = keyOf(w.o.office, "TASK-1");
+  const claimed = await claim(w.o, w.o.office, "TASK-1", key);
+  const head = await setBranch(w.o, claimed, { id: "TASK-1", status: "Done" });
+  w.o.office.immediate(() => {
+    insertStoryPr(w.o.office, {
+      runId: claimed.runId,
+      key,
+      number: 9,
+      url: "https://github.com/o/r/pull/9",
+      branch: claimed.branch,
+      base: "main",
+      headSha: head,
+      state: prState,
+      title: "feat(TASK-1): x",
+      bodyHash: "hash",
+      openedAt: 0,
+      closedAt: prState === "merged" ? 1 : null,
+    });
+    endRun(w.o.office, claimed.runId, 1, "done");
+  });
+  return claimed.runId;
 }
 
 if (process.env["DIPO_TEST_CI"] === "1") {
@@ -214,6 +244,39 @@ if (process.env["DIPO_TEST_CI"] === "1") {
         expect(w.calls).toEqual([
           { kind: "stop", run: claimed.runId, code: RECONCILE_NOTICES.runStopped },
         ]);
+      }));
+
+    it("opens at In Review again a run ended done whose story is In Review on the base, once", () =>
+      withWorld([{ id: "TASK-1", status: "In Review" }], async (w) => {
+        const run = await endedDone(w, "open");
+        const seq = lastSeq(w.o.office);
+        await w.rescan();
+        expect(codes(w.o.office, seq)).toContain(RECONCILE_NOTICES.runReopened);
+        const reopened = findRun(w.o.office, run);
+        expect(reopened?.ending).toBeNull();
+        expect(reopened?.endedAt).not.toBeNull();
+        expect(liveClaimOf(w.o.office, keyOf(w.o.office, "TASK-1"))?.runId).toBe(run);
+        const again = lastSeq(w.o.office);
+        await w.rescan();
+        expect(codes(w.o.office, again)).not.toContain(RECONCILE_NOTICES.runReopened);
+        // Its fix round is decided at once, not at the next restart.
+        expect(w.reopened).toEqual([run]);
+        expect(w.calls).toEqual([]);
+      }));
+
+    it("leaves ended a run done whose own PR merged", () =>
+      withWorld([{ id: "TASK-1", status: "In Review" }], async (w) => {
+        const run = await endedDone(w, "merged");
+        await w.rescan();
+        expect(w.reopened).toEqual([]);
+        expect(findRun(w.o.office, run)?.ending).toBe("done");
+      }));
+
+    it("leaves ended a run done whose story is Done on the base", () =>
+      withWorld([{ id: "TASK-1", status: "Done" }], async (w) => {
+        const run = await endedDone(w, "open");
+        await w.rescan();
+        expect(findRun(w.o.office, run)?.ending).toBe("done");
       }));
 
     it("leaves a run In Progress on its branch alone, though the base still says Ready", () =>

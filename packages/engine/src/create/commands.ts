@@ -14,6 +14,7 @@ import { Reconciler } from "../reconcile/feature";
 import { gitParkWriter, gitUnparkWriter } from "../run/park";
 import { IdeaAnswers } from "../run/idea-answers";
 import { createUlid } from "../platform/ids";
+import { background } from "../platform/background";
 import { signalProcess } from "../platform/process";
 import { planLimitPause } from "../run/starts-paused";
 import { openTestIdsOfRegistered } from "../views/test-records";
@@ -142,6 +143,13 @@ function reconcilerOf(core: Core, story: StoryServices, runs: EngineRuns): Recon
     // The one Done check reads the merged PR of a claim's branch here, as the Done poll does.
     prs: core.host,
     finishBoxes: () => runs.finishEndedBoxes(),
+    // A run reopened at In Review gets its fix round decided, not awaited (DIPO-607).
+    reopened: (office, runId) =>
+      void background(() => runs.considerFixRound(office, runId), {
+        failed: "deciding the fix round of a run reconcile reopened failed",
+        fields: { office, run: runId },
+        log: (message, fields) => core.logger.warn(message, fields),
+      }),
     adoptBacklogPr: (office) => story.backlogPrs.adopt(office),
     refuse: (office, text) => core.offices.refuse(office, text),
     onOfficeChanged: core.onChanged,
@@ -219,6 +227,7 @@ function autoMergeOf(core: Core, story: StoryServices, runs: EngineRuns): AutoMe
       summary: writeCloseOutSummary,
       recordMerge: (office, stored, merged) => runs.merge.recordMerge(office, stored, merged),
       conflict: (office, runId, input) => runs.merge.conflict(office, runId, input),
+      handedOff: (office, runId, head) => runs.merge.handedOff(office, runId, head),
       park: {
         // Unguarded: the auto-merge parks inside its own round, after auto-merge is off.
         writer: gitParkWriter({ git: gitOf, stories: core.stories }),

@@ -25,7 +25,10 @@
 //   (`pre-start-caps.ts`) before the starter is called.
 // - `Places.drain` starts the waiting sessions in start order while slots are free, each through
 //   the starter of its kind after claiming its place in one transaction (`claimPlace`). It runs
-//   after each worker exit decision, at office load, and every minute while anything waits. Each
+//   after each worker exit decision, once the office manager reports the office loaded (`loaded`,
+//   `OfficeManager.onLoaded`: a load step runs before the office is registered, so a drain there
+//   finds no office, DIPO-607), and every minute while anything waits; a drain while the daemon
+//   schedules no work (recovering) only arms that tick. Each
 //   decision (the slot check and the claim, or the pre-start cap check) is one serialized step;
 //   the starter and the caps park run after that step, outside the serialized queue, since they
 //   write to the story branch through the auto-merge guard (`merge/guard.ts`), whose queue may wait
@@ -42,7 +45,6 @@
 
 import type { Clock, OfficeId, RunId, TimerHandle, WorkRef } from "@dipsaus-orchestrator/contract";
 
-import type { FeatureModule } from "../commands/registry";
 import { OFFICE_DEFAULTS } from "../config";
 import type { OfficeHandle } from "../db/office";
 import { background } from "../platform/background";
@@ -103,9 +105,6 @@ export const PLACE_TICK_MS = 60_000;
  * launch (`HOST_LAUNCH_DEADLINE_MS`); one past all of them together is stuck, not slow.
  */
 export const PLACE_START_DEADLINE_MS = 10 * 60_000;
-
-/** The office load step that starts what waited for a place across a restart. */
-export const PLACES_STEP = "places/drain";
 
 /** `engine.notice` codes of the places. */
 export const PLACE_NOTICES = {
@@ -332,6 +331,12 @@ export interface PlacesDeps {
   /** False while the daemon schedules no work (recovering, draining); true by default. */
   readonly scheduling?: () => boolean;
   /**
+   * Calls its listener each time an office finished loading and is registered
+   * (`OfficeManager.onLoaded`); returns how to stop. The places then drain the office, so what
+   * waited for a place across a restart starts (DIPO-607).
+   */
+  readonly loaded?: (listener: (office: OfficeId) => void) => () => void;
+  /**
    * Pending reviews of the office, oldest In Review first: stories at In Review whose code tree has
    * no verdict (`pendingReviews`, DIPO-219, as `composeRuns` wires it); none by default.
    */
@@ -377,9 +382,13 @@ export class Places {
   readonly #offices = new Map<OfficeId, Drained>();
   readonly #inflight = new Set<Promise<unknown>>();
   #closed = false;
+  readonly #unloaded: (() => void) | undefined;
 
   constructor(deps: PlacesDeps) {
     this.#deps = deps;
+    this.#unloaded = deps.loaded?.((officeId) => {
+      if (!this.#closed) this.#background(officeId);
+    });
   }
 
   /**
@@ -493,23 +502,11 @@ export class Places {
     while (this.#inflight.size > 0) await Promise.allSettled(this.#inflight);
   }
 
-  /** Stops every tick. */
+  /** Stops every tick, and the drain of each office that loads. */
   close(): void {
     this.#closed = true;
+    this.#unloaded?.();
     for (const state of this.#offices.values()) this.#disarm(state);
-  }
-
-  /** The load step that starts what waited for a place when the daemon stopped. */
-  get feature(): FeatureModule {
-    return {
-      name: "run-state",
-      register: (registry) => {
-        registry.registerLoadStep(PLACES_STEP, (ctx) => {
-          this.#background(ctx.officeId);
-          return { ok: true };
-        });
-      },
-    };
   }
 
   #background(officeId: OfficeId): void {

@@ -685,6 +685,19 @@ export function unparkRun(office: OfficeHandle, runId: RunId): boolean {
   return true;
 }
 
+/**
+ * Inside the caller's transaction: the run `runId` that ended done while its story is not Done
+ * (reconcile, DIPO-607) stands open at In Review again, and its outcome row goes until its next
+ * end. False when it did not end done.
+ */
+export function reopenNotDone(office: OfficeHandle, runId: RunId): boolean {
+  if (applyRunEvent(office, runId, { kind: "not-done" }) === null) return false;
+  office.run("delete from run_outcomes where office_id = $office_id and run_id = $run", {
+    run: runId,
+  });
+  return true;
+}
+
 function dropProvisionalOutcome(office: OfficeHandle, runId: RunId): void {
   office.run(
     "delete from run_outcomes where office_id = $office_id and run_id = $run and final = 0",

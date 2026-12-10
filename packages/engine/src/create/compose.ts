@@ -88,6 +88,11 @@ export interface RunPorts {
   readonly beforeExit?: (runId: string) => Promise<void>;
   /** False while no work is scheduled: the office's starts paused. */
   readonly scheduling?: () => boolean;
+  /**
+   * Hears each office the office manager finished loading (`OfficeManager.onLoaded`): the places
+   * drain it then (DIPO-607).
+   */
+  readonly loaded?: PlacesDeps["loaded"];
   /** Ingestion; every entry it appends reaches `onChanged` at once. */
   readonly ingest: Pick<OfficeIngestOptions, "watchdog"> & {
     /** Hears each run's worker exit. */
@@ -481,6 +486,7 @@ function buildOutcomes(
       fix: (office, run, start) => fixRounds.start(office, run, start),
     },
     ...given("scheduling", ports.scheduling),
+    ...given("loaded", ports.loaded),
     ...given("onChanged", ports.onChanged),
     ...given("warn", ports.warn),
   });
@@ -601,22 +607,24 @@ function inReviewConflictOf(
   fixRounds: FixRounds,
 ): (office: OfficeId, runId: RunId) => Promise<void> {
   const parkIdle = parkIdleOf(ports, control);
-  return async (officeId, runId) => {
-    const office = ports.offices.get(officeId);
-    const run = office === undefined ? null : findRun(office, runId);
-    if (office === undefined || run === null) return;
-    const merge = await baseMerges.inReview(officeId, run);
-    if (merge.kind === "park") {
-      await parkIdle(office, run, { reason: "conflict", detail: merge.detail });
-      return;
-    }
-    if (merge.kind !== "handOff") return;
-    const queued = await fixRounds.conflict(officeId, runId, {
-      head: merge.head,
-      item: merge.item,
+  // Marked handing off throughout, so the auto-merge's lost hand-off check leaves it (DIPO-607).
+  return async (officeId, runId) =>
+    fixRounds.handingOff(runId, async () => {
+      const office = ports.offices.get(officeId);
+      const run = office === undefined ? null : findRun(office, runId);
+      if (office === undefined || run === null) return;
+      const merge = await baseMerges.inReview(officeId, run);
+      if (merge.kind === "park") {
+        await parkIdle(office, run, { reason: "conflict", detail: merge.detail });
+        return;
+      }
+      if (merge.kind !== "handOff") return;
+      const queued = await fixRounds.conflict(officeId, runId, {
+        head: merge.head,
+        item: merge.item,
+      });
+      if (!queued) ports.warn?.("the conflict of a story In Review was not handed over", { runId });
     });
-    if (!queued) ports.warn?.("the conflict of a story In Review was not handed over", { runId });
-  };
 }
 
 /**

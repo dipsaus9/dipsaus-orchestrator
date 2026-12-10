@@ -39,6 +39,7 @@ const EVENTS = {
   endDoneAfterReview: { kind: "end", at: 5_000, ending: "done", reviewSince: 4_000 },
   reopen: { kind: "reopen", at: 5_000 },
   unpark: { kind: "unpark" },
+  notDone: { kind: "not-done" },
   wait: { kind: "wait", as: "review", since: 5_000 },
   takePlace: { kind: "take-place", at: 5_000, counted: true },
   takePlaceUncounted: { kind: "take-place", at: 5_000, counted: false },
@@ -67,6 +68,7 @@ const NOTHING: Record<EventName, null> = {
   endDoneAfterReview: null,
   reopen: null,
   unpark: null,
+  notDone: null,
   wait: null,
   takePlace: null,
   takePlaceUncounted: null,
@@ -118,7 +120,8 @@ const TABLE: Record<StateName, Record<EventName, RunState | null>> = {
     reopen: { ...OPEN, parkedMs: 3_100 },
     unpark: IN_REVIEW,
   },
-  done: NOTHING,
+  // A run ended done while its story is not Done stands open at In Review again (DIPO-607).
+  done: { ...NOTHING, notDone: IN_REVIEW },
   dropped: NOTHING,
 };
 
@@ -153,9 +156,12 @@ describe("nextRunState", () => {
       endedAt: 5_000,
       ending: "done",
     });
-    // Done and dropped are final: nothing reopens or ends them again.
+    // Dropped is final, and done is, but for reconcile's not-done (DIPO-607).
     for (const final of [DONE, DROPPED]) {
-      for (const event of Object.values(EVENTS)) expect(nextRunState(final, event)).toBeNull();
+      for (const event of Object.values(EVENTS)) {
+        if (final === DONE && event === EVENTS.notDone) continue;
+        expect(nextRunState(final, event)).toBeNull();
+      }
     }
   });
 
