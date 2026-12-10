@@ -3,10 +3,10 @@ id: DIPO-596
 title: >-
   Before a proposal's card asks, dipo asks its tier and milestone and a separate
   session reviews it
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-10 09:24'
+updated_date: '2026-12-10 13:38'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -138,11 +138,11 @@ test_plan:
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-12-08 07:24 UTC
+Closed 2026-12-10 13:38 UTC
 - Criteria met: 6 of 6 (as the worker reported them)
-- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 1, failed 0
-- Budget used: 383,421 of 800,000 tokens
+- Loops: 0; CI attempts: 1 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 0
+- Budget used: 430,280 of 800,000 tokens
 - Runs: 1; resumes: 0
 - Parks: none
 - Grants: none
