@@ -147,13 +147,10 @@ export interface RunPorts {
   readonly planningLane?: PlanningSessionsDeps["lane"];
   readonly planningRoleFiles?: PlanningSessionsDeps["roleFiles"];
   readonly planningDecisionFiles?: PlanningSessionsDeps["decisionFiles"];
-<<<<<<< 0b2bc0eceddcaba578756ecfc15db469875e658e
   /** The office's open milestones, for the tier and milestone question (0026, DIPO-596). */
   readonly planningMilestones?: PlanningSessionsDeps["milestones"];
-=======
   /** The prechecks of the commands a chat card sends (0026). */
   readonly planningPrechecks?: PlanningSessionsDeps["prechecks"];
->>>>>>> d75db32b6547e9d3b4fa9845e5a335a0b75440a5
   /**
    * Copies into a run's box the merges dipo committed on its branch outside the box, before its
    * next developer session (DIPO-324); a failure parks the story instead of starting the worker.
@@ -885,13 +882,10 @@ export function composeRuns(input: RunPorts): ComposedRuns {
       ...given("lane", ports.planningLane),
       ...given("roleFiles", ports.planningRoleFiles),
       ...given("decisionFiles", ports.planningDecisionFiles),
-<<<<<<< 0b2bc0eceddcaba578756ecfc15db469875e658e
       ...given("milestones", ports.planningMilestones),
       // A proposal is reviewed by an audit-kind session before its card asks (0026).
       reviewer: () => auditSessions,
-=======
       ...given("prechecks", ports.planningPrechecks),
->>>>>>> d75db32b6547e9d3b4fa9845e5a335a0b75440a5
       // An aside the session sends is audited when it arrives (DIPO-452).
       onIdea: (office) => audits.poke(office),
       ...given("tempOwner", ports.tempOwner),

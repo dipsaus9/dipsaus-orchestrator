@@ -26,11 +26,8 @@ Scrolling landed in DIPO-536.
 | `screens/03-input-menus.txt` | The `/` list, narrowing, `@` files, `?` shortcuts, ↑ history |
 | `screens/04-pickers.txt` | `/model`, `/effort`, `/context`, `/cost`, rewind, an interrupt, `/compact` |
 | `screens/05-panel.txt` | The panel at 56 columns while dipo works |
-<<<<<<< 0b2bc0eceddcaba578756ecfc15db469875e658e
 | `screens/06-tier-milestone.txt` | The tier and milestone question dipo asks before a proposal's card, and the card with the review's open findings (0026, DIPO-596) |
-=======
 | `screens/06-chat-card-top-up.txt` | A resume card with a top-up and the caps before and after, asked as a run card is (DIPO-595) |
->>>>>>> d75db32b6547e9d3b4fa9845e5a335a0b75440a5
 
 They replace `chat-and-activity/screens/02-chat-room.txt` and the chat parts of `05-run-with-dock-wide.txt`, `08-desk-chat-panel.txt` and `01-queue-with-dock.txt`. The story that builds a screen marks the old caption `(replaced by chat-cli/…)` in the same PR, so `mock-screens.ts` stops holding it. The strip, the chat line and the 07-states.txt C5 forms stay, with the working line's words.
 

@@ -1230,7 +1230,6 @@ describe("the dock's rows (DIPO-560)", () => {
   });
 });
 
-<<<<<<< 8da541a52b5a25161f52fdfcc72ef0072b823162
 // 0026, DIPO-596: the card shows the open findings of the separate review under its summary, and a
 // review that was not done; a pass shows nothing.
 describe("the review line of a card (DIPO-596)", () => {
@@ -1258,7 +1257,9 @@ describe("the review line of a card (DIPO-596)", () => {
     } as never);
     expect(notDone).toContain("review: not done (its time cap of 10 minutes was reached)");
     expect(proposalWords(proposal(1, "Export", "M") as never).join("\n")).not.toContain("review:");
-=======
+  });
+});
+
 const memoryCard = (body: Record<string, unknown>) => ({
   n: 1,
   state: "open" as const,
@@ -1294,6 +1295,5 @@ describe("the card of a memory proposal (DIPO-599)", () => {
         memoryCard({ kind: "memory", action: "remove", rule: "Old.", why: "Stale." }) as never,
       ),
     ).toEqual(["remove rule: Old.", "Stale."]);
->>>>>>> fdfa3740d494f2697b884eadeacd0241e037b4b6
   });
 });

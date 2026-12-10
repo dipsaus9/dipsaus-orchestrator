@@ -170,11 +170,8 @@ export interface RunsOptions {
   readonly planningLane?: RunPorts["planningLane"];
   readonly planningRoleFiles?: RunPorts["planningRoleFiles"];
   readonly planningDecisionFiles?: RunPorts["planningDecisionFiles"];
-<<<<<<< 0b2bc0eceddcaba578756ecfc15db469875e658e
   readonly planningMilestones?: RunPorts["planningMilestones"];
-=======
   readonly planningPrechecks?: RunPorts["planningPrechecks"];
->>>>>>> d75db32b6547e9d3b4fa9845e5a335a0b75440a5
   /** Reads a process's start time: whether a worker host still runs (DIPO-57). */
   readonly probe: ProcessProbe;
   /** Starts the processes of the runs: boxes, the Keychain, the worker. */

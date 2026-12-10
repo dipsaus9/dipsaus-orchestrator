@@ -263,8 +263,6 @@ import {
 } from "./planning-proposals";
 import { openStoriesOfRole } from "../records/role-stories";
 import { claimHost, connectWhenBound, unclaimedSessionWhy } from "./hosts";
-<<<<<<< 0b2bc0eceddcaba578756ecfc15db469875e658e
-import { type CardFacts, cardRefusalMessage, cardView, readCards } from "./chat-cards";
 import {
   asksTierMilestone,
   type FilingOutcome,
@@ -286,7 +284,6 @@ import {
   withTierMilestone,
 } from "./filing-review";
 import type { AuditSessionRunner } from "./idea-audits";
-=======
 import {
   type CardFacts,
   type CardPrechecks,
@@ -294,11 +291,6 @@ import {
   cardView,
   readCards,
 } from "./chat-cards";
-<<<<<<< 8da541a52b5a25161f52fdfcc72ef0072b823162
->>>>>>> d75db32b6547e9d3b4fa9845e5a335a0b75440a5
-import { openQuestionViews } from "../run-state/questions";
-=======
->>>>>>> fdfa3740d494f2697b884eadeacd0241e037b4b6
 import { type HostStarter, runLaunchPaths } from "./launch";
 import { sessionUuid } from "./prompts";
 import { prepareRunTempDirs } from "./temp-dirs";
@@ -627,15 +619,12 @@ export interface PlanningSessionsDeps {
   readonly decisionFiles?: (
     office: OfficeId,
   ) => ReadonlyMap<string, string | undefined> | undefined;
-<<<<<<< 0b2bc0eceddcaba578756ecfc15db469875e658e
   /** The office's open milestones now, for the tier and milestone question (0026, DIPO-596). */
   readonly milestones?: (office: OfficeHandle) => readonly OpenMilestone[];
   /** The runner of the filing review, a session of the audit kind (0026); without one no review runs. */
   readonly reviewer?: () => AuditSessionRunner | undefined;
-=======
   /** The prechecks of the commands a card sends, bound to the office (0026); none without them. */
   readonly prechecks?: (office: OfficeHandle) => CardPrechecks | undefined;
->>>>>>> d75db32b6547e9d3b4fa9845e5a335a0b75440a5
   readonly onChanged?: (office: OfficeId) => void;
   /** The session held an idea from an aside block (DIPO-452): the audit takes it now. */
   readonly onIdea?: (office: OfficeId) => void;

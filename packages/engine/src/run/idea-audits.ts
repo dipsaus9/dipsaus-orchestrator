@@ -56,11 +56,8 @@ import {
   rejectIdea,
 } from "../records/ideas";
 import { tellBackground } from "../views/background";
-<<<<<<< 8da541a52b5a25161f52fdfcc72ef0072b823162
 import type { JsonSchema } from "../workers/types";
-=======
 import { registerWatchlist } from "./watchlist";
->>>>>>> fdfa3740d494f2697b884eadeacd0241e037b4b6
 
 /** The characters of an idea's id its `<idea>` tag gives the session. */
 export const AUDIT_ID_CHARS = 12;
