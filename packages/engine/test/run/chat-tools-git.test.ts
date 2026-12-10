@@ -16,7 +16,6 @@ import type { ProxyOwner } from "../../src/box/model-proxy";
 import { baseCopyLine, chatFacts } from "../../src/run/chat-facts";
 import {
   CHAT_DIFF_FILES,
-  CHAT_RESULT_MAX_CHARS,
   CHAT_TOOLS,
   createChatTools,
   pathProblem,
@@ -318,7 +317,7 @@ describe("secrets and sizes (0025)", () => {
       expect(diff.split("\n").filter((line) => line.startsWith("- many/"))).toHaveLength(
         CHAT_DIFF_FILES,
       );
-      expect(diff.length).toBeLessThanOrEqual(CHAT_RESULT_MAX_CHARS);
+      expect(diff.length).toBeLessThanOrEqual(8_000);
     });
   });
 });
