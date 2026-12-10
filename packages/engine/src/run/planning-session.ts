@@ -3319,18 +3319,23 @@ export class PlanningSessions {
       open.files = await this.#baseFiles(git);
       await this.#launch(open, config, git, boxes);
     } catch (error) {
-      const detail = error instanceof CommandError ? error.message : messageOf(error);
-      this.#markFailed(open, args.messages ?? [], detail);
-      open.ending = { reason: "start-failed", detail };
-      await this.#finish(open, null);
-      if (error instanceof CommandError) throw error;
-      throw new CommandError(
-        "planning.startFailed",
-        `The planning session did not start: ${detail}`,
-        { run },
-      );
+      return await this.#startFailed(open, args.messages ?? [], error);
     }
     return handle.deferred(() => this.#viewOf(open));
+  }
+
+  /** Ends a session that did not start: its held messages fail, and the error reaches the caller. */
+  async #startFailed(open: Open, messages: readonly Held[], error: unknown): Promise<never> {
+    const detail = error instanceof CommandError ? error.message : messageOf(error);
+    this.#markFailed(open, messages, detail);
+    open.ending = { reason: "start-failed", detail };
+    await this.#finish(open, null);
+    if (error instanceof CommandError) throw error;
+    throw new CommandError(
+      "planning.startFailed",
+      `The planning session did not start: ${detail}`,
+      { run: open.run },
+    );
   }
 
   /**
