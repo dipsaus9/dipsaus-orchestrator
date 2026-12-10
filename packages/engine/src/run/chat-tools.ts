@@ -12,13 +12,18 @@
 // then scrubbed (`scrubResultText`). A limit or a failed read is a tool error the model reads.
 //
 // The tools built so far: `story`, `desk`, `queue`, `office`, `history`, `run`, `run_tail`,
+<<<<<<< b253fbd8db618fe6d57e700f68b5b4975c240662
 // `background`, `backlog_prs`, `drafts`, `retro`, `why`, `pr` and `ci_log`. Each wave of 0025 adds its own here and to the adapter's list.
+=======
+// `background`, `backlog_prs`, `drafts`, `retro`, `why` and `memory`. Each wave of 0025 adds its own here and to the adapter's list.
+>>>>>>> 091f280a155637d807585544b11a5c5ac058a8b8
 
 import type {
   BackgroundItem,
   Clock,
   DeskItem,
   StoryKey,
+  MemoryView,
   OfficeId,
   OfficeSummary,
 } from "@dipsaus-orchestrator/contract";
@@ -48,6 +53,7 @@ import {
 import { storyHistory } from "../views/history";
 import { latestRunOf, runRecord } from "../views/run-record";
 import { resolveStoryRef } from "../records/story-keys";
+import { memoryRuleLine, memoryWatchLine } from "../views/memory";
 import { whyOf } from "../views/why";
 
 import {
@@ -100,6 +106,8 @@ export interface ReadContext {
    * the read-only connection cannot see it; absent where the engine gives none.
    */
   readonly background?: (now: number) => readonly BackgroundItem[] | undefined;
+  /** The chat's memory now: the rules of the base copy and the watch list (0028); absent where the engine gives none. */
+  readonly memory?: () => MemoryView | undefined;
 }
 
 /** A handler's answer before `emit`: its first line and its other lines. */
@@ -885,6 +893,61 @@ export const WHY_TOOL: ChatTool = {
   },
 };
 
+/** The `memory` tool (0028): the standing rules and the watch list, each entry with its mark. */
+export const MEMORY_TOOL: ChatTool = {
+  name: "memory",
+  description:
+    "The maintainer's standing rules and the watch list, each with its mark: check, stale or due. kind: rules, watch or all (default all); state filters the watch list.",
+  properties: {
+    kind: {
+      type: "string",
+      pattern: "^(rules|watch|all)$",
+      description: "rules, watch or all (default all).",
+    },
+    state: {
+      type: "string",
+      pattern: "^(watching|stale|filed)$",
+      description: "Only watch items in this state: watching, stale or filed.",
+    },
+  },
+  required: [],
+  run: (context, input) => {
+    const kind = input["kind"] ?? "all";
+    const state = input["state"];
+    const first = `memory ${kind}${state === undefined ? "" : ` ${state}`} ${asOf(context.now)}`;
+    const view = context.memory?.();
+    if (view === undefined) return { first, lines: ["the office's memory is not loaded"] };
+    const lines: string[] = [];
+    if (kind !== "watch") {
+      lines.push(
+        `rules: ${view.rules.length}${view.rules.some((rule) => rule.check !== undefined) ? ", marked check need a second look, never an order to drop" : ""}`,
+      );
+      lines.push(
+        ...(view.rules.length === 0
+          ? ["none"]
+          : fenced(
+              "the maintainer's rules in .dipo/memory.md on the base",
+              view.rules.map(memoryRuleLine).join("\n"),
+            )),
+      );
+      lines.push(...view.problems.map((problem) => `left out: ${problem}`));
+    }
+    if (kind !== "rules") {
+      const items = view.watch.filter((item) => state === undefined || item.state === state);
+      lines.push(`watch list: ${items.length}`);
+      lines.push(
+        ...(items.length === 0
+          ? ["none"]
+          : fenced(
+              "the watch list, with titles and evidence from the chat and the maintainer",
+              items.map((item) => memoryWatchLine(item)).join("\n"),
+            )),
+      );
+    }
+    return { first, lines };
+  },
+};
+
 /** The tools built so far (0025), in the order `tools/list` names them. */
 export const CHAT_TOOLS: readonly ChatTool[] = [
   STORY_TOOL,
@@ -899,8 +962,12 @@ export const CHAT_TOOLS: readonly ChatTool[] = [
   DRAFTS_TOOL,
   RETRO_TOOL,
   WHY_TOOL,
+<<<<<<< b253fbd8db618fe6d57e700f68b5b4975c240662
   PR_TOOL,
   CI_LOG_TOOL,
+=======
+  MEMORY_TOOL,
+>>>>>>> 091f280a155637d807585544b11a5c5ac058a8b8
 ];
 
 /** Pure: a tool as `tools/list` names it, with its strict schema. */
@@ -1074,10 +1141,29 @@ export interface ChatToolsDeps {
   readonly journal?: ReadContext["journal"];
   /** The background items of an office now, for the `background` tool. */
   readonly background?: (office: OfficeId, now: number) => readonly BackgroundItem[] | undefined;
+  /** The office's memory as `office.memory` answers it, for the `memory` tool (0028). */
+  readonly memory?: (office: OfficeId, handle: OfficeHandle, now: number) => MemoryView | undefined;
   /** Records each call on the run (0025); a failure to record never fails the call. */
   readonly record?: (call: ChatCallRecord) => void;
   /** One line per failed handler, without its input. */
   readonly warn?: (message: string, fields: Readonly<Record<string, unknown>>) => void;
+}
+
+/** The context a handler of `office` reads through, as of the call. */
+function readContextOf(deps: ChatToolsDeps, id: OfficeId, office: OfficeHandle): ReadContext {
+  const now = deps.clock.now();
+  return {
+    office,
+    now,
+    ...(deps.desk === undefined ? {} : { desk: deps.desk }),
+    ...(deps.version === undefined ? {} : { version: deps.version }),
+    ...(deps.journal === undefined ? {} : { journal: deps.journal }),
+    ...(deps.background === undefined
+      ? {}
+      : { background: (at: number) => deps.background?.(id, at) }),
+    ...(deps.memory === undefined ? {} : { memory: () => deps.memory?.(id, office, now) }),
+    ...(deps.summary === undefined ? {} : { summary: () => deps.summary?.(office, id) }),
+  };
 }
 
 const toolError = (text: string): McpCallOutcome => ({ kind: "result", text, isError: true });
@@ -1164,7 +1250,11 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
       const refused = limits.admit(owner.run, answerTurn(office, owner.thread), deps.clock.now());
       if (refused !== null) return fail(refused, "refused");
       try {
+<<<<<<< b253fbd8db618fe6d57e700f68b5b4975c240662
         const context = readContext(deps, live, owner, office);
+=======
+        const context = readContextOf(deps, owner.office as OfficeId, office);
+>>>>>>> 091f280a155637d807585544b11a5c5ac058a8b8
         const answered = await withinTime(
           Promise.resolve().then(() => tool.run(context, taken)),
           deps.clock,

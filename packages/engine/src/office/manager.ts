@@ -17,6 +17,7 @@ import {
   engineError,
   type EngineError,
   type IdSource,
+  type MemoryView,
   OfficeId,
 } from "@dipsaus-orchestrator/contract";
 
@@ -32,6 +33,7 @@ import {
 import type { CommandOutcome, Registry } from "../commands/registry";
 import {
   loadOfficeConfig,
+  OFFICE_DEFAULTS,
   OFFICE_FILE,
   OFFICE_LOCAL_FILE,
   type OfficeConfig,
@@ -48,6 +50,7 @@ import type { Logger } from "../log/logger";
 import type { MountReader } from "../platform/sqlite";
 import type { RolesView } from "../roles/view";
 import { type BaseDecisions, readBaseDecisions } from "../roles/decisions";
+import { type MemoryBase, memoryView } from "../views/memory";
 import { type BaseRoles, memoryOf, readBaseRoles, rosterOf } from "../roles/base";
 import type { SoftwareStream } from "../software-stream";
 import { checkoutFiles } from "../story-store/folder";
@@ -595,6 +598,26 @@ export class OfficeManager implements OfficeDirectory {
   /** The text of every role file on the base of `office`, by path; undefined when it is not loaded (DIPO-474). */
   roleFiles(office: OfficeId): ReadonlyMap<string, string | undefined> | undefined {
     return this.#instances.get(office)?.roles.files;
+  }
+
+  /**
+   * The chat's memory of `office` as of `now` (0028, DIPO-601): the rules of the base with their marks and the
+   * watch list of `handle`. Without a loaded base there are no rules.
+   */
+  memoryView(office: OfficeId, handle: OfficeHandle, now: number): MemoryView {
+    const instance = this.#instances.get(office);
+    const settings = instance?.config?.config.memory ?? OFFICE_DEFAULTS.memory;
+    const base: MemoryBase | undefined =
+      instance === undefined || instance.roles.memoryPaths === undefined
+        ? undefined
+        : {
+            files: instance.roles.files,
+            ...(instance.roles.memoryPaths === undefined
+              ? {}
+              : { present: instance.roles.memoryPaths }),
+            ...(instance.decisions.commit === "" ? {} : { decisions: instance.decisions.files }),
+          };
+    return memoryView(handle, base, settings, now);
   }
 
   /** The text of every decision file on the base of `office`, by path; undefined when it is not loaded (DIPO-505). */

@@ -180,3 +180,8 @@ export function applyMemoryChange(text: string | undefined, change: MemoryChange
   }
   return editRule(text, named, change);
 }
+
+/** Pure: the path a rule's `[ref]` names, without a trailing slash, or null for an `[ADR n]` ref. */
+export function memoryRefPath(ref: string): string | null {
+  return /^ADR \d+$/.test(ref) ? null : ref.replace(/\/+$/, "");
+}
