@@ -3,10 +3,10 @@ id: DIPO-601
 title: >-
   Every chat thread starts with my rules and watch list and reads the rest with
   the memory tool
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-10 15:35'
+updated_date: '2026-12-10 16:04'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -29,6 +29,42 @@ references:
   - packages/engine/src/prompts/contract/assistant-box.md
   - packages/engine/test/prompts/golden/system-assistant-box-assistant.md
   - packages/contract/src/office.ts
+modified_files:
+  - docs/decisions/0014-worker-prompt-assembly.md
+  - docs/decisions/0022-planning-sessions.md
+  - docs/decisions/0024-office-chat.md
+  - docs/decisions/0025-chat-dipo-tools.md
+  - docs/decisions/0028-chat-memory.md
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/src/office.ts
+  - packages/contract/src/work.test.ts
+  - packages/contract/test/fixtures.ts
+  - packages/engine/src/create/commands.ts
+  - packages/engine/src/create/compose.ts
+  - packages/engine/src/create/runs.ts
+  - packages/engine/src/office/feature.ts
+  - packages/engine/src/office/manager.ts
+  - packages/engine/src/prompts/contract/assistant-box.md
+  - packages/engine/src/prompts/task/planning-memory.md
+  - packages/engine/src/prompts/task/planning-roles.md
+  - packages/engine/src/prompts/task/planning.md
+  - packages/engine/src/prompts/templates.ts
+  - packages/engine/src/roles/base.ts
+  - packages/engine/src/roles/memory.ts
+  - packages/engine/src/run/chat-tools.ts
+  - packages/engine/src/run/planning-memory-section.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/engine/src/views/memory.ts
+  - packages/engine/src/workers/claude-cli/tools.ts
+  - packages/engine/test/prompts/golden/first-message-planning-memory.md
+  - packages/engine/test/prompts/golden/system-assistant-box-assistant.md
+  - packages/engine/test/prompts/planning-memory.test.ts
+  - packages/engine/test/prompts/task.test.ts
+  - packages/engine/test/run/chat-tools-history.test.ts
+  - packages/engine/test/run/chat-tools-memory.test.ts
+  - packages/engine/test/views/memory.test.ts
+  - tools/box-probe/RESULTS.md
+  - tools/box-probe/mcp-probe.sh
 priority: high
 type: feature
 ordinal: 558000
@@ -82,3 +118,18 @@ test_plan:
 - [x] #5 the lines of 0014, 0022, 0024 and 0025 that 0028 names describe memory in a thread, each with its Replaced line, 0024's for nothing carried across threads
 - [x] #6 the story says the maintainer runs 0025's P2, P3, P4 and P6 for the memory tool at its test gate and the builder records them in tools/box-probe/RESULTS.md
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-10 16:04 UTC
+- Criteria met: 6 of 6 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 1
+- Budget used: 322,051 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
