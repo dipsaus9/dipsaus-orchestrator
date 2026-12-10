@@ -268,11 +268,8 @@ import {
   reviseTargetOf,
   storyFieldsOf,
 } from "./planning-proposals";
-<<<<<<< 4191d5eda5177589e6780454216cad0c0660f1d5
 import { fixStartOf } from "./fix-starts";
-=======
 import { memorySectionText } from "./planning-memory-section";
->>>>>>> 091f280a155637d807585544b11a5c5ac058a8b8
 import { openStoriesOfRole } from "../records/role-stories";
 import { claimHost, connectWhenBound, unclaimedSessionWhy } from "./hosts";
 import {
