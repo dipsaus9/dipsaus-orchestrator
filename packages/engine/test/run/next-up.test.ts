@@ -13,8 +13,10 @@ import { join } from "node:path";
 
 import {
   type CommandReply,
+  DESK_CHANGED_NOTICE,
   type DeskItem,
   type OfficeId,
+  type ReadReply,
   RequestId,
   RunId,
   StoryId,
@@ -33,7 +35,8 @@ import { MemoryRequestTable } from "../../src/commands/requests";
 import type { OfficeHandle } from "../../src/db/office";
 import { createLogger } from "../../src/log/logger";
 import { desk, DESK_CONSEQUENCES, DESK_SOURCES, type DeskSources } from "../../src/overview/desk";
-import { DeskNotifier } from "../../src/overview/desk-notify";
+import { appendEntries } from "../../src/changelog/log";
+import { DeskNotifier, watchDesk } from "../../src/overview/desk-notify";
 import { systemClock } from "../../src/platform/clock";
 import type { NotificationText } from "../../src/platform/notify";
 import { insertRun } from "../../src/records";
@@ -857,6 +860,72 @@ describe("review fixes", () => {
     expect(await refresh()).toEqual(["DIPO-1"]);
     await notifier.observe(w.officeId, "demo", read());
     expect(posted.map((one) => one.body.split(" · ")[0])).toEqual(["DIPO-1", "DIPO-1"]);
+  });
+
+  it("puts one office.deskChanged notice on the stream when an offered story goes Done on the base (DIPO-610)", async () => {
+    story("DIPO-1", { milestone: "m-1" });
+    const listeners: ((office: OfficeId) => void)[] = [];
+    const sources = deskSources();
+    const logger = createLogger({
+      clock: systemClock,
+      sinks: [],
+      level: "info",
+      component: "test",
+    });
+    const stop = watchDesk({
+      surface: {
+        onOfficeChanged: (listener) => {
+          listeners.push(listener);
+          return () => undefined;
+        },
+        executeRead: async (request) =>
+          ({
+            ok: true,
+            requestId: request.requestId,
+            result: desk(w.office, () => true, sources),
+          }) as ReadReply,
+        officeSummary: () => undefined,
+      },
+      notifier: new DeskNotifier({ logger }),
+      announce: () =>
+        w.office.immediate(() =>
+          appendEntries(
+            w.office,
+            [
+              {
+                type: "engine.notice",
+                delta: { level: "info", code: DESK_CHANGED_NOTICE, text: "The desk changed" },
+              },
+            ],
+            { at: w.t.clock.now() },
+          ),
+        ),
+      logger,
+      nextId: createUlid(w.t.clock),
+    });
+    const changed = async () => {
+      for (const listener of listeners) listener(w.officeId);
+      for (let i = 0; i < 50; i++) await Bun.sleep(1);
+    };
+    const notices = () =>
+      w.office.all<{ seq: number }>(
+        `select seq from change_log where office_id = $office_id and type = 'engine.notice'
+          and json_extract(delta, '$.code') = $code`,
+        { code: DESK_CHANGED_NOTICE },
+      ).length;
+    expect(await refresh()).toEqual(["DIPO-1"]);
+    await changed();
+    // The first read is a change; the same desk read again adds none.
+    expect(notices()).toBe(1);
+    await changed();
+    expect(notices()).toBe(1);
+    // The offered story goes Done on the base: the offer leaves, and the stream tells it.
+    const index = w.tasks.findIndex((x) => x.id === "DIPO-1");
+    w.tasks[index] = { ...(w.tasks[index] as PlainTask), status: "Done" };
+    expect(await refresh()).toEqual([]);
+    await changed();
+    stop();
+    expect(notices()).toBe(2);
   });
 
   it("lets a decline or confirm made while the base is read win over that read", async () => {
