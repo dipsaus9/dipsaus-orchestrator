@@ -3,10 +3,10 @@ id: DIPO-597
 title: >-
   The chat proposes a small fix on a Fix it now? card, and code refuses one past
   the seven fix limits
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 13:04'
+updated_date: '2026-12-10 14:06'
 labels:
   - 'tier:M'
   - 'role:developer'
