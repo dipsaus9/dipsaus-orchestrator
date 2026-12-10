@@ -3,10 +3,10 @@ id: DIPO-601
 title: >-
   Every chat thread starts with my rules and watch list and reads the rest with
   the memory tool
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 13:04'
+updated_date: '2026-12-10 15:02'
 labels:
   - 'tier:M'
   - 'role:developer'
