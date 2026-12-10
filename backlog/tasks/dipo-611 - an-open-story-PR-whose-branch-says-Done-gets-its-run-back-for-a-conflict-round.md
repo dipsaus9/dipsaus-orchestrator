@@ -4,7 +4,7 @@ title: an open story PR whose branch says Done gets its run back for a conflict 
 status: Refined
 assignee: []
 created_date: '2026-12-10 13:48'
-updated_date: '2026-12-10 13:52'
+updated_date: '2026-12-10 13:55'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -32,12 +32,12 @@ Why (2026-12-10, maintainer): two M7 stories are stuck and DIPO-588 blocks the r
 - DIPO-588 (PR #920): its run ended `done`, most likely through the reconcile before DIPO-606 (step 3, `reconciledEnding` on a branch Done); its claim is live. `dipo run DIPO-588` skips it as already claimed.
 - DIPO-589 (PR #919): its run ended with no ending kind, so it is open at In Review (`openAtInReview`), waiting; nothing starts its round.
 
-Why DIPO-607 missed them: its reopen (reconcile step 3b, `inReviewNotDone` in packages/engine/src/reconcile/done-on-base.ts) requires In Review on `_base`, but `pass.baseStatus` is the `_base` read (packages/engine/src/stories/index-stories.ts), and `_base` stays Ready until the merge; that state does not occur. And no path queues their conflict round: `unhandedConflict` needs a recorded conflicted merge; the auto-merge round reaches `#conflict` only after `#approvedGate` (packages/engine/src/merge/stories.ts), which needs a passed verdict on the head and checks not red, and a conflicting PR gets no CI; the fix rounds' `consider` and `#requeueHeld` refuse a story whose view reads Done (packages/engine/src/run/fix-rounds.ts). `decideDone` already answers not Done for both, so nothing releases them as done elsewhere; that stays as it is.
+Why DIPO-607 missed them: its reopen (reconcile step 3b, `inReviewNotDone` in packages/engine/src/reconcile/done-on-base.ts) requires In Review on `_base`, but `pass.baseStatus` is the `_base` read (packages/engine/src/stories/index-stories.ts), and `_base` stays Ready until the merge; that state does not occur. And no path queues their conflict round: `unhandedConflict` needs a recorded conflicted merge; the auto-merge round reaches `#conflict` only after `#approvedGate` (packages/engine/src/merge/stories.ts), which needs a passed verdict on the head and checks not red (or green while the gate waits for the maintainer), and a conflicting PR gets no CI. `decideDone` already answers not Done for both, so nothing releases them as done elsewhere; that stays as it is.
 
 Change:
 
-- Reconcile step 3b reopens a run that ended `done` when its claim is live and read on its branch, `decideDone` answers not Done with the host answered, and its recorded story PR is open. This condition replaces the In Review check on `_base` (one reopen path). A story Done on `_base` through another branch still gets `doneOnBase` first and is released as today.
-- A run open at In Review whose open story PR the host reports conflicting with main, with no conflicted merge recorded on its head, gets its conflict round once per head through the same conflict hand-off the auto-merge round uses (merge main, commit the markers, hand off), with no passed verdict, green checks or auto-merge needed. The close-out Done on the branch does not stop it: the fix rounds read Done for this from `decideDone`, not from the branch task file. The fix starter lifts the branch to In Progress as now; dipo adds no status commit of its own.
+- Reconcile step 3b reopens a run that ended `done` when its claim is live and read on its branch, its teardown has not started, `decideDone` answers not Done from the host's answer (no host, or a host that could not be asked, means no reopen: a PR may have merged while the daemon was down), and its story PR is open. This condition replaces the In Review check on `_base` (one reopen path). A story Done on `_base` through another branch still gets `doneOnBase` first and is released as today.
+- A run open at In Review whose open story PR the host reports conflicting with main, with no conflicted merge recorded on its head, gets its conflict round once per head, with no passed verdict, green checks or auto-merge needed. Owner: the merge round's `#story` (packages/engine/src/merge/stories.ts): the host's `mergeable === "conflicting"` goes to `#conflict` before `#approvedGate`, after the auto-merge `#watch` return, the head-changed return and `#recordedHandOff`. `#queueConflict` stays started and never awaited (DIPO-606), and `recordMerge` with `handedOff`/`unhandedConflict` keep it once per head. Recovery and the fix rounds have no host mergeable view, so they get no second path. A reopened run (as 588 after the step above) is open at In Review and reaches this the same way as 589. The fix starter lifts the branch to In Progress as now; dipo adds no status commit of its own.
 - The 0002 rule holds: no branch write while auto-merge is on; a PR with auto-merge on keeps going through the auto-merge round.
 
 ```dipo
@@ -48,9 +48,9 @@ test_plan:
     - kind: "automated"
       check: "(unit) a run ended done, its claim live and read on its branch, the base Ready, the branch Done, its story PR open on the host: reconcile reopens it at In Review once; a second reconcile does nothing; fails on main"
     - kind: "automated"
-      check: "(unit) a run open at In Review, branch Done, base Ready, its PR open and conflicting with main, no checks on its head, auto-merge off, no recorded conflicted merge: one conflict round is handed off for that head; a second pass hands none; fails on main"
+      check: "(unit) a run open at In Review, branch Done, base Ready, its PR open and conflicting with main, no checks on its head, auto-merge off, no recorded conflicted merge, and its gate blocking on main (no verdict on the head, or waiting for the maintainer without green checks): one conflict round is handed off for that head; a second pass hands none; fails on main"
     - kind: "automated"
-      check: "(unit) the same PR with auto-merge on: no branch write outside the auto-merge round"
+      check: "(unit) the same PR with auto-merge on: #watch turns auto-merge off before its own conflict write, and no other branch write happens"
     - kind: "automated"
       check: "(unit) the host cannot be asked: nothing is reopened or handed off this pass; a story Done on the base through another branch is still released as done elsewhere"
     - kind: "manual"
