@@ -3,10 +3,10 @@ id: DIPO-597
 title: >-
   The chat proposes a small fix on a Fix it now? card, and code refuses one past
   the seven fix limits
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-10 14:20'
+updated_date: '2026-12-10 14:45'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -28,6 +28,48 @@ references:
   - packages/engine/src/story-store/protected.ts
   - packages/engine/src/run/audit-session.ts
   - packages/tui/src/proposal-form.ts
+  - tools/box-probe/RESULTS.md
+modified_files:
+  - docs/decisions/0009-tui.md
+  - docs/decisions/0022-planning-sessions.md
+  - docs/decisions/0024-office-chat.md
+  - docs/decisions/0025-chat-dipo-tools.md
+  - docs/decisions/0026-assistant-role.md
+  - docs/design/chat-cli/screens/07-fix-card.txt
+  - docs/design/chat-cli/spec.md
+  - packages/contract/schema/commands.schema.json
+  - packages/contract/schema/events.schema.json
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/schema/work.schema.json
+  - packages/contract/src/work.ts
+  - packages/engine/src/create/commands.ts
+  - packages/engine/src/create/compose.ts
+  - packages/engine/src/create/runs.ts
+  - packages/engine/src/merge/index.ts
+  - packages/engine/src/merge/release-path.ts
+  - packages/engine/src/merge/story-git.ts
+  - packages/engine/src/office/manager.ts
+  - packages/engine/src/prompts/contract/assistant-box.md
+  - packages/engine/src/prompts/contract/filing-review-box.md
+  - packages/engine/src/prompts/roles/assistant.md
+  - packages/engine/src/roles/decisions.ts
+  - packages/engine/src/run-state/gates.ts
+  - packages/engine/src/run/filing-review.ts
+  - packages/engine/src/run/planning-proposals.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/engine/src/story-store/protected.ts
+  - packages/engine/src/story-store/release-path.ts
+  - packages/engine/test/merge/release-path.test.ts
+  - packages/engine/test/prompts/golden/system-assistant-box-assistant.md
+  - >-
+    packages/engine/test/prompts/golden/system-filing-review-box-filing-reviewer.md
+  - packages/engine/test/prompts/planning-contract.test.ts
+  - packages/engine/test/run/chat-context.test.ts
+  - packages/engine/test/run/planning-fix.test.ts
+  - packages/engine/test/run/planning-world.ts
+  - packages/tui/src/chat-cli.test.tsx
+  - packages/tui/src/chat-talk.ts
+  - packages/tui/src/planning.tsx
   - tools/box-probe/RESULTS.md
 priority: high
 type: feature
@@ -79,3 +121,18 @@ test_plan:
 - [x] #6 the ADR lines of 0022, 0024, 0025 and 0009 that 0026 names for the fix proposal describe it
 - [x] #7 the story says the maintainer runs P4 at its test gate and the builder records it in tools/box-probe/RESULTS.md
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-10 14:45 UTC
+- Criteria met: 7 of 7 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 320,198 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 1
+<!-- SECTION:FINAL_SUMMARY:END -->
