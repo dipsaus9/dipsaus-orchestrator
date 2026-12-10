@@ -24,6 +24,11 @@ import {
   type PrReviewHost,
   type RequiredCheck,
 } from "../../src/platform/host";
+import {
+  BACKGROUND_DONE_KEEP_MS,
+  backgroundItems,
+  finishStoryPr,
+} from "../../src/views/background";
 import { stopAtInReview } from "../../src/run-state";
 import {
   appendRunStep,
@@ -439,6 +444,34 @@ describe("the CI watch of the PR poll", () => {
       w.host.required = [report("ci-ok", "pending")];
       await w.prs.retry(id);
       expect(w.host.count("requiredChecks")).toBe(2);
+    });
+  });
+
+  it("does not show CI running again for a PR the Done poll recorded merged while the watch read its checks (DIPO-612)", async () => {
+    await inWorld(async (w) => {
+      const id = w.office.officeId;
+      await w.prs.sync(id, w.run);
+      w.host.required = [report("ci-ok", "pending")];
+      w.host.all = [{ ...report("ci-ok", "pending"), link: "", workflow: "CI" }];
+      await w.prs.retry(id);
+      const at = w.t.clock.now();
+      expect(backgroundItems(w.office, at, null)[0]?.subject).toContain("CI running");
+      const pr = { key: w.key, number: 7, url: `https://github.com/${REPO}/pull/7` };
+      // The merge is recorded while the watch's read of the checks is in flight (auto-merge).
+      w.host.requiredChecks = async () => {
+        w.office.immediate(() =>
+          w.office.run("update story_prs set state = 'merged' where office_id = $office_id"),
+        );
+        return [report("ci-ok", "pass"), report("pr-title", "pass")];
+      };
+      await w.prs.retry(id);
+      // The watch's stale read does not restate the row as CI passed; the merge's recorder owns it.
+      expect(backgroundItems(w.office, at, null)[0]?.subject).toContain("CI running");
+      finishStoryPr(w.office, pr, "merged", at);
+      const [item] = backgroundItems(w.office, at, null);
+      expect(item?.state).toBe("done");
+      expect(item?.subject).toContain("merged");
+      expect(backgroundItems(w.office, at + BACKGROUND_DONE_KEEP_MS, null)).toEqual([]);
     });
   });
 

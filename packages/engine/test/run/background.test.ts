@@ -211,7 +211,7 @@ describe("office.snapshot: the background", () => {
     expect(backgroundItems(s.office, at + 1000 + 10 * 60_000, null)).toEqual([]);
   });
 
-  it("turns a merged story PR into a done listed, sent once, and forgets a closed one", () => {
+  it("turns a merged story PR into a done item, sent once, and forgets a closed one", () => {
     const at = s.t.clock.now();
     const pr = { key: "TASK-1", number: 7, url: "https://github.com/o/r/pull/7" };
     rememberStoryPr(s.office, { ...pr, ci: "passed", since: at });
