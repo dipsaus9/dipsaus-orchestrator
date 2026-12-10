@@ -1,19 +1,22 @@
 ---
 id: DIPO-610
-title: the TUI desk drops a next-up story as soon as dipo stops offering it
+title: >-
+  an open TUI desk shows every item as soon as it appears and drops it as soon
+  as it leaves
 status: Refined
 assignee: []
 created_date: '2026-12-10 13:41'
-updated_date: '2026-12-10 13:41'
+updated_date: '2026-12-10 13:44'
 labels:
-  - 'tier:S'
+  - 'tier:M'
   - 'role:developer'
 milestone: m-11
 dependencies: []
 references:
+  - packages/engine/src/overview/desk-notify.ts
   - packages/engine/src/run/next-up.ts
-  - packages/engine/src/create/commands.ts
   - packages/tui/src/desk.tsx
+  - packages/cli/src/watch-command.ts
   - packages/contract/src/software.ts
 priority: medium
 type: bug
@@ -23,15 +26,18 @@ ordinal: 566000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Story: As maintainer I want the TUI's desk to drop a next-up story as soon as dipo stops offering it, so that the desk never shows me a story to confirm that dipo no longer offers.
+Story: As maintainer I want an open TUI desk to show an item as soon as it appears and drop it as soon as it leaves, whatever its kind, so that the desk never shows me something dipo no longer asks, or hides something it does.
 
-Why (2026-12-10, maintainer): after DIPO-607 was marked Done on main (#938) and dipo's base had fetched it, `dipo desk` no longer offered 607, but the open TUI still showed it as next up. The TUI does not poll the desk: `useDesk` (packages/tui/src/desk.tsx) reads `office.desk` again only after an office event that `changesDesk` accepts. Next up (packages/engine/src/run/next-up.ts, `#publish`) puts the `run.nextUp` notice on the office stream only for a newly offered story; when an offer goes away (the story went Done, got claimed elsewhere, or was declined in another client) it only calls `core.onChanged`, which tells the engine's own listeners and sends nothing to clients. The TUI then keeps the old offer until some unrelated desk event happens.
+Why (2026-12-10, maintainer): after DIPO-607 was marked Done on main (#938) and dipo's base had fetched it, `dipo desk` no longer offered 607, but the open TUI still showed it as next up. The TUI does not poll: `useDesk` (packages/tui/src/desk.tsx) reads `office.desk` again only after an office event in its own lists (`DESK_EVENTS`, `DESK_NOTICES`, a story leaving Parked; `changesDesk`). Next up (packages/engine/src/run/next-up.ts, `#publish`) puts its `run.nextUp` notice on the office stream only for a newly offered story; a removed offer only calls `core.onChanged`, which wakes the subscriptions but writes no entry, so nothing reaches the TUI. The review of this story found the same gap for other kinds: a story moved Refined to Ready (READY TO SET) is a `story.state` event that `changesDesk` refuses, and the lists cannot know every way an item comes or goes.
+
+The daemon already reads `office.desk` after every change of an office and compares the items by identity for the desk notification (packages/engine/src/overview/desk-notify.ts, DIPO-357).
 
 Change:
 
-- Next up tells clients about every change of an office's offers, an offer removed or changed as well as one added, through the office stream, and the TUI's `changesDesk` accepts it, so the desk is read again (at most once a second, as now). A newly offered story keeps its `run.nextUp` notice and its desk notification exactly once; a removal or change posts no desk notification and no visible activity line.
-- The refresh stays event-driven: the TUI gets no timer that reads the desk (one mechanism: the event that says the desk changed).
-- Check the other desk item kinds (merge waits, decision notes, update dipo, ideas, questions, tests, parks) for the same gap: an item that can leave the desk without an event `changesDesk` accepts. Fix each one found the same way, with a test, or list it in the PR as checked when an accepted event already covers it.
+- When that comparison finds the office's desk items changed (an item added or removed, by the identity the notifier already uses), the engine puts one `engine.notice` with a new code (for example `office.deskChanged`) on the office stream. The first read of an office after the daemon starts puts one too, since what a client last read is unknown then. It posts no macOS notification of its own; the desk notification keeps posting each added item once, as now.
+- The TUI reads the desk again on that notice (at most once a second, as now). It replaces `DESK_EVENTS`, `DESK_NOTICES` and the Parked rule in `changesDesk` as the reason to read the desk: those lists are removed (one mechanism). The read after the store reads the office again (a stream reset or a switch) stays.
+- `dipo watch` does not print this notice (packages/cli/src/watch-command.ts), and the TUI ticker shows no line for it.
+- No new event type and no contract change: `engine.notice` already carries any code.
 
 ```dipo
 branch: "DIPO-610/desk-drops-gone-offers"
@@ -39,25 +45,25 @@ unknowns: []
 test_plan:
   entries:
     - kind: "automated"
-      check: "(unit) next up offers a story, then the story goes Done on the base and the offers are worked out again: an event that changesDesk accepts is put on the office stream; fails on main"
+      check: "(unit) next up offers a story, then the story goes Done on the base and the offers are worked out again: one office.deskChanged notice is put on the office stream; fails on main"
     - kind: "automated"
-      check: "(unit) an offer replaced by another story, and an offer whose text changes (its shared files): each puts one desk-changing event; an unchanged refresh puts none"
+      check: "(unit) a story moved from Refined to Ready (READY TO SET appears) and a park lifted: each puts one office.deskChanged notice; a change of the office that leaves the desk items the same puts none"
     - kind: "automated"
-      check: "(unit) a newly offered story still puts the run.nextUp notice and one desk notification; a removal posts no desk notification"
+      check: "(unit) the desk notification still posts each added item once and nothing for a removal"
     - kind: "automated"
-      check: "(unit, TUI) useDesk with an offer on the desk: the removal event makes it read office.desk again and the NEXT UP item is gone"
+      check: "(unit, TUI) useDesk with a NEXT UP item: an office.deskChanged notice makes it read office.desk again and the item is gone; any other office event without that notice reads nothing"
     - kind: "automated"
-      check: "(unit) for each other desk item kind found to leave the desk without an accepted event: its removal now puts one"
+      check: "(unit) dipo watch prints no line for office.deskChanged"
     - kind: "manual"
-      check: "with the TUI open on the Desk showing a NEXT UP story, mark that story Done on main and let dipo fetch"
-      expect: "the NEXT UP item leaves the TUI desk without reopening the TUI"
+      check: "with the TUI open on the Desk showing a NEXT UP story, mark that story Done on main and let dipo fetch; then move a Refined story to Ready"
+      expect: "the NEXT UP item leaves and the READY TO SET item appears on the TUI desk without reopening the TUI"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 When next up stops offering a story, or changes an offer, the office stream gets an event that the TUI's changesDesk accepts, so an open TUI desk drops or updates the item without a restart
-- [ ] #2 A newly offered story keeps exactly one run.nextUp notice and one desk notification; a removal or change posts no desk notification
-- [ ] #3 The TUI desk refresh stays event-driven, with no timer that reads the desk
-- [ ] #4 Every other desk item kind that can leave the desk without an accepted event is fixed the same way with a test, or listed in the PR as covered
+- [ ] #1 When an office's desk items change, by the identity the desk notification uses, the office stream gets one office.deskChanged notice, and none when they stay the same
+- [ ] #2 An open TUI desk reads office.desk again on that notice, so an item that appears or leaves shows within a second without reopening the TUI
+- [ ] #3 DESK_EVENTS, DESK_NOTICES and the Parked rule are removed as the TUI's reason to read the desk; the read after a store re-read stays
+- [ ] #4 The desk notification still posts each added item once; dipo watch and the ticker show no line for the notice
 <!-- AC:END -->
