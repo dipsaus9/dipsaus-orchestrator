@@ -3,10 +3,10 @@ id: DIPO-597
 title: >-
   The chat proposes a small fix on a Fix it now? card, and code refuses one past
   the seven fix limits
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-10 14:06'
+updated_date: '2026-12-10 14:20'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -71,11 +71,11 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 a fix proposal with a cause and no tier passes the contract and asks Fix it now? with Yes, Edit and No, and its Yes files a tier S story through the planning lane
-- [ ] #2 the old check still catches what it caught: the filed fix passes the Ready gate as any story, and each of the seven limits refuses at read and again at the Yes, with a test for each limit
-- [ ] #3 each bypass form is refused with a test: a reference with a leading ./, mixed case or a look-alike character, a security phrase in plural or quoted form, and a limit broken through the card's Edit
-- [ ] #4 fail-closed on the real path: an unreadable code owners file or a failed limit check refuses the fix and journals nothing in a fixture office's real lane
-- [ ] #5 the filing review answers fix-size for a fix past section 3's rule, and a fix's code-built block asks only the milestone
-- [ ] #6 the ADR lines of 0022, 0024, 0025 and 0009 that 0026 names for the fix proposal describe it
-- [ ] #7 the story says the maintainer runs P4 at its test gate and the builder records it in tools/box-probe/RESULTS.md
+- [x] #1 a fix proposal with a cause and no tier passes the contract and asks Fix it now? with Yes, Edit and No, and its Yes files a tier S story through the planning lane
+- [x] #2 the old check still catches what it caught: the filed fix passes the Ready gate as any story, and each of the seven limits refuses at read and again at the Yes, with a test for each limit
+- [x] #3 each bypass form is refused with a test: a reference with a leading ./, mixed case or a look-alike character, a security phrase in plural or quoted form, and a limit broken through the card's Edit
+- [x] #4 fail-closed on the real path: an unreadable code owners file or a failed limit check refuses the fix and journals nothing in a fixture office's real lane
+- [x] #5 the filing review answers fix-size for a fix past section 3's rule, and a fix's code-built block asks only the milestone
+- [x] #6 the ADR lines of 0022, 0024, 0025 and 0009 that 0026 names for the fix proposal describe it
+- [x] #7 the story says the maintainer runs P4 at its test gate and the builder records it in tools/box-probe/RESULTS.md
 <!-- AC:END -->
