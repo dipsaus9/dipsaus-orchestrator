@@ -3,10 +3,10 @@ id: DIPO-589
 title: >-
   The chat reads a PR's checks and a failing job's log, stored first and live on
   request
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-10 16:16'
+updated_date: '2026-12-10 16:19'
 labels:
   - 'tier:M'
   - 'role:developer'
