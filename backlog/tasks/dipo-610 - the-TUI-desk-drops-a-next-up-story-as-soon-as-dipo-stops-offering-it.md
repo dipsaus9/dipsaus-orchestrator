@@ -3,10 +3,10 @@ id: DIPO-610
 title: >-
   an open TUI desk shows every item as soon as it appears and drops it as soon
   as it leaves
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-10 13:41'
-updated_date: '2026-12-10 14:38'
+updated_date: '2026-12-10 14:40'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -18,6 +18,18 @@ references:
   - packages/tui/src/desk.tsx
   - packages/cli/src/watch-command.ts
   - packages/contract/src/software.ts
+modified_files:
+  - packages/cli/src/watch-command.test.ts
+  - packages/cli/src/watch-command.ts
+  - packages/contract/src/software.ts
+  - packages/engine/src/create/create-engine.ts
+  - packages/engine/src/overview/desk-notify.ts
+  - packages/engine/test/create/surface.test.ts
+  - packages/engine/test/overview/desk-notify-read.test.ts
+  - packages/engine/test/overview/desk.test.ts
+  - packages/engine/test/run/next-up.test.ts
+  - packages/tui/src/desk.test.tsx
+  - packages/tui/src/desk.tsx
 priority: medium
 type: bug
 ordinal: 566000
@@ -67,3 +79,18 @@ test_plan:
 - [x] #3 DESK_EVENTS, DESK_NOTICES and the Parked rule are removed as the TUI's reason to read the desk; the read after a store re-read stays
 - [x] #4 The desk notification still posts each added item once; dipo watch and the ticker show no line for the notice
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-10 14:40 UTC
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 3, failed 2
+- Budget used: 156,766 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
