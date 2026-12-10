@@ -19,6 +19,10 @@ import { EvidenceMap, openEnum } from "./work";
 export const DaemonState = z.enum(["starting", "recovering", "running", "draining"]);
 export type DaemonState = z.infer<typeof DaemonState>;
 
+// The `engine.notice` code the engine puts on an office's stream when its desk items changed
+// (DIPO-610): a client reads `office.desk` again. It is no line for a person.
+export const DESK_CHANGED_NOTICE = "office.deskChanged";
+
 export const LogLevel = z.enum(["error", "warn", "info", "debug", "trace"]);
 export type LogLevel = z.infer<typeof LogLevel>;
 

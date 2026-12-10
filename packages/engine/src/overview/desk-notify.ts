@@ -46,7 +46,8 @@ export function deskNotice(
 }
 
 export interface DeskNotifierDeps {
-  readonly post: PostNotification;
+  /** Absent when no notification can be posted: the notifier then only tells what changed. */
+  readonly post?: PostNotification;
   readonly logger: Logger;
 }
 
@@ -60,21 +61,34 @@ export class DeskNotifier {
     this.#deps = deps;
   }
 
-  /** Posts the items of `office`'s desk that were not shown before; `officeName` names it. */
-  async observe(office: OfficeId, officeName: string, items: readonly DeskItem[]): Promise<void> {
+  /**
+   * Posts the items of `office`'s desk that were not shown before; `officeName` names it. Returns
+   * true when the items changed since the last read (one added or removed), or at the first read.
+   */
+  async observe(
+    office: OfficeId,
+    officeName: string,
+    items: readonly DeskItem[],
+  ): Promise<boolean> {
     // A loading office's desk is only the LOADING item: its first real read is still the first (DIPO-380).
-    if (items.some((item) => item.kind === DESK_LOADING_KIND)) return;
+    if (items.some((item) => item.kind === DESK_LOADING_KIND)) return false;
     const first = !this.#shown.has(office);
     const shown = this.#shown.get(office) ?? new Set<string>();
     this.#shown.set(office, shown);
     // An item no longer on the desk is forgotten: it posts again when it comes back.
     const current = new Set(items.map(deskItemKey));
-    for (const key of shown) if (!current.has(key)) shown.delete(key);
+    let changed = first;
+    for (const key of shown) {
+      if (current.has(key)) continue;
+      shown.delete(key);
+      changed = true;
+    }
     for (const item of items) {
       const key = deskItemKey(item);
       if (shown.has(key)) continue;
       shown.add(key);
-      if (first) continue;
+      changed = true;
+      if (first || this.#deps.post === undefined) continue;
       try {
         await this.#deps.post(deskNotice(officeName, item));
       } catch (error) {
@@ -85,21 +99,26 @@ export class DeskNotifier {
         });
       }
     }
+    return changed;
   }
 }
 
 /**
- * Reads the desk of every office that changes and passes it to `notifier`, through the engine's own
+ * Reads the desk of every office that changes and passes it to `notifier`, which tells when its
+ * items changed; `announce` then puts that on the office stream so a client reads the desk again.
+ * The read goes through the engine's own
  * `office.desk` read. Returns the call that stops the watch. A failed read is logged, never thrown.
  */
 export function watchDesk(deps: {
   readonly surface: Pick<EngineSurface, "onOfficeChanged" | "executeRead" | "officeSummary">;
   readonly notifier: DeskNotifier;
+  /** Puts the `office.deskChanged` notice on the office stream. */
+  readonly announce: (office: OfficeId) => void;
   readonly logger: Logger;
   /** A new request id for each read, as the lock's own reads make them. */
   readonly nextId: () => string;
 }): () => void {
-  const { surface, notifier, logger, nextId } = deps;
+  const { surface, notifier, announce, logger, nextId } = deps;
   return surface.onOfficeChanged((office) => {
     void (async () => {
       // The engine's own read: no client asked it, so it writes no request line (DIPO-320).
@@ -114,7 +133,7 @@ export function watchDesk(deps: {
         return;
       }
       const name = surface.officeSummary(office)?.name ?? office;
-      await notifier.observe(office, name, parsed.data);
+      if (await notifier.observe(office, name, parsed.data)) announce(office);
     })().catch((error: unknown) => {
       logger.warn("desk notification failed", {
         office,
