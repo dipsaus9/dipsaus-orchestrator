@@ -1,10 +1,10 @@
 ---
 id: DIPO-588
 title: 'The chat reads every branch, commit and diff of the repository as it is now'
-status: Parked
+status: In Review
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-10 16:03'
+updated_date: '2026-12-10 16:05'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -88,10 +88,6 @@ test_plan:
     - kind: "manual"
       check: "run DIPO-580's probe script extended with P10 steps 1 to 4 and 7, P3 step 1 for git_show and P4 for git_show and git_diff"
       expect: "each probe prints its expected lines as matched: no ref, object, file or row changed; no hook, filter or driver ran; no office-b marker; no generated secret in a result"
-park:
-  reason: "budget-exceeded"
-  from: "In Progress"
-  note: "time cap reached: 331 of 90 minutes since the worker started"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -115,6 +111,8 @@ Parked 2026-12-10 16:03 UTC: budget-exceeded
 - Review rounds: 2, failed 0 of 3
 - Budget used: 407,403 of 800,000 tokens; 158 of 200 turns; 332 of 90 minutes
 - Last good commit: fe9519fc1cab5f2406f76154f91df29a20ecedbf
+
+Resumed 2026-12-10 16:05 UTC; grants: budget +2,400,000 tokens, +600 turns, +270 minutes; note: reopened by DIPO-611 for its conflict round; the time cap counted while the run sat ended done
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
