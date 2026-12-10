@@ -1259,11 +1259,20 @@ export class StoryPrs {
     const failed = reports.find((report) => report.bucket === "fail");
     const cap = runCaps(office, run).ciCap;
     const attempts = runRoundCounts(office, run.runId).ciAttempts;
+    // A PR the host shows no longer open is the poll's to finish, not the watch's to restate.
+    if (findStoryPr(office, stored.runId)?.state !== "open") return;
     const fact: StoryPrFact = {
       key: stored.key,
       number: stored.number,
       url: stored.url,
-      ci: verdict === "passed" ? "passed" : verdict === "failed" ? "failed" : "running",
+      ci:
+        verdict === "passed"
+          ? "passed"
+          : verdict === "failed"
+            ? "failed"
+            : reports.length === 0
+              ? "unknown"
+              : "running",
       ...(verdict === "failed" && failed !== undefined ? { failedCheck: failed.name } : {}),
       ...(verdict === "failed" && cap !== null ? { attempt: Math.max(attempts, 1), of: cap } : {}),
       since: now,
