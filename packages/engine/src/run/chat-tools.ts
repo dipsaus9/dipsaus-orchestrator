@@ -829,6 +829,23 @@ export interface ChatToolsDeps {
   readonly warn?: (message: string, fields: Readonly<Record<string, unknown>>) => void;
 }
 
+/** The context a handler of `office` reads through, as of the call. */
+function readContextOf(deps: ChatToolsDeps, id: OfficeId, office: OfficeHandle): ReadContext {
+  const now = deps.clock.now();
+  return {
+    office,
+    now,
+    ...(deps.desk === undefined ? {} : { desk: deps.desk }),
+    ...(deps.version === undefined ? {} : { version: deps.version }),
+    ...(deps.journal === undefined ? {} : { journal: deps.journal }),
+    ...(deps.background === undefined
+      ? {}
+      : { background: (at: number) => deps.background?.(id, at) }),
+    ...(deps.memory === undefined ? {} : { memory: () => deps.memory?.(id, office, now) }),
+    ...(deps.summary === undefined ? {} : { summary: () => deps.summary?.(office, id) }),
+  };
+}
+
 const toolError = (text: string): McpCallOutcome => ({ kind: "result", text, isError: true });
 
 /** dipo's tools behind `/mcp`, with their limits, for every chat session of the daemon. */
@@ -889,27 +906,7 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
       const refused = limits.admit(owner.run, answerTurn(office, owner.thread), deps.clock.now());
       if (refused !== null) return fail(refused, "refused");
       try {
-        const now = deps.clock.now();
-        const context: ReadContext = {
-          office,
-          now,
-          ...(deps.desk === undefined ? {} : { desk: deps.desk }),
-          ...(deps.version === undefined ? {} : { version: deps.version }),
-          ...(deps.journal === undefined ? {} : { journal: deps.journal }),
-          ...(deps.background === undefined
-            ? {}
-            : {
-                background: (now: number) => deps.background?.(owner.office as OfficeId, now),
-              }),
-          ...(deps.memory === undefined
-            ? {}
-            : {
-                memory: () => deps.memory?.(owner.office as OfficeId, office, now),
-              }),
-          ...(deps.summary === undefined
-            ? {}
-            : { summary: () => deps.summary?.(office, owner.office as OfficeId) }),
-        };
+        const context = readContextOf(deps, owner.office as OfficeId, office);
         const answered = await withinTime(
           Promise.resolve().then(() => tool.run(context, taken)),
           deps.clock,

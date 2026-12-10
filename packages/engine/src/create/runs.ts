@@ -1126,6 +1126,21 @@ function fixBasePort(options: RunsOptions): Partial<RunPorts> {
   return options.planningFixBase === undefined ? {} : { planningFixBase: options.planningFixBase };
 }
 
+/** The ports a planning session reads the base's files through: roles, decisions and the chat's memory (0028). */
+function planningFilePorts(
+  options: RunsOptions,
+): Pick<RunPorts, "planningRoleFiles" | "planningDecisionFiles" | "planningMemory"> {
+  return {
+    ...(options.planningRoleFiles === undefined
+      ? {}
+      : { planningRoleFiles: options.planningRoleFiles }),
+    ...(options.planningDecisionFiles === undefined
+      ? {}
+      : { planningDecisionFiles: options.planningDecisionFiles }),
+    ...(options.planningMemory === undefined ? {} : { planningMemory: options.planningMemory }),
+  };
+}
+
 /** The run ports of the boxes, the story PR and the conflicts (DIPO-271, DIPO-324, 0002). */
 function boxRunPorts(options: RunsOptions, parts: RunPortParts): Partial<RunPorts> {
   const boxWorkers = parts.boxed?.workers ?? null;
@@ -1159,16 +1174,10 @@ function boxRunPorts(options: RunsOptions, parts: RunPortParts): Partial<RunPort
     ...(boxWorkers === null ? {} : { reviewBoxes: boxWorkers, planningBoxes: boxWorkers }),
     ...(options.planningDesk === undefined ? {} : { planningDesk: options.planningDesk }),
     ...(options.planningLane === undefined ? {} : { planningLane: options.planningLane }),
-    ...(options.planningRoleFiles === undefined
-      ? {}
-      : { planningRoleFiles: options.planningRoleFiles }),
     ...(options.planningPrechecks === undefined
       ? {}
       : { planningPrechecks: options.planningPrechecks }),
-    ...(options.planningDecisionFiles === undefined
-      ? {}
-      : { planningDecisionFiles: options.planningDecisionFiles }),
-    ...(options.planningMemory === undefined ? {} : { planningMemory: options.planningMemory }),
+    ...planningFilePorts(options),
     ...fixBasePort(options),
     ...(options.planningMilestones === undefined
       ? {}

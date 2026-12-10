@@ -65,7 +65,7 @@ Without asking, the chat may **offer**: a card in its answer, the moment it appl
 - A. In the first message only. The chat sees it at once and spends no call, but a long memory costs input every thread and a change during a thread is missed.
 - B. By a tool only. Small first message, but the chat must know to ask; a rule it never looked up is a rule it did not apply, and H1's check is exactly that.
 - **C. Both (recommended).**
-  - **The first message** gets a `memory` section before the facts of the place. It holds the rules in full when they fit in 4,000 characters, otherwise the newest rules that fit with a marker that names the tool; the 10 newest watch items, one line each of at most 160 characters with its sightings and age; and the path and date of the newest retro note. The section is part of the first message, so it is not in L1 and L2, whose hash holds no dates or counts (0014, caching).
+  - **The first message** gets a `memory` section before the facts of the place. It holds the rules in full when they fit in 4,000 characters, otherwise the newest rules that fit with a marker that names the tool; and the 10 newest watch items, one line each of at most 160 characters with its sightings and age. The path and date of the newest retro note are left out until M8 defines where retro notes live; the story that adds them adds that line (DIPO-601). The section is part of the first message, so it is not in L1 and L2, whose hash holds no dates or counts (0014, caching).
   - **A tool `memory`** on 0025's endpoint: input `kind` (`rules`, `watch` or `all`, default `all`) and, for `watch`, an optional `state` (`watching`, `stale`, `filed`); it returns every entry, cut and scrubbed like any result (0025, sections 7 and 8). It reads the base copy for rules, the query-only connection for the watch list, so it reads what a card changed in this thread once the PR has merged.
   - The section's size is at most about 6,000 characters in all. The planning prompt's L1 says: standing rules apply; name the rule when one decides an answer; a rule that conflicts with the code or an ADR is a finding, not an order, and the chat says so and offers the card to change it.
 
@@ -119,6 +119,7 @@ Also by name, with their lines found when the stories are written: 0010 (the pla
 
 ## Replaced
 
-The implementation stories replace the rule that nothing carries across threads except the repository, in the PR that changes the code. The rules file and the `memory` card landed with DIPO-599 (2026-12-07) and the watch list with its four commands with DIPO-600 (2026-12-08); the tool and the first message's section are still to come.
+The implementation stories replace the rule that nothing carries across threads except the repository, in the PR that changes the code. The rules file and the `memory` card landed with DIPO-599 (2026-12-07) and the watch list with its four commands with DIPO-600 (2026-12-08), and the first message's memory section and the `memory` tool with DIPO-601 (2026-12-10); `/memory` and the room views are still to come.
 
 - The watch list's commands named `dipo watch add`, `seen`, `drop` and `file` (2026-12-04). Replaced by `dipo watchlist` (2026-12-07, DIPO-600), because `dipo watch [<id>]` already follows a story's run; `dipo watch` is unchanged.
+- The path and date of the newest retro note in the first message's memory section (2026-12-04). Left out of the section (2026-12-10, DIPO-601), because M8 has not defined where retro notes live; the M8 retro-note story adds that line.
