@@ -3,10 +3,10 @@ id: DIPO-598
 title: >-
   A confirmed fix starts as a story once its filing lands, and the thread and
   the retro follow it
-status: In Review
+status: In Progress
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-10 16:19'
+updated_date: '2026-12-10 17:13'
 labels:
   - 'tier:M'
   - 'role:developer'
