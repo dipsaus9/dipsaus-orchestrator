@@ -9,6 +9,7 @@ import {
   type BackgroundItem,
   type OfficeSnapshot,
   type RunId,
+  type StoryId,
   type StoryKey,
   RequestId,
 } from "@dipsaus-orchestrator/contract";
@@ -21,6 +22,7 @@ import {
   rememberStoryPr,
   trackUpdate,
 } from "../../src/views/background";
+import { addStory } from "../../src/records/story-keys";
 import { insertEntry } from "../../src/backlog/lane/journal";
 import { progressEntriesWithBackground } from "../../src/backlog/lane/progress";
 import { appendEntries } from "../../src/changelog/log";
@@ -189,6 +191,24 @@ describe("office.snapshot: the background", () => {
     expect(data.line).toBeUndefined();
     expect(data.list.map((one) => one.ref)).toEqual(["PR #7"]);
     expect(s.office.immediate(() => backgroundEntries(s.office, at + 1000))).toEqual([]);
+  });
+
+  it("names a story PR by the story id, and says no checks yet when none was reported (DIPO-612)", () => {
+    const at = s.t.clock.now();
+    const { key } = s.office.immediate(() =>
+      addStory(s.office, s.t.ids, { story: "DIPO-589" as StoryId }, at),
+    );
+    const pr = { key, number: 9, url: "https://github.com/o/r/pull/9" };
+    rememberStoryPr(s.office, { ...pr, ci: "unknown", since: at });
+    const [listed] = backgroundItems(s.office, at, null);
+    expect(listed?.subject).toBe("DIPO-589 · no checks yet");
+    expect(listed?.subject).not.toContain("running");
+    expect(listed?.subject).not.toContain(key);
+    finishStoryPr(s.office, pr, "merged", at + 1000);
+    const [done] = backgroundItems(s.office, at + 1000, null);
+    expect(done?.subject).toBe("DIPO-589 merged");
+    expect(done?.state).toBe("done");
+    expect(backgroundItems(s.office, at + 1000 + 10 * 60_000, null)).toEqual([]);
   });
 
   it("turns a merged story PR into a done item, sent once, and forgets a closed one", () => {

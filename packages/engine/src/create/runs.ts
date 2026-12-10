@@ -170,6 +170,8 @@ export interface RunsOptions {
   readonly planningLane?: RunPorts["planningLane"];
   readonly planningRoleFiles?: RunPorts["planningRoleFiles"];
   readonly planningDecisionFiles?: RunPorts["planningDecisionFiles"];
+  readonly planningFixBase?: RunPorts["planningFixBase"];
+  readonly planningMilestones?: RunPorts["planningMilestones"];
   readonly planningPrechecks?: RunPorts["planningPrechecks"];
   /** Reads a process's start time: whether a worker host still runs (DIPO-57). */
   readonly probe: ProcessProbe;
@@ -298,6 +300,8 @@ export interface EngineRuns {
    * many rounds it queued.
    */
   recoverFixRounds(): Promise<number>;
+  /** Decides the fix round of one run (`FixRounds.consider`); false without fix rounds. */
+  considerFixRound(office: OfficeId, runId: RunId): Promise<boolean>;
   /**
    * The auto-merge's ports into the run services (0002): a conflict merge dipo committed is
    * recorded and goes to the worker as one fix round, a maintainer reject as another, and the
@@ -317,6 +321,8 @@ export interface EngineRuns {
 /** What the auto-merge and the merge gates use of the run services (0002). */
 export interface RunMergePorts {
   readonly conflict: NonNullable<StoryMergeDeps["conflict"]>;
+  /** Whether a conflict hand-off of the head ran or runs (`FixRounds.handedOff`, DIPO-607). */
+  readonly handedOff: NonNullable<StoryMergeDeps["handedOff"]>;
   readonly reject: NonNullable<MergeGatesDeps["reject"]>;
   /** A failed test's note to the same builder (DIPO-309). */
   readonly testFail: NonNullable<StoryTestsDeps["testFail"]>;
@@ -1109,7 +1115,14 @@ function baseRunPorts(options: RunsOptions, parts: RunPortParts): Omit<RunPorts,
     release: (office, claim, reason) => options.claims.releaseUnstarted(office, claim, reason),
     // The office's starts paused lifts only while work is scheduled (0020).
     ...(options.scheduling === undefined ? {} : { scheduling: options.scheduling }),
+    // What waited for a place across a restart starts once its office is loaded (DIPO-607).
+    loaded: (listener) => options.offices.onLoaded(listener),
   };
+}
+
+/** The port a fix's limits read the base through (0026), when the options give one. */
+function fixBasePort(options: RunsOptions): Partial<RunPorts> {
+  return options.planningFixBase === undefined ? {} : { planningFixBase: options.planningFixBase };
 }
 
 /** The run ports of the boxes, the story PR and the conflicts (DIPO-271, DIPO-324, 0002). */
@@ -1154,6 +1167,10 @@ function boxRunPorts(options: RunsOptions, parts: RunPortParts): Partial<RunPort
     ...(options.planningDecisionFiles === undefined
       ? {}
       : { planningDecisionFiles: options.planningDecisionFiles }),
+    ...fixBasePort(options),
+    ...(options.planningMilestones === undefined
+      ? {}
+      : { planningMilestones: options.planningMilestones }),
     // The merges dipo made on a box run's branch outside the box reach its box before the worker's
     // next session (DIPO-324): the box is started, the files copied in as a catch-up's are.
     boxSync: boxSyncOf(options, parts),
@@ -1426,6 +1443,7 @@ function engineRunsOf(
     stopBoxPasses: passes.stopBoxPasses,
     testBoxes: passes.testBoxes,
     onBoxTick: passes.onBoxTick,
+    considerFixRound: async (office, runId) => (await fixRounds?.consider(office, runId)) ?? false,
     recoverFixRounds: async () => {
       let queued = 0;
       for (const office of options.offices.loadedOffices()) {
@@ -1449,6 +1467,7 @@ function mergePortsOf(
   return {
     conflict: async (office, runId, input) =>
       (await fixRounds?.conflict(office, runId, input)) ?? false,
+    handedOff: (_office, runId, head) => fixRounds?.handedOff(runId, head) ?? false,
     reject: async (office, runId, reject) =>
       (await fixRounds?.reject(office, runId, reject)) ?? false,
     testFail: async (office, runId, test) =>

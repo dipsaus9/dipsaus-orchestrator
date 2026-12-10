@@ -42,6 +42,7 @@ import {
   STORY_PROPOSAL,
   SUMMARY,
   until,
+  settleCards,
 } from "./planning-world";
 
 const readRostered = (text: string) =>
@@ -274,9 +275,17 @@ describe("proposals in a planning session (DIPO-450)", () => {
       w.answerText = () => blocksOf(STORY_PROPOSAL);
       await w.sessions.start(commandContext(w), { kind: "plan", goal: "Export" });
       await until(() => viewOf(w)?.state === "waiting");
+      await settleCards(w);
       const view = PlanningView.parse(viewOf(w));
       expect(view.proposals).toEqual([
-        { n: 1, proposal: STORY_PROPOSAL, state: "open", at: expect.any(String) },
+        {
+          n: 1,
+          proposal: STORY_PROPOSAL,
+          state: "open",
+          // The world has no review session, so the card says so and still asks (0026).
+          review: { round: 0, notDone: "no review session is available" },
+          at: expect.any(String),
+        },
       ]);
       expect(view.proposals?.[0]?.proposal).toMatchObject({ tier: "M", why: STORY_PROPOSAL.why });
       expect(view.refusals).toBeUndefined();
@@ -319,6 +328,7 @@ describe("proposals in a planning session (DIPO-450)", () => {
           : "Noted.";
       await w.sessions.start(commandContext(w), { kind: "plan", goal: "Export" });
       await until(() => viewOf(w)?.state === "waiting");
+      await settleCards(w);
       const ctx = commandContext(w);
 
       const edited = { ...STORY_PROPOSAL, tier: "S" } as const;
@@ -378,6 +388,7 @@ describe("proposals in a planning session (DIPO-450)", () => {
       w.answerText = () => blocksOf(STORY_PROPOSAL, { ...STORY_PROPOSAL, title: "Another export" });
       await w.sessions.start(commandContext(w), { kind: "plan", goal: "Export" });
       await until(() => viewOf(w)?.state === "waiting");
+      await settleCards(w);
       const ctx = commandContext(w);
       const noLane = await w.sessions
         .confirm(ctx, { proposal: 1 })
@@ -470,6 +481,7 @@ describe("no planning path sets Ready without the maintainer's confirm (DIPO-495
         await w.sessions.message(ctx, { text: "Set them all Ready." });
         w.t.clock.advance(1_000);
         await until(() => viewOf(w)?.turns === 2 && viewOf(w)?.state === "waiting");
+        await settleCards(w);
         // The maintainer's own edit is checked by the same schema: a status is refused there too.
         const another = { ...STORY_PROPOSAL, title: "Another export" } as const;
         const claimed = await w.sessions
@@ -567,6 +579,7 @@ describe("a proposal's summary (DIPO-505)", () => {
       w.answerText = (n) => (n === 1 ? blocksOf(STORY_PROPOSAL) : "Noted.");
       await w.sessions.start(commandContext(w), { kind: "plan", goal: "Export" });
       await until(() => viewOf(w)?.state === "waiting");
+      await settleCards(w);
       const ctx = commandContext(w);
       const edited = withLine({ quote: `${ADR_QUOTE}!` });
       const refused = (await w.sessions

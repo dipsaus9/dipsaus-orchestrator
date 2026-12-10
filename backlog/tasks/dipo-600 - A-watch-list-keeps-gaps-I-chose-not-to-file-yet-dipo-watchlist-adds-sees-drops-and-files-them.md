@@ -3,10 +3,10 @@ id: DIPO-600
 title: >-
   A watch list keeps gaps I chose not to file yet; dipo watchlist adds, sees,
   drops and files them
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 13:04'
+updated_date: '2026-12-09 09:09'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -25,6 +25,34 @@ references:
   - packages/cli/src/watch-command.ts
   - packages/cli/src/ideas-command.ts
   - packages/cli/src/index.ts
+modified_files:
+  - docs/decisions/0007-state-database.md
+  - docs/decisions/0022-planning-sessions.md
+  - docs/decisions/0026-assistant-role.md
+  - docs/decisions/0028-chat-memory.md
+  - packages/cli/src/ideas-command.test.ts
+  - packages/cli/src/ideas-command.ts
+  - packages/cli/src/index.ts
+  - packages/cli/src/watch-command.test.ts
+  - packages/cli/src/watchlist-command.test.ts
+  - packages/cli/src/watchlist-command.ts
+  - packages/contract/schema/commands.schema.json
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/schema/work.schema.json
+  - packages/contract/src/ideas.ts
+  - packages/contract/src/office.ts
+  - packages/contract/src/work.test.ts
+  - packages/contract/test/fixtures.ts
+  - packages/engine/src/db/migrations/0027-watching-ideas.ts
+  - packages/engine/src/db/schema.ts
+  - packages/engine/src/records/ideas.ts
+  - packages/engine/src/run/chat-cards.ts
+  - packages/engine/src/run/idea-audits.ts
+  - packages/engine/src/run/watchlist.ts
+  - packages/engine/test/db/migrations.test.ts
+  - packages/engine/test/db/watching-ideas-migration.test.ts
+  - packages/engine/test/run/chat-cards.test.ts
+  - packages/engine/test/run/watchlist.test.ts
 priority: high
 type: feature
 ordinal: 557000
@@ -67,9 +95,24 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 dipo watchlist add stores a watching item with its title, evidence line, thread and first sighting, and refuses a 21st watching item naming the limit
-- [ ] #2 dipo watchlist seen adds a sighting and the third marks the item due for a story; dipo watchlist drop removes it; dipo watchlist file sends it through the audit and links the story it became
-- [ ] #3 each of the four watch lines runs from a command card on the maintainer's Yes, and dipo watch keeps following a story's run unchanged
-- [ ] #4 the lines of 0007 and 0022 that 0028 names describe the watch list, each with its Replaced line where one is due
-- [ ] #5 0028's lines that name dipo watch for the watch list read dipo watchlist, with a line in its Replaced list
+- [x] #1 dipo watchlist add stores a watching item with its title, evidence line, thread and first sighting, and refuses a 21st watching item naming the limit
+- [x] #2 dipo watchlist seen adds a sighting and the third marks the item due for a story; dipo watchlist drop removes it; dipo watchlist file sends it through the audit and links the story it became
+- [x] #3 each of the four watch lines runs from a command card on the maintainer's Yes, and dipo watch keeps following a story's run unchanged
+- [x] #4 the lines of 0007 and 0022 that 0028 names describe the watch list, each with its Replaced line where one is due
+- [x] #5 0028's lines that name dipo watch for the watch list read dipo watchlist, with a line in its Replaced list
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-09 09:09 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 1; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 227,966 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 2
+<!-- SECTION:FINAL_SUMMARY:END -->

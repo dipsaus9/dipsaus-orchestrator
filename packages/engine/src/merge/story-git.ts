@@ -45,7 +45,7 @@ import { BRANCH_READ_PREFIX, markScratch } from "../worktree/sweep";
 
 import { closeOutFields, DONE_STATUS } from "./close-out";
 import { adrPathsOf } from "./adr-path";
-import { CODEOWNERS_LOCATIONS, parseCodeowners, releasePathsOf } from "./release-path";
+import { CODEOWNERS_LOCATIONS, parseCodeowners, releasePathsOf } from "../story-store/release-path";
 
 /** The most modified files the close-out writes; the rest are left out. */
 export const MODIFIED_FILES_MAX = 200;
@@ -193,16 +193,7 @@ export function gitStoryMergeOps(deps: {
 
     conflictMerge: (office, run) => conflictMergeIn(gitOf(office), deps.stories, run),
 
-    conflictItem: (office, run, merged) =>
-      gitOf(office).run(async (session) =>
-        conflictFeedbackItem({
-          base: merged.base,
-          onto: merged.onto,
-          conflicts: merged.conflicts,
-          hunks: await hunksOf(session, merged.commit, merged.conflicts),
-          ...(run.itemMax === undefined ? {} : { itemMax: run.itemMax }),
-        }),
-      ),
+    conflictItem: (office, run, merged) => conflictItemIn(gitOf(office), merged, run.itemMax),
 
     moveBranch: (office, branch, commit, tip) =>
       gitOf(office).run((session) =>
@@ -238,6 +229,28 @@ export function gitStoryMergeOps(deps: {
         return own.length === 1 ? codeTreeKeyOf(listed.stdout, own[0] as string) : null;
       }),
   };
+}
+
+/** The conflict item of a conflicted merge dipo made, built again from its commit. */
+export function conflictItemIn(
+  git: OfficeGit,
+  merged: CatchUpMerged,
+  itemMax?: number,
+): Promise<ConflictItem> {
+  return git.run(async (session) =>
+    conflictFeedbackItem({
+      base: merged.base,
+      onto: merged.onto,
+      conflicts: merged.conflicts,
+      hunks: await hunksOf(session, merged.commit, merged.conflicts),
+      ...(itemMax === undefined ? {} : { itemMax }),
+    }),
+  );
+}
+
+/** The local tip of `branch`, or null when it does not exist. */
+export function branchHeadIn(git: OfficeGit, branch: string): Promise<string | null> {
+  return git.run((session) => revParse(session, `refs/heads/${branch}`));
 }
 
 /** The hunks of the merge's content conflicts, read from git objects within the read cap. */

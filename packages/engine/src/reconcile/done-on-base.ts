@@ -24,7 +24,7 @@ import { remoteUrl } from "../git/write";
 import { repoOfRemoteUrl } from "../platform/host";
 import { findRun } from "../records/run-records";
 import { findStoryPr } from "../records/story-prs";
-import type { IndexResult } from "../stories/index-stories";
+import { type IndexResult, readsOnBranch } from "../stories/index-stories";
 import { claimPr, decideDone, type DoneAnswer } from "../worktree/done-check";
 import {
   type DoneElsewhereDeps,
@@ -87,6 +87,26 @@ export async function doneAnswerOf(
     hostFailed: hostError !== null,
     baseStatus: baseStatusIn(pass, claim),
   });
+}
+
+/**
+ * True when the claim is live and read on its branch, its teardown has not started, its story PR
+ * is open and the one Done check says it is not Done, with the host answering (DIPO-611): a run of
+ * it that ended done was ended too early. Without a host, or when it cannot be asked, a PR may
+ * have merged unseen, so nothing is reopened.
+ */
+export async function openPrNotDone(
+  deps: ReconcileDeps,
+  pass: IndexResult,
+  claim: ClaimRecord,
+): Promise<boolean> {
+  if (!readsOnBranch(claim)) return false;
+  if (deps.prs === undefined || deps.prs === null) return false;
+  const repo = await repoOf(deps);
+  if (repo === null) return false;
+  const { pr, hostError } = await claimPr(deps.prs, repo, deps.office, claim);
+  if (hostError !== null || pr === null || pr.state !== "open") return false;
+  return decideDone({ claim, pr, baseStatus: baseStatusIn(pass, claim) }) === "notDone";
 }
 
 function runEnded(deps: ReconcileDeps, claim: ClaimRecord): boolean {

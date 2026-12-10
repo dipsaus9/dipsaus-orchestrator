@@ -210,6 +210,16 @@ describe("dipo watch without a daemon (DIPO-187)", () => {
 });
 
 describe("dipo watch", () => {
+  it("still follows a story's run now that dipo watchlist exists (DIPO-600)", async () => {
+    const ctx = fake({ running: true });
+    const done = main(["watch", "task-1"], ctx.deps);
+    await until(() => ctx.out.includes("--"));
+    expect(ctx.out[0]).toContain("dipo watch: TASK-1 in office");
+    expect(ctx.reads).toContain("office.snapshot");
+    ctx.end({ code: "office.unknown", message: "gone", retryable: false });
+    expect(await done).toBe(1);
+  });
+
   it("tells once that a run reached In Review, which has not ended it (DIPO-373)", async () => {
     let inReview = false;
     const ctx = fake({ running: true, inReview: () => inReview });
@@ -351,6 +361,21 @@ describe("dipo watch", () => {
     expect(ctx.out).toEqual([
       `${T} notice info run.nextUpStarted: started DIPO-7 by itself: it shares no files with the running stories`,
     ]);
+    ctx.end({ code: "office.unknown", message: "gone", retryable: false });
+    expect(await done).toBe(1);
+  });
+
+  it("prints no line for the desk-changed notice (DIPO-610)", async () => {
+    const ctx = fake({ running: false });
+    const done = main(["watch"], ctx.deps);
+    await until(() => ctx.subscriptions.length === 1);
+    ctx.out.length = 0;
+    ctx.emit("engine.notice", {
+      level: "info",
+      code: "office.deskChanged",
+      text: "The desk changed",
+    });
+    expect(ctx.out).toEqual([]);
     ctx.end({ code: "office.unknown", message: "gone", retryable: false });
     expect(await done).toBe(1);
   });

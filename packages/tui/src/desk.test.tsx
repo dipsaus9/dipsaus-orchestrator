@@ -14,8 +14,6 @@ import { DeskItem, type Event, Verdict } from "@dipsaus-orchestrator/contract";
 
 import { attentionList } from "./attention";
 import {
-  changesDesk,
-  DESK_EVENTS,
   DESK_LIST_COLUMNS,
   DESK_READ_INTERVAL_MS,
   deskGroups,
@@ -482,53 +480,42 @@ describe("key 1 shows the Desk", () => {
 });
 
 describe("the desk stays current", () => {
-  it("reads office.desk again after a desk-changing event, at most once a second", async () => {
+  it("reads office.desk again on the desk-changed notice, at most once a second (DIPO-610)", async () => {
     const { ui, session } = await openDesk();
     await until(() => deskReads(session) === 1, "the first desk read");
     const office = session.active(STREAM)?.options;
-    // Within the second after the read: three changes make one more read, at its end.
-    office?.onEvent(event(8, "question.asked", { question: Q19 }));
-    office?.onEvent(event(9, "idea.passed", { idea: PROPOSAL, origin: "proposal", title: "t" }));
-    office?.onEvent(event(10, "gate.decided", { gate: GATE_12 }));
+    // Within the second after the read: three notices make one more read, at its end.
+    office?.onEvent(
+      event(8, "engine.notice", { level: "info", code: "office.deskChanged", text: "x" }),
+    );
+    office?.onEvent(
+      event(9, "engine.notice", { level: "info", code: "office.deskChanged", text: "x" }),
+    );
+    office?.onEvent(
+      event(10, "engine.notice", { level: "info", code: "office.deskChanged", text: "x" }),
+    );
     await Bun.sleep(DESK_READ_INTERVAL_MS / 2);
     expect(deskReads(session)).toBe(1);
     await until(() => deskReads(session) === 2, "the paced desk read");
-    // An event that cannot change the desk reads nothing.
+    // Any other event reads nothing, whatever its kind.
     await Bun.sleep(DESK_READ_INTERVAL_MS + 100);
     office?.onEvent(event(11, "work.progress", { work: { run: RUN_21 } }));
+    office?.onEvent(event(12, "question.asked", { question: Q19 }));
+    office?.onEvent(
+      event(13, "story.state", { story: "DIPO-29", key: KEY_29, from: "Parked", to: "Ready" }),
+    );
+    office?.onEvent(event(14, "engine.notice", { level: "info", code: "run.nextUp", text: "x" }));
+    office?.onEvent(
+      event(15, "engine.notice", { level: "info", code: "office.startsPaused", text: "x" }),
+    );
     await Bun.sleep(100);
     expect(deskReads(session)).toBe(2);
-    // A story leaving Parked does, at once once the second has passed.
+    // The notice reads at once once the second has passed.
     office?.onEvent(
-      event(12, "story.state", { story: "DIPO-29", key: KEY_29, from: "Parked", to: "Ready" }),
+      event(16, "engine.notice", { level: "info", code: "office.deskChanged", text: "x" }),
     );
-    await until(() => deskReads(session) === 3, "the read after a story left Parked");
+    await until(() => deskReads(session) === 3, "the read after the notice");
     expect(ui.frame()).toContain("NEEDS YOU");
-  });
-
-  it("reads it again when the office's starts pause or lift, and not for another notice (0020)", async () => {
-    const { session } = await openDesk();
-    await until(() => deskReads(session) === 1, "the first desk read");
-    const office = session.active(STREAM)?.options;
-    await Bun.sleep(DESK_READ_INTERVAL_MS + 50);
-    office?.onEvent(event(8, "engine.notice", { level: "warn", code: "run.queued", text: "x" }));
-    await Bun.sleep(100);
-    expect(deskReads(session)).toBe(1);
-    office?.onEvent(
-      event(9, "engine.notice", { level: "warn", code: "office.startsPaused", text: "paused" }),
-    );
-    await until(() => deskReads(session) === 2, "the read after the starts paused");
-    await Bun.sleep(DESK_READ_INTERVAL_MS + 50);
-    office?.onEvent(
-      event(10, "engine.notice", { level: "info", code: "office.startsResumed", text: "lifted" }),
-    );
-    await until(() => deskReads(session) === 3, "the read after the lift");
-    await Bun.sleep(DESK_READ_INTERVAL_MS + 50);
-    // A story newly offered as next up (0010).
-    office?.onEvent(
-      event(11, "engine.notice", { level: "info", code: "run.nextUp", text: "Next up" }),
-    );
-    await until(() => deskReads(session) === 4, "the read after a next-up offer");
   });
 
   it("reads it again after a stream reset and keeps the selected story", async () => {
@@ -1625,16 +1612,6 @@ describe("the Desk's IDEAS (DIPO-538)", () => {
   it("names the group IDEAS when narrow", () => {
     expect(groupName("IDEA", true)).toBe("IDEAS");
     expect(drawn(true)).toContain("IDEAS");
-  });
-
-  it("reads the desk again on idea.held and idea.rejected (test 4)", () => {
-    expect(DESK_EVENTS.has("idea.held")).toBe(true);
-    expect(DESK_EVENTS.has("idea.rejected")).toBe(true);
-    expect(
-      changesDesk(
-        event(1, "idea.held", { idea: "cd".repeat(32), origin: "aside", title: "Rename the desk" }),
-      ),
-    ).toBe(true);
   });
 
   it("gives a held idea no key and a rejected one only n Dismiss", () => {

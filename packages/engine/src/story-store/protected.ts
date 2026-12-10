@@ -3,7 +3,7 @@
 // the pickup gate's References (R31, `gate/rules.ts`), so they never disagree. It lives beside the
 // story folders it protects, since the gate (band 2) may not import the box (band 3, 0004).
 
-import { foldName, inStoryFolder } from "./paths";
+import { foldName, inStoryFolder, repoPathOf } from "./paths";
 
 /** What makes a path protected: written only by dipo or the maintainer. */
 export type ProtectedKind =
@@ -84,4 +84,23 @@ function toolConfigOf(key: string, parts: readonly string[]): ProtectedKind | nu
   // `.mcp.json` at the project's root).
   if (key === ".mcp.json") return "mcpConfig";
   return null;
+}
+
+/**
+ * The forms a repo-relative `path` is compared in by a guard that must not be slipped past: the
+ * path normalised (`./`, `//` and `..` segments resolved) and folded (`foldName`), and, when it
+ * holds characters outside ASCII, its look-alike fold too. Empty for a path that leaves the
+ * repository, which no guard may let through.
+ */
+export function pathForms(path: string): string[] {
+  const normal = repoPathOf(path);
+  if (normal === null || normal === "") return [];
+  const forms = [foldName(normal)];
+  if (/[^\p{ASCII}]/u.test(normal)) forms.push(lookAlike(normal));
+  return forms;
+}
+
+/** `text` folded as `pathForms` folds a path, once for each of its forms. */
+export function textForms(text: string): string[] {
+  return [foldName(text), lookAlike(text)];
 }

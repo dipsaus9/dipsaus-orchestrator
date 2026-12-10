@@ -34,6 +34,7 @@ import {
 } from "./ops";
 import { planningLane } from "./planning";
 import { proposeKind } from "./propose";
+import { memoryKind } from "./memory";
 import { roleAddKind, roleEditKind, roleRemoveKind } from "./roles";
 import { fileKind, refineKind, reviseKind } from "./stories";
 
@@ -66,6 +67,8 @@ export class BacklogLane {
     this.register(roleAddKind);
     this.register(roleEditKind);
     this.register(roleRemoveKind);
+    // The rules of the office's memory file (0028, DIPO-599).
+    this.register(memoryKind);
     for (const kind of deps.kinds ?? []) this.register(kind);
   }
 

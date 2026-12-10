@@ -27,6 +27,7 @@
 import type { OfficeStore } from "@dipsaus-orchestrator/client";
 import {
   type Clock,
+  DESK_CHANGED_NOTICE,
   DESK_LOADING_KIND,
   type DeskItem,
   type EngineError,
@@ -90,51 +91,10 @@ export const DESK_READ_INTERVAL_MS = 1_000;
 /** Said by an empty desk (screens/12-states.txt, mock 16). */
 export const EMPTY_DESK = "Nothing needs you.";
 
-/** The office events after which the desk may have changed (DIPO-308). */
-export const DESK_EVENTS: ReadonlySet<string> = new Set([
-  "story.parked",
-  "gate.reached",
-  "gate.decided",
-  "question.asked",
-  "question.closed",
-  "test.started",
-  "test.recorded",
-  "test.ended",
-  "note.closed",
-  "idea.passed",
-  "idea.answered",
-  "idea.held",
-  "idea.rejected",
-  "story.pr",
-  "work.phase",
-]);
-
-/**
- * The `engine.notice` codes of the office's starts paused and its lift (0020, DIPO-359), and of a
- * story newly offered as next up (0010, DIPO-440), and of a start that did not go on, whose reason
- * its NEXT UP item shows (DIPO-488).
- */
-export const DESK_NOTICES: ReadonlySet<string> = new Set([
-  "office.startsPaused",
-  "office.startsResumed",
-  "run.nextUp",
-  "setup.failed",
-  "run.startAborted",
-]);
-
-/**
- * True when `event` can change the desk: a desk event, the office's starts paused or lifted, or a
- * story leaving Parked.
- */
+/** True when `event` is the engine's notice that the office's desk items changed (DIPO-610). */
 export function changesDesk(event: Event): boolean {
-  if (DESK_EVENTS.has(event.type)) return true;
-  if (event.type === "engine.notice") {
-    const code = (event.data as { code?: unknown }).code;
-    return typeof code === "string" && DESK_NOTICES.has(code);
-  }
-  if (event.type !== "story.state") return false;
-  const data = event.data as { from?: unknown; to?: unknown };
-  return data.from === "Parked" && data.to !== "Parked";
+  if (event.type !== "engine.notice") return false;
+  return (event.data as { code?: unknown }).code === DESK_CHANGED_NOTICE;
 }
 
 export type DeskOutcome =
@@ -150,7 +110,7 @@ export interface DeskState {
 }
 
 /**
- * Reads `office.desk` while `active`: once when it starts, then after each desk-changing event of
+ * Reads `office.desk` while `active`: once when it starts, then after each `office.deskChanged` notice of
  * the office and after each snapshot the store applies, at most once per `DESK_READ_INTERVAL_MS`.
  * A read answered for another office than the open one is dropped.
  */

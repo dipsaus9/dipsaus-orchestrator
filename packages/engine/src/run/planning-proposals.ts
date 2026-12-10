@@ -20,14 +20,18 @@ import {
 } from "@dipsaus-orchestrator/contract";
 
 import { cleanDoorStrings, doorKeysClean } from "../box/door";
-import { checkStoryLine } from "../gate/rules";
+import { checkStoryLine, TIER_CEILINGS } from "../gate/rules";
+import { parseCodeowners, releasePathsOf } from "../story-store/release-path";
 import { editRoleFile, renderRoleFile, roleFilePath } from "../roles/file";
 import { loadRoleFiles } from "../roles/base";
+import { applyMemoryChange, MEMORY_FILE } from "../roles/memory";
 import { parseRoleFile } from "../roles/parse";
+import { pathForms, PROTECTED_TEXT, protectedKind, textForms } from "../story-store/protected";
 import {
   type FileTarget,
   type RefineTarget,
   type ReviseTarget,
+  type MemoryTarget,
   type RoleAddTarget,
   type RoleEditTarget,
   storyDescription,
@@ -124,6 +128,21 @@ function roleProblems(
   return loaded.ok ? [] : [loaded.message];
 }
 
+/** The engine's checks of a memory proposal against the memory file on the base (DIPO-599, 0028). */
+function memoryProblems(
+  proposal: Extract<PlanningProposal, { kind: "memory" }>,
+  facts: RoleFacts | undefined,
+): string[] {
+  if (facts === undefined) return ["this office's memory file is not loaded yet; try again soon"];
+  const { kind: _kind, why: _why, ...change } = proposal;
+  const result = applyMemoryChange(facts.files.get(MEMORY_FILE), {
+    ...change,
+    // The day is the one the maintainer's confirm gives; any day checks the rest.
+    date: change.date ?? "1970-01-01",
+  });
+  return result.ok ? [] : [result.reason];
+}
+
 /** The problem when `role` is not in the roster of the base's role files (DIPO-476). */
 export function rosterProblems(
   role: string,
@@ -205,26 +224,209 @@ function summaryProblems(
   return problems;
 }
 
+/** What the checks beyond the schema also know: the place the message came from, and a fix's facts. */
+export interface ProposalChecks {
+  readonly place?: string;
+  readonly fixes?: FixFacts;
+}
+
+/** What a fix's limits are read from on the office's base: its code owners file and story folders. */
+export interface FixBase {
+  /** The base's CODEOWNERS text, "" when it has none; null when it cannot be read. */
+  readonly codeowners: string | null;
+  /** The folders the story store keeps its stories in (`StoryStore.storyFolders`). */
+  readonly storyFolders: readonly string[];
+}
+
+/** What a fix proposal's limits are checked against (0026); the engine reads it fresh each time. */
+export interface FixFacts extends FixBase {
+  /** The office's `story.securityPhrases` (R30). */
+  readonly securityPhrases: readonly string[];
+  /** Whether the story is Done now; false for one the office does not know. */
+  readonly dependencyDone: (id: string) => boolean;
+}
+
+const DECISIONS_FOLDER = "docs/decisions";
+const AS_STORY = "propose it as a story";
+
+type Fix = Extract<PlanningProposal, { kind: "fix" }>;
+
+/** `text` as a security phrase is looked for in it: plain words, lower case, marks and quotes gone. */
+function plainWords(text: string): string {
+  return text
+    .normalize("NFKD")
+    .replace(/[\p{M}\p{Cf}]/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/**
+ * The first of `phrases` that `texts` name (R30's list): a whole-word match in plain words, so a
+ * quote, a backtick, a possessive or a plural (`guard`, "guards", "guard's") does not hide it.
+ */
+function securityPhraseIn(
+  texts: readonly string[],
+  phrases: readonly string[],
+): string | undefined {
+  const words = texts.map(plainWords);
+  return phrases.find((phrase) => {
+    const needle = plainWords(phrase);
+    if (needle === "") return false;
+    const escaped = needle.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+    const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?:e?s)?(?![\\p{L}\\p{N}])`, "u");
+    return words.some((text) => pattern.test(text));
+  });
+}
+
+/** Limit 1: at most tier S's ceilings, a refusal for a fix. */
+function sizeProblems(fix: Fix): string[] {
+  const ceiling = TIER_CEILINGS.S as { readonly criteria: number; readonly references: number };
+  const problems: string[] = [];
+  if (fix.criteria.length > ceiling.criteria) {
+    problems.push(
+      `limit 1: a fix has at most ${ceiling.criteria} criteria, this one has ${fix.criteria.length}; ${AS_STORY}`,
+    );
+  }
+  if (fix.references.length > ceiling.references) {
+    problems.push(
+      `limit 1: a fix has at most ${ceiling.references} references, this one has ${fix.references.length}; ${AS_STORY}`,
+    );
+  }
+  return problems;
+}
+
+/** Limits 2 and 3: no reference under the decisions folder, owned by the code owners file or protected. */
+function referenceProblems(fix: Fix, facts: FixFacts): string[] {
+  if (facts.codeowners === null) {
+    return [
+      `limit 3: the base's code owners file cannot be read, so no reference can be checked against it; ${AS_STORY}`,
+    ];
+  }
+  const owners = textForms(facts.codeowners).map((text) => parseCodeowners(text));
+  const problems: string[] = [];
+  for (const reference of fix.references) {
+    const forms = pathForms(reference);
+    if (forms.length === 0) {
+      problems.push(
+        `limit 2: reference "${reference}" is not a path inside the repository; ${AS_STORY}`,
+      );
+      continue;
+    }
+    if (
+      forms.some((form) => form === DECISIONS_FOLDER || form.startsWith(`${DECISIONS_FOLDER}/`))
+    ) {
+      problems.push(
+        `limit 2: reference "${reference}" is under ${DECISIONS_FOLDER}/, where a change needs the maintainer's wording; ${AS_STORY}`,
+      );
+    }
+    if (owners.some((rules) => releasePathsOf(rules, forms).length > 0)) {
+      problems.push(
+        `limit 3: reference "${reference}" is owned by the base's code owners file (the release path); ${AS_STORY}`,
+      );
+    }
+    const kind = forms
+      .map((form) => protectedKind(form, facts.storyFolders))
+      .find((found) => found !== null && found !== "link");
+    if (kind !== undefined && kind !== null) {
+      problems.push(
+        `limit 3: reference "${reference}" names ${PROTECTED_TEXT[kind]}, which only dipo or the maintainer writes; ${AS_STORY}`,
+      );
+    }
+  }
+  return problems;
+}
+
+/** Limits 4 and 5: no security phrase in the title or Story line, no spike, a test plan with a test. */
+function kindOfWorkProblems(fix: Fix, facts: FixFacts): string[] {
+  const problems: string[] = [];
+  const phrase = securityPhraseIn([fix.title, fix.storyLine], facts.securityPhrases);
+  if (phrase !== undefined) {
+    problems.push(
+      `limit 4: the title or Story line names a security barrier ("${phrase}"), which needs its barrier tests; ${AS_STORY}`,
+    );
+  }
+  if (fix.type === "spike") problems.push(`limit 5: a fix is no spike; ${AS_STORY}`);
+  if (fix.testPlan === undefined || "notApplicable" in fix.testPlan) {
+    problems.push(`limit 5: a fix changes behaviour and proves it with a test plan; ${AS_STORY}`);
+  }
+  return problems;
+}
+
+/** Limits 6 and 7: every dependency Done, and a role of the roster whose kind is code or docs. */
+function waitingAndRoleProblems(fix: Fix, roles: RoleFacts, facts: FixFacts): string[] {
+  const problems = (fix.dependencies ?? [])
+    .filter((dependency) => !facts.dependencyDone(dependency.toUpperCase()))
+    .map(
+      (dependency) =>
+        `limit 6: dependency ${dependency} is not Done; a fix that waits is no fix; ${AS_STORY}`,
+    );
+  const role = loadRoleFiles(roles.files).roles.find((candidate) => candidate.name === fix.role);
+  if (role === undefined) {
+    problems.push(`limit 7: the role \`${fix.role}\` is not in the roster; ${AS_STORY}`);
+  } else if (role.kind !== "code" && role.kind !== "docs") {
+    problems.push(`limit 7: the role \`${fix.role}\` is a ${role.kind} role; ${AS_STORY}`);
+  }
+  return problems;
+}
+
+/**
+ * The problems of a fix against the seven limits of 0026, each ending with what to do:
+ * propose it as a story. Fails closed: without the facts, or when a check cannot be made, the fix is
+ * refused. Checked when the block is read, when the maintainer edits it and again at the Yes.
+ */
+export function fixProblems(
+  fix: Fix,
+  roles: RoleFacts | undefined,
+  facts: FixFacts | undefined,
+): string[] {
+  if (facts === undefined || roles === undefined) {
+    return [
+      `a fix's limits cannot be checked yet, because this office's base is not loaded; ${AS_STORY}`,
+    ];
+  }
+  try {
+    return [
+      ...sizeProblems(fix),
+      ...referenceProblems(fix, facts),
+      ...kindOfWorkProblems(fix, facts),
+      ...waitingAndRoleProblems(fix, roles, facts),
+    ];
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error);
+    return [`a fix's limits could not be checked (${cleanText(why)}); ${AS_STORY}`];
+  }
+}
+
 /** The engine's checks beyond the schema: the Story lines (0012 R05) and the roles (DIPO-474). */
 export function proposalProblems(
   proposal: PlanningProposal,
   roles?: RoleFacts,
   sessionKind?: string,
   decisions?: DecisionFiles,
-  place?: string,
+  checks?: ProposalChecks,
 ): string[] {
-  const refused = kindProblems(proposal, sessionKind, place);
+  const refused = kindProblems(proposal, sessionKind, checks?.place);
   if (refused.length > 0) return refused;
   switch (proposal.kind) {
     case "role":
     case "role-edit":
     case "role-remove":
       return roleProblems(proposal, roles);
+    case "memory":
+      return memoryProblems(proposal, roles);
     case "story":
       return [
         ...lineProblems(proposal.storyLine, proposal.type === "spike", "storyLine"),
         ...rosterProblems(proposal.role, roles, "role"),
         ...summaryProblems(proposal.summary, decisions, "summary"),
+      ];
+    case "fix":
+      return [
+        ...lineProblems(proposal.storyLine, false, "storyLine"),
+        ...rosterProblems(proposal.role, roles, "role"),
+        ...summaryProblems(proposal.summary, decisions, "summary"),
+        ...fixProblems(proposal, roles, checks?.fixes),
       ];
     case "edit":
       return [
@@ -273,7 +475,7 @@ export function checkProposal(
   roles?: RoleFacts,
   sessionKind?: string,
   decisions?: DecisionFiles,
-  place?: string,
+  checks?: ProposalChecks,
 ): ProposalRead {
   if (!doorKeysClean(value)) {
     return { ok: false, problems: ["a key holds characters dipo does not accept"] };
@@ -287,7 +489,7 @@ export function checkProposal(
       ),
     };
   }
-  const problems = proposalProblems(parsed.data, roles, sessionKind, decisions, place);
+  const problems = proposalProblems(parsed.data, roles, sessionKind, decisions, checks);
   return problems.length > 0 ? { ok: false, problems } : { ok: true, proposal: parsed.data };
 }
 
@@ -297,7 +499,7 @@ export function readProposals(
   roles?: RoleFacts,
   sessionKind?: string,
   decisions?: DecisionFiles,
-  place?: string,
+  checks?: ProposalChecks,
 ): ProposalRead[] {
   return proposalBlocks(text).map((block): ProposalRead => {
     if (block === null) return { ok: false, problems: ["the block is not closed with ```"] };
@@ -314,7 +516,7 @@ export function readProposals(
       const why = error instanceof Error ? error.message : String(error);
       return { ok: false, problems: [`the block is not one JSON object: ${cleanText(why)}`] };
     }
-    return checkProposal(value, roles, sessionKind, decisions, place);
+    return checkProposal(value, roles, sessionKind, decisions, checks);
   });
 }
 
@@ -385,6 +587,19 @@ export function reviseTargetOf(
   };
 }
 
+/**
+ * The story a fix proposal files (0026): tier S, with the cause opening the context below
+ * the Story line.
+ */
+export function fixStoryOf(proposal: Fix): PlanningStoryFields {
+  const { kind: _kind, why: _why, cause, context, ...fields } = proposal;
+  return {
+    ...fields,
+    tier: "S",
+    context: context === undefined ? `Cause: ${cause}` : `Cause: ${cause}\n\n${context}`,
+  };
+}
+
 /** The fields of an edit proposal, without its kind, id and why. */
 export function editFieldsOf(
   proposal: Extract<PlanningProposal, { kind: "edit" }>,
@@ -417,6 +632,26 @@ export function refineTargetOf(
   draftTitle: string,
 ): RefineTarget {
   return { ...fileTargetOf(run, proposal, story), draftTitle };
+}
+
+/** Pure: the `memory` target of a confirmed memory proposal; an add or edit without a day gets `today`. */
+export function memoryTargetOf(
+  run: string,
+  proposal: number,
+  memory: Extract<PlanningProposal, { kind: "memory" }>,
+  today: string,
+): MemoryTarget {
+  const { action, rule, text, date, path, adr } = memory;
+  return {
+    run,
+    proposal,
+    action,
+    ...(rule === undefined ? {} : { rule: rule.trim() }),
+    ...(text === undefined ? {} : { text: text.trim() }),
+    ...(action === "add" ? { date: date ?? today } : date === undefined ? {} : { date }),
+    ...(path === undefined ? {} : { path }),
+    ...(adr === undefined ? {} : { adr }),
+  };
 }
 
 /** Pure: the `role-add` target of a confirmed role proposal. */

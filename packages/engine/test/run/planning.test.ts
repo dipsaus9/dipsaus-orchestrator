@@ -44,6 +44,8 @@ import { insertStoryPr, latestStoryPr } from "../../src/records/story-prs";
 import { addStory } from "../../src/records/story-keys";
 import type { BacklogStory } from "../../src/stories/read";
 import { writeMirror } from "../../src/stories/apply";
+import { cardPrechecks } from "../../src/run/card-prechecks";
+import { checkCard } from "../../src/run/chat-cards";
 import { StoryPlanning } from "../../src/run/planning";
 import { insertClaim, liveClaimOf, releasedBranchFor } from "../../src/worktree/records";
 import { CodeHostError } from "../../src/platform/host";
@@ -513,6 +515,145 @@ describe("story.park", () => {
     expect(errorOf(await send("story.park", { story: "DIPO-8", note: "x" })).code).toBe(
       "story.notParkable",
     );
+  });
+});
+
+/** A park card for `line`, read against the real precheck of this office. */
+const card = (line: string) =>
+  checkCard(
+    { kind: "command", line, effect: "x" },
+    {
+      story: (id) => ({ id, lifecycle: "" }),
+      prechecks: cardPrechecks(w.office, {
+        resumption: () => undefined,
+        workRun: () => undefined,
+        update: () => null,
+        startsPaused: () => undefined,
+        unavailable: () => null,
+        stories: backlogLayout as never,
+        lane: () => planningLane(fakeLane(w.office, w.t, w.ops, w.flushes)),
+        nextUp: () => undefined,
+      }),
+    },
+  );
+
+const problem = (line: string): string =>
+  (card(line) as { problems?: string[] }).problems?.[0]?.replace(/^line: /, "") ?? "";
+
+describe("the precheck a park card shares with story.park (DIPO-605, 0026)", () => {
+  it("offers a Refined, Ready, In Progress or In Review story", () => {
+    for (const [id, status] of [
+      ["DIPO-1", "Refined"],
+      ["DIPO-2", "Ready"],
+    ] as const) {
+      story(id, { status });
+      expect(card(`dipo park ${id} --note later`)).toMatchObject({
+        ok: true,
+        target: `dipo park ${id} --note later`,
+        run: { command: "story.park", args: { story: id, note: "later" } },
+      });
+    }
+    for (const [id, status] of [
+      ["DIPO-3", "In Progress"],
+      ["DIPO-4", "In Review"],
+    ] as const) {
+      const key = story(id, { status });
+      claim(key, id, activeRun(key, `run_01J9ZK5Q8W3V4X6Y7Z8A9B0C${id.slice(-1)}1`));
+      expect(card(`dipo park ${id} --note later`).ok).toBe(true);
+    }
+  });
+
+  it("refuses a Done story and a draft with the refusal the command gives, and sends nothing", async () => {
+    story("DRAFT-1", { status: "Draft", kind: "draft" });
+    story("DIPO-8", { status: "Done" });
+    for (const id of ["DRAFT-1", "DIPO-8"]) {
+      const read = problem(`dipo park ${id} --note x`);
+      const error = errorOf(await send("story.park", { story: id, note: "x" }));
+      expect(error.code).toBe("story.notParkable");
+      expect(read).toBe(error.message);
+    }
+    expect(card("dipo park DIPO-8 --note x")).not.toHaveProperty("run");
+    expect(w.ops).toEqual([]);
+    expect(w.hooks.parkedRuns).toEqual([]);
+  });
+
+  it("refuses a story the office does not know, and a story another line names, not the effect's", () => {
+    story("DIPO-1", { status: "Refined" });
+    story("DIPO-8", { status: "Done" });
+    const read = checkCard(
+      { kind: "command", line: "dipo park DIPO-8 --note x", effect: "Parks DIPO-1." },
+      {
+        story: (id) => ({ id, lifecycle: "" }),
+        prechecks: cardPrechecks(w.office, {
+          resumption: () => undefined,
+          workRun: () => undefined,
+          update: () => null,
+          startsPaused: () => undefined,
+          unavailable: () => null,
+          stories: backlogLayout as never,
+          lane: () => undefined,
+          nextUp: () => undefined,
+        }),
+      },
+    );
+    expect(read).toMatchObject({
+      ok: false,
+      problems: [expect.stringContaining("DIPO-8 is Done")],
+    });
+    expect(problem("dipo park DIPO-77 --note x")).toContain("No story has the id DIPO-77");
+  });
+
+  it("refuses the Yes of a card whose story moved on between the read and the Yes", async () => {
+    story("DIPO-7", { status: "Ready" });
+    expect(card("dipo park DIPO-7 --note x").ok).toBe(true);
+    w.office.immediate(() =>
+      w.office.run("update backlog_mirror set status = 'Done' where office_id = $office_id"),
+    );
+    expect(card("dipo park DIPO-7 --note x").ok).toBe(false);
+    expect(errorOf(await send("story.park", { story: "DIPO-7", note: "x" })).code).toBe(
+      "story.notParkable",
+    );
+    expect(w.ops).toEqual([]);
+  });
+
+  it("refuses a chained second command and a quoted command inside the note", () => {
+    story("DIPO-7", { status: "Ready" });
+    for (const line of [
+      "dipo park DIPO-7 --note x; dipo drop DIPO-7",
+      "dipo park DIPO-7 --note x && dipo drop DIPO-7",
+      'dipo park DIPO-7 --note "$(dipo drop DIPO-7)"',
+    ]) {
+      expect(card(line)).toMatchObject({ ok: false });
+      expect(card(line)).not.toHaveProperty("run");
+    }
+    // A quoted command in the note is only the note's text: the line stays a park of DIPO-7.
+    expect(card('dipo park DIPO-7 --note "then dipo drop DIPO-7"')).toMatchObject({
+      ok: true,
+      run: { command: "story.park", args: { story: "DIPO-7", note: "then dipo drop DIPO-7" } },
+    });
+  });
+
+  it("refuses a card whose precheck throws, and parks nothing", async () => {
+    story("DIPO-7", { status: "Ready" });
+    const broken = checkCard(
+      { kind: "command", line: "dipo park DIPO-7 --note x", effect: "x" },
+      {
+        story: (id) => ({ id, lifecycle: "" }),
+        prechecks: cardPrechecks(w.office, {
+          resumption: () => undefined,
+          workRun: () => undefined,
+          update: () => null,
+          startsPaused: () => undefined,
+          unavailable: () => null,
+          stories: undefined as never,
+          lane: () => undefined,
+          nextUp: () => undefined,
+        }),
+      },
+    );
+    expect(JSON.stringify(broken)).toContain("could not check it first");
+    expect(broken).not.toHaveProperty("run");
+    expect(w.ops).toEqual([]);
   });
 });
 

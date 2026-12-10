@@ -32,6 +32,7 @@ import {
   NO_SUMMARY,
   STORY_PROPOSAL,
   until,
+  settleCards,
 } from "./planning-world";
 
 const edit = (id: string, fields: Record<string, unknown>) =>
@@ -77,6 +78,7 @@ async function setup(repo: TempRepoWithRemote, proposals: readonly unknown[]) {
   w.answerText = () => blocksOf(...proposals);
   await w.sessions.start(commandContext(w), { kind: "plan", goal: "Roles" });
   await until(() => w.sessions.view(s.office.officeId as OfficeId)?.state === "waiting");
+  await settleCards(w);
   return { s, lane, w, ctx: commandContext(w) };
 }
 

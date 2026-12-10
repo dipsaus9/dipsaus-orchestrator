@@ -13,5 +13,5 @@ export { guardedParkWriter, guardedUnparkWriter } from "./guard";
 export type { AutoMergeGuard } from "./guard";
 export type { MergeGatesDeps } from "./commands";
 // The release path of a story PR: the paths the base CODEOWNERS gives an owner.
-export { CODEOWNERS_LOCATIONS, parseCodeowners, releasePathsOf } from "./release-path";
-export type { CodeownersRule } from "./release-path";
+export { CODEOWNERS_LOCATIONS, parseCodeowners, releasePathsOf } from "../story-store/release-path";
+export type { CodeownersRule } from "../story-store/release-path";

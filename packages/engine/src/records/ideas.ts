@@ -18,12 +18,17 @@
 //   `dismissed`). `holdIdea` emits `idea.held` for such an idea and `rejectIdea` emits
 //   `idea.rejected` for every idea, so the desk is read again.
 //
+// - A watch item (0028, `addWatch`) is held `watching` without an audit until `fileWatch` moves it
+//   to `held` or `dropWatch` removes it; at most `WATCH_LIMIT` are watching at once.
+//
 // Every text of an idea came from a worker, a reviewer, a session or the maintainer: it is
 // cleaned and capped at the door and kept as data.
 
 import {
   cleanText,
   IDEA_CAPS,
+  WATCH_DUE_SIGHTINGS,
+  WATCH_LIMIT,
   type IdeaAnswer,
   type IdeaDecidedBy,
   type IdeaOrigin,
@@ -353,16 +358,27 @@ interface ViewRow extends HeldRow {
   answer: IdeaAnswer | null;
   answered_at: number | null;
   draft_id: string | null;
+  sightings: string | null;
+  thread: string | null;
 }
 
 const VIEW_SELECT = `
   select i.idea_id, i.origin, i.story_key, s.story_id, i.run_id, i.title, i.body, i.attempts,
          i.created_at, i.state, i.decided_by, i.reason, i.proposal, i.last_problem,
-         i.decided_at, i.answer, i.answered_at, i.draft_id
+         i.decided_at, i.answer, i.answered_at, i.draft_id, i.sightings, i.thread
     from ideas i
     left join stories s on s.office_id = i.office_id and s.key = i.story_key`;
 
 const iso = (ms: number) => new Date(ms).toISOString();
+
+/** A watch item's sightings, and whether they make it due for a story (0028). */
+function watchFacts(row: ViewRow): Pick<IdeaView, "sightings" | "due"> {
+  const sightings = sightingsOf(row.sightings);
+  return {
+    sightings: sightings.map(iso),
+    ...(row.state === "watching" && sightings.length >= WATCH_DUE_SIGHTINGS ? { due: true } : {}),
+  };
+}
 
 function viewOf(row: ViewRow): IdeaView {
   return {
@@ -383,6 +399,8 @@ function viewOf(row: ViewRow): IdeaView {
     ...(row.answer === null ? {} : { answer: row.answer }),
     ...(row.answered_at === null ? {} : { answeredAt: iso(row.answered_at) }),
     ...(row.draft_id === null ? {} : { draft: row.draft_id }),
+    ...(row.sightings === null ? {} : watchFacts(row)),
+    ...(row.thread === null ? {} : { thread: row.thread }),
   };
 }
 
@@ -496,4 +514,124 @@ export function draftOrigins(office: OfficeHandle): Map<string, DraftOrigin> {
     });
   }
   return origins;
+}
+
+// The watch list (0028, DIPO-600): ideas held `watching`, the maintainer's own "not yet". An item
+// has no audit; its body is its evidence line, `sightings` the times it was seen and `thread` the
+// open thread when it was added. Code counts the sightings and marks an item due for a story from
+// `WATCH_DUE_SIGHTINGS`; only `fileWatch` moves it to `held`, so the audit takes it like any idea.
+
+/** The watching items of the office. */
+export function watchingCount(office: OfficeHandle): number {
+  return (
+    office.get<{ n: number }>(
+      "select count(*) as n from ideas where office_id = $office_id and state = 'watching'",
+    )?.n ?? 0
+  );
+}
+
+/** The sightings of a stored `sightings` column: milliseconds, first to last. */
+export function sightingsOf(column: string | null): number[] {
+  return column === null ? [] : (JSON.parse(column) as number[]);
+}
+
+/** The id a watch item is kept by: the same title and evidence is listed once. */
+export function watchIdOf(title: string, evidence: string): string {
+  return ideaIdOf("watch", "", ideaTitle(title), cleanText(evidence).trim());
+}
+
+/** What `addWatch` did: the item, or why not. */
+export type WatchAdded =
+  | { readonly added: true; readonly id: string }
+  | { readonly added: false; readonly why: "full" | "empty" }
+  | { readonly added: false; readonly why: "exists"; readonly id: string };
+
+/**
+ * Lists a gap as `watching` with its first sighting. Refused when `WATCH_LIMIT` items are listed
+ * already, when the title or evidence is empty once cleaned, or when the same item is kept (any
+ * state). Inside the caller's transaction.
+ */
+export function addWatch(
+  office: OfficeHandle,
+  item: {
+    readonly title: string;
+    readonly evidence: string;
+    readonly thread: string | null;
+    readonly at: number;
+  },
+): WatchAdded {
+  const title = ideaTitle(item.title);
+  const evidence = cleanText(item.evidence).replace(/\s+/g, " ").trim();
+  if (title === "" || evidence === "") return { added: false, why: "empty" };
+  const id = ideaIdOf("watch", "", title, evidence);
+  const kept = office.get<{ n: number }>(
+    "select count(*) as n from ideas where office_id = $office_id and idea_id = $id",
+    { id },
+  );
+  if ((kept?.n ?? 0) > 0) return { added: false, why: "exists", id };
+  if (watchingCount(office) >= WATCH_LIMIT) return { added: false, why: "full" };
+  office.run(
+    `insert into ideas (office_id, idea_id, origin, title, body, state, created_at, updated_at,
+       sightings, thread)
+     values ($office_id, $id, 'watch', $title, $body, 'watching', $at, $at, $sightings, $thread)`,
+    {
+      id,
+      title,
+      body: evidence,
+      at: item.at,
+      sightings: JSON.stringify([item.at]),
+      thread: item.thread,
+    },
+  );
+  return { added: true, id };
+}
+
+/** The watching item `id`'s sightings, or null when it is not watching. */
+function watchSightings(office: OfficeHandle, id: string): number[] | null {
+  const row = office.get<{ sightings: string | null }>(
+    "select sightings from ideas where office_id = $office_id and idea_id = $id and state = 'watching'",
+    { id },
+  );
+  return row === null ? null : sightingsOf(row.sightings);
+}
+
+/** Adds a sighting at `at` to a watching item; its new count, or null when it is not watching. */
+export function seeWatch(office: OfficeHandle, id: string, at: number): number | null {
+  const seen = watchSightings(office, id);
+  if (seen === null) return null;
+  seen.push(at);
+  office.run(
+    `update ideas set sightings = $sightings, updated_at = $at
+      where office_id = $office_id and idea_id = $id and state = 'watching'`,
+    { id, sightings: JSON.stringify(seen), at },
+  );
+  return seen.length;
+}
+
+/** Removes a watching item; false when it is not watching. */
+export function dropWatch(office: OfficeHandle, id: string): boolean {
+  return (
+    office.run(
+      "delete from ideas where office_id = $office_id and idea_id = $id and state = 'watching'",
+      { id },
+    ).changes > 0
+  );
+}
+
+/**
+ * Moves a watching item to `held`, so the audit takes it, and emits `idea.held`; false when it is
+ * not watching. The item keeps its sightings and its thread.
+ */
+export function fileWatch(office: OfficeHandle, id: string, at: number): boolean {
+  const changed =
+    office.run(
+      `update ideas set state = 'held', updated_at = $at
+        where office_id = $office_id and idea_id = $id and state = 'watching'`,
+      { id, at },
+    ).changes > 0;
+  if (changed) {
+    const { data, ...key } = eventFacts(office, id);
+    appendEntries(office, [{ type: "idea.held", ...key, delta: data }], { at });
+  }
+  return changed;
 }

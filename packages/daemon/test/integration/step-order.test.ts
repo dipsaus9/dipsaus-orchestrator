@@ -25,7 +25,6 @@ const LOAD_STEPS = [
   "run-outcomes/redispatch",
   "expire open questions",
   "starts-paused/recover",
-  "places/drain",
   "next-up/refresh",
   "retention",
   "usage.alerts",

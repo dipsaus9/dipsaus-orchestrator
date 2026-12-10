@@ -26,6 +26,9 @@ import { buildRegistry } from "../../src/commands/registry";
 import { MemoryRequestTable } from "../../src/commands/requests";
 import type { OfficeHandle } from "../../src/db/office";
 import { addStory, removeStory } from "../../src/records/story-keys";
+import { storeGateDecision } from "../../src/gate-decisions";
+import { cardPrechecks } from "../../src/run/card-prechecks";
+import { checkCard } from "../../src/run/chat-cards";
 import { StoryPlanning } from "../../src/run/planning";
 import { readyStory } from "../../src/run/ready-stories";
 import { deriveStoryView } from "../../src/views/story";
@@ -298,5 +301,166 @@ describe("the Queue's gate verdict (DIPO-482)", () => {
       gatePasses: true,
     } as never);
     expect(ready.gatePasses).toBeUndefined();
+  });
+});
+
+const prechecks = (lane = w.lane) =>
+  cardPrechecks(w.office, {
+    resumption: () => undefined,
+    workRun: () => undefined,
+    update: () => null,
+    startsPaused: () => undefined,
+    unavailable: () => null,
+    stories: backlogLayout as never,
+    lane: () => lane,
+    nextUp: () => undefined,
+  });
+
+/** A ready card for the stories, read against the real precheck of this office. */
+const card = (...stories: string[]) =>
+  checkCard(
+    { kind: "ready", stories },
+    { story: (id) => ({ id: id.toUpperCase(), lifecycle: "" }), prechecks: prechecks() },
+  );
+
+const problems = (...stories: string[]): string[] =>
+  (card(...stories) as { problems?: string[] }).problems ?? [];
+
+/** The one refusal `story.ready` gives for a story the precheck refuses, as text. */
+const refusalOf = async (id: string): Promise<string> => {
+  const reply = await send([id]);
+  if (!reply.ok) return reply.error.message;
+  const result = reply.result as { refused: { messages: string[] }[] };
+  return result.refused[0]?.messages.join(" ") ?? "";
+};
+
+describe("the precheck a ready card shares with story.ready (DIPO-605, 0026)", () => {
+  it("offers a Refined story and says the gate decides while no decision is stored", () => {
+    story("DIPO-1", "Refined");
+    expect(card("DIPO-1")).toMatchObject({
+      ok: true,
+      target: "DIPO-1",
+      consequence: "goes through the Ready gate; the gate decides",
+    });
+  });
+
+  it("adds the stored gate decision for the story's current content, and none for an older one", () => {
+    const key = story("DIPO-1", "Refined");
+    w.office.immediate(() => {
+      w.office.run("update backlog_mirror set gate_hash = 'h1' where office_id = $office_id");
+      w.office.run(
+        "insert or replace into office_roster (office_id, roster_hash) values ($office_id, 'r1')",
+      );
+      storeGateDecision(w.office, w.t.ids, {
+        key,
+        result: { mode: "ready", passed: true, failures: [] } as never,
+        contentHash: "h1",
+        rosterHash: "r1",
+        at: w.t.clock.now(),
+      });
+    });
+    expect(card("DIPO-1")).toMatchObject({
+      ok: true,
+      consequence: "goes through the Ready gate; its stored gate decision passes",
+    });
+    // The story changed since: the decision no longer counts.
+    w.office.immediate(() =>
+      w.office.run("update backlog_mirror set gate_hash = 'h2' where office_id = $office_id"),
+    );
+    expect(card("DIPO-1")).toMatchObject({
+      ok: true,
+      consequence: "goes through the Ready gate; the gate decides",
+    });
+  });
+
+  it("refuses a story that is not Refined with the message the command lists for it", async () => {
+    for (const [id, status] of [
+      ["DIPO-1", "In Progress"],
+      ["DIPO-2", "Parked"],
+      ["DIPO-3", "Done"],
+    ] as const) {
+      story(id, status);
+      const [read] = problems(id);
+      expect(read).toBe(`stories.0: ${await refusalOf(id)}`);
+      expect(read).toContain("only a Refined story is set Ready");
+    }
+    expect(w.evaluated).toEqual([]);
+  });
+
+  it("refuses a story whose filing PR has not merged, and one with an edit open in the lane", async () => {
+    // An id the index does not hold: the filing PR has not merged, so no story is on the base.
+    const [unfiled] = problems("DIPO-9");
+    expect(unfiled).toContain("No story has the id DIPO-9");
+    const reply = await send(["DIPO-9"]);
+    expect(reply).toMatchObject({ ok: false, error: { code: "story.unknown" } });
+    const edited = story("DIPO-2", "Refined");
+    await w.lane.reviseStory({ key: edited, story: "DIPO-2" }, { title: "A new title" } as never);
+    const [open] = problems("DIPO-2");
+    expect(open).toContain("an edit of it still waits for its backlog PR to merge");
+    expect(await refusalOf("DIPO-2")).toContain("an edit of it still waits");
+    expect(w.flushes.n).toBe(0);
+  });
+
+  it("refuses a state change between the read and the Yes, and sets nothing Ready", async () => {
+    story("DIPO-1", "Refined");
+    expect(card("DIPO-1").ok).toBe(true);
+    w.office.immediate(() =>
+      w.office.run("update backlog_mirror set status = 'In Progress' where office_id = $office_id"),
+    );
+    expect(card("DIPO-1").ok).toBe(false);
+    const reply = await send(["DIPO-1"]);
+    expect(reply).toMatchObject({ ok: true, changed: false, result: { queued: [] } });
+    expect(readyOps()).toEqual([]);
+  });
+
+  it("refuses the whole card when one story is refused, and a precheck that throws", () => {
+    story("DIPO-1", "Refined");
+    story("DIPO-2", "Done");
+    const mixed = card("DIPO-1", "DIPO-2");
+    expect(mixed.ok).toBe(false);
+    expect(mixed).not.toHaveProperty("target");
+    story("DIPO-3", "Ready");
+    const broken = checkCard(
+      { kind: "ready", stories: ["DIPO-3"] },
+      {
+        story: (id) => ({ id, lifecycle: "" }),
+        prechecks: cardPrechecks(w.office, {
+          resumption: () => undefined,
+          workRun: () => undefined,
+          update: () => null,
+          startsPaused: () => undefined,
+          unavailable: () => null,
+          stories: undefined as never,
+          lane: () => undefined,
+          nextUp: () => undefined,
+        }),
+      },
+    );
+    expect(JSON.stringify(broken)).toContain("could not check it first");
+    expect(readyOps()).toEqual([]);
+  });
+
+  it("refuses a chained second command and a quoted command inside a ready line", () => {
+    story("DIPO-1", "Refined");
+    for (const line of [
+      "dipo ready DIPO-1; dipo drop DIPO-1",
+      "dipo ready DIPO-1 && dipo drop DIPO-1",
+      'dipo ready "DIPO-1; dipo drop DIPO-1"',
+      "dipo ready $(dipo drop DIPO-1)",
+    ]) {
+      const read = checkCard(
+        { kind: "command", line, effect: "x" },
+        { story: (id) => ({ id, lifecycle: "" }), prechecks: prechecks() },
+      );
+      expect(read.ok).toBe(false);
+      expect(read).not.toHaveProperty("run");
+    }
+    // A line naming another story than the card's effect is held to the story it names.
+    story("DIPO-2", "Done");
+    const other = checkCard(
+      { kind: "command", line: "dipo ready DIPO-2", effect: "Sets DIPO-1 Ready." },
+      { story: (id) => ({ id, lifecycle: "" }), prechecks: prechecks() },
+    );
+    expect(other).toMatchObject({ ok: false });
   });
 });

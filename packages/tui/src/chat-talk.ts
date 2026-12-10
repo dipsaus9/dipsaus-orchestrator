@@ -129,7 +129,13 @@ function proposalAsk(item: PlanningProposalView, lines: readonly string[]): AskT
     title: `dipo proposal ${item.proposal.kind}`,
     body: lines,
     effect: "",
-    question: item.state === "failed" ? "Do you want to file it again?" : "Do you want to file it?",
+    // A fix is filed as a tier S story on the Yes, and asks as the CLI asks (0026).
+    question:
+      item.proposal.kind === "fix"
+        ? "Fix it now?"
+        : item.state === "failed"
+          ? "Do you want to file it again?"
+          : "Do you want to file it?",
     second: "Edit it first",
   };
 }

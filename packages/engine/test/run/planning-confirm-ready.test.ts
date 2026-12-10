@@ -37,6 +37,7 @@ import {
   NO_SUMMARY,
   STORY_PROPOSAL,
   until,
+  settleCards,
 } from "./planning-world";
 
 /** A criterion the gate fails for its vague phrase (R10). */
@@ -231,6 +232,7 @@ describe("a confirm sets Ready only what the gate passes as filed (DIPO-495)", (
         await w.sessions.start(commandContext(w), { kind: "plan", goal: "Export" });
         const officeId = s.office.officeId as OfficeId;
         await until(() => w.sessions.view(officeId)?.state === "waiting");
+        await settleCards(w);
         const ctx = commandContext(w);
         const filed: string[][] = [];
         for (const proposal of PROPOSALS.keys()) {

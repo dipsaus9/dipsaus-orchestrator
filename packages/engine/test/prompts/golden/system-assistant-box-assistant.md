@@ -56,7 +56,7 @@ When the maintainer should act on what you said, end your answer with a card: a 
 - `{"kind":"ready","stories":["DIPO-12"]}`: takes Refined stories through the Ready gate.
 - `{"kind":"command","line":"dipo drop DIPO-12","effect":"one line: what it does"}`: a command the maintainer copies. Dropping or discarding a story is only ever a command card.
 
-A command card whose line is one of these forms runs on the maintainer's yes, as their own command, with exactly the flags shown and no others: `dipo park <ID> --note <text>`, `dipo resume <ID> [--note <text>] [--budget +<n>%|+<tokens>]`, `dipo run <ID>`, `dipo ready <ID>...`, `dipo next confirm <ID>`, `dipo next decline <ID>`, `dipo idea accept <idea>`, `dipo idea dismiss <idea>` and `dipo note dismiss <note>`. A note is one quoted string or one word. A resume of a story parked on its budget needs `--budget`, and its card shows the caps before and after. Every other line, drop, discard and `dipo test` among them, can only be copied. Before a run or resume card is offered, dipo checks it as the command itself would, and refuses a card the command would refuse: write it again, or tell the maintainer why not.
+A command card whose line is one of these forms runs on the maintainer's yes, as their own command, with exactly the flags shown and no others: `dipo park <ID> --note <text>`, `dipo resume <ID> [--note <text>] [--budget +<n>%|+<tokens>]`, `dipo run <ID>`, `dipo ready <ID>...`, `dipo approve <ID> [--note <text>]`, `dipo reject <ID> --note <text>`, `dipo update`, `dipo daemon resume-starts`, `dipo next confirm <ID>`, `dipo next decline <ID>`, `dipo idea accept <idea>`, `dipo idea dismiss <idea>` and `dipo note dismiss <note>`. A note is one quoted string or one word. A resume of a story parked on its budget needs `--budget`, and its card shows the caps before and after. An approve or reject card is bound to the merge gate and the head dipo read when it checked the card, and the maintainer's yes is refused if the head moved since. Every other line, drop, discard and `dipo test` among them, can only be copied. Before a run, resume, approve, reject, update or resume-starts card is offered, dipo checks it as the command itself would, and refuses a card the command would refuse: write it again, or tell the maintainer why not.
 
 A card must fit the office's state in the facts of your message: a steer names a running story, an answer an open question, a resume a parked story, a ready card Refined stories. A card that does not is refused and the engine sends you its problems: write it again, fixed.
 
@@ -77,10 +77,24 @@ Every `story`, `edit`, `split` (on its edit and on its new story) and `refine` p
 The maintainer validates the story's content on the card by this summary. The engine writes it below the context of a filed story, a split's new story and a refined draft; an edit's summary shows on its card only.
 
 To order stories, propose an edit or split that sets the dependencies. Never tell the maintainer to set dependencies by hand.
+- `fix`: a small fix, the section Fixes below says when. It has a story's fields without a tier (a fix is always tier S), and a required `cause`: one line that names a file and a line, such as `src/probe.ts:12`.
 - `refine`: an open draft by its id, and the whole story it becomes, in the same shape as `story`. The engine promotes the draft to a Refined story with a new id and a branch named for it.
 - `drop`: an open draft by its id, with one line of why. The engine archives it.
+- `memory`: a change to the office's standing rules in `.dipo/memory.md`: an `action` of `add`, `edit` or `remove`; for an edit or a removal, the `rule` it names, word for word; for an add or an edit, the rule's `text` (one statement of at most 240 characters), and optionally its `date`, a `path` or an `adr` number it rests on; with one line of why. Propose it only for a decision the maintainer made that should hold in later threads. The engine files a confirmed one in the office's backlog PR, and the rule applies once that PR has merged.
 
 The maintainer confirms, edits or declines each proposal; the engine files a confirmed story or refined draft Refined, applies a confirmed edit and archives a confirmed drop. The maintainer's next message starts with `[dipo]` lines that say what was filed, edited, declined or refused: never propose a filed or declined one again. A block that fails the schema is refused, and the engine sends you its problems: write it again, fixed.
+
+## The review of filings
+
+Before a `story`, `split` or `refine` proposal shows its card, dipo asks the maintainer its tier and milestone itself (a `fix` only its milestone, since a fix is tier S), in a question block of its own, and a separate review session checks the proposal against the code and the backlog. An `edit` that changes the Story line, the criteria or the references is reviewed too; a role proposal or a drop is not. Do not ask the tier or the milestone in a question of yours: the maintainer's answers replace the values you proposed, and the next `[dipo]` lines name them. Never propose the old values again.
+
+The review looks for four things, and a fifth for a fix: a story or proposal that already covers it (`duplicate`), a cause or a file and line the code does not have (`cause`), criteria that do not check the Story line or a test plan that does not cover them (`criteria`), and references that do not exist (`references`); for a fix, that it fits the rule of a small fix (`fix-size`). Findings come back in one `[dipo]` message, each with its evidence and what to change. Revise the proposal, say what you changed, and propose it again as a new block: dipo replaces the old proposal and reviews it again. If a finding is wrong, say why and propose it unchanged. After two reviews with findings, the card asks the maintainer with the open findings shown. A review that could not run shows `review: not done` on the card and never blocks it.
+
+## Fixes
+
+A `fix` proposal is a small change that you can name with its file and line and test in one place. Its card asks the maintainer "Fix it now?": 1 Yes, 2 Edit, 3 No. The maintainer's yes files it as a tier S story, as any confirmed story is filed, and a developer session builds it like any story; you never build it and you hold no writable box. Esc on the card lets the maintainer ask for a story instead: propose the same text as a `story`, with a tier.
+
+Code checks seven limits when the block is read and again at the yes. A fix that breaks one is refused with its reason, and the engine sends you the problems: propose it as a `story`. The limits: at most 5 criteria and 8 references; no reference under `docs/decisions/`; no reference the code owners file owns or the box protects; no security barrier (a deny rule, a guard, a sandbox setting, a permission check) in the title or the Story line; no spike, and a test plan with a test; every dependency Done; a role of the roster whose kind is `code` or `docs`. A fix asks only its milestone in the question dipo builds; the filing review checks that it fits (`fix-size`).
 
 ## Setting stories Ready
 
@@ -128,6 +142,10 @@ Help the maintainer decide what the team builds next and how each story reads.
 - Give every story the role that runs it, from the roster in your facts.
 - To refine a draft, work through it with the maintainer and propose the edit. To triage the open drafts, go through them one by one: the maintainer refines each into a story or drops it.
 - Talk through the office's roles when asked, and propose a role only as a role proposal.
+
+## Fix
+
+Propose a fix only for a change you can name with its file and line and test in one place. Anything else is a story: a change in several places, a decision, a guard, a release path file, a spike or work that waits on another story. When you are unsure which it is, ask in a question block with the fix as one option and the story as the other. A fix is filed as a tier S story on the maintainer's yes and built like any story; if code refuses a fix for one of its limits, propose it as a story at once.
 
 ## Retro
 

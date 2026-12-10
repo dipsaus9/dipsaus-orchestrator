@@ -6,13 +6,17 @@ import type { GateRole } from "../gate/types";
 import { baseCommit, filesAt } from "../box/image";
 import type { OfficeGit } from "../git/office";
 
+import { MEMORY_FILE, parseMemoryFile, type MemoryFile } from "./memory";
 import { parseRoleFile, ROLES_DIR, type Role } from "./parse";
 
 export interface BaseRoles {
   readonly roles: readonly Role[];
   /** One message per refused file, each naming it, in path order. */
   readonly problems: readonly string[];
-  /** The text of every file read, by path: what a later poll compares to see a change. */
+  /**
+   * The text of every file read, by path: what a later poll compares to see a change. It holds the
+   * role files and, when the base has it, the memory file (DIPO-599), which is no role.
+   */
   readonly files: ReadonlyMap<string, string | undefined>;
 }
 
@@ -26,6 +30,7 @@ export function loadRoleFiles(files: ReadonlyMap<string, string | undefined>): B
   const roles: Role[] = [];
   const problems: string[] = [];
   for (const path of [...files.keys()].toSorted()) {
+    if (!path.startsWith(`${ROLES_DIR}/`)) continue;
     const text = files.get(path);
     if (text === undefined) {
       problems.push(`${path}: not a regular file`);
@@ -38,8 +43,13 @@ export function loadRoleFiles(files: ReadonlyMap<string, string | undefined>): B
   return { roles, problems, files };
 }
 
+/** The rules of the memory file among the `files` of a read, and one problem per refused line. */
+export function memoryOf(files: ReadonlyMap<string, string | undefined>): MemoryFile {
+  return parseMemoryFile(files.get(MEMORY_FILE));
+}
+
 /**
- * The role files at the commit `<remote>/<base>` points at, one queue item of the office git. Null
+ * The role files and the memory file at the commit `<remote>/<base>` points at, one queue item of the office git. Null
  * when the office has no base branch or ref yet: the load already reports that.
  */
 export function readBaseRoles(git: OfficeGit): Promise<BaseRoles | null> {
@@ -66,7 +76,10 @@ export function readBaseRoles(git: OfficeGit): Promise<BaseRoles | null> {
           path.endsWith(".md") &&
           !path.slice(ROLES_DIR.length + 1).includes("/"),
       );
-    const read = await filesAt(session, commit, paths);
-    return loadRoleFiles(new Map(paths.map((path) => [path, read.get(path)?.text])));
+    const read = await filesAt(session, commit, [...paths, MEMORY_FILE]);
+    const files = new Map(paths.map((path) => [path, read.get(path)?.text]));
+    const memory = read.get(MEMORY_FILE);
+    if (memory?.text !== undefined) files.set(MEMORY_FILE, memory.text);
+    return loadRoleFiles(files);
   });
 }

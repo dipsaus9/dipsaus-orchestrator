@@ -1,0 +1,34 @@
+=== K7 A fix proposal's card: Fix it now? · 112 cols × 30 rows ===
+[acc]**dipo **[/][dim]/ dipsaus-orchestrator / [/]Chat                                     [ok]● [/]dipo live    [dim]$0.84 this thread    10:14[/]
+[faint]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+ [subtle]thread 2 of 3 · Unblock the skills-and-plugins decision · opus · high effort[/]
+
+ [subtle]── in Floor ──[/]
+
+[subtle]> [/]The probe fails on a short file. Fix it.
+
+⏺ I propose a fix: the cause is src/probe.ts:12.
+
+[suggest]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
+ [suggest]**dipo proposal fix**[/]
+
+   fix: Stop the probe from reading past its file · S · developer
+   As maintainer I want the probe to stop at the end of its file so that it never fails on a short one.
+   cause: src/probe.ts:12 reads one line past the end of the file
+   does not do:
+   none
+   ADR lines that change:
+   none
+   risks:
+   none
+
+ Fix it now?
+ [suggest]❯ 1. Yes[/]
+   2. Edit it first
+   3. No, and tell dipo what to do differently [subtle](esc)[/]
+
+
+
+--- notes ---
+A fix (0026) is a story proposal without a tier and with a cause: one line that names a file and a line. Its card asks "Fix it now?" as the CLI asks: 1 Yes files it through the planning lane as a tier S story, as any confirmed story is filed (it is started by its own story after this one), 2 Edit opens the form, with the cause, and 3 or esc declines it; with esc the maintainer says "file it as a story" and the chat proposes the same text as a story.
+Code checks seven limits when the block is read, when the maintainer edits it and again at the Yes: at most 5 criteria and 8 references; no reference under the decisions folder; none the code owners file owns or the box protects; no security phrase in the title or Story line; no spike and a test plan with a test; every dependency Done; a role of kind code or docs. A fix that breaks one is refused with its reason, and the chat proposes it as a story, so no card asks for it. A fix asks only its milestone before its card (0026), and the filing review checks its size (`fix-size`).

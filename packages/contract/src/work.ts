@@ -476,6 +476,7 @@ export const PLANNING_PROPOSAL_CAPS = {
   section: 200,
   quote: 500,
   risks: 10,
+  memoryRule: 240,
 } as const;
 
 // The story types of 0012 F5.
@@ -705,6 +706,20 @@ function editChecks(edit: EditShape, ctx: z.RefinementCtx): void {
 
 const Why = OneLine(1, proposalCaps.why).describe("one line of why");
 
+// A fix proposal's fields (0026): a story's, without a tier (a fix is always S) and with the cause,
+// one line that names a file and a line, such as `src/probe.ts:12`. The cause also opens the context
+// below the Story line. The seven limits of 0026 are the engine's checks, not the schema's.
+const { tier: _fixTier, ...fixStoryShape } = storyShape;
+const fixShape = {
+  ...fixStoryShape,
+  cause: OneLine(1, proposalCaps.statement)
+    .refine(
+      (text) => /[A-Za-z0-9_./@+-]+:\d+/.test(text),
+      "must name a file and a line, such as src/probe.ts:12",
+    )
+    .describe("one line: why it is broken, with the file and line where it is"),
+};
+
 // A new story's fields.
 export const PlanningStoryFields = z.strictObject(storyShape).superRefine(storyChecks);
 export type PlanningStoryFields = z.infer<typeof PlanningStoryFields>;
@@ -737,7 +752,39 @@ const roleInstructions = z
   .max(proposalCaps.instructions)
   .describe("the role's instructions, Markdown");
 
+// A rule of the office's memory a planning session proposes to add, edit or remove (DIPO-599, 0028):
+// one line of `.dipo/memory.md`. `rule` is the text of the rule an edit or a removal names, word for
+// word as the file holds it; `text` is the new text of an added or edited rule; `date` (a day,
+// default: the day it is confirmed), `path` and `adr` complete the line. The engine checks the rest.
+const memoryText = OneLine(1, proposalCaps.memoryRule);
+const MemoryDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be a day such as 2026-12-07");
+
+const memoryShape = {
+  action: z.enum(["add", "edit", "remove"]),
+  rule: memoryText.optional().describe("edit and remove: the text of the rule it names"),
+  text: memoryText.optional().describe("add and edit: the rule's text, one statement"),
+  date: MemoryDay.optional().describe("add and edit: the day the maintainer decided it"),
+  path: ProposalPath.optional().describe("add and edit: a path the rule rests on"),
+  adr: z.int().positive().optional().describe("add and edit: the number of an ADR it rests on"),
+};
+
 export const PlanningProposal = z.discriminatedUnion("kind", [
+  z
+    .strictObject({ kind: z.literal("memory"), ...memoryShape, why: Why })
+    .superRefine((memory, ctx) => {
+      const issue = (message: string) => ctx.addIssue({ code: "custom", message });
+      const { action, rule, text, date, path, adr } = memory;
+      if (path !== undefined && adr !== undefined) issue("a rule names a path or an ADR, not both");
+      if (action === "add" && text === undefined) issue("an added rule needs its text");
+      if (action === "add" && rule !== undefined) issue("an added rule has no `rule` to name");
+      if (action !== "add" && rule === undefined) issue(`a ${action} names the rule by its text`);
+      if (action === "remove" && [text, date, path, adr].some((value) => value !== undefined)) {
+        issue("a removal names only the rule");
+      }
+      if (action === "edit" && [text, date, path, adr].every((value) => value === undefined)) {
+        issue("an edit changes at least one field");
+      }
+    }),
   z.strictObject({
     kind: z.literal("role"),
     name: RoleName,
@@ -766,6 +813,7 @@ export const PlanningProposal = z.discriminatedUnion("kind", [
     }),
   z.strictObject({ kind: z.literal("role-remove"), name: RoleName, why: Why }),
   z.strictObject({ kind: z.literal("story"), ...storyShape, why: Why }).superRefine(storyChecks),
+  z.strictObject({ kind: z.literal("fix"), ...fixShape, why: Why }).superRefine(storyChecks),
   z
     .strictObject({
       kind: z.literal("edit"),
@@ -930,6 +978,57 @@ export const KNOWN_PROPOSAL_STATES = ["open", "filing", "filed", "declined", "fa
 export const PlanningProposalState = openEnum(KNOWN_PROPOSAL_STATES);
 export type PlanningProposalState = z.infer<typeof PlanningProposalState>;
 
+// The filing review's answer (0026, DIPO-596): `pass`, or findings, each with its kind, the evidence
+// with file and line, and one line of what to change. `fix-size` is a fix that does not fit the limits of 0026.
+export const FILING_FINDING_KINDS = [
+  "duplicate",
+  "cause",
+  "criteria",
+  "references",
+  "fix-size",
+] as const;
+
+export const FILING_REVIEW_CAPS = { findings: 8, evidence: 600, change: 300 } as const;
+
+export const FilingFinding = z.strictObject({
+  kind: z.enum(FILING_FINDING_KINDS).describe("which of the five checks the finding is about"),
+  evidence: OneLine(1, FILING_REVIEW_CAPS.evidence).describe(
+    "what you saw, with the file and line, or the story id for a duplicate",
+  ),
+  change: OneLine(1, FILING_REVIEW_CAPS.change).describe(
+    "one line: what to change in the proposal",
+  ),
+});
+export type FilingFinding = z.infer<typeof FilingFinding>;
+
+export const FilingReviewAnswer = z
+  .strictObject({
+    verdict: z.enum(["pass", "findings"]),
+    findings: z
+      .array(FilingFinding)
+      .max(FILING_REVIEW_CAPS.findings)
+      .describe("empty on a pass, at least one on findings"),
+  })
+  .superRefine((answer, ctx) => {
+    if ((answer.verdict === "pass") !== (answer.findings.length === 0)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["findings"],
+        message: "a pass has no findings and findings has at least one",
+      });
+    }
+  });
+export type FilingReviewAnswer = z.infer<typeof FilingReviewAnswer>;
+
+// What the filing review said of a proposal, as its card shows it: the open findings and the round
+// they came in, or why the review was not done. Absent while no review ran and on a clean pass.
+export const PlanningProposalReview = z.object({
+  round: z.int().nonnegative(),
+  findings: z.array(FilingFinding).optional(),
+  notDone: z.string().optional(),
+});
+export type PlanningProposalReview = z.infer<typeof PlanningProposalReview>;
+
 // One proposal of a planning session as the engine shows it: its number in the session, the
 // proposal (as the maintainer last edited it, `edited`), its state, and the ids it filed or edited,
 // from the session's record. `gate` says, one line per story the lane filed or edited, what the
@@ -942,6 +1041,7 @@ export const PlanningProposalView = z.object({
   stories: z.array(z.string()).optional(),
   gate: z.array(z.string()).optional(),
   detail: z.string().optional(),
+  review: PlanningProposalReview.optional(),
   at: Timestamp,
 });
 export type PlanningProposalView = z.infer<typeof PlanningProposalView>;

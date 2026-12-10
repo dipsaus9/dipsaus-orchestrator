@@ -12,7 +12,7 @@ Status: accepted on 2026-12-03 from the maintainer's answers to its open questio
 - Five **families** (section 1): the office's state (the six first tools, widened to the whole office), one **digest** that answers why a story waits, **GitHub** (stored first, live on request), **git** over objects (log, show, diff, refs, never a worktree) and **checks** (the Ready gate on a branch's tree, one test file, verify), which run in a **check box** of dipo's.
 - A write is **impossible by construction**: no handler of a read tool can reach a command, the Backlog CLI, a write method of the host or a worktree; the database is read through a query-only connection; git is read through objects; GitHub through a read-only interface; a check starts through one narrow port and runs in a box that has no way back to the repository (section 6). Probes P2, P9, P10 and P12 show each piece.
 - Every result is built by engine code, cut to a size and passed through the secret scrub of `packages/engine/src/context/secrets.ts` before it leaves the daemon (sections 7 and 8).
-- The other read-only kinds (review, audit) get no dipo tools. The scan on the Mac gets none.
+- The other read-only kinds (review, audit) get no dipo tools. The filing review of 0026, an audit-kind session that checks a proposal before its card asks, is one of them and gets none. The scan on the Mac gets none.
 
 Each claim about Claude Code that no recorded probe measured is marked **unmeasured** and names its probe in section 11. What is measured today is 0023's **U10**: with `--strict-mcp-config`, the `.mcp.json` of a `--plugin-dir` plugin did not start its server (P2 of DIPO-518, 2026-11-28). DIPO-580's probe measured U1, U2, U3, U6 and U7, and U4 for plain HTTP, on 2026-12-04 (P1, P5 steps 1 to 3 and P7 step 1). U5, U8 and U4's `NO_PROXY` half are from Claude Code's documentation and unmeasured. Claims about dipo's own code are checked against the files named.
 
@@ -35,7 +35,7 @@ The aim: every fact behind an answer that dipo holds, or can read in one call, i
 |---|---|---|
 | `desk` | none | the desk's items as the Desk room shows them: story, kind, reason, what it blocks, the actions offered |
 | `queue` | none | the Queue room: columns, next up with its confirm state, the chain, the claims (what each running story holds), the `now` and `plan` lists, the milestone counts |
-| `office` | none | the daemon's health and version, run slots and caps (used, free, parked), the running sessions (runs, the planning session, audits, checks) with their age, the open questions, the notices, the spend and the usage alerts |
+| `office` | none | the daemon's health and version, run slots and caps (used, free, parked), the running sessions (runs, the planning session, audits, filing reviews, checks) with their age, the open questions, the notices, the spend and the usage alerts |
 | `story` | `story` | the lines of `chat-facts.ts` for one story: state, tier, the Ready gate's last result, its chain, its park, its PR, review rounds and findings |
 | `history` | `story` | the story's runs (id, role, how each ended), its park and resume history with their notes, its gate decisions (rule results and the hash they were for), its review rounds, in time order |
 | `run` | `run` (an id), or `story` for its latest run | the run's record: its steps, its hosts and agents with their claim and exit records, its box parts (each part's name, files and verdict, never content), its usage, its exit |
@@ -216,9 +216,9 @@ However many reads and checks there are, these hold, and each has a probe:
 
 - The chat **cannot write dipo's state**: no tool has a write path to the office database, the central database, the event log or a command (P2, P9).
 - It **cannot write the backlog**: no tool reaches the Backlog CLI, a task file or the store; a check reads the backlog's files from objects and records nothing (P2, P10).
-- It **cannot write a branch or the repository**: no tool runs a git command that writes (no fetch, commit, push, checkout, reset or `gc`), and a check box has its own repository, no remote and no door to take parts out (P9, P10).
+- It **cannot write a branch or the repository**: no tool runs a git command that writes (no fetch, commit, push, checkout, reset or `gc`), and a check box has its own repository, no remote and no door to take parts out (P9, P10). A fix it proposes is built by a story's developer session that the maintainer's yes starts (0026), never by the chat.
 - It **cannot write GitHub**: no comment, label, PR, merge, rerun or approval (P11).
-- It **cannot send a command** and has no way to make the maintainer's yes on a card do more than the card says (0024). Everything it learns from a tool is data; the only thing an answer can carry to the engine is a card or a proposal, which the engine validates and the maintainer confirms.
+- It **cannot send a command** and has no way to make the maintainer's yes on a card do more than the card says (0024). Everything it learns from a tool is data; the only thing an answer can carry to the engine is a card or a proposal, a fix among them, which the engine validates and the maintainer confirms.
 - A check **cannot change the repository it runs on**: it runs in a copy made by `git archive`, in a box with its own local git repository, and what the command writes dies with the box (P10).
 - It cannot read another office, a secret path's content, or a credential (P3, P4).
 

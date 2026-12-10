@@ -116,6 +116,7 @@ export function featureList(core: Core, services: Services): FeatureModule[] {
   const selfUpdate = selfUpdateOf(core, office, commands.runs.planning);
   const { runs } = commands;
   commands.nextUp.holdForUpdate((id) => selfUpdate?.offer(id) ?? null);
+  commands.connectUpdate(selfUpdate);
   return [
     // The desk shows the office's starts paused first (0020), and a stuck planning lane among
     // its hand actions (DIPO-401).
@@ -176,9 +177,6 @@ export function featureList(core: Core, services: Services): FeatureModule[] {
     // The office's starts paused, armed again at load, and `work.resume` (0020).
     runs.startsPaused.feature,
     runs.resumption.feature,
-    // After the outcomes' load step: what waited for a place starts once exits are decided.
-    runs.places.feature,
-    // After the places' drain: the offers count what waited for a slot.
     commands.nextUp.feature,
     office.retention.feature,
     office.usageAlerts.feature,
