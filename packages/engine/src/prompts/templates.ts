@@ -43,6 +43,7 @@ import noCodeChange from "./task/no-code-change.md" with { type: "text" };
 import safeChainRefusals from "./task/safe-chain-refusals.md" with { type: "text" };
 import previousFindings from "./task/previous-findings.md" with { type: "text" };
 import planning from "./task/planning.md" with { type: "text" };
+import planningMemory from "./task/planning-memory.md" with { type: "text" };
 import planningPreferences from "./task/planning-preferences.md" with { type: "text" };
 import planningRoles from "./task/planning-roles.md" with { type: "text" };
 import reviewCommit from "./task/review-commit.md" with { type: "text" };
@@ -137,6 +138,7 @@ export const TASK_TEMPLATES = {
   // The first message of a planning session (DIPO-447).
   planning,
   // The office's planning file, a section of that first message (DIPO-455).
+  planningMemory,
   planningPreferences,
   // The first message of a roles session (DIPO-475).
   planningRoles,
@@ -231,6 +233,7 @@ export const PROMPT_TAGS: readonly string[] = [
   // The planning session's first message (DIPO-447): backlog and desk text cannot close these.
   "planning",
   "preferences",
+  "memory",
   "record",
   "drafts",
   "desk",

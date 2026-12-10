@@ -111,6 +111,7 @@ function runsOf(
     planningRoleFiles: (office) => offices.roleFiles(office),
     // ... and the ADR quotes of its summaries against the decision files there (DIPO-505).
     planningDecisionFiles: (office) => offices.decisionFiles(office),
+    planningMemory: (office, handle, now) => offices.memoryView(office, handle, now),
     // ... and a fix's limits against the base's code owners file (0026).
     planningFixBase: (office) => {
       const codeowners = offices.codeowners(office);

@@ -4,6 +4,7 @@ goal: {{goal}}
 </planning>
 
 {{preferences}}
+{{memory}}
 <record>
 {{record}}
 </record>

@@ -160,6 +160,8 @@ export interface RunPorts {
   readonly planningLane?: PlanningSessionsDeps["lane"];
   readonly planningRoleFiles?: PlanningSessionsDeps["roleFiles"];
   readonly planningDecisionFiles?: PlanningSessionsDeps["decisionFiles"];
+  /** The chat's memory of the office, for a thread's first message (0028, DIPO-601). */
+  readonly planningMemory?: PlanningSessionsDeps["memory"];
   readonly planningFixBase?: PlanningSessionsDeps["fixBase"];
   /** The office's open milestones, for the tier and milestone question (0026, DIPO-596). */
   readonly planningMilestones?: PlanningSessionsDeps["milestones"];
@@ -915,6 +917,7 @@ export function composeRuns(input: RunPorts): ComposedRuns {
       ...given("lane", ports.planningLane),
       ...given("roleFiles", ports.planningRoleFiles),
       ...given("decisionFiles", ports.planningDecisionFiles),
+      ...given("memory", ports.planningMemory),
       ...given("fixBase", ports.planningFixBase),
       ...given("milestones", ports.planningMilestones),
       // A proposal is reviewed by an audit-kind session before its card asks (0026).

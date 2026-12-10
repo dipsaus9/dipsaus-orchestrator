@@ -140,6 +140,7 @@ import {
   type PlanningMessageView,
   type PlanningQueuedMessage,
   type ChatModelUsage,
+  type MemoryView,
   type PlanningModelSession,
   type PlanningView,
   RunId,
@@ -267,7 +268,11 @@ import {
   reviseTargetOf,
   storyFieldsOf,
 } from "./planning-proposals";
+<<<<<<< 4191d5eda5177589e6780454216cad0c0660f1d5
 import { fixStartOf } from "./fix-starts";
+=======
+import { memorySectionText } from "./planning-memory-section";
+>>>>>>> 091f280a155637d807585544b11a5c5ac058a8b8
 import { openStoriesOfRole } from "../records/role-stories";
 import { claimHost, connectWhenBound, unclaimedSessionWhy } from "./hosts";
 import {
@@ -409,6 +414,8 @@ export interface PlanningFacts {
   readonly proposalSchema: Readonly<Record<string, unknown>>;
   /** The office's `.dipo/planning.md` at the base commit; null when it has none (DIPO-455). */
   readonly preferences: string | null;
+  /** The chat's memory (0028): its rules and watch list, as `office.memory` answers; none: no section. */
+  readonly memory?: MemoryView | undefined;
 }
 
 /** The office file with the maintainer's standing planning preferences (DIPO-455). */
@@ -496,7 +503,15 @@ function rolesFirstMessage(facts: PlanningFacts): string {
     questions_fence: rendered(PLANNING_QUESTIONS_FENCE),
     questions_schema: rendered(JSON.stringify(PLANNING_QUESTIONS_JSON_SCHEMA)),
     preferences: preferencesSection(facts.preferences),
+    memory: memorySection(facts.memory),
   });
+}
+
+function memorySection(memory: MemoryView | undefined): string | Rendered {
+  const text = memorySectionText(memory);
+  return text === ""
+    ? ""
+    : rendered(`${renderTemplate(TASK_TEMPLATES.planningMemory, { text })}\n`);
 }
 
 function preferencesSection(preferences: string | null): string | Rendered {
@@ -546,6 +561,7 @@ export function planningFirstMessage(facts: PlanningFacts): string {
     questions_fence: rendered(PLANNING_QUESTIONS_FENCE),
     questions_schema: rendered(JSON.stringify(PLANNING_QUESTIONS_JSON_SCHEMA)),
     preferences: preferencesSection(facts.preferences),
+    memory: memorySection(facts.memory),
   });
 }
 
@@ -624,6 +640,8 @@ export interface PlanningSessionsDeps {
   readonly lane?: (office: OfficeId) => PlanningLane | undefined;
   /** The role files on the base of the office (0017), for the role proposals' checks (DIPO-474). */
   readonly roleFiles?: (office: OfficeId) => ReadonlyMap<string, string | undefined> | undefined;
+  /** The chat's memory of the office now, as `office.memory` answers it (0028); none without it. */
+  readonly memory?: (office: OfficeId, handle: OfficeHandle, now: number) => MemoryView | undefined;
   /** The decision files on the base of the office, for the ADR quotes' check (DIPO-505). */
   readonly decisionFiles?: (
     office: OfficeId,
@@ -3462,6 +3480,7 @@ export class PlanningSessions {
           commit,
           proposalSchema: deps.worker.reportSchema.planning,
           preferences,
+          memory: deps.memory?.(open.office, handle, now),
         };
       }),
     );

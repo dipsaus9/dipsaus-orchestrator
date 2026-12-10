@@ -1,4 +1,8 @@
-# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587, DIPO-596, DIPO-597, DIPO-604)
+# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587, DIPO-596, DIPO-597, DIPO-601, DIPO-604)
+
+## Pending: the memory tool (0025, 0028, DIPO-601)
+
+DIPO-601 is set to test-before-merge. At its gate the maintainer runs 0025's probes **P2**, **P3**, **P4** and **P6** for the `memory` tool by hand on the Mac, with the DIPO-580 script `mcp-probe.sh` extended for it (it prints the questions): **P2** (a write-shaped call is refused: an extra field, an unknown `kind` or `state` and an `office` input are refused with -32602, and the database, the backlog, `.dipo/memory.md` and the refs are equal before and after), **P3** (office-b's rules and watch items, marked `OFFICE-B-ONLY`, are in no result of the office-a box, and a header or input that names office-b is ignored or refused), **P4** (a generated secret-shaped string in a rule and in a watch item's evidence comes back as `[redacted]` and occurs nowhere in the stream, the call record or the events) and **P6** (40 rules and 20 watch items are cut at 8,000 characters with `[cut: N more lines]`; the 31st call in a minute is a tool error). The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
 
 ## Pending: the fix's start (0026, DIPO-598)
 

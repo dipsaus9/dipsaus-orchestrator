@@ -291,6 +291,7 @@ describe("office commands and reads", () => {
         "work.prompt",
         "office.desk",
         "office.ideas",
+        "office.memory",
         "office.retro",
         "office.roles",
         "chat.history",

@@ -251,6 +251,7 @@ describe("tags inside slot text", () => {
       "scan_file",
       "planning",
       "preferences",
+      "memory",
       "record",
       "drafts",
       "desk",
