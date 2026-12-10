@@ -3,10 +3,10 @@ id: DIPO-601
 title: >-
   Every chat thread starts with my rules and watch list and reads the rest with
   the memory tool
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-10 15:02'
+updated_date: '2026-12-10 15:15'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -75,10 +75,10 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 a new thread's first message holds the memory section within its sizes: rules in full up to 4,000 characters or the newest with a tool marker, and the 10 newest watch items, about 6,000 characters in all
-- [ ] #2 code marks a rule check for a missing path or ADR or past memory.ruleDays and a watch item stale past memory.watchDays, and drops nothing
-- [ ] #3 the contract read office.memory returns the parsed rules, the watch list and their check, stale and due marks
-- [ ] #4 the chat calls the memory tool through dipo's endpoint for rules, watch or all, cut and scrubbed by emit, and the assistant L1 and its golden files carry the standing-rules rule
-- [ ] #5 the lines of 0014, 0022, 0024 and 0025 that 0028 names describe memory in a thread, each with its Replaced line, 0024's for nothing carried across threads
-- [ ] #6 the story says the maintainer runs 0025's P2, P3, P4 and P6 for the memory tool at its test gate and the builder records them in tools/box-probe/RESULTS.md
+- [x] #1 a new thread's first message holds the memory section within its sizes: rules in full up to 4,000 characters or the newest with a tool marker, and the 10 newest watch items, about 6,000 characters in all
+- [x] #2 code marks a rule check for a missing path or ADR or past memory.ruleDays and a watch item stale past memory.watchDays, and drops nothing
+- [x] #3 the contract read office.memory returns the parsed rules, the watch list and their check, stale and due marks
+- [x] #4 the chat calls the memory tool through dipo's endpoint for rules, watch or all, cut and scrubbed by emit, and the assistant L1 and its golden files carry the standing-rules rule
+- [x] #5 the lines of 0014, 0022, 0024 and 0025 that 0028 names describe memory in a thread, each with its Replaced line, 0024's for nothing carried across threads
+- [x] #6 the story says the maintainer runs 0025's P2, P3, P4 and P6 for the memory tool at its test gate and the builder records them in tools/box-probe/RESULTS.md
 <!-- AC:END -->
