@@ -108,6 +108,7 @@ function withWorld(
           stories: index,
           runs,
           refuse: (_office, text) => refused.push(text),
+          prs: { findMergedPr: async () => null },
           reopened: (_office, run) => reopened.push(run),
         });
         return [reconciler.feature];
@@ -246,8 +247,12 @@ if (process.env["DIPO_TEST_CI"] === "1") {
         ]);
       }));
 
-    it("opens at In Review again a run ended done whose story is In Review on the base, once", () =>
+    it("opens at In Review again a run ended done whose story PR is open, once", () =>
       withWorld([{ id: "TASK-1", status: "In Review" }], async (w) => {
+        // A GitHub URL for the remote, so reconcile reads the repository and asks the host.
+        const bare = (await w.o.repo.git("config", "--get", "remote.origin.url")).trim();
+        await w.o.repo.git("config", `url.${bare}.insteadOf`, "https://github.com/o/r.git");
+        await w.o.repo.git("remote", "set-url", "origin", "https://github.com/o/r.git");
         const run = await endedDone(w, "open");
         const seq = lastSeq(w.o.office);
         await w.rescan();
