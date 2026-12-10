@@ -3,10 +3,10 @@ id: DIPO-612
 title: >-
   the Floor's background rows name the story by its id and drop a story PR that
   merged
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-10 13:49'
-updated_date: '2026-12-10 14:47'
+updated_date: '2026-12-10 14:48'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -18,6 +18,11 @@ references:
   - packages/engine/src/worktree/done.ts
   - packages/contract/src/office.ts
   - packages/tui/src/overview.tsx
+modified_files:
+  - packages/engine/src/story-pr/prs.ts
+  - packages/engine/src/views/background.ts
+  - packages/engine/test/run/background.test.ts
+  - packages/engine/test/story-pr/ci.test.ts
 priority: medium
 type: bug
 ordinal: 568000
@@ -63,3 +68,18 @@ test_plan:
 - [x] #2 A story PR merged through auto-merge shows merged and leaves after the done keep time, with the cause of the stale row fixed
 - [x] #3 A story PR with no checks reported on its head never shows CI running
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-10 14:48 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 1
+- Budget used: 109,046 of 500,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
