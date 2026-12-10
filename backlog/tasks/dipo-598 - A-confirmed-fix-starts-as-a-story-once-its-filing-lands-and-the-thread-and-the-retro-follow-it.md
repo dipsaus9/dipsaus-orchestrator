@@ -3,10 +3,10 @@ id: DIPO-598
 title: >-
   A confirmed fix starts as a story once its filing lands, and the thread and
   the retro follow it
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-10 16:05'
+updated_date: '2026-12-10 16:09'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -72,11 +72,11 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 the fix card's Yes journals the file operation with a start of origin chat, and the story starts as dipo run would once its filing merged and it reads Ready on the base
-- [ ] #2 a waiting fix starts first after the maintainer's resumes and before next up's offers, next up never offers it, a park or drop before it cancels the start, and a refused pickup is not retried
-- [ ] #3 the thread's line follows the fix to started, merged or parked, UP NEXT names a waiting fix, and the retro counts the origin fix as chat fix
-- [ ] #4 the ADR lines of 0022, 0024, 0025, 0002, 0010, 0009 and 0007 that 0026 names for the fix's start describe it
-- [ ] #5 the story says the maintainer runs P2, P3 and P6 at its test gate and the builder records them in tools/box-probe/RESULTS.md
+- [x] #1 the fix card's Yes journals the file operation with a start of origin chat, and the story starts as dipo run would once its filing merged and it reads Ready on the base
+- [x] #2 a waiting fix starts first after the maintainer's resumes and before next up's offers, next up never offers it, a park or drop before it cancels the start, and a refused pickup is not retried
+- [x] #3 the thread's line follows the fix to started, merged or parked, UP NEXT names a waiting fix, and the retro counts the origin fix as chat fix
+- [x] #4 the ADR lines of 0022, 0024, 0025, 0002, 0010, 0009 and 0007 that 0026 names for the fix's start describe it
+- [x] #5 the story says the maintainer runs P2, P3 and P6 at its test gate and the builder records them in tools/box-probe/RESULTS.md
 <!-- AC:END -->
 
 ## Implementation Notes
