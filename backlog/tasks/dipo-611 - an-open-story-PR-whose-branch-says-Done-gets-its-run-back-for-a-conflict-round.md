@@ -1,10 +1,10 @@
 ---
 id: DIPO-611
 title: an open story PR whose branch says Done gets its run back for a conflict round
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-10 13:48'
-updated_date: '2026-12-10 14:06'
+updated_date: '2026-12-10 14:11'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -61,7 +61,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Reconcile reopens a run ended done whose claim is live on its branch, whose story PR is open and that decideDone says is not Done, replacing the In Review check on the base
-- [ ] #2 A run open at In Review whose open PR conflicts with main and has no recorded conflicted merge on its head gets one conflict round per head, without a passed verdict, green checks or auto-merge, even when its branch task file says Done
-- [ ] #3 No branch write happens while auto-merge is on, nothing happens while the host cannot be asked, and a story Done on the base through another branch is still released as today
+- [x] #1 Reconcile reopens a run ended done whose claim is live on its branch, whose story PR is open and that decideDone says is not Done, replacing the In Review check on the base
+- [x] #2 A run open at In Review whose open PR conflicts with main and has no recorded conflicted merge on its head gets one conflict round per head, without a passed verdict, green checks or auto-merge, even when its branch task file says Done
+- [x] #3 No branch write happens while auto-merge is on, nothing happens while the host cannot be asked, and a story Done on the base through another branch is still released as today
 <!-- AC:END -->
