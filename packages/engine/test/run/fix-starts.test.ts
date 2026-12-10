@@ -13,6 +13,7 @@ import {
   readPlanningRecord,
 } from "../../src/records/planning-record";
 import { unstartedFixKeys, waitingFixKeys, fixWhyOf } from "../../src/records/fix-waits";
+import { registerChain } from "../../src/overview/chain";
 import { retro } from "../../src/records/retro";
 import { addStory } from "../../src/records/story-keys";
 import { FixStarts, fixPlaceStarts, fixStartOf, type WorkStarter } from "../../src/run/fix-starts";
@@ -90,18 +91,18 @@ function starts(filings: ChatFiling[], answer: () => ReturnType<WorkStarter>) {
   const calls: Started[] = [];
   const lane = { chatFilings: () => filings } as unknown as PlanningLane;
   const changed: string[] = [];
-  const starts = new FixStarts({
+  const fixStarts = new FixStarts({
     clock: w.t.clock,
     ids: w.t.ids,
     requestId: () => "req_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D" as never,
     lane: () => lane,
     onChanged: (office) => changed.push(office),
   });
-  starts.bind((ctx, candidate) => {
+  fixStarts.bind((ctx, candidate) => {
     calls.push({ story: String(candidate.story), origin: ctx.origin });
     return answer();
   });
-  return { starts, calls, changed };
+  return { starts: fixStarts, calls, changed };
 }
 
 const place = (f: Fix) => ({
@@ -249,5 +250,23 @@ describe("the retro counts a chat's fix as chat fix (0026)", () => {
     expect(result.origins["fix"]).toBe(1);
     expect(RETRO_ORIGIN_WORDS.fix).toBe("chat fix");
     expect(result.lines.join("\n")).toContain("chat fix 1");
+  });
+});
+
+describe("the chain read sends the waiting fixes for UP NEXT (0026)", () => {
+  it("lists a fix that waits for a slot, and none once it started", () => {
+    let handle: ((ctx: never) => unknown) | undefined;
+    registerChain({
+      addRead: (read: { handle: (ctx: never) => unknown }) => {
+        handle = read.handle;
+      },
+    } as never);
+    const f = fix(1, "Ready");
+    const { starts: s } = starts([f.filing], () => ({ started: true }));
+    s.sweep(w.office);
+    const read = () => handle?.({ office: w.office } as never) as { fixes?: string[] };
+    expect(read().fixes?.map(String)).toEqual([f.story]);
+    s.start(w.office, place(f));
+    expect(read().fixes).toBeUndefined();
   });
 });

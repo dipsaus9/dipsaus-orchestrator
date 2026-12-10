@@ -583,10 +583,7 @@ export class NextUp {
     const now = this.#slots(officeId);
     const merged = new Set(mergedStoryKeys(office));
     const starting = this.#starting(officeId);
-    // A confirmed fix of the chat waits for its slot or stays Ready after a refusal: never offered (0026).
-    const fixes = unstartedFixKeys(office);
     const offers = found.offers
-      .filter((offer) => !fixes.has(offer.key))
       .filter((offer) => !starting.has(offer.key))
       .filter((offer) => liveClaimOf(office, offer.key) === null)
       .filter((offer) => !merged.has(offer.key))
@@ -800,12 +797,14 @@ export class NextUp {
     const read = await this.#deps.base.read(officeId, null);
     const merged = new Set(mergedStoryKeys(office));
     const starting = this.#starting(officeId);
+    // A confirmed fix of the chat waits for its slot or stays Ready after a refusal: never offered (0026).
+    const fixes = unstartedFixKeys(office);
     const startable = read.views.filter((view) => {
       const status = read.statuses.get(view.id);
       if (status === undefined || statusSkip(status) !== null) return false;
       if (openDependencies(view).length > 0) return false;
       const resolved = resolveStoryRef(office, view.id);
-      if (!resolved.ok || starting.has(resolved.key)) return false;
+      if (!resolved.ok || starting.has(resolved.key) || fixes.has(resolved.key)) return false;
       if (liveClaimOf(office, resolved.key) !== null || merged.has(resolved.key)) return false;
       if (this.#deps.base.planningHold(office, resolved.key) !== null) return false;
       return !declined(office, resolved.key, storyHash(view));

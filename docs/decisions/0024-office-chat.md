@@ -4,7 +4,7 @@ Status: accepted. First written 2026-11-28 from the maintainer's answers to the 
 
 ## Decision in short
 
-The chat is dipo's voice in the office: the one place the maintainer talks to dipo about whatever is in front of them. Each office has one standing chat, held in threads. Every message carries the place it is written from, a room and a focused item, and code builds the facts for that place; no kind is chosen. The chat explains and helps the maintainer decide, fix, plan and improve the process. It never acts. It reads the desk, the queue, the office's health and a story through dipo's read tools (0025), each call shown in the chat as a tool line, and it may offer action cards, and the maintainer's yes sends one of them as the maintainer's own command.
+The chat is dipo's voice in the office: the one place the maintainer talks to dipo about whatever is in front of them. Each office has one standing chat, held in threads. Every message carries the place it is written from, a room and a focused item, and code builds the facts for that place; no kind is chosen. The chat explains and helps the maintainer decide, fix, plan and improve the process. It never acts. It reads the desk, the queue, the office's health and a story through dipo's read tools (0025), each call shown in the chat as a tool line, and it may offer action cards, and the maintainer's yes sends one of them as the maintainer's own command. It never acts, and a small fix it proposes is filed and started as a story when the maintainer says yes (0026).
 
 ## 1. Purpose
 
@@ -18,7 +18,7 @@ The chat is for:
 
 What it is not:
 
-- **Not an actor.** It sends no command by itself. Every action is a card or a proposal (0022) that asks the maintainer in the chat, as the CLI asks before a tool runs. A read through dipo's tools changes nothing and sends no command, so it is no action. A fix is a proposal: the maintainer's yes files it as a story, and a developer session builds it (0026).
+- **Not an actor.** It sends no command by itself. Every action is a card or a proposal (0022) that asks the maintainer in the chat, as the CLI asks before a tool runs. A read through dipo's tools changes nothing and sends no command, so it is no action. A fix is a proposal: the maintainer's yes files it as a story and, once its filing lands Ready, dipo starts it as `dipo run <ID>` would, with origin `chat`; a developer session builds it (0026). The thread follows it with one line, `fix · filing…`, then `filed DIPO-n · starts when its filing lands` or `filed DIPO-n Refined, not started:` with the gate's first message, then started, merged or parked.
 - **Not a second dashboard.** State lives in the rooms. The chat explains it and never repeats it as a feed.
 - **Not a replacement for keys.** Every verb keeps its key in its room. The chat adds a way to understand, not a second way to act.
 - **Not a guesser.** It answers from facts code built, from the repository and from what it reads by tool, as of the time each result says. It says when it does not know, and it gives no estimated times.

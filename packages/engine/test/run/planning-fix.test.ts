@@ -483,6 +483,8 @@ describe("a confirmed fix through the real lane (0026)", () => {
           proposal: 1,
           start: { origin: "chat", thread: viewOf(w)?.run },
         });
+        // The thread's line shows the fix waiting for its filing to land (0026).
+        expect(viewOf(w)?.proposals?.[0]?.fixStart).toEqual({ state: "waiting" });
         const worktree = lane.worktreePath();
         const text = fileOf(worktree, id ?? "");
         expect(text).toContain("tier:S");
