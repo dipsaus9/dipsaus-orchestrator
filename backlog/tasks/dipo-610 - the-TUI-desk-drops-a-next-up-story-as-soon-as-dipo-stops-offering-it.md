@@ -3,10 +3,10 @@ id: DIPO-610
 title: >-
   an open TUI desk shows every item as soon as it appears and drops it as soon
   as it leaves
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-10 13:41'
-updated_date: '2026-12-10 14:00'
+updated_date: '2026-12-10 14:06'
 labels:
   - 'tier:M'
   - 'role:developer'
