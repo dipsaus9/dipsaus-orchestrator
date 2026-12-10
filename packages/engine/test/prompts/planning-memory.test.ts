@@ -8,11 +8,7 @@ import { describe, expect, it } from "bun:test";
 import type { MemoryRuleView, MemoryView, MemoryWatchView } from "@dipsaus-orchestrator/contract";
 
 import { planningFirstMessage } from "../../src/run/planning-session";
-import {
-  MEMORY_RULES_MAX_CHARS,
-  MEMORY_SECTION_MAX_CHARS,
-  memorySectionText,
-} from "../../src/run/planning-memory-section";
+import { memorySectionText } from "../../src/run/planning-memory-section";
 import { memoryRuleLine } from "../../src/views/memory";
 import { expectGolden } from "./helpers";
 
@@ -64,7 +60,7 @@ describe("the memory section's rules", () => {
     expect(head).toMatch(/^Rules \(the \d+ newest of 30; the memory tool lists all\):$/);
     const shown = lines.filter((line) => line.startsWith("- Rule "));
     expect(shown.length).toBeLessThan(30);
-    expect(shown.join("\n").length).toBeLessThanOrEqual(MEMORY_RULES_MAX_CHARS);
+    expect(shown.join("\n").length).toBeLessThanOrEqual(4000);
     // The newest by date are the ones kept; the oldest is left out.
     expect(text).toContain("- Rule 29 ");
     expect(text).not.toContain("- Rule 0 ");
@@ -132,7 +128,7 @@ describe("the memory section's watch items and notices", () => {
         ),
       }),
     );
-    expect(text.length).toBeLessThanOrEqual(MEMORY_SECTION_MAX_CHARS);
+    expect(text.length).toBeLessThanOrEqual(6000);
     expect(text).toContain("and 27 more refused lines");
   });
 });
