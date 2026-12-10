@@ -3,10 +3,10 @@ id: DIPO-607
 title: >-
   a restarted dipo starts waiting work on its own and recovers a fix round a
   hang lost
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-09 12:49'
-updated_date: '2026-12-09 14:35'
+updated_date: '2026-12-10 13:35'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -62,7 +62,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 After a daemon restart, a pending review and a run waiting for a fix round start on their own once the office manager reports the office loaded, without dipo daemon resume-starts; the load-step drain is removed
-- [ ] #2 A recorded auto-merge conflict merge on the PR head with no conflict round queued after it gets its conflict round from the next auto-merge round or recovery, once per head, though its verdict is on an older head and its checks are red
-- [ ] #3 A run that ended done while decideDone says not Done, with a live claim and the base at In Review, is reopened at In Review by reconcile
+- [x] #1 After a daemon restart, a pending review and a run waiting for a fix round start on their own once the office manager reports the office loaded, without dipo daemon resume-starts; the load-step drain is removed
+- [x] #2 A recorded auto-merge conflict merge on the PR head with no conflict round queued after it gets its conflict round from the next auto-merge round or recovery, once per head, though its verdict is on an older head and its checks are red
+- [x] #3 A run that ended done while decideDone says not Done, with a live claim and the base at In Review, is reopened at In Review by reconcile
 <!-- AC:END -->
