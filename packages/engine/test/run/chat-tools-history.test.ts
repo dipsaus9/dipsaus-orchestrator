@@ -209,12 +209,9 @@ describe("the history, run, run_tail and background tools (0025)", () => {
       "drafts",
       "retro",
       "why",
-<<<<<<< b253fbd8db618fe6d57e700f68b5b4975c240662
       "pr",
       "ci_log",
-=======
       "memory",
->>>>>>> 091f280a155637d807585544b11a5c5ac058a8b8
     ]);
     expect(PLANNING_DIPO_TOOLS).toEqual(CHAT_TOOLS.map((tool) => `mcp__dipo__${tool.name}`));
     const without = PLANNING_DIPO_TOOLS.filter((tool) => tool !== "mcp__dipo__run_tail");

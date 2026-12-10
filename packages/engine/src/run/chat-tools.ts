@@ -12,11 +12,7 @@
 // then scrubbed (`scrubResultText`). A limit or a failed read is a tool error the model reads.
 //
 // The tools built so far: `story`, `desk`, `queue`, `office`, `history`, `run`, `run_tail`,
-<<<<<<< b253fbd8db618fe6d57e700f68b5b4975c240662
-// `background`, `backlog_prs`, `drafts`, `retro`, `why`, `pr` and `ci_log`. Each wave of 0025 adds its own here and to the adapter's list.
-=======
-// `background`, `backlog_prs`, `drafts`, `retro`, `why` and `memory`. Each wave of 0025 adds its own here and to the adapter's list.
->>>>>>> 091f280a155637d807585544b11a5c5ac058a8b8
+// `background`, `backlog_prs`, `drafts`, `retro`, `why`, `pr`, `ci_log` and `memory`. Each wave of 0025 adds its own here and to the adapter's list.
 
 import type {
   BackgroundItem,
@@ -962,12 +958,9 @@ export const CHAT_TOOLS: readonly ChatTool[] = [
   DRAFTS_TOOL,
   RETRO_TOOL,
   WHY_TOOL,
-<<<<<<< b253fbd8db618fe6d57e700f68b5b4975c240662
   PR_TOOL,
   CI_LOG_TOOL,
-=======
   MEMORY_TOOL,
->>>>>>> 091f280a155637d807585544b11a5c5ac058a8b8
 ];
 
 /** Pure: a tool as `tools/list` names it, with its strict schema. */
@@ -1149,23 +1142,6 @@ export interface ChatToolsDeps {
   readonly warn?: (message: string, fields: Readonly<Record<string, unknown>>) => void;
 }
 
-/** The context a handler of `office` reads through, as of the call. */
-function readContextOf(deps: ChatToolsDeps, id: OfficeId, office: OfficeHandle): ReadContext {
-  const now = deps.clock.now();
-  return {
-    office,
-    now,
-    ...(deps.desk === undefined ? {} : { desk: deps.desk }),
-    ...(deps.version === undefined ? {} : { version: deps.version }),
-    ...(deps.journal === undefined ? {} : { journal: deps.journal }),
-    ...(deps.background === undefined
-      ? {}
-      : { background: (at: number) => deps.background?.(id, at) }),
-    ...(deps.memory === undefined ? {} : { memory: () => deps.memory?.(id, office, now) }),
-    ...(deps.summary === undefined ? {} : { summary: () => deps.summary?.(office, id) }),
-  };
-}
-
 const toolError = (text: string): McpCallOutcome => ({ kind: "result", text, isError: true });
 
 /** What one call's handler reads through: nothing that writes (0025). */
@@ -1175,16 +1151,20 @@ function readContext(
   owner: ProxyOwner,
   office: OfficeHandle,
 ): ReadContext {
+  const now = deps.clock.now();
   return {
     office,
-    now: deps.clock.now(),
+    now,
     ...(deps.desk === undefined ? {} : { desk: deps.desk }),
     ...(live === undefined ? {} : { github: live.forCall(owner.office) }),
     ...(deps.journal === undefined ? {} : { journal: deps.journal }),
     ...(deps.version === undefined ? {} : { version: deps.version }),
     ...(deps.background === undefined
       ? {}
-      : { background: (now: number) => deps.background?.(owner.office as OfficeId, now) }),
+      : { background: (at: number) => deps.background?.(owner.office as OfficeId, at) }),
+    ...(deps.memory === undefined
+      ? {}
+      : { memory: () => deps.memory?.(owner.office as OfficeId, office, now) }),
     ...(deps.summary === undefined
       ? {}
       : { summary: () => deps.summary?.(office, owner.office as OfficeId) }),
@@ -1250,11 +1230,7 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
       const refused = limits.admit(owner.run, answerTurn(office, owner.thread), deps.clock.now());
       if (refused !== null) return fail(refused, "refused");
       try {
-<<<<<<< b253fbd8db618fe6d57e700f68b5b4975c240662
         const context = readContext(deps, live, owner, office);
-=======
-        const context = readContextOf(deps, owner.office as OfficeId, office);
->>>>>>> 091f280a155637d807585544b11a5c5ac058a8b8
         const answered = await withinTime(
           Promise.resolve().then(() => tool.run(context, taken)),
           deps.clock,

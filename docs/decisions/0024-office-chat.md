@@ -4,21 +4,13 @@ Status: accepted. First written 2026-11-28 from the maintainer's answers to the 
 
 ## Decision in short
 
-<<<<<<< b253fbd8db618fe6d57e700f68b5b4975c240662
-The chat is dipo's voice in the office: the one place the maintainer talks to dipo about whatever is in front of them. Each office has one standing chat, held in threads. Every message carries the place it is written from, a room and a focused item, and code builds the facts for that place; no kind is chosen. The chat explains and helps the maintainer decide, fix, plan and improve the process. It never acts. It reads the desk, the queue, the office's health, a story, and a pull request's checks and a failing job's log on GitHub through dipo's read tools (0025), each call shown in the chat as a tool line, and it may offer action cards, and the maintainer's yes sends one of them as the maintainer's own command.
-=======
-The chat is dipo's voice in the office: the one place the maintainer talks to dipo about whatever is in front of them. Each office has one standing chat, held in threads. Every message carries the place it is written from, a room and a focused item, and code builds the facts for that place; no kind is chosen. The chat explains and helps the maintainer decide, fix, plan and improve the process. It never acts. It reads the desk, the queue, the office's health and a story through dipo's read tools (0025), each call shown in the chat as a tool line, and it may offer action cards, and the maintainer's yes sends one of them as the maintainer's own command. It has a memory: the maintainer's standing rules and a short watch list come with a thread's first message and by the `memory` tool, and only a card the maintainer confirms changes them (0028).
->>>>>>> 091f280a155637d807585544b11a5c5ac058a8b8
+The chat is dipo's voice in the office: the one place the maintainer talks to dipo about whatever is in front of them. Each office has one standing chat, held in threads. Every message carries the place it is written from, a room and a focused item, and code builds the facts for that place; no kind is chosen. The chat explains and helps the maintainer decide, fix, plan and improve the process. It never acts. It reads the desk, the queue, the office's health, a story, and a pull request's checks and a failing job's log on GitHub through dipo's read tools (0025), each call shown in the chat as a tool line, and it may offer action cards, and the maintainer's yes sends one of them as the maintainer's own command. It has a memory: the maintainer's standing rules and a short watch list come with a thread's first message and by the `memory` tool, and only a card the maintainer confirms changes them (0028).
 
 ## 1. Purpose
 
 The chat is for:
 
-<<<<<<< b253fbd8db618fe6d57e700f68b5b4975c240662
-- **Explaining.** Why a story waits, why a run loops, why CI is red, what a change does, what something cost. It reads the facts the rooms show, and fetches them again, fresher, with the read tools `desk`, `queue`, `office`, `story`, `history`, `run`, `run_tail`, `background`, `backlog_prs`, `drafts`, `retro`, `why`, `pr` and `ci_log` (0025), naming the tool it used; it answers with file and line.
-=======
-- **Explaining.** Why a story waits, why a run loops, why CI is red, what a change does, what something cost. It reads the facts the rooms show, and fetches them again, fresher, with the read tools `desk`, `queue`, `office`, `story`, `history`, `run`, `run_tail`, `background`, `backlog_prs`, `drafts`, `retro`, `why` and `memory` (0025), naming the tool it used; it answers with file and line.
->>>>>>> 091f280a155637d807585544b11a5c5ac058a8b8
+- **Explaining.** Why a story waits, why a run loops, why CI is red, what a change does, what something cost. It reads the facts the rooms show, and fetches them again, fresher, with the read tools `desk`, `queue`, `office`, `story`, `history`, `run`, `run_tail`, `background`, `backlog_prs`, `drafts`, `retro`, `why`, `pr`, `ci_log` and `memory` (0025), naming the tool it used; it answers with file and line.
 - **Helping to decide.** On a merge, a question, a park or a proposal it says what the choice means and what it unblocks, and can draft the answer, the note or the top-up.
 - **Helping to fix.** On a failing run or check it reads the stream, verify and CI output and proposes a steer, a resume with a note, a fix (a `fix` proposal, 0026) or a story.
 - **Planning.** It files, splits, refines and edits stories and takes them through the Ready step (0022).
