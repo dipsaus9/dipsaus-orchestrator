@@ -53,7 +53,10 @@ export function memorySectionText(view: MemoryView | undefined): string {
   if (view.problems.length > MEMORY_NOTICES_MAX) {
     notices.push(`- and ${view.problems.length - MEMORY_NOTICES_MAX} more refused lines`);
   }
-  const watchHead = `Watch list (${items.length} newest of ${watching.length}; the memory tool lists all):`;
+  const watchHead =
+    items.length < watching.length
+      ? `Watch list (the ${items.length} newest of ${watching.length}; the memory tool lists all):`
+      : `Watch list (${items.length}):`;
   const watch = items.map((item) => memoryWatchLine(item, MEMORY_WATCH_LINE_MAX));
   const noticeHead = "Left out of the rules (refused lines; the maintainer fixes the file):";
 
