@@ -40,6 +40,7 @@ import {
   planningWorld,
   STORY_PROPOSAL,
   until,
+  settleCards,
 } from "./planning-world";
 
 const SECOND = {
@@ -111,6 +112,7 @@ async function setup(repo: TempRepoWithRemote, proposals: readonly unknown[]) {
   await w.sessions.start(commandContext(w), { kind: "plan", goal: "Export" });
   const officeId = s.office.officeId as OfficeId;
   await until(() => w.sessions.view(officeId)?.state === "waiting");
+  await settleCards(w);
   return { s, lane, w, ctx: commandContext(w), indexed };
 }
 

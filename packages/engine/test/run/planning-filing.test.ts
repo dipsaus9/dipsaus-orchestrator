@@ -58,6 +58,7 @@ import {
   STORY_PROPOSAL,
   SUMMARY,
   until,
+  settleCards,
 } from "./planning-world";
 
 const EDIT = {
@@ -138,6 +139,7 @@ describe("filing a planning session's confirmed proposals through the lane (DIPO
         ).result;
         const officeId = s.office.officeId as OfficeId;
         await until(() => w.sessions.view(officeId)?.state === "waiting");
+        await settleCards(w);
         const ctx = commandContext(w);
         expect(w.sessions.view(officeId)?.proposals?.map((p) => p.state)).toEqual([
           "open",
@@ -322,6 +324,7 @@ describe("filing a planning session's confirmed proposals through the lane (DIPO
           );
         await w.sessions.start(commandContext(w), { kind: "plan", goal: "Export" });
         await until(() => w.sessions.view(s.office.officeId as OfficeId)?.state === "waiting");
+        await settleCards(w);
         const ctx = commandContext(w);
         const codes = [];
         for (const proposal of [1, 2, 3, 4]) {
@@ -376,6 +379,7 @@ describe("a confirm files a story Ready when the gate passes it as filed (DIPO-4
         await w.sessions.start(commandContext(w), { kind: "plan", goal: "Export" });
         const officeId = s.office.officeId as OfficeId;
         await until(() => w.sessions.view(officeId)?.state === "waiting");
+        await settleCards(w);
         const ctx = commandContext(w);
 
         const passing = await w.sessions.confirm(ctx, { proposal: 1 });

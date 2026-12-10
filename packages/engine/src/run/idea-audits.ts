@@ -56,6 +56,7 @@ import {
   rejectIdea,
 } from "../records/ideas";
 import { tellBackground } from "../views/background";
+import type { JsonSchema } from "../workers/types";
 import { registerWatchlist } from "./watchlist";
 
 /** The characters of an idea's id its `<idea>` tag gives the session. */
@@ -68,7 +69,12 @@ export interface AuditSessionRequest {
   readonly office: OfficeId;
   readonly handle: OfficeHandle;
   readonly settings: OfficeConfig["audit"];
+  /** The ideas it audits; empty for a filing review (DIPO-596). */
   readonly ideas: readonly HeldIdea[];
+  /** The role of its run and agent; `auditor` for an idea audit. */
+  readonly role?: string;
+  /** The structured output its answer follows; the idea audit's `AuditAnswer` by default. */
+  readonly schema?: JsonSchema;
   /** The L1+L2 system file text. */
   readonly systemFile: string;
   /** The first message, for the base branch's commit the session's copy holds. */

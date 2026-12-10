@@ -170,6 +170,7 @@ export interface RunsOptions {
   readonly planningLane?: RunPorts["planningLane"];
   readonly planningRoleFiles?: RunPorts["planningRoleFiles"];
   readonly planningDecisionFiles?: RunPorts["planningDecisionFiles"];
+  readonly planningMilestones?: RunPorts["planningMilestones"];
   readonly planningPrechecks?: RunPorts["planningPrechecks"];
   /** Reads a process's start time: whether a worker host still runs (DIPO-57). */
   readonly probe: ProcessProbe;
@@ -1159,6 +1160,9 @@ function boxRunPorts(options: RunsOptions, parts: RunPortParts): Partial<RunPort
     ...(options.planningDecisionFiles === undefined
       ? {}
       : { planningDecisionFiles: options.planningDecisionFiles }),
+    ...(options.planningMilestones === undefined
+      ? {}
+      : { planningMilestones: options.planningMilestones }),
     // The merges dipo made on a box run's branch outside the box reach its box before the worker's
     // next session (DIPO-324): the box is started, the files copied in as a catch-up's are.
     boxSync: boxSyncOf(options, parts),

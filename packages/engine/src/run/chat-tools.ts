@@ -283,7 +283,7 @@ export const QUEUE_TOOL: ChatTool = {
 export const OFFICE_TOOL: ChatTool = {
   name: "office",
   description:
-    "The office's health: run slots used and free, parked and Ready stories, what waits on the maintainer, open questions and the last activity.",
+    "The office's health: slots used and free, parked and Ready stories, what waits on the maintainer, running sessions with their age (a filing review too), open questions and the last activity.",
   properties: {},
   required: [],
   run: (context) => ({

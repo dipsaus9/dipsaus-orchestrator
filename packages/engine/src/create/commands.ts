@@ -2,7 +2,12 @@
 // `createEngine` builds them: the runs, `work.discard`, the idea answers, reconcile, the run profile,
 // the story tests, `work.run`, the Done poll and teardown, the auto-merge and the merge gates.
 
-import { type OfficeId, officeDesk, RequestId } from "@dipsaus-orchestrator/contract";
+import {
+  type OfficeId,
+  officeDesk,
+  officeMilestones,
+  RequestId,
+} from "@dipsaus-orchestrator/contract";
 
 import { BacklogMerges } from "../backlog/pr/merge";
 import { writeCloseOutSummary } from "../merge/close-out";
@@ -105,6 +110,29 @@ function runsOf(
     planningRoleFiles: (office) => offices.roleFiles(office),
     // ... and the ADR quotes of its summaries against the decision files there (DIPO-505).
     planningDecisionFiles: (office) => offices.decisionFiles(office),
+    // The question code asks before a proposal's card lists the office's open milestones (0026),
+    // read through the engine's own `office.milestones`: a milestone with an open story, or none yet.
+    planningMilestones: (office) => {
+      const read = core.registry.read(officeMilestones.name);
+      if (read === undefined || read.waits) return [];
+      const { milestones } = officeMilestones.result.parse(
+        read.handle(
+          {
+            clock: deps.clock,
+            requestId: RequestId.parse(nextRequestId()),
+            office,
+            stories: new Map(),
+            registry: core.registry,
+          },
+          { office: office.officeId },
+        ),
+      );
+      return milestones.flatMap((milestone) =>
+        milestone.id === undefined || (milestone.total > 0 && milestone.open.length === 0)
+          ? []
+          : [{ id: milestone.id, title: milestone.title }],
+      );
+    },
     // A planning session's first message holds the office's desk (DIPO-447), read through the
     // engine's own `office.desk`.
     planningDesk: (office) => {

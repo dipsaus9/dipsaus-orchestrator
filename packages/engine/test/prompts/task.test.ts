@@ -262,6 +262,9 @@ describe("tags inside slot text", () => {
       "question_schema",
       "ideas",
       "idea",
+      "proposal",
+      "filed",
+      "pending",
     ]);
     for (const name of REVIEW_SECTION_ORDER) expect(PROMPT_TAGS).toContain(name);
   });

@@ -963,6 +963,51 @@ export const KNOWN_PROPOSAL_STATES = ["open", "filing", "filed", "declined", "fa
 export const PlanningProposalState = openEnum(KNOWN_PROPOSAL_STATES);
 export type PlanningProposalState = z.infer<typeof PlanningProposalState>;
 
+// The filing review's answer (0026, DIPO-596): `pass`, or findings, each with its kind, the evidence
+// with file and line, and one line of what to change. The `fix-size` kind comes with the fix proposal.
+export const FILING_FINDING_KINDS = ["duplicate", "cause", "criteria", "references"] as const;
+
+export const FILING_REVIEW_CAPS = { findings: 8, evidence: 600, change: 300 } as const;
+
+export const FilingFinding = z.strictObject({
+  kind: z.enum(FILING_FINDING_KINDS).describe("which of the four checks the finding is about"),
+  evidence: OneLine(1, FILING_REVIEW_CAPS.evidence).describe(
+    "what you saw, with the file and line, or the story id for a duplicate",
+  ),
+  change: OneLine(1, FILING_REVIEW_CAPS.change).describe(
+    "one line: what to change in the proposal",
+  ),
+});
+export type FilingFinding = z.infer<typeof FilingFinding>;
+
+export const FilingReviewAnswer = z
+  .strictObject({
+    verdict: z.enum(["pass", "findings"]),
+    findings: z
+      .array(FilingFinding)
+      .max(FILING_REVIEW_CAPS.findings)
+      .describe("empty on a pass, at least one on findings"),
+  })
+  .superRefine((answer, ctx) => {
+    if ((answer.verdict === "pass") !== (answer.findings.length === 0)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["findings"],
+        message: "a pass has no findings and findings has at least one",
+      });
+    }
+  });
+export type FilingReviewAnswer = z.infer<typeof FilingReviewAnswer>;
+
+// What the filing review said of a proposal, as its card shows it: the open findings and the round
+// they came in, or why the review was not done. Absent while no review ran and on a clean pass.
+export const PlanningProposalReview = z.object({
+  round: z.int().nonnegative(),
+  findings: z.array(FilingFinding).optional(),
+  notDone: z.string().optional(),
+});
+export type PlanningProposalReview = z.infer<typeof PlanningProposalReview>;
+
 // One proposal of a planning session as the engine shows it: its number in the session, the
 // proposal (as the maintainer last edited it, `edited`), its state, and the ids it filed or edited,
 // from the session's record. `gate` says, one line per story the lane filed or edited, what the
@@ -975,6 +1020,7 @@ export const PlanningProposalView = z.object({
   stories: z.array(z.string()).optional(),
   gate: z.array(z.string()).optional(),
   detail: z.string().optional(),
+  review: PlanningProposalReview.optional(),
   at: Timestamp,
 });
 export type PlanningProposalView = z.infer<typeof PlanningProposalView>;

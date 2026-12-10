@@ -1230,6 +1230,36 @@ describe("the dock's rows (DIPO-560)", () => {
   });
 });
 
+// 0026, DIPO-596: the card shows the open findings of the separate review under its summary, and a
+// review that was not done; a pass shows nothing.
+describe("the review line of a card (DIPO-596)", () => {
+  const FINDING = {
+    kind: "duplicate" as const,
+    evidence: "DIPO-1 already covers it (backlog/tasks/dipo-1.md:3).",
+    change: "Drop it.",
+  };
+
+  it("shows each open finding with its kind, evidence and change, and how many reviews found them", () => {
+    const words = proposalWords({
+      ...proposal(1, "Export", "M"),
+      review: { round: 2, findings: [FINDING] },
+    } as never);
+    expect(words).toContain("review: 1 open finding after 2 reviews");
+    expect(words).toContain(
+      "  - duplicate: DIPO-1 already covers it (backlog/tasks/dipo-1.md:3). Change: Drop it.",
+    );
+  });
+
+  it("shows review: not done with the reason, and nothing for a pass", () => {
+    const notDone = proposalWords({
+      ...proposal(1, "Export", "M"),
+      review: { round: 0, notDone: "its time cap of 10 minutes was reached" },
+    } as never);
+    expect(notDone).toContain("review: not done (its time cap of 10 minutes was reached)");
+    expect(proposalWords(proposal(1, "Export", "M") as never).join("\n")).not.toContain("review:");
+  });
+});
+
 const memoryCard = (body: Record<string, unknown>) => ({
   n: 1,
   state: "open" as const,

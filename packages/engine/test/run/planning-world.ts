@@ -210,6 +210,10 @@ export interface PlanningWorldOptions {
   /** The role files on the office's base (DIPO-474); none by default. */
   readonly roleFiles?: PlanningSessionsDeps["roleFiles"];
   readonly decisionFiles?: PlanningSessionsDeps["decisionFiles"];
+  /** The office's open milestones for the tier and milestone question (DIPO-596); none by default. */
+  readonly milestones?: PlanningSessionsDeps["milestones"];
+  /** The filing review's runner (DIPO-596); none by default, so each review ends not done. */
+  readonly reviewer?: PlanningSessionsDeps["reviewer"];
   /** The context size at which the session continues in a fresh model session (DIPO-448). */
   readonly contextTokens?: number;
   /** The office's `.dipo/planning.md` at the base commit (DIPO-455); none by default. */
@@ -374,6 +378,8 @@ export function planningWorld(
     ...(options.gate === undefined ? {} : { gate: options.gate }),
     roleFiles: options.roleFiles ?? (() => ROSTER_FILES),
     decisionFiles: options.decisionFiles ?? (() => DECISION_FILES),
+    ...(options.milestones === undefined ? {} : { milestones: options.milestones }),
+    ...(options.reviewer === undefined ? {} : { reviewer: options.reviewer }),
     onIdea: (id) => w.ideas.push(id),
     info: (message, fields) => w.infos.push({ message, fields }),
     baseCommit: async () => BASE_COMMIT,
@@ -521,4 +527,32 @@ export function laneGate(s: {
       },
     },
   });
+}
+
+/**
+ * Answers the tier and milestone questions code asks before a card (0026, DIPO-596) with Enter on
+ * every recommended option, and waits until the reviews ended (the world has no review session, so
+ * each ends at once as not done). Returns when every proposal of the view shows.
+ */
+export async function settleCards(w: PlanningWorld): Promise<void> {
+  const officeId = OfficeId.parse(w.office.officeId);
+  const ctx = commandContext(w);
+  for (let round = 0; round < 10; round++) {
+    const view = w.sessions.view(officeId);
+    const thread = view?.session ?? view?.run;
+    const asked = (view?.questions ?? []).filter((block) => block.questions[0]?.header === "Tier");
+    if (thread === undefined || asked.length === 0) break;
+    for (const block of asked) {
+      await w.sessions.answer(ctx, {
+        thread,
+        block: block.id,
+        answers: block.questions.map(() => ({ option: 0 })),
+      });
+    }
+  }
+  await until(() => {
+    const view = w.sessions.view(officeId);
+    return view?.state === "waiting" && (view.questions ?? []).length === 0;
+  });
+  await Bun.sleep(5);
 }

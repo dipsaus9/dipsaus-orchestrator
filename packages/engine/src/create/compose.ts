@@ -152,6 +152,8 @@ export interface RunPorts {
   readonly planningLane?: PlanningSessionsDeps["lane"];
   readonly planningRoleFiles?: PlanningSessionsDeps["roleFiles"];
   readonly planningDecisionFiles?: PlanningSessionsDeps["decisionFiles"];
+  /** The office's open milestones, for the tier and milestone question (0026, DIPO-596). */
+  readonly planningMilestones?: PlanningSessionsDeps["milestones"];
   /** The prechecks of the commands a chat card sends (0026). */
   readonly planningPrechecks?: PlanningSessionsDeps["prechecks"];
   /**
@@ -888,6 +890,9 @@ export function composeRuns(input: RunPorts): ComposedRuns {
       ...given("lane", ports.planningLane),
       ...given("roleFiles", ports.planningRoleFiles),
       ...given("decisionFiles", ports.planningDecisionFiles),
+      ...given("milestones", ports.planningMilestones),
+      // A proposal is reviewed by an audit-kind session before its card asks (0026).
+      reviewer: () => auditSessions,
       ...given("prechecks", ports.planningPrechecks),
       // An aside the session sends is audited when it arrives (DIPO-452).
       onIdea: (office) => audits.poke(office),

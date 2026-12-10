@@ -827,3 +827,115 @@ describe("Shift-Tab and Chat full screen (DIPO-572)", () => {
     await ui.waitFor("tab to type here");
   });
 });
+
+/** The block code builds before a proposal's card (0026, DIPO-596): Tier and Milestone. */
+const TIER_BLOCK = {
+  id: "q7",
+  at: ago(20),
+  questions: [
+    {
+      header: "Tier",
+      question: "Which tier is proposal 1 (Export the stories as a CSV file)?",
+      purpose: "The tier chooses the model and the caps of the story's run (0008).",
+      options: [
+        {
+          label: "M",
+          description: "It touches one command and its tests.",
+          recommended: true,
+        },
+        { label: "S", description: "A small story: few criteria and files" },
+        { label: "L", description: "A large story: many criteria and files" },
+      ],
+    },
+    {
+      header: "Milestone",
+      question: "Which milestone does proposal 1 (Export the stories as a CSV file) belong to?",
+      purpose: "The milestone groups the story in the Queue and in the plan.",
+      options: [
+        { label: "m-7", description: "Assistant", recommended: true },
+        { label: "m-8", description: "Onboarding" },
+        { label: "m-11", description: "Tech debt" },
+      ],
+    },
+  ],
+};
+
+describe("the tier and milestone question draws 06-tier-milestone.txt", () => {
+  it("shows the code-built Tier question first, with the proposed tier recommended, cell for cell", async () => {
+    const planning = planningView({
+      state: "waiting",
+      messages: [
+        {
+          run: RUN,
+          text: "Propose the CSV export as a story.",
+          outputOffset: 0,
+          at: ago(60),
+          context: { room: "floor" },
+        },
+      ],
+      questions: [TIER_BLOCK],
+    });
+    const { ui } = await openChat(planning, "I propose the export as one story of tier M.\n");
+    await ui.waitFor("Which tier");
+    await Bun.sleep(150);
+    expectScreen(ui, "06-tier-milestone.txt", "K6 Tier and milestone");
+  });
+});
+
+/** A story proposal of the planning view, its summary and review as the card shows them. */
+const REVIEWED = {
+  n: 1,
+  proposal: {
+    kind: "story",
+    title: "Export the stories as a CSV file",
+    type: "feature",
+    milestone: "m-7",
+    tier: "M",
+    role: "developer",
+    storyLine:
+      "As maintainer I want to export the stories as a CSV file so that I can share the backlog with people outside dipo.",
+    criteria: ["The export writes one CSV row per active story"],
+    references: ["packages/cli/src/export-command.ts"],
+    testPlan: { entries: [{ kind: "automated", check: "(unit) one CSV row per story" }] },
+    summary: {
+      notDoing: ["It does not export archived stories."],
+      adrLines: [],
+      risks: [{ kind: "tier", text: "It touches one command and its tests." }],
+    },
+    why: "The maintainer shares the backlog every week by hand.",
+  },
+  state: "open",
+  review: {
+    round: 2,
+    findings: [
+      {
+        kind: "duplicate",
+        evidence: "DIPO-1 exports the stories already (backlog/tasks/dipo-1.md:3).",
+        change: "Drop it, or say how it differs from DIPO-1.",
+      },
+    ],
+  },
+  at: ago(20),
+};
+
+describe("a proposal's card draws 06-tier-milestone.txt with its review line", () => {
+  it("shows the open findings of the review under the summary, cell for cell", async () => {
+    const planning = planningView({
+      state: "waiting",
+      messages: [
+        {
+          run: RUN,
+          text: "Propose the CSV export as a story.",
+          outputOffset: 0,
+          at: ago(60),
+          context: { room: "floor" },
+        },
+      ],
+      proposals: [REVIEWED as never],
+    });
+    const { ui } = await openChat(planning, "I propose the export as one story of tier M.\n");
+    await ui.waitFor("Export the stories");
+    await Bun.sleep(150);
+    expectScreen(ui, "06-tier-milestone.txt", "K6 A proposal's card");
+  });
+});

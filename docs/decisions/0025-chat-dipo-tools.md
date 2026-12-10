@@ -8,7 +8,7 @@ Status: accepted on 2026-12-03 from the maintainer's answers to its open questio
 - Five **families** (section 1): the office's state (the six first tools, widened to the whole office), one **digest** that answers why a story waits, **GitHub** (stored first, live on request), **git** over objects (log, show, diff, refs, never a worktree) and **checks** (the Ready gate on a branch's tree, one test file, verify), which run in a **check box** of dipo's.
 - A write is **impossible by construction**: no handler of a read tool can reach a command, the Backlog CLI, a write method of the host or a worktree; the database is read through a query-only connection; git is read through objects; GitHub through a read-only interface; a check starts through one narrow port and runs in a box that has no way back to the repository (section 6). Probes P2, P9, P10 and P12 show each piece.
 - Every result is built by engine code, cut to a size and passed through the secret scrub of `packages/engine/src/context/secrets.ts` before it leaves the daemon (sections 7 and 8).
-- The other read-only kinds (review, audit) get no dipo tools. The scan on the Mac gets none.
+- The other read-only kinds (review, audit) get no dipo tools. The filing review of 0026, an audit-kind session that checks a proposal before its card asks, is one of them and gets none. The scan on the Mac gets none.
 
 Each claim about Claude Code that no recorded probe measured is marked **unmeasured** and names its probe in section 11. What is measured today is 0023's **U10**: with `--strict-mcp-config`, the `.mcp.json` of a `--plugin-dir` plugin did not start its server (P2 of DIPO-518, 2026-11-28). DIPO-580's probe measured U1, U2, U3, U6 and U7, and U4 for plain HTTP, on 2026-12-04 (P1, P5 steps 1 to 3 and P7 step 1). U5, U8 and U4's `NO_PROXY` half are from Claude Code's documentation and unmeasured. Claims about dipo's own code are checked against the files named.
 
@@ -31,7 +31,7 @@ The aim: every fact behind an answer that dipo holds, or can read in one call, i
 |---|---|---|
 | `desk` | none | the desk's items as the Desk room shows them: story, kind, reason, what it blocks, the actions offered |
 | `queue` | none | the Queue room: columns, next up with its confirm state, the chain, the claims (what each running story holds), the `now` and `plan` lists, the milestone counts |
-| `office` | none | the daemon's health and version, run slots and caps (used, free, parked), the running sessions (runs, the planning session, audits, checks) with their age, the open questions, the notices, the spend and the usage alerts |
+| `office` | none | the daemon's health and version, run slots and caps (used, free, parked), the running sessions (runs, the planning session, audits, filing reviews, checks) with their age, the open questions, the notices, the spend and the usage alerts |
 | `story` | `story` | the lines of `chat-facts.ts` for one story: state, tier, the Ready gate's last result, its chain, its park, its PR, review rounds and findings |
 | `history` | `story` | the story's runs (id, role, how each ended), its park and resume history with their notes, its gate decisions (rule results and the hash they were for), its review rounds, in time order |
 | `run` | `run` (an id), or `story` for its latest run | the run's record: its steps, its hosts and agents with their claim and exit records, its box parts (each part's name, files and verdict, never content), its usage, its exit |
