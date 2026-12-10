@@ -3,10 +3,10 @@ id: DIPO-598
 title: >-
   A confirmed fix starts as a story once its filing lands, and the thread and
   the retro follow it
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-10 15:27'
+updated_date: '2026-12-10 16:05'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -67,10 +67,6 @@ test_plan:
     - kind: "manual"
       check: "ask the chat to fix a one-line bug it found and answer 1 Yes on Fix it now?"
       expect: "the thread shows filed DIPO-n, starts when its filing lands, then started and merged; the retro shows one chat fix"
-park:
-  reason: "budget-exceeded"
-  from: "In Progress"
-  note: "turn cap (--max-turns) after 201 turns"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -94,4 +90,6 @@ Parked 2026-12-10 15:27 UTC: budget-exceeded
 - Review rounds: 0, failed 0 of 3
 - Budget used: 461,397 of 800,000 tokens; 201 of 200 turns; 24 of 90 minutes
 - Last good commit: f6d40677e6b2c7606a53a588deada4f09b8cb1ce
+
+Resumed 2026-12-10 16:05 UTC; grants: budget +400,000 tokens, +100 turns, +45 minutes; note: turn cap hit while reading the ADRs, no PR yet
 <!-- SECTION:NOTES:END -->
