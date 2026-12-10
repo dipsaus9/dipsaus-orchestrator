@@ -56,6 +56,28 @@ async function head(f: EngineFixture, office: OfficeId): Promise<Cursor> {
   return subscribed.from;
 }
 
+/**
+ * The head after the office's first change: the daemon reads the desk then and puts its first
+ * `office.deskChanged` notice (DIPO-610) in the log, so no later entry's cursor depends on it.
+ */
+async function settledHead(f: EngineFixture, office: OfficeId): Promise<Cursor> {
+  await head(f, office);
+  await f.command("fixture.scan", {}, office);
+  const state = await f.state();
+  let waits = 0;
+  while (
+    state.connection.all(
+      `select 1 from change_log where office_id = $office
+         and type = 'engine.notice' and json_extract(delta, '$.code') = 'office.deskChanged'`,
+      { office },
+    ).length === 0
+  ) {
+    if (++waits > 1_000) throw new Error("the first desk notice never came");
+    await Bun.sleep(5);
+  }
+  return head(f, office);
+}
+
 /** The software events the engine appends from now on. */
 function softwareEvents(engine: Engine): Event[] {
   const events: Event[] = [];
@@ -381,7 +403,7 @@ describe("an office's change log", () => {
       withEngine(async (f) => {
         await f.engine.recover();
         const office = await f.open();
-        const loaded = await head(f, office);
+        const loaded = await settledHead(f, office);
         for (let i = 0; i < 3; i++) {
           expect(await f.command("fixture.scan", {}, office)).toMatchObject({ ok: true });
         }
@@ -486,7 +508,7 @@ describe("an office's change log", () => {
       withEngine(async (f) => {
         await f.engine.recover();
         const office = await f.open();
-        const loaded = await head(f, office);
+        const loaded = await settledHead(f, office);
         await f.command("fixture.scan", {}, office);
         // An entry an older binary stored without the write check: it does not render.
         const bad = loaded.seq + 2;

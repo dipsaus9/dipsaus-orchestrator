@@ -6,8 +6,11 @@
 // are listed in theirs. The daemon drives the result through `recover`, `drain` and `stop`, and
 // serves its surface on the socket.
 
+import { DESK_CHANGED_NOTICE } from "@dipsaus-orchestrator/contract";
+
 import { stopEngineCalls } from "../platform/deadline";
 import { createUlid } from "../platform/ids";
+import { appendEntries } from "../changelog/log";
 import { DeskNotifier, watchDesk } from "../overview/desk-notify";
 import { MemoryRequestTable } from "../commands/requests";
 import { buildCommandServices } from "./commands";
@@ -81,16 +84,35 @@ function recoveryContext(core: Core): RecoveryContext {
 }
 
 /**
- * The desk notices (DIPO-357): one notification per item an office's desk gains, when the daemon
- * has a way to post one and `config.yaml` keeps `notify.desk` on. Returns the call that stops them.
+ * The desk watch (DIPO-357, DIPO-610): one `office.deskChanged` notice on an office's stream when
+ * its desk items change, and one notification per item the desk gains when the daemon has a way to
+ * post one and `config.yaml` keeps `notify.desk` on. Returns the call that stops it.
  */
 function deskNoticesOf(core: Core, surface: EngineSurface): () => void {
   const { postNotification, settings } = core.deps;
-  if (postNotification === undefined || !settings.notify.desk) return () => undefined;
+  const post =
+    postNotification !== undefined && settings.notify.desk ? postNotification : undefined;
   const logger = core.logger.child({ component: "desk" });
   return watchDesk({
     surface,
-    notifier: new DeskNotifier({ post: postNotification, logger }),
+    notifier: new DeskNotifier({ ...(post === undefined ? {} : { post }), logger }),
+    announce: (officeId) => {
+      const handle = core.offices.get(officeId);
+      if (handle === undefined) return;
+      handle.immediate(() =>
+        appendEntries(
+          handle,
+          [
+            {
+              type: "engine.notice",
+              delta: { level: "info", code: DESK_CHANGED_NOTICE, text: "The desk changed" },
+            },
+          ],
+          { at: core.deps.clock.now() },
+        ),
+      );
+      core.onChanged(officeId);
+    },
     logger,
     nextId: createUlid(core.deps.clock),
   });

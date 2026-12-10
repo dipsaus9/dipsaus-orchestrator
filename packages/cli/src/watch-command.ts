@@ -28,6 +28,7 @@ import {
   usageParts,
 } from "@dipsaus-orchestrator/client";
 import {
+  DESK_CHANGED_NOTICE,
   type EngineError,
   type Event,
   engineNotice,
@@ -577,6 +578,8 @@ class Watch {
     const data = engineNotice.data.safeParse(event.data);
     if (!data.success) return;
     const notice = data.data;
+    // A signal for a client to read the desk again, no line for a person (DIPO-610).
+    if (notice.code === DESK_CHANGED_NOTICE) return;
     if (this.#story !== null && !mentions(notice.text, this.#story.id)) return;
     this.#line(`${clockTime(event.at)} notice ${notice.level} ${notice.code}: ${notice.text}`);
     void this.#checkEnds();
