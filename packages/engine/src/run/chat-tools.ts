@@ -12,12 +12,8 @@
 // then scrubbed (`scrubResultText`). A limit or a failed read is a tool error the model reads.
 //
 // The tools built so far: `story`, `desk`, `queue`, `office`, `history`, `run`, `run_tail`,
-<<<<<<< c193371f49b553db99b04b32d6d0564d46b00d7d
-// `background` and the four of git, which read git's objects through the object reader
-// (`git/objects.ts`). Each wave of 0025 adds its own here and to the adapter's list.
-=======
-// `background`, `backlog_prs`, `drafts`, `retro` and `why`. Each wave of 0025 adds its own here and to the adapter's list.
->>>>>>> d75db32b6547e9d3b4fa9845e5a335a0b75440a5
+// `background`, `backlog_prs`, `drafts`, `retro`, `why` and the four of git, which read git's objects
+// through the object reader (`git/objects.ts`). Each wave of 0025 adds its own here and to the adapter's list.
 
 import type {
   BackgroundItem,
@@ -33,17 +29,14 @@ import type { McpCallOutcome, McpToolListing, McpTools } from "../box/mcp";
 import type { ProxyOwner } from "../box/model-proxy";
 import { isSecretPath, scrubResultText } from "../context/secrets";
 import type { OfficeHandle } from "../db/office";
-<<<<<<< c193371f49b553db99b04b32d6d0564d46b00d7d
 import {
   type GitObjectReader,
   OBJECT_FILE_MAX_BYTES,
   type Resolved,
   type StoryBranches,
 } from "../git/objects";
-=======
 import { openQuestions } from "../run-state/questions";
 import { retro, retroLines } from "../records/retro";
->>>>>>> d75db32b6547e9d3b4fa9845e5a335a0b75440a5
 import { storedFeedbackOf } from "../records/open-feedback";
 import { storyFilesOf } from "../records/verify-records";
 
@@ -1162,6 +1155,7 @@ function readContextOf(deps: ChatToolsDeps, office: OfficeHandle, id: OfficeId):
     now: deps.clock.now(),
     ...(deps.desk === undefined ? {} : { desk: deps.desk }),
     ...(deps.version === undefined ? {} : { version: deps.version }),
+    ...(deps.journal === undefined ? {} : { journal: deps.journal }),
     ...(deps.background === undefined
       ? {}
       : { background: (now: number) => deps.background?.(id, now) }),
@@ -1228,25 +1222,7 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
       const refused = limits.admit(owner.run, answerTurn(office, owner.thread), deps.clock.now());
       if (refused !== null) return fail(refused, "refused");
       try {
-<<<<<<< c193371f49b553db99b04b32d6d0564d46b00d7d
         const context = readContextOf(deps, office, owner.office as OfficeId);
-=======
-        const context: ReadContext = {
-          office,
-          now: deps.clock.now(),
-          ...(deps.desk === undefined ? {} : { desk: deps.desk }),
-          ...(deps.version === undefined ? {} : { version: deps.version }),
-          ...(deps.journal === undefined ? {} : { journal: deps.journal }),
-          ...(deps.background === undefined
-            ? {}
-            : {
-                background: (now: number) => deps.background?.(owner.office as OfficeId, now),
-              }),
-          ...(deps.summary === undefined
-            ? {}
-            : { summary: () => deps.summary?.(office, owner.office as OfficeId) }),
-        };
->>>>>>> d75db32b6547e9d3b4fa9845e5a335a0b75440a5
         const answered = await withinTime(
           Promise.resolve().then(() => tool.run(context, taken)),
           deps.clock,

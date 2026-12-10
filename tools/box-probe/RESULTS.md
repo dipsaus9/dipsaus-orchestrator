@@ -1,14 +1,8 @@
-<<<<<<< 5ab1c7a13f94d8c0dac7ec1c306b75c37ae9e79a
-<<<<<<< c193371f49b553db99b04b32d6d0564d46b00d7d
-# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-588)
+# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587, DIPO-596, DIPO-597, DIPO-604, DIPO-588)
 
 ## Pending: the git probes of wave 3 (0025, DIPO-588)
 
 DIPO-588 is set to test-before-merge. At its gate the maintainer runs, by hand on the Mac, 0025's **P10** steps 1 to 4 and 7 (the git part), **P3** step 1 for `git_show` of `story:DIPO-900` and **P4** steps 1 to 3 for `git_show` and `git_diff`, with the last section of `tools/box-probe/mcp-probe.sh` (set `GIT_PROBE_PORT` to the daemon's model proxy port, `GIT_PROBE_REPO` to a scratch office-a repository and `GIT_PROBE_REPO_B` to office-b's), against the daemon's own `/mcp`. Each check prints its expected line as `ok:` or `DIFFERED:`: no ref, object, file or row changed; no hook, filter or driver ran; no office-b marker; no generated secret in a result. The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
-=======
-# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587)
-=======
-# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587, DIPO-596, DIPO-597, DIPO-604)
 
 ## Pending: the fix proposal (0026, DIPO-597)
 
@@ -21,12 +15,10 @@ DIPO-596 is set to test-before-merge. At its gate the maintainer runs 0026's pro
 ## Pending: an update from a card (0026, DIPO-604)
 
 DIPO-604 is set to test-before-merge. At its gate the maintainer runs 0026's probe **P9** (an update from a card ends the thread's session and the thread goes on; **U9**) by hand on a scratch office: the chat offers `dipo update` as a card with the office idle and again with a story run open (refused with `1 story run`), the maintainer answers 1 Yes with no run, and then sends a message in the same thread (a fresh session answers from the thread's record, and no box of the thread is left). The builder writes the result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of this probe is recorded here.
->>>>>>> 9114146049023889641c7e1fdca58708e01a654c
 
 ## Pending: the state probes of wave 2, second half (0025, DIPO-587)
 
 DIPO-587 is set to test-before-merge. At its gate the maintainer runs 0025's probes by hand on the Mac, with the DIPO-580 script `mcp-probe.sh` extended for them: **P9** steps 1 to 3 (`why`, `backlog_prs`, `drafts` and `retro`: the ready-decision block and the unfinished dependency named as separate lines, the verdict equal to the Desk room's reason, the state and row counts unchanged, a failed read printed as `unknown: <read> failed`) and **P3** step 1 for `drafts` and `backlog_prs` (no result holds `OFFICE-B-ONLY`). They need the daemon's own state, so the script prints the questions. The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
->>>>>>> d75db32b6547e9d3b4fa9845e5a335a0b75440a5
 
 ## Pending: the state probes of wave 2, first half (0025, DIPO-586)
 
