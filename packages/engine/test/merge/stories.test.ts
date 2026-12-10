@@ -246,6 +246,94 @@ describe("an approved merge gate", () => {
   });
 });
 
+describe("a conflicting PR with auto-merge off (DIPO-611)", () => {
+  const M = "3".repeat(40);
+  const conflicts = [{ path: "src/greet.ts", kind: "content" as const }];
+  function plan(tip: string): void {
+    const item = conflictFeedbackItem({ base: "main", onto: "b".repeat(40), conflicts, hunks: [] });
+    s.git.merges = [
+      {
+        kind: "planned",
+        merged: {
+          base: "main",
+          onto: "b".repeat(40),
+          tip,
+          commit: M,
+          conflicts,
+          taskFile: null,
+          outsideBox: true,
+        },
+        item,
+      },
+    ];
+  }
+
+  for (const [name, setup] of [
+    [
+      "no verdict passed on the head",
+      () => storyWorld({ judged: { ...APPROVED, verdict: "blocked" } }),
+    ],
+    [
+      "a gate waiting for the maintainer without green checks",
+      async () => {
+        const world = await storyWorld();
+        s = world;
+        flag();
+        return world;
+      },
+    ],
+  ] as const) {
+    it(`gets one conflict round per head with ${name}`, async () => {
+      s = await setup();
+      s.host.prs.set(PR, { ...hostPr(H1), mergeable: "conflicting" });
+      plan(H1);
+      await s.tick();
+      expect(s.host.armedAt).toEqual([]);
+      expect(s.conflicts.map((c) => c.head)).toEqual([M]);
+      expect(s.git.calls).toEqual([
+        "fetch",
+        `conflictMerge ${BRANCH}`,
+        `moveBranch ${BRANCH}`,
+        `push ${BRANCH}`,
+      ]);
+      // The round started, as `FixRounds.conflict` reopens the run: a second round hands none.
+      s.w.office.immediate(() => {
+        const run = findRun(s.w.office, s.run);
+        if (run !== null) reopen(s.w.office, run, s.w.t.clock.now(), { kind: "fix" });
+      });
+      await s.tick();
+      expect(s.conflicts).toHaveLength(1);
+      expect(s.git.calls).toHaveLength(4);
+    });
+  }
+
+  it("turns auto-merge off before its own conflict write when it is on, and writes nothing else", async () => {
+    s = await storyWorld();
+    await toArmed();
+    plan(C1);
+    s.host.set(PR, { mergeable: "conflicting" });
+    s.git.calls.length = 0;
+    await s.tick();
+    expect(s.host.disarmed).toEqual([PR]);
+    expect(s.git.calls).toEqual([
+      "fetch",
+      `conflictMerge ${BRANCH}`,
+      `moveBranch ${BRANCH}`,
+      `push ${BRANCH}`,
+    ]);
+    expect(s.conflicts.map((c) => c.head)).toEqual([M]);
+  });
+
+  it("does nothing while the host cannot be asked", async () => {
+    s = await storyWorld({ judged: { ...APPROVED, verdict: "blocked" } });
+    plan(H1);
+    s.host.prs.delete(PR);
+    await s.tick();
+    expect(s.git.calls).toEqual([]);
+    expect(s.conflicts).toEqual([]);
+  });
+});
+
 describe("while auto-merge is on", () => {
   it("turns it off on a conflict and starts a fix round with the conflict", async () => {
     s = await storyWorld();
