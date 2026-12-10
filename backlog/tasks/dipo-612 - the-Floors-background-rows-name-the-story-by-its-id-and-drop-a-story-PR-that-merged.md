@@ -3,10 +3,10 @@ id: DIPO-612
 title: >-
   the Floor's background rows name the story by its id and drop a story PR that
   merged
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-10 13:49'
-updated_date: '2026-12-10 14:22'
+updated_date: '2026-12-10 14:25'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -59,7 +59,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A story PR's BACKGROUND row names its story by its DIPO id, not its internal key
-- [ ] #2 A story PR merged through auto-merge shows merged and leaves after the done keep time, with the cause of the stale row fixed
-- [ ] #3 A story PR with no checks reported on its head never shows CI running
+- [x] #1 A story PR's BACKGROUND row names its story by its DIPO id, not its internal key
+- [x] #2 A story PR merged through auto-merge shows merged and leaves after the done keep time, with the cause of the stale row fixed
+- [x] #3 A story PR with no checks reported on its head never shows CI running
 <!-- AC:END -->
