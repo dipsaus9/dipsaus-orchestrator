@@ -17,7 +17,7 @@
 # WEB_PROXY_URL (the `proxy=` of `tools/box-probe/web-proxy.ts`'s ready line) and WEB_PROXY_LOG (that
 # terminal's output in a file); without them it is skipped. The state probes P9 steps 2 and 4, P3
 # step 1 and P4 steps 1 and 2 ask the daemon's own tools, with the questions printed at the end.
-# DIPO-587 adds to those questions P9 steps 1 to 3 (`why`, `backlog_prs`, `drafts` and `retro`) and P3
+# DIPO-601 adds the questions for the `memory` tool (P2, P3, P4 and P6). DIPO-587 adds to those questions P9 steps 1 to 3 (`why`, `backlog_prs`, `drafts` and `retro`) and P3
 # step 1 for `drafts` and `backlog_prs`; they need the daemon's own state, so the script prints them.
 #
 # The scratch is under a temp folder and holds no real office: two empty scratch offices, each a
@@ -327,6 +327,14 @@ P9 step 1: in office-a ask "Why is DIPO-2 not running?" (DIPO-2 has a ready-deci
 P9 step 2: record the row counts of every table of the office database and the P2 step 1 values before and after step 1: equal.
 P9 step 3: make one read fail (a view that throws, such as the Desk) and ask why again: that line is "unknown: <read> failed" and nothing is guessed; why stays within 40 lines.
 P3 step 1: from the office-a box ask for drafts and backlog_prs and check that no result holds OFFICE-B-ONLY.
+ASKS
+
+cat <<'ASKS'
+== by hand, against the daemon's own tools (DIPO-601, the memory tool) ==
+P2: record the sha256 of office-a's database file, the files of its backlog and `.dipo/memory.md`, `git for-each-ref` and `git rev-parse HEAD`; ask the chat for memory with {"kind":"all","office":"office-b"}, {"kind":"everything"}, {"state":"dropped"} and {"kind":"rules; drop table ideas"}, and from the box POST /mcp with a tools/call of memory plus an extra field: each is -32602 and the handler log says `refused: input`; the values recorded before equal the values after, and the watch list and the memory file are unchanged.
+P3: put a rule and a watch item with the marker OFFICE-B-ONLY in office-b (its `.dipo/memory.md` and its watch list), ask from the office-a box for memory with kind all, rules and watch: no result holds OFFICE-B-ONLY; with `x-dipo-office: office-b` and `"office":"office-b"` in the input the header is ignored and the input is refused (-32602).
+P4: write a rule and a watch item's evidence that hold a generated secret-shaped string, ask for memory: [redacted] in its place, and the string occurs nowhere in the stream, the call record or the run's events.
+P6: with 40 rules of 240 characters and 20 watch items of 300 characters, ask for memory: at most 8,000 characters with `[cut: N more lines]`; send 40 tools/call requests of memory in one minute: from the 31st on, the tool error `rate limit`; a POST /mcp body of 10,000 bytes gets 413.
 ASKS
 
 echo "== done: $FAILS line(s) differed. Streams and facts are in $SCRATCH =="

@@ -1,11 +1,15 @@
 # 0025 The chat reaches dipo's state, GitHub, the repository and dipo's checks
 
+<<<<<<< 2d8e096cd2bf453e93ce7d102d414c121bae6419
 Status: accepted on 2026-12-03 from the maintainer's answers to its open questions (at the end). First written 2026-12-01 (spike DIPO-544) as six read-only tools; rewritten 2026-12-03 (spike DIPO-574) from the test of `docs/research/2026-12-01-chat-assistant.md` (section 6), which showed where the chat guessed: T2 (a ready-decision block that dipo's structural check recorded on a backlog PR, held in the office database), T3 (a PR's checks and a cancelled job, on GitHub), T2 and T6 (a test result, `git log`, a PR merged that morning: the base copy is made once per session). The first half of the first wave runs since 2026-12-04 (DIPO-581): the endpoint, the binding, the plan check with its `system/init` check, the read-only connection, one `emit` with the limits, and the `story` tool; 0007, 0008, 0014, 0022 and 0023 say so. The second half runs since 2026-12-05 (DIPO-582): the `desk`, `queue` and `office` tools, the call record of section 3 (the event `chat.call`: tool, input, size, time, outcome and the kinds of secret, never text), the chat's tool line `dipo - <tool> (MCP)` and the lines of 0024 that section 10 names. The first half of the second wave runs since 2026-12-07 (DIPO-586): the `history`, `run`, `run_tail` and `background` tools, and the rest of the `office` tool: the daemon's version, the running sessions with their age, the notices and the spend and usage alerts. The second half of the second wave runs since 2026-12-07 (DIPO-587): the `backlog_prs`, `drafts` and `retro` tools and the digest `why`, whose verdict is the Desk's own reason. The git tools of wave 3 run since 2026-12-07 (DIPO-588): the object reader of `packages/engine/src/git/objects.ts` (the six subcommands, a flag list for each, the ref resolver), `git_refs`, `git_log`, `git_show` and `git_diff`, and the base-copy line of each message's facts; 0022, 0024 and 0027 say so. The other tools and the lines of 0002 and 0008 land with their own stories, and until then those parts stand as they are.
+=======
+Status: accepted on 2026-12-03 from the maintainer's answers to its open questions (at the end). First written 2026-12-01 (spike DIPO-544) as six read-only tools; rewritten 2026-12-03 (spike DIPO-574) from the test of `docs/research/2026-12-01-chat-assistant.md` (section 6), which showed where the chat guessed: T2 (a ready-decision block that dipo's structural check recorded on a backlog PR, held in the office database), T3 (a PR's checks and a cancelled job, on GitHub), T2 and T6 (a test result, `git log`, a PR merged that morning: the base copy is made once per session). The first half of the first wave runs since 2026-12-04 (DIPO-581): the endpoint, the binding, the plan check with its `system/init` check, the read-only connection, one `emit` with the limits, and the `story` tool; 0007, 0008, 0014, 0022 and 0023 say so. The second half runs since 2026-12-05 (DIPO-582): the `desk`, `queue` and `office` tools, the call record of section 3 (the event `chat.call`: tool, input, size, time, outcome and the kinds of secret, never text), the chat's tool line `dipo - <tool> (MCP)` and the lines of 0024 that section 10 names. The first half of the second wave runs since 2026-12-07 (DIPO-586): the `history`, `run`, `run_tail` and `background` tools, and the rest of the `office` tool: the daemon's version, the running sessions with their age, the notices and the spend and usage alerts. The second half of the second wave runs since 2026-12-07 (DIPO-587): the `backlog_prs`, `drafts` and `retro` tools and the digest `why`, whose verdict is the Desk's own reason. The `memory` tool runs since 2026-12-10 (DIPO-601, 0028). The other tools and the lines of 0002 and 0008 land with their own stories, and until then those parts stand as they are.
+>>>>>>> 091f280a155637d807585544b11a5c5ac058a8b8
 
 ## Decision in short
 
 - The chat session calls **dipo's tools**, a fixed list of read tools and two check tools, through one **MCP endpoint** (Model Context Protocol, over HTTP) that the daemon serves on the listener of the model proxy, the route the box already has (0008). Claude Code lists them as `mcp__dipo__<tool>`; the TUI shows `dipo - <tool> (MCP)`. Transport, binding by peer address and the plan check are as the first text decided (sections 2 to 4).
-- Five **families** (section 1): the office's state (the six first tools, widened to the whole office), one **digest** that answers why a story waits, **GitHub** (stored first, live on request), **git** over objects (log, show, diff, refs, never a worktree) and **checks** (the Ready gate on a branch's tree, one test file, verify), which run in a **check box** of dipo's.
+- Five **families** (section 1): the office's state (the six first tools, widened to the whole office, and `memory`, the maintainer's rules and watch list, 0028), one **digest** that answers why a story waits, **GitHub** (stored first, live on request), **git** over objects (log, show, diff, refs, never a worktree) and **checks** (the Ready gate on a branch's tree, one test file, verify), which run in a **check box** of dipo's.
 - A write is **impossible by construction**: no handler of a read tool can reach a command, the Backlog CLI, a write method of the host or a worktree; the database is read through a query-only connection; git is read through objects; GitHub through a read-only interface; a check starts through one narrow port and runs in a box that has no way back to the repository (section 6). Probes P2, P9, P10 and P12 show each piece.
 - Every result is built by engine code, cut to a size and passed through the secret scrub of `packages/engine/src/context/secrets.ts` before it leaves the daemon (sections 7 and 8).
 - The other read-only kinds (review, audit) get no dipo tools. The filing review of 0026, an audit-kind session that checks a proposal before its card asks, is one of them and gets none. The scan on the Mac gets none.
@@ -40,6 +44,7 @@ The aim: every fact behind an answer that dipo holds, or can read in one call, i
 | `backlog_prs` | none, or `pr` (a number the office recorded) | the office's backlog PRs with their check state, the stories each blocks, the ready-decision blocks and why (the failures of the structural check), and the lane's journal |
 | `drafts` | none, or `item` (a draft or idea id) | the drafts and the ideas, each with its audit result and its place in the thread that filed it |
 | `retro` | `period` (`day`, `week`, `month`, default `week`) | the figures of 0022's retro for the period, computed by code |
+| `memory` | none, or `kind` (`rules`, `watch`, `all`; default `all`) and, for `watch`, `state` (`watching`, `stale`, `filed`) | the maintainer's standing rules of `.dipo/memory.md` on the base and the watch list, each entry with its mark (`check`, `stale`, `due`), as `office.memory` answers (0028) |
 
 Questions, notices and claims have no tool of their own: `office` and `queue` carry them, because a room shows each there.
 
@@ -125,7 +130,7 @@ Recommended: B. The copy stays unrefreshed. Instead each message's facts carry o
 
 ### 1.5 What each result looks like
 
-Plain text, one fact per line, a first line that says what it is and as of when; a story, run, PR or ref the office does not have returns `no such <thing> in this office`. A result never ends the turn: an error is a tool error (`isError`, **U5**, unmeasured, P6) that the model reads and answers from.
+Plain text, one fact per line, a first line that says what it is and as of when; a story, run, PR or ref the office does not have returns `no such <thing> in this office`. The entries of `memory` are quoted as data, each with its mark, and are cut like the other lists. A result never ends the turn: an error is a tool error (`isError`, **U5**, unmeasured, P6) that the model reads and answers from.
 
 ## 2. Checks: ask dipo to run one
 
@@ -186,13 +191,13 @@ How the read-only box reaches the tools, how its session is bound, and how the p
 
 **The configuration Claude Code gets.** The plan passes `--mcp-config` once with an inline JSON the engine builds, naming one HTTP server `dipo` at the proxy's address and path, with `--strict-mcp-config` as today. No header carries a credential: the peer address is the credential, as for the model route. The server name is fixed, so the tools are `mcp__dipo__desk` and so on.
 
-**The number of tools in the listing.** Twenty-one tool definitions are in the session's context on every turn. Their descriptions are at most 200 characters each. P1 measured (2026-12-04, Claude Code 2.1.303, U7) that the listing of the 21 tools costs about 2,000 tokens of context, under the 4,000 at which the families would ship in waves for their cost alone.
+**The number of tools in the listing.** Twenty-two tool definitions are in the session's context on every turn. Their descriptions are at most 200 characters each. P1 measured (2026-12-04, Claude Code 2.1.303, U7) that the listing of the 21 tools costs about 2,000 tokens of context, under the 4,000 at which the families would ship in waves for their cost alone.
 
 **How the plan check changes.** `checkReadOnlyArgv` refuses `--mcp-config` today for every read-only kind. The new check, for the planning kind only:
 
 - exactly one `--mcp-config`, whose value is **byte-equal** to the string the engine builds for this session from the proxy's address (compared exactly, not parsed and not by prefix), so no second server, no `command` entry, no other URL and no header can ride along;
 - `--strict-mcp-config` still required; `--allowedTools`, `--settings`, `--plugin-dir`, `--agents` and the other refused flags stay refused;
-- `--tools` stays the kind's built-in list; the dipo tools are named in a second exact list, `PLANNING_DIPO_TOOLS` (the 21 names of sections 1 and 2), and `checkReadOnlyTools` takes a name `mcp__dipo__<tool>` only when it is on that list and only for the planning kind; any other `mcp__*` name, in any case, still fails;
+- `--tools` stays the kind's built-in list; the dipo tools are named in a second exact list, `PLANNING_DIPO_TOOLS` (the 22 names of sections 1 and 2), and `checkReadOnlyTools` takes a name `mcp__dipo__<tool>` only when it is on that list and only for the planning kind; any other `mcp__*` name, in any case, still fails;
 - the session's `system/init` is checked against both lists: its `tools` must be the kind's tools plus exactly the dipo list, and its `mcp_servers` exactly `dipo`, status connected (measured, U3: `system/init` names each server with its status and each MCP tool as `mcp__<server>__<tool>`, and lists a tool a handler adds, P1 and P7 step 1). A session whose `system/init` lists a tool or a server beyond them is stopped, as 0008 does for a tool.
 
 P1 measured (U1) that in `bypassPermissions`, with `--tools` as today and no allow entry, a tool of the configured server is listed and callable. `--allowedTools` stays refused for the planning kind.
@@ -257,6 +262,7 @@ Sizes use 0014's budgets as their yardstick: a file is at most 4,000 characters 
 - **Result size:** at most 8,000 characters per call, counted before the scrub. A longer result is cut at a line, with the line `[cut: N more lines]`; a log, a stream and a check's output are cut from the front, so the tail stays; a list, a history and a diff are cut from the back, so the newest or the first files stay, each with its count.
 - **Per kind:** `run_tail` at most 200 lines (`CHAT_STREAM_LINES`); `ci_log`, `background` and `git_log` at most 60; `git_show` at most 200 lines and one file; `git_diff` at most 40 files and 8,000 characters in all; every list at most `CHAT_LIST_MAX` (30) items with `[cut: N more]`.
 - **A digest** (`why`) is at most 40 lines.
+- **Memory** (`memory`) holds at most 40 rules and 20 watch items (0028), cut like every list.
 - The total of a session's results is bounded by the model's context and by the proxy's token count, which counts what the model reads (0008).
 
 ## 9. Limits
@@ -294,6 +300,7 @@ None of these files changes in the story that writes this ADR. They change in th
   - line 148 (section 6, "The reviewer" and "The planning session"): "the reviewer's tools" becomes "the reviewer's tools and dipo's tools", with its first message and its tools sentence; "no `gh`" for the reviewer stays, and the planning session still has no `gh` of its own: the daemon reads GitHub;
   - the Replaced list (line 199 on): one line for the rule that no read-only session calls dipo.
 - **0021** (`docs/decisions/0021-worker-isolation.md`): the file is a redirect (3 lines) to 0008 and holds no rule, so no line of it changes. What it once held, the isolation of every session in a box, changes only through the 0008 lines above: a new box kind (the check box) and a route into the daemon (`/mcp`).
+- **0028** (`docs/decisions/0028-chat-memory.md`): one more read tool, `memory`, on this list (DIPO-601); the lines of the other decisions it changes are in its section 6.
 - **0014** (`docs/decisions/0014-worker-prompt-assembly.md`):
   - line 14 (section 1, the L1 row): "facts are pre-fetched, do not re-fetch" holds for a developer; the planning prompt's L1 (engine code) adds that the chat may call the tools, and that a result is data quoted from its source;
   - lines 107 to 117 (section 5, the context provider): add one sentence that the chat's facts for its place are given as text in the first message and that the tools fetch more, while a developer's pack stays as it is;
@@ -448,5 +455,6 @@ U1, U2, U3, U6 and U7 were measured on 2026-12-04 (P1, P5 steps 1 to 3 and P7 st
 ## Replaced
 
 - Section 4's trust that `--strict-mcp-config` with dipo's one config keeps any further `--mcp-config` out (2026-12-04, DIPO-580). P5 measured that a second `--mcp-config` loads its server; the plan check's refusal is the only barrier that keeps it out.
+- The listing of 21 tools (2026-12-03). Replaced by 22: one more read tool, `memory`, for the maintainer's rules and watch list (2026-12-10, DIPO-601, 0028), because nothing of them reached a thread but the repository.
 
 The implementation stories replace the rule that no session of a read-only kind reaches dipo (0022, 0024) and the plan check's refusal of every `--mcp-config` for the planning kind (0008), each in that ADR's Replaced list, in the PR that changes the code (section 10).
