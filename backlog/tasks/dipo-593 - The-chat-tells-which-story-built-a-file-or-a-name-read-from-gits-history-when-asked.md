@@ -3,10 +3,10 @@ id: DIPO-593
 title: >-
   The chat tells which story built a file or a name, read from git's history
   when asked
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-11 10:44'
+updated_date: '2026-12-11 11:11'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -86,11 +86,11 @@ test_plan:
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-12-11 10:27 UTC
+Closed 2026-12-11 11:11 UTC
 - Criteria met: 4 of 4 (as the worker reported them)
 - Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 1, failed 0
-- Budget used: 121,788 of 500,000 tokens
+- Review rounds: 3, failed 1
+- Budget used: 179,132 of 500,000 tokens
 - Runs: 1; resumes: 0
 - Parks: none
 - Grants: none
