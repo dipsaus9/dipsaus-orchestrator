@@ -118,6 +118,19 @@ export interface RegisteredConfigReload {
  */
 export type StoryRefresh = (office: OfficeId) => Promise<void>;
 
+/**
+ * Waits until the story index followed a fetch that moved the base (DIPO-623): the executor awaits
+ * it before the commands it names decide. It never throws.
+ */
+export type BaseSettle = (office: OfficeId) => Promise<void>;
+
+export interface RegisteredBaseSettle {
+  readonly module: string;
+  readonly name: string;
+  readonly commands: readonly string[];
+  readonly settle: BaseSettle;
+}
+
 export interface RegisteredStoryRefresh {
   readonly module: string;
   readonly name: string;
@@ -203,6 +216,8 @@ export interface FeatureRegistry {
   registerConfigReload(name: string, listen: ConfigReloadListener): void;
   /** Called when an office command names a story the office does not know (DIPO-104). */
   registerStoryRefresh(name: string, refresh: StoryRefresh): void;
+  /** Awaited before each of the `commands` runs, so it decides from the base just fetched (DIPO-623). */
+  registerBaseSettle(name: string, commands: readonly string[], settle: BaseSettle): void;
 }
 
 /** A feature module listed in `features.ts`. */
@@ -259,7 +274,8 @@ export class DuplicateRegistrationError extends Error {
       | "load step"
       | "active-work check"
       | "config reload"
-      | "story refresh",
+      | "story refresh"
+      | "base settle",
     readonly registeredName: string,
     readonly modules: readonly [string, string],
   ) {
@@ -285,6 +301,12 @@ export class Registry {
   readonly #activeWorkChecks = new Map<string, RegisteredActiveWorkCheck>();
   readonly #configReloads = new Map<string, RegisteredConfigReload>();
   readonly #storyRefreshes = new Map<string, RegisteredStoryRefresh>();
+  readonly #baseSettles = new Map<string, RegisteredBaseSettle>();
+
+  /** The base settles that apply to the command `name`, in registration order. */
+  baseSettles(name: string): RegisteredBaseSettle[] {
+    return [...this.#baseSettles.values()].filter((entry) => entry.commands.includes(name));
+  }
 
   /** Story refreshes, in registration order. */
   storyRefreshes(): RegisteredStoryRefresh[] {
@@ -422,8 +444,23 @@ export class Registry {
         }
         this.#storyRefreshes.set(name, { module, name, refresh });
       },
+      registerBaseSettle: (...args) => addBaseSettle(this.#baseSettles, module, ...args),
     });
   }
+}
+
+function addBaseSettle(
+  settles: Map<string, RegisteredBaseSettle>,
+  module: string,
+  name: string,
+  commands: readonly string[],
+  settle: BaseSettle,
+): void {
+  const existing = settles.get(name);
+  if (existing !== undefined) {
+    throw new DuplicateRegistrationError("base settle", name, [existing.module, module]);
+  }
+  settles.set(name, { module, name, commands, settle });
 }
 
 /** Builds the registry from feature modules, in order; throws on a duplicate or invalid name. */

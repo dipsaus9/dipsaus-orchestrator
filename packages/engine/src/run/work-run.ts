@@ -81,6 +81,7 @@ import {
   type StoryKey,
   type WorkRef,
   workPreview,
+  nextUpConfirm,
   workRun,
 } from "@dipsaus-orchestrator/contract";
 import type { z } from "zod";
@@ -229,6 +230,11 @@ export interface WorkRunDeps {
      * office does not know yet (DIPO-456).
      */
     refresh?(office: OfficeId): Promise<void>;
+    /**
+     * Resolves once the index pass that follows a fetch that moved the base ended (DIPO-623); the
+     * commands that decide from the snapshot wait for it, then for the base read it starts.
+     */
+    followed?(office: OfficeId): Promise<void> | null;
   };
   /** The run profile (DIPO-72): refreshed before each claim, then its verify refusal read. */
   readonly profiles: {
@@ -537,6 +543,18 @@ export class WorkRun {
   starting(office: OfficeId): readonly string[] {
     const handle = this.#deps.offices.get(office);
     return handle === undefined ? [] : runStarts(handle).map((start) => start.key);
+  }
+
+  /**
+   * Waits for the index pass that follows a fetch that moved the base and for the base read it
+   * starts, so a decision is made from the moved base (DIPO-623). Never throws.
+   */
+  async followedBase(office: OfficeId): Promise<void> {
+    const following = this.#deps.stories.followed?.(office);
+    if (following === null || following === undefined) return;
+    await following.catch(() => undefined);
+    this.baseChanged(office);
+    await this.#passes.get(office)?.running?.catch(() => undefined);
   }
 
   /**
@@ -1835,6 +1853,10 @@ export class WorkRun {
           await this.#deps.stories.refresh?.(office);
           await this.refreshBase(office);
         });
+        // A fetch that moved the base: the run and the confirm decide after its pass (DIPO-623).
+        registry.registerBaseSettle(RUN_BASE_STEP, [workRun.name, nextUpConfirm.name], (office) =>
+          this.followedBase(office),
+        );
         registry.addAsyncRead({
           definition: workPreview,
           handle: (ctx, args) => this.preview(ctx, args),

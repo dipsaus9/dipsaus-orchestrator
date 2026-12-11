@@ -385,6 +385,7 @@ function workRunOf(
       refreshStory: (office, key) => index.refreshStory(office, key),
       baseSha: (office) => index.lastPass(office)?.sha ?? null,
       refresh: (office) => index.refresh(office),
+      followed: (office) => core.gitOf(office)?.followed() ?? null,
     },
     profiles: runProfiles,
     statuses: (office) => story.officeInit.officeStatusesReady(office),

@@ -256,8 +256,8 @@ export interface OfficeLaneOptions {
   readonly held?: (office: OfficeId) => string | null;
   /**
    * Reads a story again on the base (the story index's `refreshStory`), for each story whose
-   * operation the flush found merged (DIPO-360): the operation stops counting as the story's
-   * pending state then (`backlogPark`), so the mirror must hold the base's read at once.
+   * operation the flush closed as failed (DIPO-401): what it was to write is not on the base. The
+   * merged operations are read by the index pass that follows the fetch (DIPO-623).
    */
   readonly refreshStory?: (office: OfficeId, key: StoryKey) => Promise<unknown>;
   /**
@@ -469,9 +469,12 @@ export class OfficeLane {
     }
     if (report.held === true) return this.#heldOut(report);
     this.#flushed(report);
-    // A failed operation's story is read again too: what it was to write is not on the base, and
-    // the story view must not keep showing it (DIPO-401).
-    await this.#refreshMerged([...report.merged, ...(report.failed ?? [])]);
+    // The index pass that follows the fetch (DIPO-623) reads the merged operations' stories,
+    // the ones a `file` operation created included.
+    if (report.merged.length > 0) await this.#git.followed();
+    // A failed operation's story is read again: what it was to write is not on the base, which
+    // usually did not move, and the story view must not keep showing it (DIPO-401).
+    await this.#refreshFailed(report.failed ?? []);
     // The hook reports its own failures as notices; a failure there is no failed flush, but the
     // log says so (DIPO-401).
     await this.#onFlushed?.(this.officeId, report).catch((error: unknown) => {
@@ -527,13 +530,13 @@ export class OfficeLane {
   }
 
   /**
-   * The stories of the operations a flush found merged, read again on the base (DIPO-360). A read
-   * that fails (a dropped story is archived) leaves the next index pass to it.
+   * The stories of the operations a flush closed as failed, read again on the base (DIPO-401). A
+   * read that fails leaves the next index pass to it.
    */
-  async #refreshMerged(merged: readonly number[]): Promise<void> {
+  async #refreshFailed(failed: readonly number[]): Promise<void> {
     if (this.#refreshStory === undefined) return;
     const keys = new Set<StoryKey>();
-    for (const opId of merged) {
+    for (const opId of failed) {
       const key = findEntry(this.#office, opId)?.key;
       if (key != null) keys.add(key);
     }
@@ -1257,7 +1260,7 @@ export interface BacklogLaneDeps {
   readonly onFlushed?: (office: OfficeId, report: FlushReport) => Promise<void>;
   /** The branch whose PR has auto-merge on (0002). */
   readonly held?: (office: OfficeId) => string | null;
-  /** Reads a story whose operation merged again on the base (DIPO-360). */
+  /** Reads a story whose operation failed again on the base (DIPO-401). */
   readonly refreshStory?: (office: OfficeId, key: StoryKey) => Promise<unknown>;
   /** The Ready gate the kinds that file and edit a planning session's stories run (DIPO-495). */
   readonly gate?: Pick<GateStore, "recordLaneDecision">;

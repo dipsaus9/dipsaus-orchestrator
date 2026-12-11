@@ -25,7 +25,7 @@ const FIXTURE = { fixture: BACKLOG_FIXTURE };
 
 if (process.env["DIPO_TEST_CI"] === "1") {
   describe("the planning lane with a remote", () => {
-    it("reads each story of an operation it finds merged again on the base (DIPO-360)", async () => {
+    it("leaves the stories of the operations it finds merged to the index pass after the fetch (DIPO-360, DIPO-623)", async () => {
       await withBareRemote(async (repo) => {
         await publish(repo);
         const s = await laneSetup(repo);
@@ -52,7 +52,7 @@ if (process.env["DIPO_TEST_CI"] === "1") {
         expect(refreshed).toEqual([]);
         await squashMergeOnRemote(repo, report.branch as string);
         expect(await lane.flush()).toMatchObject({ merged: [entry.opId] });
-        expect(refreshed).toEqual([key]);
+        expect(refreshed).toEqual([]);
       }, FIXTURE);
     });
 

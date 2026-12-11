@@ -168,6 +168,8 @@ interface World {
   fetches: number;
   /** The commit the story index read of the base; null until a test moves it (DIPO-613). */
   baseSha: string | null;
+  /** The index pass that follows a fetch that moved the base, while one is under way (DIPO-623). */
+  followed: Promise<void> | null;
 }
 
 /** The git session the fake claim hands its recheck, so a test can see the gate got it (DIPO-201). */
@@ -236,6 +238,7 @@ beforeEach(async () => {
     lifecycle: new DaemonLifecycle(),
     fetches: 0,
     baseSha: null,
+    followed: null,
   };
   w.lifecycle.transition("recovering", "test");
   w.lifecycle.transition("running", "test");
@@ -269,7 +272,11 @@ beforeEach(async () => {
       read: async (_office, ids) => read(ids),
       planningHold: (handle, key) => backlogLayout.planningHold(handle, key),
     },
-    stories: { indexStories: async () => w.indexStories?.(), baseSha: () => w.baseSha },
+    stories: {
+      indexStories: async () => w.indexStories?.(),
+      baseSha: () => w.baseSha,
+      followed: () => w.followed,
+    },
     profiles: { ensureFreshProfile: async () => undefined, verifyResolved: () => w.verify },
     statuses: async () => w.statuses,
     startsPaused: (id) => w.startsPaused.state(id),
@@ -1602,6 +1609,33 @@ describe("work.run answers at its decision (DIPO-456)", () => {
     const again = resultOf(await send({ stories: ["TASK-1"] }));
     expect(again.started.map((s) => s.story)).toEqual(["TASK-1"]);
     await world.workRun.settled();
+  });
+
+  it("a confirm waits for the pass that follows a fetch, then decides from the moved base (DIPO-623)", async () => {
+    world.baseSha = "a".repeat(40);
+    await world.workRun.refreshBase(world.officeId);
+    // A fetch moved the base and its pass is under way; the story is Ready on the new base, which
+    // the snapshot the confirm would decide from does not know yet.
+    world.baseSha = "b".repeat(40);
+    story("TASK-1", "Ready");
+    const pass = Promise.withResolvers<void>();
+    world.followed = pass.promise;
+    let answered = false;
+    const confirm = send({ stories: ["TASK-1"] }).then((reply) => {
+      answered = true;
+      return reply;
+    });
+    await Bun.sleep(20);
+    expect(answered).toBe(false);
+    pass.resolve();
+    const confirmed = resultOf(await confirm);
+    // Without the wait this confirm skips: the story is not on the base it decided from.
+    expect(confirmed.skipped).toEqual([]);
+    expect(confirmed.started.map((s) => s.story)).toEqual(["TASK-1"]);
+    await world.workRun.settled();
+    // With no pass under way nothing waits and nothing is read.
+    world.followed = null;
+    await world.workRun.followedBase(world.officeId);
   });
 
   it("is registered as a command that answers at once, not a waiting one", () => {

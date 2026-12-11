@@ -26,6 +26,7 @@ import type { OfficeHandle } from "../../src/db/office";
 import { EngineGit } from "../../src/git";
 import { systemSpawn } from "../../src/platform/process";
 import { insertRun } from "../../src/records/run-records";
+import type { Logger } from "../../src/log/logger";
 import { StoryIndex } from "../../src/stories/feature";
 import { type ClaimRecord, insertClaim, liveClaimOf } from "../../src/worktree/records";
 import { BACKLOG_FIXTURE, type OfficeSetup, officeSetup, resultOf, send } from "../office/helpers";
@@ -43,6 +44,8 @@ export interface FakeTask {
   readonly criteria?: readonly (readonly [boolean, string])[];
   /** Set: `task list --plain` loses this line (a cut output) while `--count` still counts it. */
   readonly cutFromList?: boolean;
+  /** The ids this task depends on; their statuses are read from the same table (DIPO-623). */
+  readonly dependsOn?: readonly string[];
 }
 
 /** The task table of `_base` (key `BASE`). */
@@ -57,7 +60,7 @@ export function branchOf(id: string): string {
 }
 
 /** `task view --plain` of a fake task. */
-export function viewText(task: FakeTask): string {
+export function viewText(task: FakeTask, table?: ReadonlyMap<string, FakeTask>): string {
   const criteria = task.criteria ?? [[false, "It works"]];
   return [
     `File: /office/backlog/tasks/${task.id.toLowerCase()} - Story.md`,
@@ -68,6 +71,17 @@ export function viewText(task: FakeTask): string {
     `Status: ${ICONS[task.status] ?? "○"} ${task.status}`,
     "Created: 2026-10-12 11:28 (UTC)",
     `Labels: ${(task.labels ?? ["tier:S"]).join(", ")}`,
+    ...((task.dependsOn ?? []).length === 0
+      ? []
+      : [
+          "",
+          "Dependency Graph:",
+          "-".repeat(50),
+          `Depends on (${task.dependsOn?.length} direct, ${task.dependsOn?.length} total):`,
+          ...(task.dependsOn ?? []).map(
+            (id) => `└─ ${id} - Story ${id} [${table?.get(id)?.status ?? "Ready"}]`,
+          ),
+        ]),
     "",
     "Description:",
     "-".repeat(50),
@@ -136,7 +150,7 @@ export function fakeBacklog(tables: Tables): { spawn: Spawn; calls: SpawnOptions
     if (table === undefined) return child("", `no table for ${cwd}`, 1);
     if (verb === "list") return child(count ? `${table.size}\n` : listText(table.values()));
     const task = id === undefined ? undefined : table.get(id);
-    if (verb === "view" && task !== undefined) return child(viewText(task));
+    if (verb === "view" && task !== undefined) return child(viewText(task, table));
     return child("", `Task ${id ?? ""} not found.`, 1);
   };
   return { spawn, calls };
@@ -216,6 +230,10 @@ export interface ReconcileOfficeOptions {
     readonly index: StoryIndex;
     readonly setup: () => OfficeSetup;
   }) => readonly FeatureModule[];
+  /** Wraps the scripted Backlog CLI, for a test that holds a call. */
+  readonly wrapSpawn?: (spawn: Spawn) => Spawn;
+  /** The story index's logger. */
+  readonly logger?: Logger;
   /** The story index takes unchanged views from its cache (DIPO-314); off by default. */
   readonly reuseViews?: boolean;
   /** Runs before the office loads (claims, runs and parks written directly). */
@@ -243,8 +261,9 @@ export function withReconcileOffice(
       const backlog = fakeBacklog(tables);
       const index = new StoryIndex({
         git: engineGit,
-        stories: backlogStoryStore({ spawn: backlog.spawn }),
+        stories: backlogStoryStore({ spawn: options.wrapSpawn?.(backlog.spawn) ?? backlog.spawn }),
         ...(options.reuseViews === true ? { reuseViews: true } : {}),
+        ...(options.logger === undefined ? {} : { logger: options.logger }),
         offices: {
           get: (office) => setup?.manager.get(office),
           config: (office) => setup?.manager.config(office),

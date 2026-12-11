@@ -416,6 +416,31 @@ async function refreshUnknownStories(
 }
 
 /**
+ * A fetch that moved the base is followed by an index pass (DIPO-623). The commands that decide from
+ * the indexed base (`work.run`, `nextUp.confirm`) wait for a pass under way first, so a confirm right
+ * after a fetch decides from the moved base; past `STORY_REFRESH_MS` on the office clock they decide
+ * with the state they have.
+ */
+async function settleBase(
+  deps: ExecutorDeps,
+  command: Extract<RegisteredCommand, { level: "office" }>,
+  officeId: OfficeId,
+): Promise<void> {
+  const settles = deps.registry.baseSettles(command.definition.name);
+  if (settles.length === 0) return;
+  const all = Promise.all(settles.map(({ settle }) => settle(officeId).catch(() => undefined)));
+  let timer: TimerHandle | undefined;
+  const deadline = new Promise<void>((resolve) => {
+    timer = deps.clock.setTimeout(resolve, STORY_REFRESH_MS);
+  });
+  try {
+    await Promise.race([all, deadline]);
+  } finally {
+    if (timer !== undefined) deps.clock.clearTimeout(timer);
+  }
+}
+
+/**
  * Runs one command, writes its log line and returns its one reply. Unknown or unbuilt commands
  * fail with `capability.missing`; a conversation command without `confirmed` with
  * `confirmation.required`; bad args with `args.invalid` and the zod issues; an office-level
@@ -491,6 +516,7 @@ async function answerCommand(
   const access = await deps.offices.load(officeId);
   if (!access.ok) return failure(requestId, access.error);
   await refreshUnknownStories(deps, command, request, officeId, access.office, parsed.data);
+  await settleBase(deps, command, officeId);
   if (command.waits) {
     return runAsyncOfficeCommand(deps, command, access.office, request, parsed.data, connection);
   }

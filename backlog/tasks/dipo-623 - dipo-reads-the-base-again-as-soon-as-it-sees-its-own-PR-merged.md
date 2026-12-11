@@ -1,10 +1,10 @@
 ---
 id: DIPO-623
 title: dipo's story index follows the base every time a fetch moves it
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-11 15:12'
-updated_date: '2026-12-11 15:42'
+updated_date: '2026-12-11 17:33'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -18,6 +18,21 @@ references:
   - packages/engine/src/run/next-up.ts
   - packages/engine/src/run/work-run.ts
   - packages/engine/src/create/commands.ts
+modified_files:
+  - packages/engine/src/backlog/lane/lane.ts
+  - packages/engine/src/commands/execute.ts
+  - packages/engine/src/commands/registry.ts
+  - packages/engine/src/create/commands.ts
+  - packages/engine/src/git/office.ts
+  - packages/engine/src/run/work-run.ts
+  - packages/engine/src/stories/feature.ts
+  - packages/engine/test/backlog/lane/follow.test.ts
+  - packages/engine/test/backlog/lane/lane.ci.test.ts
+  - packages/engine/test/commands/execute.test.ts
+  - packages/engine/test/reconcile/helpers.ts
+  - packages/engine/test/run/work-run.test.ts
+  - packages/engine/test/stories/follow-base.test.ts
+  - packages/engine/test/stories/follow-next-up.test.ts
 priority: high
 type: bug
 ordinal: 576000
@@ -70,7 +85,52 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every fetch that moves _base is followed by one index pass, through one mechanism for every fetch path
-- [ ] #2 Next up and work.run agree after any fetch: a story whose dependency dipo just merged starts on its first confirm, and a planning edit of a story the lane just filed is accepted
-- [ ] #3 Failed operations' stories and claimed stories read as before, a confirm waits for a pass under way, and a failing pass logs one warning
+- [x] #1 Every fetch that moves _base is followed by one index pass, through one mechanism for every fetch path
+- [x] #2 Next up and work.run agree after any fetch: a story whose dependency dipo just merged starts on its first confirm, and a planning edit of a story the lane just filed is accepted
+- [x] #3 Failed operations' stories and claimed stories read as before, a confirm waits for a pass under way, and a failing pass logs one warning
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-11 16:34 UTC: verify-failing
+- Detail: required checks were red on 2 pushed heads (the CI cap is 2). Required check ci-ok failed on the pushed head.
+- Run: run_01M9JWNXJ30AEHZNEFWRTQKT75
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0 of 5; CI attempts: 2 of 2
+- Review rounds: 2, failed 1 of 3
+- Budget used: 304,745 of 800,000 tokens; 127 of 200 turns; 29 of 90 minutes
+- Last good commit: d4592b0c59fbe26f749d59598743031d4ae78d68
+
+Resumed 2026-12-11 16:55 UTC; grants: +1 CI attempt; note: Two of your new tests fail on Linux CI (both pushed heads) but pass in the box: 'the story index follows the base (DIPO-623) > runs one pass after a fetch outside the poll moved the base' (expect(out…
+
+Parked 2026-12-11 17:13 UTC: budget-exceeded
+- Detail: wrap-up sent at 80% of the turn cap: the worker reported blocked with what is left
+- Run: run_01M9JWNXJ30AEHZNEFWRTQKT75
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 1 of 5; CI attempts: 3 of 3
+- Review rounds: 3, failed 1 of 3
+- Budget used: 419,582 of 800,000 tokens; 169 of 200 turns; 21 of 90 minutes
+- Last good commit: 41cc21f231e9307fdfbdf5ad35893ce45e57cd19
+
+Resumed 2026-12-11 17:30 UTC; grants: budget +400,000 tokens, +100 turns, +45 minutes; note: Your fix worked: verify (1-3) and checks are green on 41cc21f. Only smoke (darwin-arm64) was cancelled without running (no macOS runner); the maintainer side reran it. Finish your report and close ou…
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-11 17:33 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 1; CI attempts: 3 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 4, failed 1
+- Budget used: 447,817 of 1,200,000 tokens
+- Runs: 1; resumes: 2
+- Parks: 2
+  - 2026-12-11 16:34 UTC verify-failing: required checks were red on 2 pushed heads (the CI cap is 2). Required check ci-ok failed on the pushed head.
+  - 2026-12-11 17:13 UTC budget-exceeded: wrap-up sent at 80% of the turn cap: the worker reported blocked with what is left
+- Grants: 2
+  - 2026-12-11 16:55 UTC +1 CI attempt
+  - 2026-12-11 17:31 UTC budget +400,000 tokens, +100 turns, +45 minutes
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
