@@ -1,24 +1,23 @@
 ---
 id: DIPO-623
-title: dipo reads the base again as soon as it sees its own PR merged
+title: dipo's story index follows the base every time a fetch moves it
 status: Refined
 assignee: []
 created_date: '2026-12-11 15:12'
-updated_date: '2026-12-11 15:12'
+updated_date: '2026-12-11 15:18'
 labels:
-  - 'tier:S'
+  - 'tier:M'
   - 'role:developer'
 milestone: m-11
 dependencies: []
 references:
+  - packages/engine/src/git/office.ts
   - packages/engine/src/stories/feature.ts
   - packages/engine/src/backlog/lane/lane.ts
   - packages/engine/src/backlog/lane/planning.ts
-  - packages/engine/src/story-pr/prs.ts
-  - packages/engine/src/worktree/done.ts
   - packages/engine/src/run/next-up.ts
   - packages/engine/src/run/work-run.ts
-  - packages/engine/src/run/planning-session.ts
+  - packages/engine/src/create/commands.ts
 priority: high
 type: bug
 ordinal: 576000
@@ -27,43 +26,42 @@ ordinal: 576000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Story: As maintainer I want dipo to read the base again as soon as it sees a PR of its own merged, so that what it offers, starts and edits agrees with what it just merged and I never have to wait up to five minutes and try again.
+Story: As maintainer I want dipo's story index to follow the base every time a fetch moves it, so that what dipo offers, starts and edits agrees with the base it just fetched and I never have to wait up to five minutes and try again.
 
-Why (2026-12-11, maintainer, field test of a new office): three times in one afternoon dipo did not know a merge it had just recorded itself, each time until its next base fetch (`polling.fetchSeconds`, default 300):
+Why (2026-12-11, maintainer, field test of a new office), twice in one afternoon:
 
-- NEXT UP offered TALK-2 ("waiting on TALK-1") right after TALK-1's story PR #5 merged at 15:04:28 UTC; the confirm failed with `run.notStarted: a dependency is not Done on the base`. Next up treated the dependency as Done while `work.run` decided from the base as last fetched (packages/engine/src/run/work-run.ts, the `dependency` skip). It started after the next fetch.
-- A planning edit of TALK-5, filed by the same session through backlog PR #10 (merged 14:59 UTC), was refused with `planning.storyUnknown: This office has no task TALK-5 to edit`: `#revisable` (packages/engine/src/run/planning-session.ts) reads the office index, which follows the base as last fetched.
-- On 2026-12-10 two NEXT UP confirms answered ok and started nothing shortly after the maintainer's Ready PR merged (DIPO-613 investigates that one).
+- NEXT UP offered TALK-2 ("waiting on TALK-1") right after TALK-1's story PR #5 merged at 15:04:28 UTC, and the confirm failed with `run.notStarted: a dependency is not Done on the base`. It started after the next poll.
+- A planning edit of TALK-5, filed by the same session through backlog PR #10 (merged 14:59 UTC), was refused with `planning.storyUnknown: This office has no task TALK-5 to edit`.
 
-The base is fetched by the poll (packages/engine/src/stories/feature.ts) and, since DIPO-104, by the office's story refresh (`StoryIndex.refresh`, registered as the story refresh) when an office command names a story the office does not know. dipo records its own merges in two places, and neither fetches the base:
+Cause: many paths fetch and move `_base` (`OfficeGit.fetch`, packages/engine/src/git/office.ts): the poll and the DIPO-104 refresh (packages/engine/src/stories/feature.ts), but also the backlog lane's flush (packages/engine/src/backlog/lane/lane.ts), the merger, the base merges, the conflict rounds, the claim, the scan and the backlog PR feature. Only the poll and the refresh run an index pass after it. So:
 
-- A backlog PR: the lane notices the merge inside a flush (run from the backlog PR sync on the poll), and `#refreshMerged` (packages/engine/src/backlog/lane/lane.ts, DIPO-360) re-reads each merged operation's story by its key. A `file` operation is journaled without a key (packages/engine/src/backlog/lane/planning.ts), so a newly filed story is skipped until the next poll indexes it: the TALK-5 case.
-- A story PR: the PR poll (packages/engine/src/story-pr/prs.ts, `finishStoryPr`) or the Done poll (packages/engine/src/worktree/done.ts, `recordMerged`) records the merge; next up then counts it (its newest PR recorded merged) while `work.run` reads the stale base: the TALK-2 case.
+- next up reads dependencies live from `_base` (packages/engine/src/run/next-up.ts, `openDependencies` on its base read), while `work.run` decides from its snapshot, which follows the index's commit (packages/engine/src/run/work-run.ts): after another path's fetch they disagree until the next pass (the TALK-2 case);
+- after the lane's own fetch, `#refreshMerged` (DIPO-360) re-reads only the merged operations that have a story key, and a `file` operation is journaled without one (packages/engine/src/backlog/lane/planning.ts), so a newly filed story stays unknown (the TALK-5 case).
 
 Change:
 
-- When dipo records that a backlog PR or a story PR of the office merged, it runs the office's DIPO-104 story refresh once (fetch, index, shared with a refresh already running), so the index, NEXT UP and `work.run` read the merged base from then on. No new fetch path: the lane and the two story PR recorders call the registered refresh.
-- `#refreshMerged`'s per-key re-read is replaced by that refresh, which also indexes a newly filed story that has no key yet (one mechanism); its DIPO-360 tests keep passing.
-- The refresh's `REFRESH_FETCH_FRESH_MS` throttle keeps a burst of merges to one fetch.
-- A fetch that fails leaves the poll as it is and logs once at warn; nothing else changes.
+- When a fetch moves `_base` (`OfficeGit.fetch` reports it moved), the office's story index runs one pass on the new commit, serialized with its other passes and shared with one already queued. One mechanism for every fetch path: the poll and the DIPO-104 refresh keep their own pass and do not run a second. The index is given to the office's git (or to the fetch's callers) as a port, as `WorkRun` is given `refresh` today; no path calls a registry.
+- `#refreshMerged` keeps only its re-read of failed operations' stories (DIPO-401), where the base usually did not move; merged operations are covered by the pass.
+- `work.run` and `nextUp.confirm` await a pass that is under way before deciding, so a confirm right after a fetch decides from the moved base.
+- A pass that fails logs one warning per pass and leaves the poll as it is.
 
-This replaces the per-command fetches other stories proposed for the same cause: DIPO-622's fetch before a planning edit is dropped in favour of this one mechanism.
-
-Not in this story: the poll interval itself, and why next up and `work.run` read dependencies from different sources (they agree once the base is fresh).
+Not in this story: a merge on the host that no fetch has seen yet (the poll still finds it), and the poll interval.
 
 ```dipo
-branch: "DIPO-623/fetch-after-own-merge"
+branch: "DIPO-623/index-follows-base"
 unknowns: []
 test_plan:
   entries:
     - kind: "automated"
-      check: "(unit) a story PR recorded merged by the PR poll: the office's story refresh runs once and the index reads the merged base, so a story depending on it is offered and its confirm starts it; fails on main"
+      check: "(unit) a fetch outside the poll (e.g. the lane's flush or the merger) moves _base: the index runs one pass, and a story whose dependency became Done on the new base is offered by next up and started by its confirm; fails on main"
     - kind: "automated"
-      check: "(unit) a backlog PR recorded merged: the story refresh runs once and a planning edit of a story that PR filed is accepted; fails on main"
+      check: "(unit) next up never offers a story that work.run would skip for a dependency, after any fetch; fails on main"
     - kind: "automated"
-      check: "(unit) two merges recorded within the throttle: one fetch; a refresh already running is shared"
+      check: "(unit) the lane files a story and its backlog PR merges: after the flush's fetch the index knows the new story, and a planning edit of it is accepted; fails on main"
     - kind: "automated"
-      check: "(unit) the refresh's fetch fails: one warn line, the poll goes on, nothing else changes"
+      check: "(unit) a failed lane operation's story view shows the base state as before (DIPO-401), and a claimed story is still read on its branch after the pass"
+    - kind: "automated"
+      check: "(unit) a confirm while a pass is under way waits for it; two fetches that move the base in a burst run one queued pass; a failing pass logs one warning"
     - kind: "manual"
       check: "in an office, let dipo merge a story PR that another Ready story depends on, then confirm the dependent from NEXT UP within a minute"
       expect: "it starts at once, without waiting for the next poll"
@@ -72,7 +70,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 When dipo records a merged backlog PR or story PR, the office's story refresh (DIPO-104) runs once, so the index reads the merged base
-- [ ] #2 A story whose dependency dipo just merged starts on its first confirm, and a planning edit of a story the session just filed is accepted
-- [ ] #3 A burst of merges fetches once, and a failed fetch only logs a warning
+- [ ] #1 Every fetch that moves _base is followed by one index pass, through one mechanism for every fetch path
+- [ ] #2 Next up and work.run agree after any fetch: a story whose dependency dipo just merged starts on its first confirm, and a planning edit of a story the lane just filed is accepted
+- [ ] #3 Failed operations' stories and claimed stories read as before, a confirm waits for a pass under way, and a failing pass logs one warning
 <!-- AC:END -->
