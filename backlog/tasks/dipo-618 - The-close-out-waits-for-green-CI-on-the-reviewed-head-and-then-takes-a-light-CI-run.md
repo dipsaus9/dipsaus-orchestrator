@@ -3,7 +3,7 @@ id: DIPO-618
 title: >-
   The close-out waits for green CI on the reviewed head and then takes a light
   CI run
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-12-11 10:22'
 updated_date: '2026-12-11 12:25'
@@ -90,6 +90,10 @@ test_plan:
     - kind: "manual"
       check: "After the merge, a rebuilt dipo and a daemon restart, let a small story with no ADR change run through review and merge, and watch its PR's CI runs"
       expect: "The reviewed head runs the full CI once during the review. The close-out commit's run has scope closeout, skips the heavy jobs, and ci-ok turns green within minutes"
+park:
+  reason: "ambiguous-spec"
+  from: "In Progress"
+  note: "Do you accept the new closeout skip path in ci.yml? On a closeout run, the heavy required jobs (checks, test-shards, verify, shellcheck, actionlint, dependency-review, smoke) skip and ci-ok passes. Criteria #1 to #3 of this story ask for exactly that. The reviewer blocked it because it treats any new skip path for required jobs as weakening CI unless you accept it explicitly. If you accept, the delivered change stands as it is."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -104,3 +108,16 @@ test_plan:
 - [x] #7 Red checks on the reviewed head still hold the gate and go to the CI path's fix round, as before
 - [x] #8 ADR 0002 and ADR 0016 describe the held close-out and the closeout scope, as the ADR lines of this story say
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-11 12:25 UTC: ambiguous-spec
+- Detail: Do you accept the new closeout skip path in ci.yml? On a closeout run, the heavy required jobs (checks, test-shards, verify, shellcheck, actionlint, dependency-review, smoke) skip and ci-ok passes. C…
+- Run: run_01M9JFW05S1Z4NV2Q2ECMPFT47
+- Criteria met: 8 of 8 (as the worker reported them)
+- Loops: 0 of 8; CI attempts: 0 of 2
+- Review rounds: 1, failed 1 of 3
+- Budget used: 225,752 of 2,000,000 tokens; 85 of 300 turns; 10 of 180 minutes
+- Last good commit: bb6931dff72b56822d9baba977a9def55d0f5e1e
+<!-- SECTION:NOTES:END -->
