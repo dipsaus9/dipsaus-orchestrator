@@ -4,6 +4,8 @@
 // a turn that showed a card waits; one counter of turns dipo sends by itself, reset by the
 // maintainer's input, stops a chain at `AUTO_TURNS_MAX`.
 
+import { appendFileSync } from "node:fs";
+
 import { describe, expect, it } from "bun:test";
 
 import { OfficeId } from "@dipsaus-orchestrator/contract";
@@ -17,6 +19,7 @@ import { openTestState } from "../commands/helpers";
 import {
   blocksOf,
   commandContext,
+  exitLine,
   planningWorld,
   type PlanningWorld,
   until,
@@ -98,6 +101,19 @@ const ticking = (w: PlanningWorld, done: () => boolean) =>
 
 /** Gives the engine's pending work a moment to send, when it would. */
 const quiet = () => Bun.sleep(30);
+
+/** Runs the refusal chain to its cap: every delivery of a refusal counts, none resets. */
+const toCap = async (w: PlanningWorld, first: string) => {
+  w.answerText = (n) => (n === 1 ? first : blocksOf(INVALID));
+  await w.sessions.start(commandContext(w), { kind: "plan", goal: "Remember" });
+  for (let i = 1; i <= AUTO_TURNS_MAX; i++) {
+    await ticking(w, () => messagesOf(w).length >= i);
+    await settled(w, i + 1);
+  }
+  await quiet();
+  expect(messagesOf(w)).toHaveLength(AUTO_TURNS_MAX);
+  expect(viewOf(w)?.waitsFor).toBe("maintainer");
+};
 
 describe("an automatic planning turn (DIPO-622)", () => {
   it("sends the confirm line by itself once the filing landed, as no maintainer message", () => {
@@ -281,18 +297,61 @@ describe("an automatic planning turn (DIPO-622)", () => {
       expect(messagesOf(w)[1]).toContain("confirmed proposal 1");
     }));
 
-  it("starts no turn once the session ended", () =>
-    withWorld({ outcome: "waiting" }, async (w, office) => {
-      const state = { outcome: "waiting" };
+  it("starts no turn once the session ended, though its filing lands later", () => {
+    const state = { outcome: "waiting" as Outcome };
+    return withWorld(state, async (w, office) => {
       w.answerText = (n) => (n === 1 ? blocksOf(ADD) : "Next step.");
       await begin(w);
       await w.sessions.confirm(commandContext(w), { proposal: 1 });
       await w.sessions.end(commandContext(w));
+      state.outcome = "applied";
       w.sessions.refreshFilings(office);
       await quiet();
       expect(messagesOf(w)).toEqual([]);
-      expect(state.outcome).toBe("waiting");
       expect(w.plans).toHaveLength(1);
+    });
+  });
+
+  it("starts no turn when its model session exited", () => {
+    const state = { outcome: "waiting" as Outcome };
+    return withWorld(state, async (w, office) => {
+      w.answerText = (n) => (n === 1 ? blocksOf(ADD) : "Next step.");
+      await begin(w);
+      await w.sessions.confirm(commandContext(w), { proposal: 1 });
+      appendFileSync(w.eventFile, exitLine(0));
+      await ticking(w, () => viewOf(w)?.state !== "waiting");
+      state.outcome = "applied";
+      w.sessions.refreshFilings(office);
+      await quiet();
+      expect(messagesOf(w)).toEqual([]);
+      expect(w.plans).toHaveLength(1);
+    });
+  });
+
+  it("starts the count again at a decline, and a delivery alone does not", () =>
+    withWorld({ outcome: "applied" }, async (w) => {
+      await toCap(w, blocksOf(ADD, INVALID));
+      await w.sessions.decline(commandContext(w), { proposal: 1 });
+      await ticking(w, () => messagesOf(w).length > AUTO_TURNS_MAX);
+    }));
+
+  it("starts the count again at a card's No, and a delivery alone does not", () =>
+    withWorld({ outcome: "applied" }, async (w, office) => {
+      await toCap(w, blocksOf(INVALID));
+      // A neutral trigger changes nothing at the cap.
+      w.sessions.refreshFilings(office);
+      await quiet();
+      expect(messagesOf(w)).toHaveLength(AUTO_TURNS_MAX);
+      w.sessions.cardDecline(commandContext(w), { card: 1, kind: "steer", target: "DIPO-512" });
+      w.sessions.refreshFilings(office);
+      await ticking(w, () => messagesOf(w).length > AUTO_TURNS_MAX);
+    }));
+
+  it("starts the count again at a message, with a delivery that follows", () =>
+    withWorld({ outcome: "applied" }, async (w) => {
+      await toCap(w, blocksOf(INVALID));
+      await w.sessions.message(commandContext(w), { text: "x" });
+      expect(messagesOf(w).length).toBeGreaterThan(AUTO_TURNS_MAX);
     }));
 
   it("goes to the fresh model session after a hand over, and never stops the open one as switched", () => {
