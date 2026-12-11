@@ -3,10 +3,10 @@ id: DIPO-625
 title: >-
   a box can install packages however long dipo's Safe-Chain proxy has been
   running
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-11 15:29'
-updated_date: '2026-12-11 15:42'
+updated_date: '2026-12-11 16:08'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -18,6 +18,16 @@ references:
   - packages/engine/src/box/web-proxy.ts
   - packages/engine/src/box/workers.ts
   - docs/decisions/0008-worker-adapter.md
+modified_files:
+  - packages/engine/src/box/safe-chain-box.ts
+  - packages/engine/src/box/safe-chain-restart.ts
+  - packages/engine/src/box/safe-chain.ts
+  - packages/engine/src/box/web-proxy.ts
+  - packages/engine/src/create/runs.ts
+  - packages/engine/test/box/safe-chain-box.test.ts
+  - packages/engine/test/box/safe-chain-ca.ts
+  - packages/engine/test/box/safe-chain-restart.box.test.ts
+  - packages/engine/test/box/safe-chain.test.ts
 priority: high
 type: bug
 ordinal: 578000
@@ -74,7 +84,22 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Safe-Chain's processes are restarted in the same box before their leaf certificates expire, keeping the CA and the refusal logs, with the interval read from the leaf the start check sees
-- [ ] #2 A restart keeps the forwarder port, leaves open tunnels on the old process until they close (at the latest at its leaf's expiry), makes new tunnels wait briefly instead of failing, keeps the route's fail-closed watch, and a dead or unready restarted process ends the route as today
-- [ ] #3 The CA is never renewed under running boxes: near its expiry the route refuses new tunnels with a clear reason and is renewed once no box uses it
+- [x] #1 Safe-Chain's processes are restarted in the same box before their leaf certificates expire, keeping the CA and the refusal logs, with the interval read from the leaf the start check sees
+- [x] #2 A restart keeps the forwarder port, leaves open tunnels on the old process until they close (at the latest at its leaf's expiry), makes new tunnels wait briefly instead of failing, keeps the route's fail-closed watch, and a dead or unready restarted process ends the route as today
+- [x] #3 The CA is never renewed under running boxes: near its expiry the route refuses new tunnels with a clear reason and is renewed once no box uses it
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-11 16:08 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 1; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 346,880 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 1
+<!-- SECTION:FINAL_SUMMARY:END -->

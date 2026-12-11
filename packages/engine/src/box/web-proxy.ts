@@ -29,6 +29,10 @@
 //   (`box.localPorts`, from the base branch), only through this proxy, as `BOX_LOCAL_HOST:<port>`,
 //   which the proxy connects to on the Mac's loopback. A box is known by the proxy password in its
 //   proxy URL (`BoxAdmissions`); a tunnel without a known password reaches no local port.
+// - While Safe-Chain's processes are replaced (DIPO-625, `safe-chain-restart.ts`), a registry
+//   tunnel waits up to `SAFE_CHAIN_SWITCH_WAIT_MS` for the new forwarders and then fails closed; while
+//   the Safe-Chain CA is about to lapse every registry tunnel is refused with the reason. Neither
+//   goes to a registry any other way.
 // - Plain HTTP proxying (a request for an absolute URL) is refused with 405: the proxy is a tunnel
 //   for CONNECT only and never an open forward proxy. Plain HTTP still works inside a CONNECT
 //   tunnel, under the same rules.
@@ -73,6 +77,7 @@ import {
   ecosystemOf,
   type RegistryClients,
   SAFE_CHAIN_REGISTRY_HOSTS,
+  SAFE_CHAIN_SWITCH_WAIT_MS,
   SAFE_CHAIN_TLS_PORT,
   SAFE_CHAIN_UPSTREAM_HOSTS,
 } from "./safe-chain";
@@ -783,6 +788,8 @@ interface RegistryTunnel {
   readonly ecosystem: SafeChainEcosystem;
   /** The Mac's time the CONNECT reached the proxy, in ms. */
   readonly opened: number;
+  /** The generation of the Safe-Chain processes that serves it (DIPO-625). */
+  readonly generation: number;
   /** The Mac's time it closed, in ms; null while it is open. */
   closed: number | null;
 }
@@ -808,10 +815,16 @@ export class RegistryTunnels {
 
   /**
    * Keeps a tunnel of `client` (null: no box dipo admitted) to the Safe-Chain process of
-   * `ecosystem`, opened at `opened` (the Mac's ms); the returned call closes it, once.
+   * `ecosystem` of `generation` (DIPO-625), opened at `opened` (the Mac's ms); the returned call
+   * closes it, once.
    */
-  opened(client: string | null, ecosystem: SafeChainEcosystem, opened: number): () => void {
-    const tunnel: RegistryTunnel = { client, ecosystem, opened, closed: null };
+  opened(
+    client: string | null,
+    ecosystem: SafeChainEcosystem,
+    opened: number,
+    generation = 0,
+  ): () => void {
+    const tunnel: RegistryTunnel = { client, ecosystem, opened, generation, closed: null };
     this.#open.add(tunnel);
     return () => {
       if (!this.#open.delete(tunnel)) return;
@@ -826,6 +839,13 @@ export class RegistryTunnels {
         this.#closed = this.#closed.slice(drop);
       }
     };
+  }
+
+  /** How many tunnels to the processes of `generation` are open now (DIPO-625). */
+  openIn(generation: number): number {
+    let count = 0;
+    for (const tunnel of this.#open) if (tunnel.generation === generation) count += 1;
+    return count;
   }
 
   /** Who had a tunnel of `ecosystem` open at any time from `from` to `to` (the Mac's ms). */
@@ -878,6 +898,18 @@ export type WebProxyEvent =
 export interface SafeChainTarget {
   readonly address: string;
   readonly ports: Readonly<Record<SafeChainEcosystem, number>>;
+  /** The generation of the Safe-Chain processes behind `ports` now (DIPO-625); 0 when none restarts. */
+  readonly generation?: number;
+  /**
+   * Set while the forwarders are being switched to new processes (DIPO-625): settles when they are,
+   * or when the switch failed. A registry tunnel waits for it, at most `SAFE_CHAIN_SWITCH_WAIT_MS`.
+   */
+  readonly switching?: Promise<void> | null;
+  /**
+   * Why no registry tunnel goes to Safe-Chain now (DIPO-625): its CA is about to lapse. The tunnel is
+   * refused with this reason, and nothing reaches a registry some other way.
+   */
+  readonly refusal?: string | null;
 }
 
 export interface BoxWebProxyOptions {
@@ -1358,49 +1390,90 @@ async function startWebProxy(
       );
       return;
     }
-    const box = safeChainOf();
     const ecosystem = ecosystemOf(host);
-    if (box === null || ecosystem === null) {
-      emit({
-        kind: "refused",
-        target,
-        reason: "Safe-Chain is not running, so no registry is reached",
-      });
-      client.end(answer(503));
-      return;
-    }
     // Safe-Chain reads the CONNECT itself: it gets a fresh head with the normal host name and
     // none of the box's headers.
     const forwarded = Buffer.concat([
       Buffer.from(`CONNECT ${target} HTTP/1.1\r\nHost: ${target}\r\n\r\n`, "latin1"),
       rest,
     ]);
-    connectFirst(
-      [box.address],
-      box.ports[ecosystem],
-      (upstream) => {
-        if (client.destroyed) {
-          upstream?.destroy();
-          return;
-        }
-        if (upstream === null) {
-          emit({ kind: "refused", target, reason: "the Safe-Chain box did not answer" });
-          client.end(answer(502));
-          return;
-        }
-        // Only once the Safe-Chain box took it: a registry tunnel never goes anywhere else.
-        emit({ kind: "registry", host, port });
-        if (tunnels !== null) {
-          const clientBox = admissions?.boxOf(proxyPassword(headText)) ?? null;
-          client.once("close", tunnels.opened(clientBox, ecosystem, opened));
-        }
-        pipeSockets(client, upstream, forwarded, {
-          clock: deps.clock,
-          idleMs: limits.idleTimeoutMs,
+    /**
+     * One try: the box read now. While the forwarders are being switched to new processes
+     * (DIPO-625) the tunnel waits, up to `SAFE_CHAIN_SWITCH_WAIT_MS`, and reads the box again; a
+     * connection refused because a switch began meanwhile is tried once more after it. Whatever
+     * still fails is refused: a registry tunnel never goes anywhere but to Safe-Chain.
+     */
+    const attempt = (retried: boolean, waited: boolean) => {
+      const box = safeChainOf();
+      if (box === null || ecosystem === null) {
+        emit({
+          kind: "refused",
+          target,
+          reason: "Safe-Chain is not running, so no registry is reached",
         });
-      },
-      openBox,
-    );
+        client.end(answer(503));
+        return;
+      }
+      if (box.refusal !== undefined && box.refusal !== null) {
+        emit({ kind: "refused", target, reason: box.refusal });
+        client.end(answer(503));
+        return;
+      }
+      if (!waited && box.switching !== undefined && box.switching !== null) {
+        waitFor(box.switching, () => {
+          if (!client.destroyed) attempt(retried, true);
+        });
+        return;
+      }
+      const generation = box.generation ?? 0;
+      connectFirst(
+        [box.address],
+        box.ports[ecosystem],
+        (upstream) => {
+          if (client.destroyed) {
+            upstream?.destroy();
+            return;
+          }
+          if (upstream === null) {
+            const now = safeChainOf();
+            const moved =
+              now !== null && ((now.generation ?? 0) !== generation || now.switching != null);
+            if (!retried && !waited && moved) {
+              attempt(true, false);
+              return;
+            }
+            emit({ kind: "refused", target, reason: "the Safe-Chain box did not answer" });
+            client.end(answer(502));
+            return;
+          }
+          // Only once the Safe-Chain box took it: a registry tunnel never goes anywhere else.
+          emit({ kind: "registry", host, port });
+          if (tunnels !== null) {
+            const clientBox = admissions?.boxOf(proxyPassword(headText)) ?? null;
+            client.once("close", tunnels.opened(clientBox, ecosystem, opened, generation));
+          }
+          pipeSockets(client, upstream, forwarded, {
+            clock: deps.clock,
+            idleMs: limits.idleTimeoutMs,
+          });
+        },
+        openBox,
+      );
+    };
+    attempt(false, false);
+  };
+
+  /** Calls `then` once `pending` settles or `SAFE_CHAIN_SWITCH_WAIT_MS` passed, whichever is first. */
+  const waitFor = (pending: Promise<void>, then: () => void) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      deps.clock.clearTimeout(timer);
+      then();
+    };
+    const timer = deps.clock.setTimeout(finish, SAFE_CHAIN_SWITCH_WAIT_MS);
+    pending.then(finish, finish);
   };
 
   const tunnel = (client: Socket, head: Buffer, end: number) => {

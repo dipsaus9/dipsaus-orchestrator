@@ -12,6 +12,7 @@ import { withTempDir } from "@dipsaus-orchestrator/testkit";
 
 import {
   BOX_DEFAULTS,
+  BUILD_DIR_IN_BOX,
   BUILD_BOOTSTRAP_SCRIPT,
   BUILD_STEPS_SCRIPT,
   BUILD_SYSTEM_SCRIPT,
@@ -20,8 +21,18 @@ import {
   describeBox,
 } from "../../src/box/image";
 import {
+  caAllowsRestart,
   ecosystemOf,
   holderScript,
+  leafLifetimeMs,
+  restartDelayMs,
+  SAFE_CHAIN_RESTART_MARGIN_MS,
+  SAFE_CHAIN_RESTART_SCRIPT,
+  SAFE_CHAIN_STOP_GENERATION,
+  safeChainCaExpiry,
+  safeChainCaOf,
+  safeChainGoFile,
+  safeChainRestartScript,
   SAFE_CHAIN_DEADLINE_LINE,
   SAFE_CHAIN_FAIL_FUNCTION,
   SAFE_CHAIN_LOAD_SECONDS_ENV,
@@ -53,6 +64,7 @@ import {
   safeChainRefusalsOf,
   safeChainStartScript,
 } from "../../src/box/safe-chain";
+import { OTHER_ROOT_PEM, SAFE_CHAIN_CA_NOT_AFTER, SAFE_CHAIN_CA_PEM } from "./safe-chain-ca";
 import { uniqueFound } from "../../src/prompts/safe-chain";
 
 const PEM =
@@ -95,6 +107,7 @@ describe("the Safe-Chain image", () => {
         BUILD_SYSTEM_SCRIPT,
         BUILD_STEPS_SCRIPT,
         SAFE_CHAIN_BUILD_FILES.start,
+        SAFE_CHAIN_BUILD_FILES.restart,
         SAFE_CHAIN_BUILD_FILES.holder,
       ].toSorted(),
     );
@@ -153,8 +166,8 @@ describe("the Safe-Chain box's start script", () => {
   });
 
   it("forwards each ecosystem's port on the box network to its Safe-Chain on the loopback only", () => {
-    expect(start).toContain('socat TCP-LISTEN:8101,fork,reuseaddr TCP:127.0.0.1:"$port" &');
-    expect(start).toContain('socat TCP-LISTEN:8102,fork,reuseaddr TCP:127.0.0.1:"$port" &');
+    expect(start).toContain('socat TCP-LISTEN:8101,fork,reuseaddr TCP:127.0.0.1:"$port_npm" &');
+    expect(start).toContain('socat TCP-LISTEN:8102,fork,reuseaddr TCP:127.0.0.1:"$port_pypi" &');
     expect(start).toContain(" bun install < /dev/null");
     expect(start).toContain(" pip3 install dipo-safe-chain-holder < /dev/null");
     // A report that names anything but a loopback port starts no forwarder.
@@ -163,7 +176,9 @@ describe("the Safe-Chain box's start script", () => {
 
   it("reports ready only with a CA bundle in Safe-Chain's own temp folder", () => {
     expect(start).toContain('case "$bundle" in "$dir/tmp/"*) ;; *) fail');
-    expect(start).toContain('printf \'{"ready":true,"bundle":"%s"}\\n\' "$bundle"');
+    expect(start).toContain(
+      'printf \'{"ready":true,"bundle":"%s","npm":%s,"pypi":%s}\\n\' "$bundle" "$port_npm" "$port_pypi"',
+    );
   });
 
   it("has each Safe-Chain write its log file as it goes, every level, as JSON lines (DIPO-376)", () => {
@@ -179,7 +194,9 @@ describe("the Safe-Chain box's start script", () => {
 
   it("has a holder that reports the proxy and CA, then waits", () => {
     const holder = holderScript();
-    expect(holder).toContain('printf \'%s\\n%s\\n\' "$HTTPS_PROXY" "$NODE_EXTRA_CA_CERTS"');
+    expect(holder).toContain(
+      'printf \'%s\\n%s\\n%s\\n\' "$HTTPS_PROXY" "$NODE_EXTRA_CA_CERTS" "$$"',
+    );
     expect(holder).toContain("exec tail -f /dev/null");
   });
 });
@@ -214,13 +231,14 @@ describe("the start script's load of the malware lists (DIPO-383)", () => {
     mkdirSync(bin);
     mkdirSync(join(dir, "out"), { recursive: true });
     writeFileSync(join(bin, "curl"), STAND_IN_CURL, { mode: 0o755 });
-    writeFileSync(join(dir, "out", "npm"), "http://127.0.0.1:41000\n/x/ca.pem\n");
-    writeFileSync(join(dir, "out", "pypi"), "http://127.0.0.1:42000\n\n");
+    writeFileSync(join(dir, "out", "npm.0"), "http://127.0.0.1:41000\n/x/ca.pem\n");
+    writeFileSync(join(dir, "out", "pypi.0"), "http://127.0.0.1:42000\n\n");
     const script = [
       "set -eu",
       SAFE_CHAIN_FAIL_FUNCTION,
       SAFE_CHAIN_DEADLINE_LINE,
       `dir="${dir}"`,
+      "gen=0",
       'bundle="$dir/tmp/ca.pem"',
       ...safeChainLoadLines(),
       "echo loaded",
@@ -801,5 +819,122 @@ describe("which box asked for each refusal (DIPO-396)", () => {
       refusals: [],
       unknown: [],
     });
+  });
+});
+
+// The restarts of Safe-Chain's processes (DIPO-625): their interval, the CA's guard and the scripts.
+describe("the restart interval and the CA's guard (DIPO-625)", () => {
+  const HOUR = 60 * 60_000;
+
+  it("reads a leaf's lifetime and restarts after it, less the margin, counted from the start", () => {
+    expect(leafLifetimeMs({ notBefore: 1_000, notAfter: 1_000 + HOUR })).toBe(HOUR);
+    expect(leafLifetimeMs({ notBefore: 5, notAfter: 5 })).toBeNull();
+    expect(leafLifetimeMs({ notBefore: Number.NaN, notAfter: 5 })).toBeNull();
+    expect(restartDelayMs(HOUR, SAFE_CHAIN_RESTART_MARGIN_MS)).toBe(
+      HOUR - SAFE_CHAIN_RESTART_MARGIN_MS,
+    );
+    // A leaf that is not valid longer than the margin restarts after half its life.
+    expect(restartDelayMs(8 * 60_000, SAFE_CHAIN_RESTART_MARGIN_MS)).toBe(4 * 60_000);
+    // Another lifetime, another interval: nothing is a constant of one hour.
+    expect(restartDelayMs(2 * HOUR, SAFE_CHAIN_RESTART_MARGIN_MS)).toBe(
+      2 * HOUR - SAFE_CHAIN_RESTART_MARGIN_MS,
+    );
+  });
+
+  it("reads Safe-Chain's own CA and its expiry out of a bundle", () => {
+    const bundle = `# roots\n${OTHER_ROOT_PEM}\n${SAFE_CHAIN_CA_PEM}`;
+    expect(safeChainCaOf(bundle)?.trim()).toBe(SAFE_CHAIN_CA_PEM.trim());
+    expect(safeChainCaExpiry(bundle)).toBe(SAFE_CHAIN_CA_NOT_AFTER);
+    expect(safeChainCaOf(OTHER_ROOT_PEM)).toBeNull();
+    expect(safeChainCaExpiry(PEM)).toBeNull();
+  });
+
+  it("allows a restart only while more than an hour and the margin of the CA are left", () => {
+    const margin = SAFE_CHAIN_RESTART_MARGIN_MS;
+    const at = (left: number) =>
+      caAllowsRestart(SAFE_CHAIN_CA_NOT_AFTER, SAFE_CHAIN_CA_NOT_AFTER - left, margin);
+    expect(at(24 * HOUR)).toBe(true);
+    expect(at(HOUR + margin)).toBe(true);
+    expect(at(HOUR + margin - 1)).toBe(false);
+    expect(at(HOUR)).toBe(false);
+    expect(at(0)).toBe(false);
+    expect(at(-HOUR)).toBe(false);
+  });
+});
+
+describe("the Safe-Chain box's restart script (DIPO-625)", () => {
+  const restart = safeChainRestartScript();
+
+  it("keeps the run folder, so the CA and the logs stay, and appends to the logs", () => {
+    expect(restart).not.toContain("rm -rf");
+    expect(restart).not.toContain("cp /opt/safe-chain/bin/safe-chain");
+    expect(restart).toContain('[ -x "$dir/bin/safe-chain" ] || fail');
+    expect(restart).toContain("2>&1 &");
+    expect(restart).toContain('>> "$dir/npm.log"');
+    expect(restart).toContain('>> "$dir/pypi.log"');
+    expect(safeChainStartScript()).toContain('> "$dir/npm.log"');
+    // The refusal logs are the same files for the start and the restart.
+    expect(restart).toContain('SAFE_CHAIN_LOG_FILE="/home/dipo/sc/log/npm.ndjson"');
+  });
+
+  it("starts each process under the generation it is given, which it must be a number", () => {
+    expect(restart).toContain('gen="${1:-}"');
+    expect(restart).toContain('case "$gen" in ""|*[!0-9]*) fail "no generation" ;; esac');
+    expect(restart).toContain('DIPO_SAFE_CHAIN_REPORT="$dir/out/npm.$gen"');
+    expect(restart).toContain('echo $! > "$dir/pid/pypi.$gen"');
+  });
+
+  it("prepares, waits for dipo's go, then switches each forwarder on its fixed port", () => {
+    const prepared = restart.indexOf('{"prepared":true');
+    const wait = restart.indexOf('until [ -e "$dir/out/go.$gen" ]');
+    const stopOld = restart.indexOf('kill "$(cat "$dir/pid/npm.socat")"');
+    const ready = restart.indexOf('{"ready":true');
+    expect(prepared).toBeGreaterThan(restart.indexOf("load npm"));
+    expect(wait).toBeGreaterThan(prepared);
+    expect(stopOld).toBeGreaterThan(wait);
+    expect(ready).toBeGreaterThan(stopOld);
+    // The old listening parent only is stopped; the new forwarder takes the same port.
+    expect(restart).toContain('socat TCP-LISTEN:8101,fork,reuseaddr TCP:127.0.0.1:"$port_npm" &');
+    expect(restart).toContain('socat TCP-LISTEN:8102,fork,reuseaddr TCP:127.0.0.1:"$port_pypi" &');
+    expect(restart).not.toContain("pkill");
+    expect(restart).not.toContain("killall");
+    expect(safeChainGoFile(3)).toBe("/home/dipo/sc/out/go.3");
+  });
+
+  it("loads each malware list through its own proxy before it is prepared", () => {
+    expect(restart).toContain('proxy=$(sed -n 1p "$dir/out/$1.$gen")');
+    expect(restart).toContain(`load pypi ${SAFE_CHAIN_LOAD_URLS.pypi}`);
+  });
+
+  it("is installed in the image and part of its tag", () => {
+    const plan = safeChainBuildPlan();
+    expect(plan.files[SAFE_CHAIN_BUILD_FILES.restart]).toBe(restart);
+    expect(plan.files[BUILD_SYSTEM_SCRIPT]).toContain(
+      `${BUILD_DIR_IN_BOX}/${SAFE_CHAIN_BUILD_FILES.restart} ${SAFE_CHAIN_RESTART_SCRIPT}`,
+    );
+    const changed = {
+      ...plan,
+      files: { ...plan.files, [SAFE_CHAIN_BUILD_FILES.restart]: `${restart}#` },
+    };
+    expect(safeChainImageTag(changed)).not.toBe(safeChainImageTag(plan));
+  });
+
+  it("is valid shell, as are the start script, the holder and the stop of a generation", () => {
+    for (const text of [
+      restart,
+      safeChainStartScript(),
+      holderScript(),
+      SAFE_CHAIN_STOP_GENERATION,
+    ]) {
+      const check = Bun.spawnSync(["/bin/sh", "-n", "-c", text]);
+      expect(check.exitCode).toBe(0);
+    }
+  });
+
+  it("stops a generation's holders and processes by the numbers it wrote, and nothing else", () => {
+    expect(SAFE_CHAIN_STOP_GENERATION).toContain('sed -n 3p "$dir/out/$eco.$1"');
+    expect(SAFE_CHAIN_STOP_GENERATION).toContain('cat "$dir/pid/$eco.$1"');
+    expect(SAFE_CHAIN_STOP_GENERATION).toContain('""|*[!0-9]*) ;;');
+    expect(SAFE_CHAIN_STOP_GENERATION).not.toContain("socat");
   });
 });
