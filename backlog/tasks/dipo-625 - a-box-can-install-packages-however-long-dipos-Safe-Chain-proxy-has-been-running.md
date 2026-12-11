@@ -3,10 +3,10 @@ id: DIPO-625
 title: >-
   a box can install packages however long dipo's Safe-Chain proxy has been
   running
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-11 15:29'
-updated_date: '2026-12-11 15:42'
+updated_date: '2026-12-11 15:49'
 labels:
   - 'tier:M'
   - 'role:developer'
