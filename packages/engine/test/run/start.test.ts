@@ -1372,3 +1372,28 @@ describe("a host start that fails before or after its pending row (DIPO-564)", (
     );
   });
 });
+
+describe("the run carries the story's ci-change flag from its labels at claim (DIPO-617)", () => {
+  it("records the flag for a story labelled ci-change", async () => {
+    story("TASK-1", "Ready", { labels: ["tier:M", DEVELOPER_LABEL, "ci-change"] });
+    const result = resultOf<RunResult>(await run());
+    const runId = result.started[0]?.run as RunId;
+    expect(findRun(world.office, runId)?.ciChange).toBe(true);
+  });
+
+  it("records no flag for a story without the label, and reads an unreadable stored flag as none", async () => {
+    story("TASK-1", "Ready");
+    const result = resultOf<RunResult>(await run());
+    const runId = result.started[0]?.run as RunId;
+    expect(findRun(world.office, runId)?.ciChange).toBe(false);
+    for (const stored of [0, 2, -1]) {
+      world.office.immediate(() =>
+        world.office.run(
+          "update runs set ci_change = $stored where office_id = $office_id and run_id = $run",
+          { run: runId, stored },
+        ),
+      );
+      expect([stored, findRun(world.office, runId)?.ciChange]).toEqual([stored, false]);
+    }
+  });
+});

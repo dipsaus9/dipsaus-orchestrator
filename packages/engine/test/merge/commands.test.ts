@@ -193,6 +193,32 @@ describe("gate.approve", () => {
     expect(g.rejects).toEqual([{ run: s.run, gateId: gate, note: "leave CI alone" }]);
   });
 
+  it("keeps a ci-change story's PR that changes a workflow file a hand merge: approve refuses it and dipo never merges it (DIPO-617)", async () => {
+    s = await storyWorld();
+    s.w.office.immediate(() =>
+      s.w.office.run(
+        `insert into backlog_mirror (office_id, key, content_hash, kind, status, title, labels,
+           read_at, source)
+         values ($office_id, $key, 'h', 'task', 'In Review', 'A story', $labels, 0, 'branch')
+         on conflict (office_id, key) do update set labels = excluded.labels`,
+        { key: s.key, labels: JSON.stringify(["tier:L", "role:developer", "ci-change"]) },
+      ),
+    );
+    s.git.release.set(H1, [".github/workflows/ci.yml"]);
+    await s.tick();
+    const opened = mergeGatesOfRun(s.w.office, s.run)[0]!;
+    expect(opened).toMatchObject({ handMerge: "release-path", decision: null });
+    expect(opened.summary).toContain("the maintainer merges it by hand on GitHub");
+    const g = gatesOf(s);
+    expect(await refused(g.gates.approve(g.ctx(), { gate: opened.gate, note: "fine" }))).toBe(
+      "gate.handMergeOnly",
+    );
+    await s.tick();
+    expect(mergeGate(s.w.office, opened.gate)?.decision).toBeNull();
+    expect(s.host.armedAt).toEqual([]);
+    expect(g.kicks).toEqual([]);
+  });
+
   it("answers gate.notWaitingOnMaintainer for a gate decided by rule, and for one decided already", async () => {
     s = await storyWorld();
     await s.tick();

@@ -2,6 +2,12 @@
 // every guard that asks, the box's parts (`box/parts.ts`), its collisions (`box/collisions.ts`) and
 // the pickup gate's References (R31, `gate/rules.ts`), so they never disagree. It lives beside the
 // story folders it protects, since the gate (band 2) may not import the box (band 3, 0004).
+//
+// A story the maintainer labels `ci-change` (0012 F19, DIPO-617) may write the files under
+// `.github/workflows/`: each guard asks with the flag its run or story carries, and one that does
+// not know it asks without, so the workflows stay protected (fail-closed). Only the exact form
+// opens: a path in another case, with a `.`, `..` or empty segment, or a look-alike of
+// `.github/workflows/` stays `ci`, and every other kind still holds inside the folder.
 
 import { foldName, inStoryFolder, repoPathOf } from "./paths";
 
@@ -42,20 +48,44 @@ function lookAlike(text: string): string {
  * APFS volume finds files; and, as a second layer, a path with characters outside ASCII is also
  * protected when its look-alike fold (`.gitattributeſ`, `ｂacklog/`) names a protected file.
  * `folders` are the story folders (`StoryStore.storyFolders`): a path in one is the `backlog` kind.
+ * With `ciChange` (the story's `ci-change` flag), a file under `.github/workflows/` is not the `ci`
+ * kind (`openedWorkflow`); absent, it is.
  */
-export function protectedKind(path: string, folders: readonly string[]): ProtectedKind | null {
-  const kind = protectedOf(foldName(path), folders);
+export function protectedKind(
+  path: string,
+  folders: readonly string[],
+  options: { readonly ciChange?: boolean } = {},
+): ProtectedKind | null {
+  const workflow = options.ciChange === true && openedWorkflow(path);
+  const kind = protectedOf(foldName(path), folders, workflow);
   if (kind !== null) return kind;
   if (!/[^\p{ASCII}]/u.test(path)) return null;
-  return protectedOf(lookAlike(path), folders.map(lookAlike));
+  return protectedOf(lookAlike(path), folders.map(lookAlike), workflow);
 }
 
-function protectedOf(key: string, folders: readonly string[]): ProtectedKind | null {
+/** The folder a `ci-change` story may write in (0008, 0012 F19), exactly as git names it. */
+const WORKFLOWS = ".github/workflows/";
+
+/**
+ * True for a file below `WORKFLOWS` written exactly so: no other case, and no `.`, `..` or empty
+ * segment that could leave the folder or name it another way.
+ */
+function openedWorkflow(path: string): boolean {
+  if (!path.startsWith(WORKFLOWS)) return false;
+  const rest = path.slice(WORKFLOWS.length).split("/");
+  return rest.every((segment) => segment !== "" && segment !== "." && segment !== "..");
+}
+
+function protectedOf(
+  key: string,
+  folders: readonly string[],
+  workflow: boolean,
+): ProtectedKind | null {
   const parts = key.split("/");
   if (parts.includes(".git")) return "git";
   if (inStoryFolder(key, folders)) return "backlog";
   if (parts[0] === ".dipo") return "dipo";
-  if (parts[0] === ".github") return "ci";
+  if (parts[0] === ".github" && !workflow) return "ci";
   if (key === ".claude/settings.json" || key === ".claude/settings.local.json") return "claude";
   const name = parts.at(-1);
   if (name === ".gitattributes" || name === ".gitmodules") return "gitConfig";

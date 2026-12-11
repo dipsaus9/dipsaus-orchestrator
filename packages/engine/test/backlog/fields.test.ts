@@ -10,6 +10,7 @@ import { labelEditArgs } from "../../src/backlog";
 import {
   emitFieldBlock,
   FieldBlockError,
+  isValidLabel,
   parseFieldBlock,
   readLabels,
   spliceFieldBlock,
@@ -285,6 +286,7 @@ describe("the reserved labels", () => {
       tiers: ["M"],
       roles: ["developer"],
       testBeforeMerge: true,
+      ciChange: false,
       other: ["docs", "area:CLI"],
       invalid: [],
     });
@@ -292,8 +294,27 @@ describe("the reserved labels", () => {
       tiers: [],
       roles: [],
       testBeforeMerge: false,
+      ciChange: false,
       other: [],
       invalid: [],
+    });
+  });
+
+  it("reads ci-change as the reserved flag, not as an other label (DIPO-617)", () => {
+    expect(isValidLabel("ci-change")).toBe(true);
+    expect(readLabels(["tier:L", "ci-change", "ci"])).toEqual({
+      tiers: ["L"],
+      roles: [],
+      testBeforeMerge: false,
+      ciChange: true,
+      other: ["ci"],
+      invalid: [],
+    });
+    // Only the exact label is the flag.
+    expect(readLabels(["ci-changes", "CI-change"])).toMatchObject({
+      ciChange: false,
+      other: ["ci-changes"],
+      invalid: ["CI-change"],
     });
   });
 

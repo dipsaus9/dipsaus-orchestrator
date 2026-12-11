@@ -1,6 +1,8 @@
 // R31 (DIPO-409): a pickup gate refuses a story whose References name a path the box protects, with
 // the same `protectedKind` the scope-violation park uses, and Ready mode does not check it. The
 // fail-closed read is shown on the real `readGateInput` path with a store whose folders cannot be read.
+// A story labelled `ci-change` may name a file under `.github/workflows/`, and nothing else
+// protected (DIPO-617).
 
 import { describe, expect, it } from "bun:test";
 
@@ -81,6 +83,46 @@ describe("R31 at pickup", () => {
     expect(evaluateGate(input(), "ready").passed).toBe(true);
     expect(evaluateGate(input({ status: "Ready" }), "pickup").passed).toBe(true);
     expect(PASSING_STORY.references).toEqual(["packages/export/", "docs/export.md"]);
+  });
+});
+
+describe("R31 for a story labelled ci-change (DIPO-617)", () => {
+  const CI_LABELS = ["tier:M", "role:developer", "ci-change"];
+  const failuresOf = (references: readonly string[], labels = CI_LABELS) =>
+    evaluateGate(input({ status: "Ready", references: [...references], labels }), "pickup")
+      .failures;
+
+  it("passes a reference to a workflow file, release.yml included", () => {
+    expect(
+      failuresOf([".github/workflows/ci.yml", "./.github/workflows/release.yml", "packages/x/"]),
+    ).toEqual([]);
+  });
+
+  it("fails the same story without the label", () => {
+    expect(
+      failuresOf([".github/workflows/ci.yml"], ["tier:M", "role:developer"]).map((f) => f.rule),
+    ).toEqual(["R31"]);
+  });
+
+  it("still fails CODEOWNERS, the rest of .github/, the other kinds and the bypass forms", () => {
+    const fullwidthC = String.fromCodePoint(0xff23);
+    for (const path of [
+      ".github/CODEOWNERS",
+      ".github/dependabot.yml",
+      ".github/actions/smoke/action.yml",
+      ".github/",
+      ".github/workflows/",
+      ".github/workflows/../CODEOWNERS",
+      ".GitHub/Workflows/ci.yml",
+      `.github/${fullwidthC}ODEOWNERS`,
+      ".github/workflows/.gitattributes",
+      ".dipo/office.yaml",
+      "backlog/tasks/a.md",
+      ".claude/settings.json",
+      "bunfig.toml",
+    ]) {
+      expect([path, failuresOf([path]).some((f) => f.rule === "R31")]).toEqual([path, true]);
+    }
   });
 });
 

@@ -350,6 +350,11 @@ function roleKindOf(run: { readonly roleFile?: { readonly kind?: RoleKind | null
   return kind === undefined || kind === null || kind === "code" ? {} : { roleKind: kind };
 }
 
+/** A run's `ci-change` flag for its `PartRun` (DIPO-617); nothing for a run without it. */
+function ciChangeOf(run: { readonly ciChange?: boolean }): { readonly ciChange?: true } {
+  return run.ciChange === true ? { ciChange: true } : {};
+}
+
 function partStepRecorder(
   options: RunsOptions,
 ): (run: PartRun, part: { readonly commit: string }) => void {
@@ -836,6 +841,7 @@ function runPathsOf(options: RunsOptions, tmpRoot: string): RunPaths {
         box: boxName(runId),
         ...(run.boxViewSha == null ? {} : { viewSha: run.boxViewSha }),
         ...roleKindOf(run),
+        ...ciChangeOf(run),
         ...(paths === null ? {} : { runDir: paths.runDir }),
       };
     },
@@ -1519,6 +1525,7 @@ function mergePortsOf(
           startSha: run.startSha ?? "",
           box: boxName(run.runId),
           ...roleKindOf(run),
+          ...ciChangeOf(run),
         },
         merged,
       );

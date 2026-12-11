@@ -994,6 +994,7 @@ export class StoryMerges {
       branch: run.branch as string,
       startSha: run.startSha as string,
       criteriaCi: reportedCiCriteria(ctx.office, run.runId),
+      ...(run.ciChange === true ? { ciChange: true } : {}),
       ...(this.#deps.itemMax === undefined
         ? {}
         : { itemMax: this.#deps.itemMax(ctx.officeId, run) }),

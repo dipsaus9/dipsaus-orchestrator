@@ -340,11 +340,14 @@ export const r12: RuleCheck = (context) =>
  * R31 (pickup mode only): no reference names a path the box protects, by the same `protectedKind`
  * the scope-violation park uses. A story for a builder or the maintainer may name such a path and
  * stay Ready, so Ready mode does not check it. A leading `./` is dropped first, since a reference is
- * written by hand. A link is never a reference, so it is not refused.
+ * written by hand. A link is never a reference, so it is not refused. A story labelled `ci-change`
+ * may name a file under `.github/workflows/` (0012 F19).
  */
 export const r31: RuleCheck = (context) =>
   context.story.references.flatMap((path) => {
-    const kind = protectedKind(path.replace(/^(?:\.\/)+/, ""), context.input.storyFolders);
+    const kind = protectedKind(path.replace(/^(?:\.\/)+/, ""), context.input.storyFolders, {
+      ciChange: context.labels.ciChange,
+    });
     return kind === null || kind === "link"
       ? []
       : fail(

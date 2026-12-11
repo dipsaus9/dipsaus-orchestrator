@@ -848,6 +848,7 @@ export async function mergeOutsideBox(
         baseRef: base.ref,
         write: true,
         scratch,
+        ciChange: run.ciChange === true,
       });
       if (plan.kind !== "merge" || plan.commit === null) return { plan, changes: null, hunks: [] };
       if (base.conflictsOnly && !conflicted(plan)) return { plan, changes: null, hunks: [] };
@@ -1153,6 +1154,7 @@ export class ConflictResumes implements ConflictResumer {
         base: ref.base,
         baseRef: ref.ref,
         write: false,
+        ciChange: run.ciChange === true,
       });
       return { ...planned, base: ref.base };
     });

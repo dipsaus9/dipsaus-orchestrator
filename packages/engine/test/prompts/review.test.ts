@@ -2,6 +2,9 @@
 // L1+L2 system file of the reviewer, and the review task message with the section 4 inputs and
 // nothing of the worker's report, notes or handoff.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "bun:test";
 
 import {
@@ -19,7 +22,7 @@ import {
 import { WORKER_REPORT_SECTION_MAX } from "../../src/prompts/review";
 import { SAFE_CHAIN_LINES_MAX, safeChainFeedback } from "../../src/prompts/feedback";
 import type { ReviewFinding } from "../../src/workers/types";
-import { expectGolden, fixtureStory } from "./helpers";
+import { expectGolden, fixtureStory, GOLDEN_DIR } from "./helpers";
 
 const TASK_FILE = "backlog/tasks/shop-12 - Add-a-greeting.md";
 const BASE = "1a2b3c4";
@@ -202,6 +205,21 @@ describe("the reviewer's system file (L1 + L2)", () => {
       "Mark it unmet, with a blocking finding, when the evidence names no such test or job",
     );
     expect(text).toContain("each criterion with its status (`met`, `unmet` or `ci`) and evidence");
+  });
+
+  it("makes a removed, skipped or weakened workflow job, step, trigger or required check a blocking correctness finding (DIPO-617)", () => {
+    const text = box();
+    const rule =
+      "A change to a CI workflow under `.github/workflows/` that removes, skips or weakens a job, a step, a trigger or the required `ci-ok` check is a blocking `correctness` finding, whatever the story asks.";
+    expect(text).toContain(rule);
+    expect(text).toContain(
+      "Weakening includes `continue-on-error`, an `if` that never holds, a dropped test step and a narrowed `paths` filter.",
+    );
+    expect(text).toContain(
+      "for a removal, quote the nearest changed line of the pushed commit, such as the `needs` list of `ci-ok`.",
+    );
+    const golden = readFileSync(join(GOLDEN_DIR, "system-review-box-reviewer.md"), "utf8");
+    expect(golden).toContain(rule);
   });
 
   it("flags tests that take expected values from the code under test as blocking test findings", () => {
