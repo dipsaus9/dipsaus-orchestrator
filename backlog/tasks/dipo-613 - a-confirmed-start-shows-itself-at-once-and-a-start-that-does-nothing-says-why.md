@@ -1,10 +1,10 @@
 ---
 id: DIPO-613
 title: a confirm of an offered story starts it or says why it did not
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-10 14:11'
-updated_date: '2026-12-10 14:13'
+updated_date: '2026-12-11 10:26'
 labels:
   - 'tier:M'
   - 'role:developer'
