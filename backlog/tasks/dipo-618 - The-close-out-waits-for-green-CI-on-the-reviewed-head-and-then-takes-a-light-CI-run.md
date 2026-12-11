@@ -10,6 +10,7 @@ updated_date: '2026-12-11 11:46'
 labels:
   - 'tier:L'
   - 'role:developer'
+  - ci-change
 milestone: m-7
 dependencies:
   - DIPO-617
