@@ -3,10 +3,10 @@ id: DIPO-622
 title: >-
   a planning session goes on by itself once my decisions have landed and shows
   when its stories merged
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-11 15:06'
-updated_date: '2026-12-11 15:23'
+updated_date: '2026-12-11 15:42'
 labels:
   - 'tier:M'
   - 'role:developer'
