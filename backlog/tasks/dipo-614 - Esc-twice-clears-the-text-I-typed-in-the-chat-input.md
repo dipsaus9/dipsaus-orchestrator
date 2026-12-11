@@ -1,10 +1,10 @@
 ---
 id: DIPO-614
 title: Esc twice clears the text I typed in the chat input
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-11 08:52'
-updated_date: '2026-12-11 08:52'
+updated_date: '2026-12-11 08:56'
 labels:
   - 'tier:S'
   - 'role:developer'
