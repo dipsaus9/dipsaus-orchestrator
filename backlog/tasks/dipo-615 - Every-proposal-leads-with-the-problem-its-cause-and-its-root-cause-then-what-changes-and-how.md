@@ -3,10 +3,10 @@ id: DIPO-615
 title: >-
   Every proposal leads with the problem, its cause and its root cause, then what
   changes and how
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-11 09:12'
-updated_date: '2026-12-11 09:18'
+updated_date: '2026-12-11 09:31'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -105,12 +105,12 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The proposal schema refuses a story, edit, split, refine or fix proposal whose summary has no brief, or whose brief lacks one of change, problem, cause, seen, origin, fix, how, effort or architecture
-- [ ] #2 change accepts only feature, improvement or bug, and ADR 0012 and the assistant's contract define each of the three in one line
-- [ ] #3 The focused card shows the brief in the order change, problem, cause, seen, origin, fix, how, effort with the tier, architecture, then what it does not do, the ADR lines and the risks
-- [ ] #4 An unfocused card shows the proposal's kind and its problem line in place of the count line
-- [ ] #5 A filed story, a split's new story and a refined draft hold the brief as sections above What it does not do, and an edit's brief shows on its card only
-- [ ] #6 The filing review reports a cause finding when a file, line or ADR quote in the brief's cause or origin is not real at the base
-- [ ] #7 A proposal stored without a brief still shows its card with its lists and no error
-- [ ] #8 The TUI proposal form shows and reads back every brief field, so an edited proposal keeps its brief
+- [x] #1 The proposal schema refuses a story, edit, split, refine or fix proposal whose summary has no brief, or whose brief lacks one of change, problem, cause, seen, origin, fix, how, effort or architecture
+- [x] #2 change accepts only feature, improvement or bug, and ADR 0012 and the assistant's contract define each of the three in one line
+- [x] #3 The focused card shows the brief in the order change, problem, cause, seen, origin, fix, how, effort with the tier, architecture, then what it does not do, the ADR lines and the risks
+- [x] #4 An unfocused card shows the proposal's kind and its problem line in place of the count line
+- [x] #5 A filed story, a split's new story and a refined draft hold the brief as sections above What it does not do, and an edit's brief shows on its card only
+- [x] #6 The filing review reports a cause finding when a file, line or ADR quote in the brief's cause or origin is not real at the base
+- [x] #7 A proposal stored without a brief still shows its card with its lists and no error
+- [x] #8 The TUI proposal form shows and reads back every brief field, so an edited proposal keeps its brief
 <!-- AC:END -->
