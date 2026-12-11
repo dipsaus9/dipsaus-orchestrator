@@ -27,13 +27,26 @@ export type ChainOutcome =
 /** `office.chain` for `office`. */
 export type ReadChain = (office: OfficeId) => Promise<ChainOutcome>;
 
+/**
+ * A failed or warning rule as `story.gate` sends it: `name` and `text` (DIPO-616) are absent from
+ * an older engine.
+ */
+export interface GateRuleFacts {
+  readonly rule: string;
+  readonly message: string;
+  readonly name?: string | undefined;
+  readonly text?: string | undefined;
+}
+
 /** What `story.gate` answered, as far as the Queue's preview shows it. */
 export interface GateFacts {
   readonly passed: boolean;
   readonly rules: number;
-  readonly failures: readonly { readonly rule: string; readonly message: string }[];
-  readonly warnings?: readonly { readonly rule: string; readonly message: string }[] | undefined;
+  readonly failures: readonly GateRuleFacts[];
+  readonly warnings?: readonly GateRuleFacts[] | undefined;
   readonly touches?: readonly string[] | undefined;
+  /** The story's Story line, absent when it has none or the engine is older (DIPO-616). */
+  readonly storyLine?: string | undefined;
 }
 
 export type GateOutcome =

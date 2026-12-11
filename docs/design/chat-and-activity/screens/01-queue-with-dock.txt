@@ -5,13 +5,13 @@
 [hi]**WAITING ON A DEPENDENCY**[/]                                    [dim]1  [/][faint]│[/]  [dim]REFINED · not Ready yet · tier M[/]
   [acc]○[/] [dim]DIPO-518[/]  Run the skills and plugins pr…  [dim]M[/]  [dim]needs [/][ok]519→[/]   [faint]│[/]  [hi]**DIPO-116 Propose decision 0023 on how roles**[/]
                                                               [faint]│[/]  [hi]**and the office grant skills and plugins**[/]
-[hi]**REFINED · not Ready yet**[/]                                    [dim]3  [/][faint]│[/]
-[sel][acc]▌[/] [err]✗[/] [dim]DIPO-116[/]  [hi]Propose decision 0023 on how    [/][dim]M[/]  [dim]R15 unknowns[/] [/][faint]│[/]  [dim]Gate     [/][err]✗[/] R15 the unknowns list is missing
-  [err]✗[/] [dim]DIPO-288[/]  Yarn, bun.lockb, pnpm           [dim]M[/]  [dim]no test plan[/] [faint]│[/]  [dim]Needs    [/][ok]all done[/]
-  [err]✗[/] [dim]DIPO-437[/]  Keep dipo's temp folder         [dim]M[/]  [dim]not checked[/]  [faint]│[/]  [dim]Unblocks [/]nothing: DIPO-518 now needs 519
-                                                              [faint]│[/]
-[dim]  . show done (469)[/]                                           [faint]│[/]  [dim]CHAIN[/]
-                                                              [faint]│[/]  [err]116✗[/] · replaced by [ok]519[/] → 518
+[hi]**REFINED · not Ready yet**[/]                                    [dim]3  [/][faint]│[/]  As maintainer I want a decision on how roles
+[sel][acc]▌[/] [err]✗[/] [dim]DIPO-116[/]  [hi]Propose decision 0023 on how    [/][dim]M[/]  [dim]R15 unknowns[/] [/][faint]│[/]  and the office grant skills and plugins so that
+  [err]✗[/] [dim]DIPO-288[/]  Yarn, bun.lockb, pnpm           [dim]M[/]  [dim]no test plan[/] [faint]│[/]  each session gets only what it needs.
+  [err]✗[/] [dim]DIPO-437[/]  Keep dipo's temp folder         [dim]M[/]  [dim]not checked[/]  [faint]│[/]
+                                                              [faint]│[/]  [dim]Gate     [/][err]✗[/] 1 rule fails
+[dim]  . show done (469)[/]                                           [faint]│[/]           [dim]R15[/] [hi]Unknowns:[/] unknowns list is
+                                                              [faint]│[/]               missing; add unknowns: [] to the
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  [dim]in Queue · on DIPO-116 · Refined, gate ✗ R15[/]                                          [dim]/general asks without it [/]
 
@@ -33,3 +33,4 @@
 Where the panel does not fit (spec.md P7) the chat is a strip (09-queue-chat-strip.txt); tab gives it the keyboard and grows it to this dock in the lower part of the body under a rule; esc shrinks it back. The dock shows one dim context line (room · item · its state; `/general` drops the item, `/here` brings it back), then the conversation exactly as the Plan view draws it (07-plan.txt, DIPO-487, DIPO-491): your message a block with ` > ` on the shade background (not drawn in this text form) with a blank row before and after; each answer starting with ` ● `, its fold line dim and its text indented 3; cards with the `▌` bar and sel background when focused; the input ` > ` at the foot.
 The room above keeps its rows; the Queue list is cut to the rows that fit. With an empty input ↑ moves to the last card, ↑↓ over cards. The footer shows the dock's keys while it has focus; `tab` gives focus back to the room and the footer shows the room's keys again.
 A command card never runs `dipo drop`: `c` copies the line, `X` opens the existing drop prompt (12-states.txt) with DIPO-116 filled in.
+The preview (DIPO-616): the Story line under the title, plain and wrapped to the preview's width; a failing gate says how many rules fail (`✗ 1 rule fails`) and lists one entry per failure in rule order, a rule failed twice twice: the id dim, the rule's name hi with a colon and the text, wrapped under the name. The rest of the preview is cut to the rows the dock leaves.

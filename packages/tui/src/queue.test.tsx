@@ -802,3 +802,164 @@ describe("setting Refined stories Ready from the Queue (DIPO-482)", () => {
     expect(session.commands.filter((sent) => sent.name === "story.ready")).toEqual([]);
   });
 });
+
+/** The preview's lines: the part of each frame line right of the pane, trimmed. */
+function previewOf(frame: string): string[] {
+  return lines(frame).map((line) => {
+    const at = line.indexOf("│  ");
+    return at === -1 ? "" : line.slice(at + 3).trimEnd();
+  });
+}
+
+const STORY_LINE =
+  "As maintainer I want every failed rule named in the preview so that I can fix a story without the decision file.";
+
+/** Opens `plan` focused on DIPO-610, a Refined story whose gate read is `gate`. */
+async function openGate(gate: Record<string, unknown>) {
+  const base = goldenSnapshots.get(OFFICES.dipsaus)!;
+  const stories = [
+    queued(610, "Name every failed rule", "refined", {
+      gateFailures: [failure("R05", "Story line holds a backtick; write it in plain words")],
+    }),
+  ];
+  const view = await mount({
+    columns: 120,
+    rows: 30,
+    snapshots: new Map([[OFFICES.dipsaus, { ...base, work: [], stories } as typeof base]]),
+    gates: new Map<string, unknown>([
+      ["DIPO-610", { story: "DIPO-610", key: "sto_01J9ZK5Q8W3V4X6Y7Z8A9B610", rules: 29, ...gate }],
+    ]),
+  });
+  mounted.push(view.ui);
+  await view.ui.waitFor("daemon live");
+  await view.ui.press("3");
+  await view.ui.press("right");
+  await focus(view.ui, "DIPO-610");
+  return view;
+}
+
+/** A failure of DIPO-610 as a `story.gate` that names its rule sends it. */
+const named = (rule: string, name: string, text: string) => ({
+  rule,
+  name,
+  text,
+  message: `ready DIPO-610 failed ${rule}: ${text}`,
+});
+
+describe("the preview names every failed rule and shows the Story line (DIPO-616)", () => {
+  it("lists each failure with its id, name and text, and names the rules to fix", async () => {
+    const view = await openGate({
+      passed: false,
+      storyLine: STORY_LINE,
+      failures: [
+        named("R05", "Story line", "Story line holds a backtick; write it in plain words"),
+        named("R05", "Story line", "Story line holds code (`a.b()`); write it in plain words"),
+        named("R17", "Role", "needs a role label role:<name>; the roster has developer"),
+      ],
+    });
+    const frame = await view.ui.waitFor("2 rules fail");
+    const preview = previewOf(frame);
+    const at = preview.indexOf("Gate     ✗ 2 rules fail");
+    // At 120 columns the preview is 54 wide: each entry wraps under its id.
+    expect(preview.slice(at, at + 7)).toEqual([
+      "Gate     ✗ 2 rules fail",
+      "         R05 Story line: Story line holds a backtick;",
+      "             write it in plain words",
+      "         R05 Story line: Story line holds code",
+      "             (`a.b()`); write it in plain words",
+      "         R17 Role: needs a role label role:<name>; the",
+      "             roster has developer",
+    ]);
+    const next = preview.findIndex((line) => line.startsWith("Next  "));
+    expect(
+      preview
+        .slice(next, next + 2)
+        .join(" ")
+        .replace(/ +/g, " "),
+    ).toBe("Next fix the Story line (R05) and the Role (R17), then set it Ready");
+    // The Story line sits under the title, wrapped to the preview's width.
+    const title = preview.indexOf("DIPO-610 Name every failed rule");
+    expect(preview.slice(title + 1, title + 4)).toEqual([
+      "As maintainer I want every failed rule named in the",
+      "preview so that I can fix a story without the decision",
+      "file.",
+    ]);
+    // The row's reason column still shows the first failure's text, cut to the column.
+    expect(frame).toMatch(/▌ ✗ DIPO-610 .* Story line hol…│/);
+  });
+
+  it("shows a Ready story's Story line under its title in now and still ends with its start lines", async () => {
+    const base = goldenSnapshots.get(OFFICES.dipsaus)!;
+    const view = await mount({
+      columns: 120,
+      rows: 30,
+      snapshots: new Map([
+        [
+          OFFICES.dipsaus,
+          {
+            ...base,
+            work: [],
+            stories: [queued(611, "Show the Story line", "ready")],
+          } as typeof base,
+        ],
+      ]),
+      milestones: {
+        now: { canStart: [ref(611)], waiting: 0, notReady: 0 },
+        milestones: [],
+        done: 0,
+      },
+      gates: new Map<string, unknown>([
+        [
+          "DIPO-611",
+          {
+            story: "DIPO-611",
+            key: "sto_01J9ZK5Q8W3V4X6Y7Z8A9B611",
+            passed: true,
+            failures: [],
+            rules: 29,
+            storyLine: STORY_LINE,
+          },
+        ],
+      ]),
+    });
+    mounted.push(view.ui);
+    await view.ui.waitFor("daemon live");
+    await view.ui.press("3");
+    const all = previewOf(await view.ui.waitFor("Gate     ✓ 29 rules"));
+    const preview = all.slice(all.indexOf("READY · tier M · next up"));
+    expect(preview.slice(0, 6)).toEqual([
+      "READY · tier M · next up",
+      "DIPO-611 Show the Story line",
+      "As maintainer I want every failed rule named in the",
+      "preview so that I can fix a story without the decision",
+      "file.",
+      "",
+    ]);
+    const shown = preview.filter((line) => line !== "");
+    expect(shown.slice(-2)).toEqual([
+      "Starts on r, or by itself as next up once",
+      "its files overlap no running story.",
+    ]);
+  });
+
+  it("shows each failure's id and message and no Story line from an engine without names", async () => {
+    const view = await openGate({
+      passed: false,
+      failures: [
+        { rule: "R05", message: "ready DIPO-610 failed R05: Story line holds a backtick" },
+        { rule: "R17", message: "ready DIPO-610 failed R17: needs a role label" },
+      ],
+    });
+    const frame = await view.ui.waitFor("Gate     ✗ R05");
+    const preview = previewOf(frame);
+    const title = preview.indexOf("DIPO-610 Name every failed rule");
+    expect(preview[title + 1]).toBe("");
+    const at = preview.findIndex((line) => line.startsWith("Gate "));
+    // As before names: the line and each further failure are cut to the preview's width.
+    expect(preview.slice(at, at + 2)).toEqual([
+      "Gate     ✗ R05 Story line holds a backtick; write it i",
+      "           R17 ready DIPO-610 failed R17: needs a role",
+    ]);
+    expect(frame).toContain("Next  fix R05, R17, then set it Ready");
+  });
+});

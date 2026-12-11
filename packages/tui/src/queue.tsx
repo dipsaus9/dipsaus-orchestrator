@@ -6,7 +6,8 @@
 // (it moves by itself), a bare `needs 449` (it waits too), or the first failed Ready gate rule),
 // `+ N more` for the stories past the fourth, a finished milestone folded to one line, the stories
 // without a milestone last. From 100 columns the preview of the selected row sits at the right: a
-// story's gate (`✓ 31 rules`), needs, unblocks, touches and the CHAIN picture, a milestone's
+// story's Story line, gate (`✓ 31 rules`, or every failed rule with its id, name and text, DIPO-616),
+// needs, unblocks, touches and the CHAIN picture, a milestone's
 // description, progress, what is Ready, why the rest is not, the next story and its chain.
 // Everything in it is what the engine sent (`office.milestones`, `office.chain`, `story.gate`). `.`
 // shows the Done stories (N). Rows are cut to the width.
@@ -180,7 +181,11 @@ function withGate(view: StoryView, gate: GateFacts | null | undefined): StoryVie
   }
   const failures = gate.failures.map((failure) => {
     const own = view.gateFailures?.find((entry) => entry.rule === failure.rule);
-    return { rule: failure.rule, message: failure.message, text: own?.text ?? failure.message };
+    return {
+      rule: failure.rule,
+      message: failure.message,
+      text: failure.text ?? own?.text ?? failure.message,
+    };
   });
   const { gatePasses: _passes, ...rest } = view;
   return {
@@ -595,21 +600,65 @@ interface PreviewInput {
 
 const label = (text: string): Span => ({ text: text.padEnd(LABEL_WIDTH), role: "dim" });
 
-function gateSpans(input: PreviewInput): Span[] {
-  const { gate, row, display } = input;
+/** Whether every failure of a failed gate carries its rule's name: an older engine sends none (DIPO-616). */
+function namedFailures(gate: GateFacts): boolean {
+  return gate.failures.length > 0 && gate.failures.every((failure) => failure.name !== undefined);
+}
+
+/** `2 rules fail`: how many rules a failed gate fails, a rule failed twice counted once. */
+function failCount(gate: GateFacts): string {
+  const rules = new Set(gate.failures.map((failure) => failure.rule)).size;
+  return rules === 1 ? "1 rule fails" : `${rules} rules fail`;
+}
+
+/**
+ * The Gate line and, for a failed gate, one entry per failure in rule order: its id, its rule's
+ * name and its text, wrapped under the label (DIPO-616). From an older engine, without names, the
+ * line shows the first failure's id and message and each further failure follows as id and message.
+ */
+function gateLines(input: PreviewInput): Span[][] {
+  const { gate, row, display, width } = input;
   const g = glyphs(display.ascii);
-  if (gate === undefined) return [{ text: g.ellipsis, role: "dim" }];
-  if (gate === null) return [{ text: "unavailable", role: "dim" }];
+  if (gate === undefined) return [[label("Gate"), { text: g.ellipsis, role: "dim" }]];
+  if (gate === null) return [[label("Gate"), { text: "unavailable", role: "dim" }]];
+  const indent: Span = { text: " ".repeat(LABEL_WIDTH) };
+  if (!gate.passed && namedFailures(gate)) {
+    const lines: Span[][] = [
+      [label("Gate"), { text: g.failed, role: "err" }, { text: ` ${failCount(gate)}` }],
+    ];
+    for (const failure of gate.failures) {
+      const words = [
+        ...wordsOf(`${failure.name ?? ""}:`, "hi"),
+        ...wordsOf(failure.text ?? failure.message),
+      ];
+      const hang = failure.rule.length + 1;
+      wrapWords(words, Math.max(1, width - LABEL_WIDTH - hang)).forEach((spans, i) => {
+        lines.push([
+          indent,
+          i === 0 ? { text: `${failure.rule} `, role: "dim" } : { text: " ".repeat(hang) },
+          ...spans,
+        ]);
+      });
+    }
+    return lines;
+  }
   if (!gate.passed) {
-    const failure = gate.failures[0];
-    const own = row.view.gateFailures?.find((entry) => entry.rule === failure?.rule);
+    const text = (failure: GateFacts["failures"][number] | undefined) => {
+      const own = row.view.gateFailures?.find((entry) => entry.rule === failure?.rule);
+      return `${failure?.rule ?? ""} ${own?.text ?? failure?.message ?? ""}`.trimEnd();
+    };
+    const [first, ...rest] = gate.failures;
     return [
-      { text: g.failed, role: "err" },
-      { text: ` ${failure?.rule ?? ""} ${own?.text ?? failure?.message ?? ""}`.trimEnd() },
+      [label("Gate"), { text: g.failed, role: "err" }, { text: ` ${text(first)}` }],
+      ...rest.map((failure): Span[] => [indent, { text: `  ${text(failure)}` }]),
     ];
   }
   const warnings = gate.warnings ?? [];
-  const spans: Span[] = [{ text: g.met, role: "ok" }, { text: ` ${gate.rules} rules` }];
+  const spans: Span[] = [
+    label("Gate"),
+    { text: g.met, role: "ok" },
+    { text: ` ${gate.rules} rules` },
+  ];
   if (warnings.length > 0) {
     spans.push(
       { text: ` ${g.dot} ` },
@@ -617,7 +666,7 @@ function gateSpans(input: PreviewInput): Span[] {
       { text: ` ${warnings[0]?.rule ?? ""}` },
     );
   }
-  return spans;
+  return [spans];
 }
 
 /** The dim line over the title: the group, the tier and, for the story that starts first, that it is next up. */
@@ -662,34 +711,54 @@ function chainLines(rows: Chain["rows"], chain: Chain, display: Display): Span[]
   return lines;
 }
 
-/** The last line of a Refined story's preview: the next step to make it Ready (DIPO-496). */
-function nextStepLine(input: PreviewInput): Span[] {
-  const { row, gate } = input;
+/** `a`, `a and b`, `a, b and c`. */
+function sentenceList(items: readonly string[]): string {
+  return items.length <= 1
+    ? (items[0] ?? "")
+    : `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`;
+}
+
+/** The rules to fix, by name and id when the engine named them: `the Story line (R05)` (DIPO-616). */
+function fixText(gate: GateFacts | null | undefined, own: readonly string[]): string {
+  if (gate !== undefined && gate !== null && namedFailures(gate)) {
+    const named = new Map(gate.failures.map((failure) => [failure.rule, failure.name ?? ""]));
+    return sentenceList([...named].map(([rule, name]) => `the ${name} (${rule})`));
+  }
+  const rules = (gate === undefined || gate === null ? [] : gate.failures).map(
+    (failure) => failure.rule,
+  );
+  return [...new Set(rules.length > 0 ? rules : own)].join(", ");
+}
+
+/** The last lines of a Refined story's preview: the next step to make it Ready (DIPO-496). */
+function nextStepLines(input: PreviewInput): Span[][] {
+  const { row, gate, width } = input;
   const id = String(row.view.story);
   const passes = gate === undefined || gate === null ? row.view.gatePasses === true : gate.passed;
   if (passes) {
     return [
-      { text: "Next  ", role: "dim" },
-      { text: "space", role: "acc" },
-      { text: " then " },
-      { text: "Y", role: "acc" },
-      { text: ` here, or dipo ready ${id}` },
+      [
+        { text: "Next  ", role: "dim" },
+        { text: "space", role: "acc" },
+        { text: " then " },
+        { text: "Y", role: "acc" },
+        { text: ` here, or dipo ready ${id}` },
+      ],
     ];
   }
-  const rules = (gate === undefined || gate === null ? [] : gate.failures)
-    .map((failure) => failure.rule)
-    .filter((rule): rule is string => rule !== undefined);
-  const own = (row.view.gateFailures ?? []).map((failure) => failure.rule);
-  const fix = [...new Set(rules.length > 0 ? rules : own)];
-  return [
-    { text: "Next  ", role: "dim" },
-    {
-      text:
-        fix.length === 0
-          ? "check the gate: it has no decision for this content yet"
-          : `fix ${fix.join(", ")}, then set it Ready`,
-    },
-  ];
+  const fix = fixText(
+    gate,
+    (row.view.gateFailures ?? []).map((failure) => failure.rule),
+  );
+  const step =
+    fix === ""
+      ? "check the gate: it has no decision for this content yet"
+      : `fix ${fix}, then set it Ready`;
+  const next = "Next  ";
+  return wrapWords(wordsOf(step), Math.max(1, width - next.length)).map((spans, i) => [
+    i === 0 ? { text: next, role: "dim" } : { text: " ".repeat(next.length) },
+    ...spans,
+  ]);
 }
 
 /** How a story that can start does: by `r`, or by itself once it is next up (DIPO-532). */
@@ -714,13 +783,15 @@ function previewLines(input: PreviewInput): Span[][] {
   for (const text of wrap(`${view.story} ${view.title}`, Math.min(60, width))) {
     lines.push([{ text, role: "hi", bold: true }]);
   }
+  // The Story line under the title, from `story.gate` (DIPO-616).
+  for (const text of wrap(gate?.storyLine ?? "", Math.min(60, width))) lines.push([{ text }]);
   lines.push([]);
   const waitingOn = view.waitingOn ?? [];
   if (row.group === "waiting" && waitingOn.length > 0) {
     lines.push([{ text: `Waiting on ${waitingOn.join(", ")}`, role: "dim" }], []);
   }
   const node = chain.nodes.find((candidate) => candidate.story === view.story);
-  lines.push([label("Gate"), ...gateSpans(input)]);
+  lines.push(...gateLines(input));
   lines.push([
     label("Needs"),
     ...(waitingOn.length === 0
@@ -737,7 +808,7 @@ function previewLines(input: PreviewInput): Span[][] {
   touches.forEach((path, i) => {
     lines.push([i === 0 ? label("Touches") : { text: " ".repeat(LABEL_WIDTH) }, { text: path }]);
   });
-  if (row.group === "refined") lines.push([], nextStepLine(input));
+  if (row.group === "refined") lines.push([], ...nextStepLines(input));
   if (input.view === "now" && row.group === "ready") lines.push([], ...startLines(row));
   return lines;
 }

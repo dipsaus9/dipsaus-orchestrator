@@ -5,21 +5,21 @@
 [hi]**READY**[/]                                                      [dim]1  [/][faint]│[/]  [dim]READY · tier M · offered as next up[/]
 [sel][acc]▌[/] [ok]→[/] [dim]DIPO-452[/]  [hi]File every idea as a draft[/]      [dim]M[/]  [ok]next up  [/]    [/][faint]│[/]  [hi]**DIPO-452 File every incoming idea**[/]
                                                               [faint]│[/]  [hi]**as a draft and triage drafts**[/]
-[hi]**WAITING ON A DEPENDENCY**[/]                                    [dim]4  [/][faint]│[/]
-  [acc]○[/] [dim]DIPO-448[/]  Keep session decisions          [dim]M[/]  [dim]needs [/][err]447✗[/]   [faint]│[/]  [dim]Gate     [/][ok]✓[/] 31 rules · [acc]1 warning[/] R29
-  [acc]○[/] [dim]DIPO-449[/]  Plan in the TUI                 [dim]M[/]  [dim]needs [/][err]447✗[/]   [faint]│[/]  [dim]Needs    [/][ok]all done[/]
-  [acc]○[/] [dim]DIPO-450[/]  File confirmed stories          [dim]M[/]  [dim]needs 449[/]    [faint]│[/]  [dim]Unblocks [/]DIPO-453
-  [acc]○[/] [dim]DIPO-453[/]  Retro view                      [dim]M[/]  [dim]needs [/][ok]452→[/]   [faint]│[/]  [dim]Touches  [/]engine/src/backlog/
-                                                              [faint]│[/]  [dim]         [/]contract/src/office.ts
-[hi]**REFINED · not Ready yet**[/]                                    [dim]2  [/][faint]│[/]
-  [err]✗[/] [dim]DIPO-116[/]  Skills and plugins              [dim]L[/]  [dim]2 unknowns  [/] [faint]│[/]  [dim]CHAIN[/]
-  [err]✗[/] [dim]DIPO-288[/]  Yarn, bun.lockb, pnpm           [dim]M[/]  [dim]no test plan [/][faint]│[/]  [err]447✗[/] → 448 · 449 → 450 → 451
+[hi]**WAITING ON A DEPENDENCY**[/]                                    [dim]4  [/][faint]│[/]  As maintainer I want each incoming idea filed
+  [acc]○[/] [dim]DIPO-448[/]  Keep session decisions          [dim]M[/]  [dim]needs [/][err]447✗[/]   [faint]│[/]  as a draft so that none is lost before triage.
+  [acc]○[/] [dim]DIPO-449[/]  Plan in the TUI                 [dim]M[/]  [dim]needs [/][err]447✗[/]   [faint]│[/]
+  [acc]○[/] [dim]DIPO-450[/]  File confirmed stories          [dim]M[/]  [dim]needs 449[/]    [faint]│[/]  [dim]Gate     [/][ok]✓[/] 31 rules · [acc]1 warning[/] R29
+  [acc]○[/] [dim]DIPO-453[/]  Retro view                      [dim]M[/]  [dim]needs [/][ok]452→[/]   [faint]│[/]  [dim]Needs    [/][ok]all done[/]
+                                                              [faint]│[/]  [dim]Unblocks [/]DIPO-453
+[hi]**REFINED · not Ready yet**[/]                                    [dim]2  [/][faint]│[/]  [dim]Touches  [/]engine/src/backlog/
+  [err]✗[/] [dim]DIPO-116[/]  Skills and plugins              [dim]L[/]  [dim]2 unknowns  [/] [faint]│[/]  [dim]         [/]contract/src/office.ts
+  [err]✗[/] [dim]DIPO-288[/]  Yarn, bun.lockb, pnpm           [dim]M[/]  [dim]no test plan [/][faint]│[/]
+                                                              [faint]│[/]  [dim]CHAIN[/]
+[dim]  . show done (418)[/]                                           [faint]│[/]  [err]447✗[/] → 448 · 449 → 450 → 451
                                                               [faint]│[/]  [ok]452[/]  → 453
-[dim]  . show done (418)[/]                                           [faint]│[/]
+                                                              [faint]│[/]
                                                               [faint]│[/]  [dim]Everything below 447 waits on the park[/]
                                                               [faint]│[/]  [dim]on your Desk. [acc]1[/] go there.[/]
-                                                              [faint]│[/]
-                                                              [faint]│[/]
                                                               [faint]│[/]
                                                               [faint]│[/]
                                                               [faint]│[/]
@@ -33,3 +33,4 @@
 Replaced (DIPO-532): the Queue has two views, `now` (10-queue-now.txt) and `plan` (11-queue-plan.txt); the three groups below are gone. Their rows, reasons and preview are the new views'; no test holds this file any more.
 space marks a Refined row (acc ● left of the glyph); Y sets the marked rows, or the focused one, Ready after one confirm. A Refined row whose gate passes shows ✓ and "gate passes" (ok) in the reason column. The result of Y is listed under the list as SET READY.
 needs NNN✗ = the dependency is parked (yours to clear) · needs NNN→ = the dependency is moving by itself.
+The preview shows the Story line under the title (DIPO-616); a failing gate lists every failed rule as in chat-and-activity/screens/01-queue-with-dock.txt, and the Next line names each rule to fix by name and id: `fix the Story line (R05) and the Role (R17), then set it Ready`.
