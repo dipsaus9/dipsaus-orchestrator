@@ -45,11 +45,7 @@ A triage thread goes through the drafts with the maintainer, each listed with it
 
 ## 4. Retro
 
-<<<<<<< 043f3a962e2bad93167cddc893d988c0309da602
-A retro view in the TUI shows, per tier and type: why stories parked, fix rounds and loops, cost and time from Ready to merged, where stories came from (planned, worker proposal, reviewer advisory, quick idea, session aside, or chat fix), and the ideas rejected, by code or by the audit, with their reasons. It also shows the share of rework: a merged story whose changed files were mostly changed by another story merged in the 14 days before it. dipo computes every number by code from its database (0007); the chat may explain them, never compute them.
-=======
-A retro view in the TUI shows, per tier and type: why stories parked, fix rounds and loops, cost and time from Ready to merged, where stories came from, and the ideas rejected, by code or by the audit, with their reasons. It also shows the share of rework: a merged story whose changed files were mostly changed by another story merged in the 14 days before it. dipo computes every number by code from its database (0007); the chat may explain them, never compute them. The retro also shows the watch list of the chat's memory with its sightings (0028), and its keys send `watchlist seen`, `watchlist drop` and `watchlist file` as the maintainer's own commands. The Roles room shows the rules of `.dipo/memory.md`, and the Desk shows a stale watch item, a rule marked `check` and a malformed rule line in its notices.
->>>>>>> 970d036ab0f1478a5f9375e2db8681b3b039d8e7
+A retro view in the TUI shows, per tier and type: why stories parked, fix rounds and loops, cost and time from Ready to merged, where stories came from (planned, worker proposal, reviewer advisory, quick idea, session aside, or chat fix), and the ideas rejected, by code or by the audit, with their reasons. It also shows the share of rework: a merged story whose changed files were mostly changed by another story merged in the 14 days before it. dipo computes every number by code from its database (0007); the chat may explain them, never compute them. The retro also shows the watch list of the chat's memory with its sightings (0028), and its keys send `watchlist seen`, `watchlist drop` and `watchlist file` as the maintainer's own commands. The Roles room shows the rules of `.dipo/memory.md`, and the Desk shows a stale watch item, a rule marked `check` and a malformed rule line in its notices.
 
 ## How this ADR relates to the others
 
