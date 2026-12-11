@@ -5,6 +5,7 @@
 import { describe, expect, it } from "bun:test";
 
 import {
+  type PlanningBrief,
   type PlanningProposal,
   PlanningProposal as Schema,
   type PlanningSummary,
@@ -12,7 +13,20 @@ import {
 
 import { proposalForm, readProposalForm } from "./proposal-form";
 
+const BRIEF: PlanningBrief = {
+  change: "bug",
+  problem: "The probe fails on a short file",
+  cause: "src/probe.ts:12 reads one line past the end",
+  seen: "2026-12-11, the maintainer, in the office chat",
+  origin: "DIPO-100 wrote the loop without a bound",
+  fix: "Stop the probe at the last line",
+  how: "Bound the loop by the line count.\nAdd a test for a short file.",
+  effort: "One loop and one test, so tier S fits",
+  architecture: "none",
+};
+
 const SUMMARY: PlanningSummary = {
+  brief: BRIEF,
   notDoing: ["It does not export Done stories"],
   adrLines: [
     {
@@ -30,7 +44,7 @@ const SUMMARY: PlanningSummary = {
   ],
   risks: [{ kind: "spend", text: "Each session reads one more file" }],
 };
-const NO_SUMMARY: PlanningSummary = { notDoing: [], adrLines: [], risks: [] };
+const NO_SUMMARY: PlanningSummary = { brief: BRIEF, notDoing: [], adrLines: [], risks: [] };
 
 const STORY: PlanningProposal = {
   kind: "story",
@@ -156,5 +170,33 @@ describe("the proposal form (DIPO-450)", () => {
       error: "story.title is not a field of this proposal",
     });
     expect(readProposalForm(STORY, "testPlan:\n- later: x")).toMatchObject({ ok: false });
+  });
+});
+
+describe("the proposal form's brief (DIPO-615)", () => {
+  it("writes every brief field and reads an edited one back", () => {
+    const form = proposalForm(STORY);
+    for (const name of [
+      "briefChange: bug",
+      "briefProblem: The probe fails on a short file",
+      "briefCause: src/probe.ts:12",
+      "briefSeen:",
+      "briefOrigin:",
+      "briefFix:",
+      "briefHow:\n  Bound the loop by the line count.\n  Add a test for a short file.",
+      "briefEffort:",
+      "briefArchitecture: none",
+    ]) {
+      expect(form).toContain(name);
+    }
+    const edited = form
+      .replace("briefChange: bug", "briefChange: improvement")
+      .replace("  Add a test for a short file.", "  Keep the test.");
+    const read = readProposalForm(STORY, edited);
+    expect(read.ok && (read.proposal as { summary: PlanningSummary }).summary.brief).toEqual({
+      ...BRIEF,
+      change: "improvement",
+      how: "Bound the loop by the line count.\nKeep the test.",
+    });
   });
 });

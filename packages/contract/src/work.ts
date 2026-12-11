@@ -593,7 +593,48 @@ export const PlanningRisk = z.strictObject({
 });
 export type PlanningRisk = z.infer<typeof PlanningRisk>;
 
+// What a proposal tells before its lists (DIPO-615): the kind of change, the problem, why it occurs,
+// when it was seen, why it came to be, the fix, how, the effort and the architecture. Each is one
+// line except `how`, which takes up to five.
+export const CHANGE_KINDS = ["feature", "improvement", "bug"] as const;
+export const BRIEF_HOW_LINES = 5;
+
+export const PlanningBrief = z.strictObject({
+  change: z
+    .enum(CHANGE_KINDS)
+    .describe(
+      "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not",
+    ),
+  problem: OneLine(1, proposalCaps.statement).describe(
+    "one line: the problem; for a feature, what is missing",
+  ),
+  cause: OneLine(1, proposalCaps.statement).describe(
+    "one line: why it occurs, with the file and line; for a feature, why nothing does it today",
+  ),
+  seen: OneLine(1, proposalCaps.statement).describe("one line: when and by whom it was seen"),
+  origin: OneLine(1, proposalCaps.statement).describe(
+    "one line: why it came to be, with the file, line or ADR that made it so",
+  ),
+  fix: OneLine(1, proposalCaps.statement).describe("one line: what gets fixed or built"),
+  how: z
+    .string()
+    .min(1)
+    .max(proposalCaps.statement * BRIEF_HOW_LINES)
+    .refine((text) => text.split(/\r?\n/).length <= BRIEF_HOW_LINES, "must be at most 5 lines")
+    .refine(
+      (text) => !text.includes("<!--"),
+      "holds <!--, which Backlog.md reads as a section mark",
+    )
+    .describe("how it gets done, up to 5 lines"),
+  effort: OneLine(1, proposalCaps.statement).describe("one line: why the tier fits"),
+  architecture: OneLine(1, proposalCaps.statement).describe(
+    "one line: what changes in the structure (a new module, table, event or boundary), or none",
+  ),
+});
+export type PlanningBrief = z.infer<typeof PlanningBrief>;
+
 export const PlanningSummary = z.strictObject({
+  brief: PlanningBrief.describe("the problem, its cause and what changes, read before the lists"),
   notDoing: z
     .array(OneLine(1, proposalCaps.statement))
     .max(proposalCaps.notDoing)

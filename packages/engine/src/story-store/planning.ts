@@ -393,10 +393,44 @@ function list(items: readonly string[]): string {
 }
 
 /**
- * Pure: the three sections of a planning summary (DIPO-505, 0012 F3), each with its list or `None.`.
+ * Pure: the sections of a planning summary (DIPO-505, 0012 F3): the brief's, one for each field
+ * (DIPO-615), then the three lists, each with its list or `None.`. A summary stored before the
+ * brief has the lists only.
  */
 export function summarySections(summary: PlanningSummary): string {
+  const { brief } = summary;
   return [
+    ...(brief === undefined
+      ? []
+      : [
+          "## Change",
+          brief.change,
+          "",
+          "## Problem",
+          brief.problem,
+          "",
+          "## Cause",
+          brief.cause,
+          "",
+          "## Seen",
+          brief.seen,
+          "",
+          "## Origin",
+          brief.origin,
+          "",
+          "## Fix",
+          brief.fix,
+          "",
+          "## How",
+          brief.how,
+          "",
+          "## Effort",
+          brief.effort,
+          "",
+          "## Architecture",
+          brief.architecture,
+          "",
+        ]),
     "## What it does not do",
     list(summary.notDoing),
     "",

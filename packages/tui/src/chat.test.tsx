@@ -1054,7 +1054,8 @@ describe("a question block beside a card outside Chat full screen (DIPO-557)", (
   it("keeps the card and its keys in the panel while the block waits", async () => {
     const planning = planningView({
       questions: [BLOCK557],
-      proposals: [CARD557],
+      // Its summary has no brief, as a stored proposal has (DIPO-615): the panel stays small.
+      proposals: [CARD557 as never],
     } as Partial<PlanningView>);
     const { ui, session } = await openDesk({ planning });
     await ui.waitFor("ctrl-q answer");

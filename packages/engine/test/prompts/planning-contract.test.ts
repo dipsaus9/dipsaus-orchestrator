@@ -61,6 +61,31 @@ describe("the planning L1 with its role (0014, 0025)", () => {
     expect(render()).toBe(render());
   });
 
+  it("defines the three kinds of change and the brief's fields, and asks the filing review to check its cause and origin (DIPO-615)", () => {
+    const text = render();
+    expect(text).toContain("A feature is something that never existed.");
+    expect(text).toContain(
+      "An improvement makes code that works better without changing what it does for the maintainer.",
+    );
+    expect(text).toContain("A bug is behaviour that should already work and does not.");
+    for (const field of [
+      "change",
+      "problem",
+      "cause",
+      "seen",
+      "origin",
+      "fix",
+      "how",
+      "effort",
+      "architecture",
+    ]) {
+      expect(text).toContain(`- \`${field}\`:`);
+    }
+    expect(read("contract/filing-review-box.md")).toContain(
+      "so is each file, line and ADR quote the summary brief's `cause` and `origin` name",
+    );
+  });
+
   it("lists the memory proposal kind among the proposal kinds (DIPO-599)", () => {
     const text = render();
     expect(text).toContain(
