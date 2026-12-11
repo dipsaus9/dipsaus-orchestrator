@@ -3,10 +3,10 @@ id: DIPO-609
 title: >-
   dipo run --dry-run refuses a story whose branch already exists, as dipo run
   does
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-10 09:14'
-updated_date: '2026-12-11 10:33'
+updated_date: '2026-12-11 10:37'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -66,8 +66,8 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 dipo run --dry-run shows the story a run would choose with the real claim's refusal text as its problem when that story's branch exists locally or on the remote and dipo did not create or release it
-- [ ] #2 dipo run --dry-run shows the same problem for a story whose released branch is missing locally, as the real claim does
-- [ ] #3 A failed git ls-remote leaves the dry run answering, with a problem that says the branch could not be checked
-- [ ] #4 The claim and the dry run use one branch check; the dry run fetches, stores and creates nothing
+- [x] #1 dipo run --dry-run shows the story a run would choose with the real claim's refusal text as its problem when that story's branch exists locally or on the remote and dipo did not create or release it
+- [x] #2 dipo run --dry-run shows the same problem for a story whose released branch is missing locally, as the real claim does
+- [x] #3 A failed git ls-remote leaves the dry run answering, with a problem that says the branch could not be checked
+- [x] #4 The claim and the dry run use one branch check; the dry run fetches, stores and creates nothing
 <!-- AC:END -->
