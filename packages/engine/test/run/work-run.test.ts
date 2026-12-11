@@ -1611,23 +1611,26 @@ describe("work.run answers at its decision (DIPO-456)", () => {
     await world.workRun.settled();
   });
 
-  it("waits for the pass that follows a fetch, then decides from the moved base (DIPO-623)", async () => {
+  it("a confirm waits for the pass that follows a fetch, then decides from the moved base (DIPO-623)", async () => {
     world.baseSha = "a".repeat(40);
     await world.workRun.refreshBase(world.officeId);
-    // A fetch moved the base and its pass is under way; the story is Ready on the new base.
+    // A fetch moved the base and its pass is under way; the story is Ready on the new base, which
+    // the snapshot the confirm would decide from does not know yet.
     world.baseSha = "b".repeat(40);
     story("TASK-1", "Ready");
     const pass = Promise.withResolvers<void>();
     world.followed = pass.promise;
-    let settled = false;
-    const waiting = world.workRun.followedBase(world.officeId).then(() => {
-      settled = true;
+    let answered = false;
+    const confirm = send({ stories: ["TASK-1"] }).then((reply) => {
+      answered = true;
+      return reply;
     });
-    await Bun.sleep(5);
-    expect(settled).toBe(false);
+    await Bun.sleep(20);
+    expect(answered).toBe(false);
     pass.resolve();
-    await waiting;
-    const confirmed = resultOf(await send({ stories: ["TASK-1"] }));
+    const confirmed = resultOf(await confirm);
+    // Without the wait this confirm skips: the story is not on the base it decided from.
+    expect(confirmed.skipped).toEqual([]);
     expect(confirmed.started.map((s) => s.story)).toEqual(["TASK-1"]);
     await world.workRun.settled();
     // With no pass under way nothing waits and nothing is read.

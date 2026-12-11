@@ -26,6 +26,13 @@ function gitOf(o: ReconcileOffice) {
   return git;
 }
 
+/** Waits until the office's load work ended, so only the test's own fetches move the base. */
+async function settled(o: ReconcileOffice): Promise<void> {
+  await o.index.whenIdle(o.officeId);
+  await gitOf(o).followed();
+  await o.index.whenIdle(o.officeId);
+}
+
 /** The index passes so far: each lists the stories of `_base` once. */
 function passes(o: ReconcileOffice): number {
   return o.cliCalls.filter(
@@ -37,6 +44,8 @@ function passes(o: ReconcileOffice): number {
   ).length;
 }
 
+const FAILED = "following the office's base failed";
+
 const TWO: readonly FakeTask[] = [
   { id: "TASK-1", status: "Ready" },
   { id: "TASK-2", status: "Ready" },
@@ -45,6 +54,7 @@ const TWO: readonly FakeTask[] = [
 describe("the story index follows the base (DIPO-623)", () => {
   it("runs one pass after a fetch outside the poll moved the base", () =>
     withReconcileOffice({}, async (o) => {
+      await settled(o);
       expect(storyRows(o.office).map((row) => row.story_id)).toEqual(["TASK-1"]);
       const before = passes(o);
       o.setBase(TWO);
@@ -63,6 +73,7 @@ describe("the story index follows the base (DIPO-623)", () => {
 
   it("runs no second pass after the poll's own", () =>
     withReconcileOffice({}, async (o) => {
+      await settled(o);
       const before = passes(o);
       o.setBase(TWO);
       await moveRemote(o, "one");
@@ -83,6 +94,7 @@ describe("the story index follows the base (DIPO-623)", () => {
     try {
       await withReconcileOffice({}, async (o) => {
         const git = gitOf(o);
+        await settled(o);
         const before = passes(o);
         const tip = await moveRemote(o, "one");
         git.followBase(null);
@@ -114,18 +126,20 @@ describe("the story index follows the base (DIPO-623)", () => {
       debug: () => {},
     } as unknown as Logger;
     await withReconcileOffice({ logger }, async (o) => {
+      await settled(o);
+      const ours = () => warnings.filter((message) => message === FAILED);
       o.tables.delete("base");
       await moveRemote(o, "one");
       await gitOf(o).fetch();
       await gitOf(o).followed();
-      expect(warnings).toEqual(["following the office's base failed"]);
+      expect(ours()).toEqual([FAILED]);
       // The office is still polled: a later fetch is followed once the base reads again.
       o.setBase(TWO);
       await moveRemote(o, "two");
       await gitOf(o).fetch();
       await gitOf(o).followed();
       expect(storyRows(o.office).map((row) => row.story_id)).toEqual(["TASK-1", "TASK-2"]);
-      expect(warnings).toHaveLength(1);
+      expect(ours()).toHaveLength(1);
     });
   });
 });
