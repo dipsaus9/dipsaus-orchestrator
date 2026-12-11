@@ -3,10 +3,10 @@ id: DIPO-618
 title: >-
   The close-out waits for green CI on the reviewed head and then takes a light
   CI run
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-11 10:22'
-updated_date: '2026-12-11 12:05'
+updated_date: '2026-12-11 12:14'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -95,12 +95,12 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The changes job gives scope closeout for a pull request whose head has one parent, whose head commit changes only regular .md files under backlog/tasks/ with no mode change, and whose parent has a successful pull_request run of the ci workflow
-- [ ] #2 The changes job gives full when the head is a merge commit, changes any other path or a file mode, the parent has no ci run, its run failed, was cancelled or is still running, or the read of the runs fails
-- [ ] #3 On a closeout run, checks, test-shards, verify, shellcheck, actionlint, dependency-review and smoke skip, ready-gate runs the Ready gate without the structural backlog-PR step, and ci-ok passes; a job skipped on a full run still fails ci-ok
-- [ ] #4 A push to main and a pull request with any code change still run every job
-- [ ] #5 A merge gate decided by rule is still decided and recorded at once, but no close-out is committed and auto-merge stays off while the reviewed head's checks are pending, stuck or not yet watched
-- [ ] #6 Once the reviewed head's required checks are green, or no CI ran for a box run's head, the next round commits the close-out, pushes it and turns auto-merge on for the close-out head, for gates by rule and gates the maintainer approved alike
-- [ ] #7 Red checks on the reviewed head still hold the gate and go to the CI path's fix round, as before
-- [ ] #8 ADR 0002 and ADR 0016 describe the held close-out and the closeout scope, as the ADR lines of this story say
+- [x] #1 The changes job gives scope closeout for a pull request whose head has one parent, whose head commit changes only regular .md files under backlog/tasks/ with no mode change, and whose parent has a successful pull_request run of the ci workflow
+- [x] #2 The changes job gives full when the head is a merge commit, changes any other path or a file mode, the parent has no ci run, its run failed, was cancelled or is still running, or the read of the runs fails
+- [x] #3 On a closeout run, checks, test-shards, verify, shellcheck, actionlint, dependency-review and smoke skip, ready-gate runs the Ready gate without the structural backlog-PR step, and ci-ok passes; a job skipped on a full run still fails ci-ok
+- [x] #4 A push to main and a pull request with any code change still run every job
+- [x] #5 A merge gate decided by rule is still decided and recorded at once, but no close-out is committed and auto-merge stays off while the reviewed head's checks are pending, stuck or not yet watched
+- [x] #6 Once the reviewed head's required checks are green, or no CI ran for a box run's head, the next round commits the close-out, pushes it and turns auto-merge on for the close-out head, for gates by rule and gates the maintainer approved alike
+- [x] #7 Red checks on the reviewed head still hold the gate and go to the CI path's fix round, as before
+- [x] #8 ADR 0002 and ADR 0016 describe the held close-out and the closeout scope, as the ADR lines of this story say
 <!-- AC:END -->
