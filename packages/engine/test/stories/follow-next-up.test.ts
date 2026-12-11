@@ -29,13 +29,17 @@ async function moveRemote(o: ReconcileOffice, name: string): Promise<void> {
   writeFileSync(join(o.repo.dir, `${name}.txt`), name);
   await o.repo.commitAll(name);
   const url = (await o.repo.git("remote", "get-url", "origin")).trim();
+  const before = (await o.repo.git("rev-parse", "refs/remotes/origin/main")).trim();
   await o.repo.git("push", "--quiet", url, "HEAD:main");
+  // Some git versions update the tracking ref of a remote pushed to by its URL: the fetch must
+  // be what moves it.
+  await o.repo.git("update-ref", "refs/remotes/origin/main", before);
 }
 
 interface World {
   nextUp?: NextUp;
-  /** The `_base` commit and the index's last pass at each start. */
-  readonly starts: { base: string; indexed: string | undefined; waiting: string | null }[];
+  /** The index's last pass at each start. */
+  readonly starts: { indexed: string | undefined; waiting: string | null }[];
 }
 
 async function withNextUp(
@@ -69,7 +73,6 @@ async function withNextUp(
           start: (ctx, key: StoryKey) => {
             const story = ctx.stories.get(key)?.story ?? key;
             world.starts.push({
-              base: "",
               indexed: index.lastPass(ctx.office.officeId)?.sha,
               waiting:
                 ctx.office.get<{ waiting_on: string | null }>(
@@ -123,7 +126,7 @@ describe("next up follows the base through the index (DIPO-623)", () => {
       );
       expect(result.started.map((s) => s.story)).toEqual(["TASK-2"]);
       const sha = (await o.repo.git("rev-parse", "HEAD")).trim();
-      expect(world.starts).toEqual([{ base: "", indexed: sha, waiting: null }]);
+      expect(world.starts).toEqual([{ indexed: sha, waiting: null }]);
     });
   });
 
