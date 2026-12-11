@@ -171,6 +171,7 @@ export class StoryClaims {
         stories: this.#deps.stories,
         clock: loaded.clock,
         ...(this.#deps.onChanged === undefined ? {} : { onChanged: this.#deps.onChanged }),
+        ...(this.#deps.info === undefined ? {} : { info: this.#deps.info }),
       },
       request,
     );

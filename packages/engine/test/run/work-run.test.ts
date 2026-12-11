@@ -64,7 +64,7 @@ import { addStory } from "../../src/records/story-keys";
 import { insertStoryPr } from "../../src/records/story-prs";
 import { AdapterPauses } from "../../src/run/starts-paused";
 import type { PlaceStart } from "../../src/run-state/places";
-import { ONE_STORY } from "../../src/run/work-run";
+import { BASE_BEHIND, ONE_STORY } from "../../src/run/work-run";
 import { encode } from "../../src/workers/claude-cli/encode";
 import type { ClaimOutcome, ClaimRequest } from "../../src/worktree/claim";
 import { insertClaim } from "../../src/worktree/records";
@@ -166,6 +166,8 @@ interface World {
   readonly lifecycle: DaemonLifecycle;
   /** How many fetches ran. */
   fetches: number;
+  /** The commit the story index read of the base; null until a test moves it (DIPO-613). */
+  baseSha: string | null;
 }
 
 /** The git session the fake claim hands its recheck, so a test can see the gate got it (DIPO-201). */
@@ -233,6 +235,7 @@ beforeEach(async () => {
     indexStories: null,
     lifecycle: new DaemonLifecycle(),
     fetches: 0,
+    baseSha: null,
   };
   w.lifecycle.transition("recovering", "test");
   w.lifecycle.transition("running", "test");
@@ -266,7 +269,7 @@ beforeEach(async () => {
       read: async (_office, ids) => read(ids),
       planningHold: (handle, key) => backlogLayout.planningHold(handle, key),
     },
-    stories: { indexStories: async () => w.indexStories?.() },
+    stories: { indexStories: async () => w.indexStories?.(), baseSha: () => w.baseSha },
     profiles: { ensureFreshProfile: async () => undefined, verifyResolved: () => w.verify },
     statuses: async () => w.statuses,
     startsPaused: (id) => w.startsPaused.state(id),
@@ -1576,6 +1579,28 @@ describe("work.run answers at its decision (DIPO-456)", () => {
     });
     await world.workRun.settled();
     expect(resultOf(await send()).started.map((s) => s.story)).toEqual(["TASK-1"]);
+    await world.workRun.settled();
+  });
+
+  it("a confirm of a story the base it decided from lacks answers with why, and reads the base again (DIPO-613)", async () => {
+    // The offer came from the index's newer read; the decision's snapshot was read before it.
+    world.baseSha = "a".repeat(40);
+    await world.workRun.refreshBase(world.officeId);
+    world.baseSha = "b".repeat(40);
+    story("TASK-1", "Ready");
+    const stale = resultOf(await send({ stories: ["TASK-1"] }));
+    expect(stale.started).toEqual([]);
+    expect(stale.skipped).toMatchObject([
+      {
+        story: "TASK-1",
+        reason: "notRunnable",
+        detail: [expect.stringContaining("not on the base"), BASE_BEHIND],
+      },
+    ]);
+    // The base read again after it: the same confirm starts the story.
+    await world.workRun.settled();
+    const again = resultOf(await send({ stories: ["TASK-1"] }));
+    expect(again.started.map((s) => s.story)).toEqual(["TASK-1"]);
     await world.workRun.settled();
   });
 

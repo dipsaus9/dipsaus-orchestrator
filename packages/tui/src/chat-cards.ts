@@ -8,7 +8,7 @@
 // prompt for the story it names, so a drop or a discard is never sent from a card.
 
 import { type CopyResult, copyVerb } from "./clipboard";
-import type { CommandRequest } from "./actions";
+import { type CommandOutcome, type CommandRequest, NOT_STARTED, notStarted } from "./actions";
 import type {
   ChatCard,
   ChatCardView,
@@ -246,6 +246,24 @@ export function deliveredWords(card: ChatCard, result: unknown, run?: ChatCardVi
   }
 }
 
+/** The send a command's reply makes of a card: sent, or failed, which an ok reply that started nothing is too. */
+export function replySend(
+  found: ChatCardView,
+  request: CommandRequest,
+  outcome: CommandOutcome,
+  at: string,
+): CardSend {
+  if (!outcome.ok) return { status: "failed", request, error: outcome.error, at };
+  const skipped = notStarted(request.command, outcome.result);
+  if (skipped !== null) return { status: "failed", request, error: skipped, at };
+  return {
+    status: "sent",
+    request,
+    at,
+    words: deliveredWords(found.card, outcome.result, found.run),
+  };
+}
+
 /** Where a card's one line says it is aimed: its target, as the engine worked it out. */
 const aimOf = (view: ChatCardView): string => view.target;
 
@@ -274,7 +292,13 @@ export function sendLine(view: ChatCardView, send: CardSend, ascii: boolean): Sp
       const again = retryKind(view.card, send);
       return [
         { text: failed, role: "err" },
-        { text: ` ${verb} not sent: ${send.error.message}`, role: "err" },
+        {
+          text:
+            send.error.code === NOT_STARTED
+              ? ` ${send.error.message}`
+              : ` ${verb} not sent: ${send.error.message}`,
+          role: "err",
+        },
         ...(again === null
           ? []
           : [

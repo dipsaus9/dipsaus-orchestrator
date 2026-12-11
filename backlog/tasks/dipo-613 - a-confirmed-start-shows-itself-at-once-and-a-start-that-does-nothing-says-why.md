@@ -1,10 +1,10 @@
 ---
 id: DIPO-613
 title: a confirm of an offered story starts it or says why it did not
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-10 14:11'
-updated_date: '2026-12-11 10:26'
+updated_date: '2026-12-11 10:41'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -17,6 +17,19 @@ references:
   - packages/engine/src/run/chat-cards.ts
   - packages/tui/src/keys.ts
   - packages/engine/src/worktree/claim.ts
+modified_files:
+  - packages/engine/src/run/next-up.ts
+  - packages/engine/src/run/work-run.ts
+  - packages/engine/src/worktree/claim.ts
+  - packages/engine/src/worktree/feature.ts
+  - packages/engine/test/run/next-up.test.ts
+  - packages/engine/test/run/work-run.test.ts
+  - packages/engine/test/worktree/claim.test.ts
+  - packages/tui/src/actions.ts
+  - packages/tui/src/chat-card-state.ts
+  - packages/tui/src/chat-cards.test.tsx
+  - packages/tui/src/chat-cards.ts
+  - packages/tui/src/desk.test.tsx
 priority: high
 type: bug
 ordinal: 569000
@@ -64,7 +77,22 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A confirm of an offered story either starts it or answers with why not; the cause of the 2026-12-10 14:03:37 confirms that answered ok and started nothing is found and fixed or named
-- [ ] #2 The TUI's chat card and desk key confirm show a confirm that started nothing as not started, with its reason
-- [ ] #3 The claim logs its branch, worktree and remote-check steps each with a duration at info
+- [x] #1 A confirm of an offered story either starts it or answers with why not; the cause of the 2026-12-10 14:03:37 confirms that answered ok and started nothing is found and fixed or named
+- [x] #2 The TUI's chat card and desk key confirm show a confirm that started nothing as not started, with its reason
+- [x] #3 The claim logs its branch, worktree and remote-check steps each with a duration at info
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-11 10:41 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 140,837 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->

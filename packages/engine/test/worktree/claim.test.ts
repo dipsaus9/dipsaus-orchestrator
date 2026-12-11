@@ -137,6 +137,29 @@ describe("claiming a story", () => {
     }, FIXTURE);
   });
 
+  it("logs the remote check, the branch and the worktree step of a claim, each with its duration, at info (DIPO-613)", async () => {
+    await withTempRepo(async (repo) => {
+      await publish(repo);
+      const s = await claimSetup(repo);
+      const logged: { message: string; fields: Readonly<Record<string, unknown>> }[] = [];
+      const info = (message: string, fields: Readonly<Record<string, unknown>>) =>
+        logged.push({ message, fields });
+      const setup = async () => {
+        s.t.clock.advance(250);
+        return { ok: true as const, release: () => undefined };
+      };
+      claimed(await claimStory(s.deps({ info }), s.request(s.key(), { setup })));
+      const steps = logged.map((entry) => entry.fields["step"]);
+      expect(steps).toEqual(expect.arrayContaining(["remote-check", "branch", "worktree"]));
+      expect(logged.every((entry) => entry.message === "claim step")).toBe(true);
+      expect(logged.every((entry) => typeof entry.fields["ms"] === "number")).toBe(true);
+      expect(logged.find((entry) => entry.fields["step"] === "worktree")?.fields).toMatchObject({
+        story: TASK_1,
+        ms: 250,
+      });
+    }, FIXTURE);
+  });
+
   it("lets one of two parallel claims of one branch win; the other skips and leaves nothing", async () => {
     await withBareRemote(async (repo) => {
       await publish(repo);

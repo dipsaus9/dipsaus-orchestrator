@@ -632,6 +632,32 @@ describe("the key table on desk items", () => {
     ]);
   });
 
+  it("says a confirm that started nothing did not start, with its reason, not done (DIPO-613)", async () => {
+    const { ui, session } = await openDesk({ desk: [nextUpItem(false)] });
+    await ui.waitFor("Story 29");
+    session.commandReply = (name) =>
+      name === "nextUp.confirm"
+        ? {
+            ok: true,
+            result: {
+              started: [],
+              skipped: [
+                {
+                  story: "DIPO-29",
+                  key: KEY_29,
+                  reason: "capacity",
+                  detail: ["no run slot is free"],
+                },
+              ],
+            },
+            changed: true,
+          }
+        : undefined;
+    await ui.press("y");
+    const frame = await ui.waitFor("DIPO-29 was not started: no run slot is free");
+    expect(frame).not.toContain("start DIPO-29: done");
+  });
+
   it("heads the NEXT UP group while the office starts those stories by itself, and not otherwise (0010)", async () => {
     const head = "Next up starts by itself";
     await (await openDesk({ desk: [nextUpItem(true)] })).ui.waitFor(head);
