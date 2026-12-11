@@ -27,6 +27,8 @@ import type {
 
 import type { LiveJournalEntry } from "../records/backlog-pr-reads";
 import type { CheckPort } from "../box/check-port";
+import { CHECK_NAMES } from "../box/check-port";
+import { CHECK_WAIT_MAX_SECONDS, ChatChecks, type CheckView } from "./chat-checks";
 import type { McpCallOutcome, McpToolListing, McpTools } from "../box/mcp";
 import type { ProxyOwner } from "../box/model-proxy";
 import { isSecretPath, scrubResultText } from "../context/secrets";
@@ -128,6 +130,10 @@ export interface ReadContext {
   readonly memory?: () => MemoryView | undefined;
   /** The check box (0025): one test file or the verify at a resolved ref; absent where the engine gives none. */
   readonly check?: CheckPort;
+  /** The book of the chat's checks and the thread asking (0025); absent where the engine gives none. */
+  readonly checks?: ChatChecks;
+  readonly officeId?: string;
+  readonly thread?: string;
 }
 
 /** A handler's answer before `emit`: its first line and its other lines. */
@@ -1311,6 +1317,57 @@ export const MEMORY_TOOL: ChatTool = {
   },
 };
 
+/** The first line of a check result. */
+const checkFirst = (label: string, context: ReadContext): string => `${label} ${asOf(context.now)}`;
+
+/** The `check_start` tool (0025): starts a test or verify check in dipo's check box, within limits. */
+export const CHECK_START_TOOL: ChatTool = {
+  name: "check_start",
+  description:
+    "Starts a check in a box of dipo's, at a ref: test (one tracked test file) or verify. Returns the check id and queued or running at once; read it with check_result. Limits apply.",
+  properties: {
+    check: {
+      type: "string",
+      pattern: `^(${CHECK_NAMES.join("|")})$`,
+      description: "test or verify.",
+    },
+    ref: REF_INPUT,
+    file: {
+      ...PATH_INPUT,
+      description: "For test: the tracked test file, *.test.ts or *.test.tsx.",
+    },
+  },
+  required: ["check", "ref"],
+  run: async (context, input) => {
+    const check = input["check"] ?? "";
+    const first = checkFirst(`check_start ${check} ${input["ref"] ?? ""}`, context);
+    const port = context.check;
+    const checks = context.checks;
+    if (port === undefined || checks === undefined)
+      return { first, lines: ["checks cannot run now"] };
+    const file = input["file"];
+    if (file !== undefined && pathProblem(file) !== null)
+      return { first, lines: ["refused: path"] };
+    const at = await resolved(context, input["ref"] ?? "");
+    if (!at.ok) return { first, lines: [at.reason] };
+    const answer = await checks.start(context.officeId ?? "", context.thread ?? "", port, {
+      check,
+      ref: at.sha,
+      ...(file === undefined ? {} : { file }),
+    });
+    if (!answer.ok) return { first, lines: [answer.reason] };
+    return {
+      first,
+      lines: [
+        `check: ${answer.id}`,
+        `state: ${answer.state}${answer.repeat ? " (the same check was already on)" : ""}`,
+        `sha: ${at.sha}`,
+        "read it with check_result.",
+      ],
+    };
+  },
+};
+
 // The code map tools (0027, DIPO-592): where something is built, which decision it follows and who
 // imports it, from the map `code-map.ts` builds in memory for the base commit.
 
@@ -1422,6 +1479,60 @@ export const CODE_MAP_TOOL: ChatTool = {
           : []),
       ],
     };
+  },
+};
+
+/** The lines of a check's view. */
+function checkViewLines(view: CheckView): string[] {
+  const running = view.state === "running" || view.state === "queued";
+  return [
+    `check: ${view.id} (${view.check}${view.file === undefined ? "" : ` ${view.file}`})`,
+    `state: ${view.state}`,
+    `sha: ${view.sha}`,
+    ...(view.exit === undefined ? [] : [`exit: ${view.exit}`]),
+    ...(view.durationMs === undefined ? [] : [`duration: ${Math.round(view.durationMs / 1000)}s`]),
+    ...(view.detail === undefined ? [] : [`detail: ${view.detail}`]),
+    ...(view.output.length === 0
+      ? [running ? "no output yet: the runner gives it when the check ends" : "no output"]
+      : [
+          `output, the last ${view.output.length} lines:`,
+          ...fenced("the check's output", view.output.join("\n")),
+        ]),
+  ];
+}
+
+/** The `check_result` tool (0025): a check's state and, once it ended, its exit, duration, sha and output. */
+export const CHECK_RESULT_TOOL: ChatTool = {
+  name: "check_result",
+  description:
+    "The state of a check started with check_start: running, or its exit, duration, sha and the last lines of its output. wait holds up to that many seconds for its end.",
+  properties: {
+    check: { type: "string", pattern: "^chk_[a-z0-9]{1,40}$", description: "The check id." },
+    wait: {
+      type: "integer",
+      minimum: 0,
+      maximum: CHECK_WAIT_MAX_SECONDS,
+      description: "Seconds to wait for its end, 0 to 20; 0 when absent.",
+    },
+  },
+  required: ["check"],
+  timeoutMs: CHAT_CALL_TIMEOUT_MS + CHECK_WAIT_MAX_SECONDS * 1000,
+  run: async (context, input) => {
+    const id = input["check"] ?? "";
+    const first = checkFirst(`check_result ${id}`, context);
+    const view = await context.checks?.result(
+      context.officeId ?? "",
+      id,
+      Number(input["wait"] ?? 0),
+    );
+    if (view === undefined) return { first, lines: ["checks cannot run now"] };
+    if (view === null)
+      return {
+        first,
+        lines: ["no such check in this office (it may have been dropped)"],
+        keep: "tail",
+      };
+    return { first, lines: checkViewLines(view), keep: "tail" };
   },
 };
 
@@ -1645,6 +1756,8 @@ export const CHAT_TOOLS: readonly ChatTool[] = [
   PR_TOOL,
   CI_LOG_TOOL,
   MEMORY_TOOL,
+  CHECK_START_TOOL,
+  CHECK_RESULT_TOOL,
   CODE_MAP_TOOL,
   CODE_SYMBOL_TOOL,
   CODE_BUILT_TOOL,
@@ -1827,6 +1940,8 @@ export interface ChatToolsDeps {
   readonly memory?: (office: OfficeId, handle: OfficeHandle, now: number) => MemoryView | undefined;
   /** The check port of an office, for the check tools; none where it has no box. */
   readonly check?: (office: OfficeId) => CheckPort | undefined;
+  /** The daemon-owned folder of the checks' output files (0025); none keeps them in memory only. */
+  readonly checksRoot?: string;
   /** Records each call on the run (0025); a failure to record never fails the call. */
   readonly record?: (call: ChatCallRecord) => void;
   /** One line per failed handler, without its input. */
@@ -1839,10 +1954,16 @@ const toolError = (text: string): McpCallOutcome => ({ kind: "result", text, isE
 function readContext(
   deps: ChatToolsDeps,
   live: GithubLive | undefined,
-  maps: CodeMapCache,
   owner: ProxyOwner,
   office: OfficeHandle,
+  extra: {
+    readonly checks: ChatChecks;
+    readonly thread: string;
+    readonly officeId: string;
+    readonly maps: CodeMapCache;
+  },
 ): ReadContext {
+  const { maps, ...rest } = extra;
   const now = deps.clock.now();
   const id = owner.office as OfficeId;
   const git = deps.git?.(id);
@@ -1861,6 +1982,7 @@ function readContext(
     ...(deps.summary === undefined ? {} : { summary: () => deps.summary?.(office, id) }),
     ...(git === undefined ? {} : { git, codeMap: () => maps.get(id, git) }),
     ...(check === undefined ? {} : { check }),
+    ...rest,
   };
 }
 
@@ -1869,6 +1991,11 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
   const tools = deps.tools ?? CHAT_TOOLS;
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
   const limits = new ChatCallLimits();
+  const checks = new ChatChecks({
+    clock: deps.clock,
+    ...(deps.checksRoot === undefined ? {} : { root: deps.checksRoot }),
+    ...(deps.warn === undefined ? {} : { warn: deps.warn }),
+  });
   const maps = new CodeMapCache();
   const live = deps.github === undefined ? undefined : new GithubLive(deps.github, deps.clock);
   const listing = Object.freeze(tools.map(listingOf));
@@ -1924,7 +2051,12 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
       const refused = limits.admit(owner.run, answerTurn(office, owner.thread), deps.clock.now());
       if (refused !== null) return fail(refused, "refused");
       try {
-        const context = readContext(deps, live, maps, owner, office);
+        const context = readContext(deps, live, owner, office, {
+          maps,
+          checks,
+          thread,
+          officeId: owner.office,
+        });
         const answered = await withinTime(
           Promise.resolve().then(() => tool.run(context, taken)),
           deps.clock,

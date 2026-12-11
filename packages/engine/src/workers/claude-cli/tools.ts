@@ -71,6 +71,8 @@ export const PLANNING_DIPO_TOOLS: readonly string[] = [
   "pr",
   "ci_log",
   "memory",
+  "check_start",
+  "check_result",
   "code_map",
   "code_symbol",
   "code_built",
