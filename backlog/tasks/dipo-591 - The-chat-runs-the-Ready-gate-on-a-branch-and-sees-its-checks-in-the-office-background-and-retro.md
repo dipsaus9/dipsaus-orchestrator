@@ -3,10 +3,10 @@ id: DIPO-591
 title: >-
   The chat runs the Ready gate on a branch and sees its checks in the office,
   background and retro
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-11 10:33'
+updated_date: '2026-12-11 10:41'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -60,8 +60,8 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 the chat calls gate for a story at a ref and gets the gate's result for that tree with the ref's sha, and no gate decision is stored
-- [ ] #2 a running check shows in background and office with its state and holds no run slot, and the retro shows only the checks kept in memory (last 5, 1 hour), never counted as runs, and says none when none is kept
-- [ ] #3 0024's line 50 and 0025's status line name every tool of 0025 as running
-- [ ] #4 the story names P10 step 5 for gate and P12 as its probes, recorded in tools/box-probe/RESULTS.md
+- [x] #1 the chat calls gate for a story at a ref and gets the gate's result for that tree with the ref's sha, and no gate decision is stored
+- [x] #2 a running check shows in background and office with its state and holds no run slot, and the retro shows only the checks kept in memory (last 5, 1 hour), never counted as runs, and says none when none is kept
+- [x] #3 0024's line 50 and 0025's status line name every tool of 0025 as running
+- [x] #4 the story names P10 step 5 for gate and P12 as its probes, recorded in tools/box-probe/RESULTS.md
 <!-- AC:END -->
