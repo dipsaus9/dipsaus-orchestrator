@@ -12,7 +12,7 @@
 // then scrubbed (`scrubResultText`). A limit or a failed read is a tool error the model reads.
 //
 // The tools built so far: `story`, `desk`, `queue`, `office`, `history`, `run`, `run_tail`,
-// `background`, `backlog_prs`, `drafts`, `retro`, `why`, `memory` and the four of git, which read git's
+// `background`, `backlog_prs`, `drafts`, `retro`, `why`, `pr`, `ci_log`, `memory` and the four of git, which read git's
 // objects through the object reader (`git/objects.ts`). Each wave of 0025 adds its own here and to the adapter's list.
 
 import type {
@@ -46,6 +46,16 @@ import { storyFilesOf } from "../records/verify-records";
 
 import { backlogPrFacts } from "../views/backlog-prs";
 import { draftFacts } from "../views/drafts";
+import { actionsJobOf, type GithubReads, type HostPr, type PrCheck } from "../platform/host";
+import { GITHUB_CALL_TIMEOUT_MS, GithubFailure, GithubLive } from "./chat-github";
+import {
+  officeRepo,
+  repoOfPullUrl,
+  storedCiLog,
+  storedPrOf,
+  storyPrNumber,
+  type StoredPr,
+} from "./chat-stored-prs";
 import { storyHistory } from "../views/history";
 import { latestRunOf, runRecord } from "../views/run-record";
 import { resolveStoryRef } from "../records/story-keys";
@@ -88,6 +98,8 @@ export interface ReadContext {
   readonly desk?: (office: OfficeHandle, now: number) => readonly DeskItem[];
   /** The office's summary now, as the Offices view derives it; absent where the engine gives none. */
   readonly summary?: () => OfficeSummary | undefined;
+  /** GitHub's four read calls for this call, behind the cache and the limiter; absent without `gh`. */
+  readonly github?: GithubReads;
   /** The office's git objects (0025): a read, never a worktree; absent where the office has no git. */
   readonly git?: GitObjectReader;
   /** The daemon's version, for the `office` tool; absent where the engine gives none. */
@@ -128,7 +140,7 @@ interface StringInput {
   readonly description: string;
 }
 
-/** One property of a tool's strict input: an integer within a range. */
+/** A whole number from `minimum` to `maximum`; a handler reads it as its decimal string. */
 interface IntegerInput {
   readonly type: "integer";
   readonly minimum: number;
@@ -136,14 +148,26 @@ interface IntegerInput {
   readonly description: string;
 }
 
+/** A boolean; a handler reads it as `"true"` or `"false"`. */
+interface BooleanInput {
+  readonly type: "boolean";
+  readonly description: string;
+}
+
+type InputProperty = StringInput | IntegerInput | BooleanInput;
+
 /** One of dipo's tools: its listing, its strict input and its handler. */
 export interface ChatTool {
   readonly name: string;
   /** At most 200 characters (0025). */
   readonly description: string;
-  readonly properties: Readonly<Record<string, StringInput | IntegerInput>>;
+  readonly properties: Readonly<Record<string, InputProperty>>;
   readonly required: readonly string[];
+<<<<<<< 9bd2ef07c43e05f3df0b06a4b5ddc7d00dbff9da
   /** How long one call may take; `CHAT_CALL_TIMEOUT_MS` when absent. */
+=======
+  /** How long a call may take; `CHAT_CALL_TIMEOUT_MS` unless the tool reads GitHub. */
+>>>>>>> 583dc2d2f33f8b051976df56c257c563e47b915b
   readonly timeoutMs?: number;
   readonly run: (
     context: ReadContext,
@@ -326,6 +350,261 @@ export const OFFICE_TOOL: ChatTool = {
       ...(context.version === undefined ? {} : { version: context.version }),
     }),
   }),
+};
+
+/** The largest PR number a `number` input takes. */
+const PR_NUMBER_MAX = 100_000_000;
+/** The most lines of a job's log `ci_log` shows, and its default (0025). */
+export const CHAT_LOG_LINES = 60;
+/** The pattern of a check's name in `ci_log`: no `/` or `:`, so no URL or path fits. */
+const CHECK_PATTERN = "^[A-Za-z0-9][A-Za-z0-9 ._(),+-]{0,99}$";
+/** The longest line of a log `ci_log` keeps; a longer one is cut at its end. */
+const LOG_LINE_MAX = 400;
+
+const GITHUB_UNAVAILABLE = "github: not available here";
+
+/** Pure: how long ago `at` was, as `4m`, `2h` or `3d`. */
+export function ageOf(at: number, now: number): string {
+  const seconds = Math.max(0, Math.floor((now - at) / 1000));
+  if (seconds < 90) return `${seconds}s`;
+  if (seconds < 5400) return `${Math.round(seconds / 60)}m`;
+  if (seconds < 129_600) return `${Math.round(seconds / 3600)}h`;
+  return `${Math.round(seconds / 86_400)}d`;
+}
+
+/** Pure: the stored view's time, as `as of T (age ago)`. */
+const storedAt = (at: number, now: number): string =>
+  `as of ${new Date(at).toISOString()} (${ageOf(at, now)} ago)`;
+
+/** The line a failed live read shows, with the stored view named when one follows. */
+function failedLine(error: unknown, stored: { readonly at: number } | null, now: number): string {
+  const line = error instanceof GithubFailure ? error.line : "github: the read failed";
+  return stored === null ? line : `${line}; stored view ${storedAt(stored.at, now)} follows`;
+}
+
+/** Pure: failing checks first, then cancelled ones. */
+const checkRank = (check: PrCheck): number =>
+  check.bucket === "fail" ? 0 : check.bucket === "cancel" ? 1 : 2;
+
+/** Pure: a PR's checks, the failing ones first, quoted as data. */
+function checkLines(checks: readonly PrCheck[]): string[] {
+  const sorted = checks.toSorted((a, b) => checkRank(a) - checkRank(b));
+  const body = sorted.map(
+    (check) =>
+      `${check.bucket} ${check.name}${check.workflow === "" ? "" : ` (workflow ${check.workflow})`}${check.link === "" ? "" : ` ${check.link}`}`,
+  );
+  return [
+    `checks: ${checks.length}`,
+    ...(body.length === 0
+      ? []
+      : fenced("the checks of the PR, names from GitHub", body.join("\n"))),
+  ];
+}
+
+/** Pure: the live view of a PR from GitHub's answer. */
+function liveLines(pr: HostPr, checks: readonly PrCheck[]): string[] {
+  return [
+    `live from GitHub: ${pr.state}, base ${pr.base}, head ${pr.head} at ${pr.headSha.slice(0, 12)}`,
+    ...(pr.mergeable === undefined ? [] : [`merge state: ${pr.mergeable}`]),
+    ...(pr.autoMerge === undefined ? [] : [`auto-merge: ${pr.autoMerge ? "on" : "off"}`]),
+    ...fenced(`the title of PR #${pr.number}, from GitHub`, pr.title),
+    ...checkLines(checks),
+  ];
+}
+
+/** Pure: the stored view of a PR with its age. */
+function storedLines(stored: StoredPr, now: number): string[] {
+  return [
+    `stored view ${storedAt(stored.at, now)}`,
+    ...stored.lines,
+    ...fenced(`the title of PR #${stored.number}, as dipo stored it`, stored.title),
+  ];
+}
+
+/** The repository of the PR: the stored PR's own, else the office's newest PR's. */
+const repoFor = (office: OfficeHandle, stored: StoredPr | null): string | null =>
+  (stored === null ? null : repoOfPullUrl(stored.url)) ?? officeRepo(office);
+
+/** The `pr` tool (0025): a PR and its checks, from what dipo stored, or live with `fresh`. */
+export const PR_TOOL: ChatTool = {
+  name: "pr",
+  description:
+    "A pull request of this office: title, state, head and its checks, failing first. From what dipo stored, with its age; with fresh true, live from GitHub.",
+  properties: {
+    number: {
+      type: "integer",
+      minimum: 1,
+      maximum: PR_NUMBER_MAX,
+      description: "The pull request's number.",
+    },
+    fresh: { type: "boolean", description: "Read GitHub now instead of dipo's stored view." },
+  },
+  required: ["number"],
+  timeoutMs: GITHUB_CALL_TIMEOUT_MS,
+  run: async (context, input) => {
+    const number = Number(input["number"]);
+    const first = `pr #${number} ${asOf(context.now)}`;
+    const stored = storedPrOf(context.office, number);
+    const storedView =
+      stored === null
+        ? ["no stored view: dipo kept nothing of this PR"]
+        : storedLines(stored, context.now);
+    if (input["fresh"] !== "true") {
+      return { first, lines: [...storedView, "ask with fresh: true to read GitHub now"] };
+    }
+    const repo = repoFor(context.office, stored);
+    if (context.github === undefined || repo === null) {
+      const why = context.github === undefined ? GITHUB_UNAVAILABLE : "github: no repository known";
+      return { first, lines: [why, ...storedView] };
+    }
+    try {
+      const [pr, checks] = await Promise.all([
+        context.github.viewPr(repo, number),
+        context.github.prChecks(repo, number),
+      ]);
+      return { first, lines: [...liveLines(pr, checks), ...(stored === null ? [] : storedView)] };
+    } catch (error) {
+      return { first, lines: [failedLine(error, stored, context.now), ...storedView] };
+    }
+  },
+};
+
+/** Pure: why a check has no log to read, or null when its log can be read. */
+export function noLogReason(check: PrCheck, repo: string): string | null {
+  if (check.bucket === "pending") return "no log: the job is still running";
+  if (check.bucket === "cancel") return "no log: the check was cancelled before a step failed";
+  if (check.bucket === "skipping") return "no log: the check was skipped";
+  if (check.bucket === "pass") return "no log: the check passed";
+  if (actionsJobOf(repo, check.link) === null)
+    return "no log: the link is not a GitHub Actions job";
+  return null;
+}
+
+/** Pure: the last `count` lines of `log`, each cut at `LOG_LINE_MAX`, from the front until it fits. */
+export function logTail(log: string, count: number): string[] {
+  const lines = log
+    .split("\n")
+    .map((line) => (line.length > LOG_LINE_MAX ? `${line.slice(0, LOG_LINE_MAX)}…` : line))
+    .slice(-count);
+  const room = CHAT_RESULT_MAX_CHARS - 1500;
+  let used = 0;
+  let from = lines.length;
+  while (from > 0 && used + (lines[from - 1]?.length ?? 0) + 1 <= room) {
+    from -= 1;
+    used += (lines[from]?.length ?? 0) + 1;
+  }
+  return lines.slice(from);
+}
+
+/** The check `ci_log` reads: the one named, else the first failing, or why there is none. */
+function chosenCheck(checks: readonly PrCheck[], name: string | undefined): PrCheck | string {
+  if (name !== undefined) {
+    return checks.find((check) => check.name === name) ?? `no check of this PR is named ${name}`;
+  }
+  return (
+    checks.find((check) => check.bucket === "fail") ??
+    checks.find((check) => check.bucket === "cancel") ??
+    "no check of this PR failed or was cancelled"
+  );
+}
+
+/** The live part of `ci_log`: the check, then its failed-step log or the reason there is none. */
+async function liveLog(
+  github: GithubReads,
+  repo: string,
+  number: number,
+  name: string | undefined,
+  count: number,
+): Promise<string[]> {
+  const checks = await github.prChecks(repo, number);
+  const check = chosenCheck(checks, name);
+  if (typeof check === "string") return [check];
+  const shown = `check ${check.name}, ${check.bucket}${check.link === "" ? "" : `, ${check.link}`}`;
+  const reason = noLogReason(check, repo);
+  if (reason !== null) return [shown, reason];
+  try {
+    const log = await github.failedJobLog(repo, check.link);
+    if (log === null) return [shown, "no log: the link is not a GitHub Actions job"];
+    if (log.trim() === "") return [shown, "no log: GitHub has no log for it (expired or not kept)"];
+    return [
+      shown,
+      ...fenced(`the failed-step log of ${check.name}, last lines`, logTail(log, count).join("\n")),
+    ];
+  } catch (error) {
+    if (error instanceof GithubFailure && error.line === "github: not found") {
+      return [shown, "no log: GitHub has no log for it (expired or not kept)"];
+    }
+    throw error;
+  }
+}
+
+/** The `ci_log` tool (0025): the failing step's log tail of one job, stored, or live with `fresh`. */
+export const CI_LOG_TOOL: ChatTool = {
+  name: "ci_log",
+  description:
+    "The failed-step log tail of one CI job of a pull request, by number or story: from the log dipo stored, or with fresh true, live from GitHub. A job with no log says why.",
+  properties: {
+    number: {
+      type: "integer",
+      minimum: 1,
+      maximum: PR_NUMBER_MAX,
+      description: "The pull request's number.",
+    },
+    story: { type: "string", pattern: STORY_PATTERN, description: "A story id, such as DIPO-12." },
+    check: {
+      type: "string",
+      pattern: CHECK_PATTERN,
+      description: "A check's name; the first failing one by default.",
+    },
+    lines: {
+      type: "integer",
+      minimum: 1,
+      maximum: CHAT_LOG_LINES,
+      description: `How many last lines of the log, up to ${CHAT_LOG_LINES}.`,
+    },
+    fresh: { type: "boolean", description: "Read GitHub now instead of dipo's stored log." },
+  },
+  required: [],
+  timeoutMs: GITHUB_CALL_TIMEOUT_MS,
+  run: async (context, input) => {
+    const first = `ci_log ${asOf(context.now)}`;
+    const given = input["number"] !== undefined;
+    if (given === (input["story"] !== undefined)) {
+      return { first, lines: ["give either a number or a story, not both and not neither"] };
+    }
+    const number = given
+      ? Number(input["number"])
+      : storyPrNumber(context.office, input["story"] ?? "");
+    if (number === null) return { first, lines: ["no PR is stored for that story"] };
+    const stored = storedPrOf(context.office, number);
+    const name = input["check"];
+    const log = stored?.run == null ? null : storedCiLog(context.office, stored.run, name);
+    const storedView =
+      log === null
+        ? ["no stored log of this PR's run"]
+        : [
+            `stored log ${storedAt(log.at, context.now)}`,
+            ...fenced("the stored CI item of the run", log.text),
+          ];
+    if (input["fresh"] !== "true") {
+      return {
+        first,
+        lines: [`PR #${number}`, ...storedView, "ask with fresh: true to read GitHub now"],
+      };
+    }
+    const repo = repoFor(context.office, stored);
+    if (context.github === undefined || repo === null) {
+      const why = context.github === undefined ? GITHUB_UNAVAILABLE : "github: no repository known";
+      return { first, lines: [why, ...storedView] };
+    }
+    try {
+      const count = Number(input["lines"] ?? CHAT_LOG_LINES);
+      const live = await liveLog(context.github, repo, number, name, count);
+      return { first, lines: [`PR #${number}, live from GitHub`, ...live] };
+    } catch (error) {
+      return { first, lines: [failedLine(error, log, context.now), ...storedView] };
+    }
+  },
 };
 
 // The git tools (0025, DIPO-588): the repository as the engine has it now, read from
@@ -1153,6 +1432,8 @@ export const CHAT_TOOLS: readonly ChatTool[] = [
   DRAFTS_TOOL,
   RETRO_TOOL,
   WHY_TOOL,
+  PR_TOOL,
+  CI_LOG_TOOL,
   MEMORY_TOOL,
   CHECK_START_TOOL,
   CHECK_RESULT_TOOL,
@@ -1170,6 +1451,31 @@ export const listingOf = (tool: ChatTool): McpToolListing => ({
   },
 });
 
+/** Pure: `value` as the string a handler reads, or null when `property` does not take it. */
+function takeProperty(property: InputProperty, value: unknown): string | null {
+  switch (property.type) {
+    case "string":
+      return typeof value === "string" && new RegExp(property.pattern).test(value) ? value : null;
+    case "integer":
+      return typeof value === "number" &&
+        Number.isInteger(value) &&
+        value >= property.minimum &&
+        value <= property.maximum
+        ? String(value)
+        : null;
+    case "boolean":
+      return typeof value === "boolean" ? String(value) : null;
+  }
+}
+
+/** Pure: what a property takes, for the refusal that names it. */
+const describeProperty = (property: InputProperty): string =>
+  property.type === "string"
+    ? `match ${property.pattern}`
+    : property.type === "integer"
+      ? `be a whole number from ${property.minimum} to ${property.maximum}`
+      : "be true or false";
+
 /** Pure: the input as the tool's strict schema takes it, or why not. */
 export function checkInput(
   tool: ChatTool,
@@ -1185,22 +1491,9 @@ export function checkInput(
       if (tool.required.includes(key)) return `${key} is required`;
       continue;
     }
-    if (property.type === "integer") {
-      if (
-        typeof value !== "number" ||
-        !Number.isInteger(value) ||
-        value < property.minimum ||
-        value > property.maximum
-      ) {
-        return `${key} must be an integer from ${property.minimum} to ${property.maximum}`;
-      }
-      taken[key] = String(value);
-      continue;
-    }
-    if (typeof value !== "string" || !new RegExp(property.pattern).test(value)) {
-      return `${key} must match ${property.pattern}`;
-    }
-    taken[key] = value;
+    const text = takeProperty(property, value);
+    if (text === null) return `${key} must ${describeProperty(property)}`;
+    taken[key] = text;
   }
   return taken;
 }
@@ -1262,7 +1555,11 @@ export function answerTurn(office: OfficeHandle, thread: string | undefined): nu
   );
 }
 
+<<<<<<< 9bd2ef07c43e05f3df0b06a4b5ddc7d00dbff9da
 /** The result of `work`, or `timed out` once `CHAT_CALL_TIMEOUT_MS` passed; its work is dropped. */
+=======
+/** The result of `work`, or `timed out` once `ms` passed; its work is dropped. */
+>>>>>>> 583dc2d2f33f8b051976df56c257c563e47b915b
 function withinTime<T>(work: Promise<T>, clock: Clock, ms: number): Promise<T | "timed out"> {
   return new Promise((resolve, reject) => {
     const timer = clock.setTimeout(() => resolve("timed out"), ms);
@@ -1307,6 +1604,8 @@ export interface ChatToolsDeps {
   readonly tools?: readonly ChatTool[];
   /** The desk of an office, for the `desk` tool. */
   readonly desk?: ReadContext["desk"];
+  /** GitHub's read calls, for the `pr` and `ci_log` tools; the tools say so when it is absent. */
+  readonly github?: GithubReads;
   /** An office's summary from its handle, for the `office` tool. */
   readonly summary?: (office: OfficeHandle, id: OfficeId) => OfficeSummary | undefined;
   /** The object reader of an office's repository, for the git tools; none where it has no git. */
@@ -1329,22 +1628,35 @@ export interface ChatToolsDeps {
   readonly warn?: (message: string, fields: Readonly<Record<string, unknown>>) => void;
 }
 
+<<<<<<< 9bd2ef07c43e05f3df0b06a4b5ddc7d00dbff9da
 /** The context a handler of `office` reads through, as of the call. */
 function readContextOf(
   deps: ChatToolsDeps,
   id: OfficeId,
   office: OfficeHandle,
   extra: { readonly checks: ChatChecks; readonly thread: string; readonly officeId: string },
+=======
+const toolError = (text: string): McpCallOutcome => ({ kind: "result", text, isError: true });
+
+/** What one call's handler reads through: nothing that writes (0025). */
+function readContext(
+  deps: ChatToolsDeps,
+  live: GithubLive | undefined,
+  owner: ProxyOwner,
+  office: OfficeHandle,
+>>>>>>> 583dc2d2f33f8b051976df56c257c563e47b915b
 ): ReadContext {
   const now = deps.clock.now();
+  const id = owner.office as OfficeId;
   const git = deps.git?.(id);
   const check = deps.check?.(id);
   return {
     office,
     now,
     ...(deps.desk === undefined ? {} : { desk: deps.desk }),
-    ...(deps.version === undefined ? {} : { version: deps.version }),
+    ...(live === undefined ? {} : { github: live.forCall(owner.office) }),
     ...(deps.journal === undefined ? {} : { journal: deps.journal }),
+    ...(deps.version === undefined ? {} : { version: deps.version }),
     ...(deps.background === undefined
       ? {}
       : { background: (at: number) => deps.background?.(id, at) }),
@@ -1356,18 +1668,20 @@ function readContextOf(
   };
 }
 
-const toolError = (text: string): McpCallOutcome => ({ kind: "result", text, isError: true });
-
 /** dipo's tools behind `/mcp`, with their limits, for every chat session of the daemon. */
 export function createChatTools(deps: ChatToolsDeps): McpTools {
   const tools = deps.tools ?? CHAT_TOOLS;
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
   const limits = new ChatCallLimits();
+<<<<<<< 9bd2ef07c43e05f3df0b06a4b5ddc7d00dbff9da
   const checks = new ChatChecks({
     clock: deps.clock,
     ...(deps.checksRoot === undefined ? {} : { root: deps.checksRoot }),
     ...(deps.warn === undefined ? {} : { warn: deps.warn }),
   });
+=======
+  const live = deps.github === undefined ? undefined : new GithubLive(deps.github, deps.clock);
+>>>>>>> 583dc2d2f33f8b051976df56c257c563e47b915b
   const listing = Object.freeze(tools.map(listingOf));
   return {
     list: () => listing,
@@ -1421,11 +1735,15 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
       const refused = limits.admit(owner.run, answerTurn(office, owner.thread), deps.clock.now());
       if (refused !== null) return fail(refused, "refused");
       try {
+<<<<<<< 9bd2ef07c43e05f3df0b06a4b5ddc7d00dbff9da
         const context = readContextOf(deps, owner.office as OfficeId, office, {
           checks,
           thread,
           officeId: owner.office,
         });
+=======
+        const context = readContext(deps, live, owner, office);
+>>>>>>> 583dc2d2f33f8b051976df56c257c563e47b915b
         const answered = await withinTime(
           Promise.resolve().then(() => tool.run(context, taken)),
           deps.clock,

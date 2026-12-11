@@ -309,9 +309,7 @@ describe("the strict input (0025)", () => {
   it("lists each tool with a strict schema and a short description, and takes the contract's story ids", () => {
     for (const tool of CHAT_TOOLS) expect(tool.description.length).toBeLessThanOrEqual(200);
     const property = STORY_TOOL.properties["story"];
-    const pattern = new RegExp(
-      property !== undefined && "pattern" in property ? property.pattern : "$^",
-    );
+    const pattern = new RegExp(property?.type === "string" ? property.pattern : "$^");
     for (const id of ["DIPO-1", "TASK-12", "x-3.1", "DIPO", "DIPO-", "-1", "DIPO-1 ", "1-1"]) {
       expect(pattern.test(id)).toBe(StoryId.safeParse(id).success);
     }
