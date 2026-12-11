@@ -6,10 +6,12 @@
 //   overridden, the host is read: the PR's state, head, labels and whether GitHub can merge it.
 //   The head's merge gate opens (`run-state/gates.ts`) unless one holds for it already, decided by
 //   rule or waiting for the maintainer. Two paths (0002):
-//   - By rule (nothing makes the gate wait): the gate opens on the verdict alone, without waiting
-//     for the head's checks, so CI runs once, on the close-out head, and GitHub's auto-merge waits
-//     for it. Only checks already red on the head hold it, or a required check that already failed
-//     while others still run (`failing`): the CI path's fix round takes those once they are final.
+//   - By rule (nothing makes the gate wait): the gate opens, decided and recorded, on the verdict
+//     alone, without waiting for the head's checks. Only checks already red on the head hold it,
+//     or a required check that already failed while others still run (`failing`): the CI path's
+//     fix round takes those once they are final. The close-out still waits for green checks on the
+//     head (DIPO-618), so its push never cancels the reviewed head's run; the close-out head, which
+//     changes only the task file, then takes ci.yml's light `closeout` run (0016).
 //   - Waiting for the maintainer: the gate opens, and an approved one goes on to the close-out,
 //     only once the required checks are green on the head (`StoryPrs.ciState`, or no CI ran for a
 //     box run's head), so the maintainer only ever approves something that can merge, and no task
@@ -25,17 +27,17 @@
 //   a gate that waits for the maintainer's merge on the host only, also when an earlier gate of the
 //   head was approved, and never gets auto-merge; dipo never passes `--admin`. When git cannot tell,
 //   nothing happens this round.
-// - Turning auto-merge on (`#arm`), for a PR whose gate is approved, that carries no wait label and
-//   that GitHub does not report as conflicting: the base fetched and the release path read for the
+// - Turning auto-merge on (`#arm`), for a PR whose gate is approved, whose required checks are green
+//   on the reviewed head (or no CI ran for a box run's head), that carries no wait label and that
+//   GitHub does not report as conflicting: the base fetched and the release path read for the
 //   reviewed head first, so a PR whose diff became a release-path change (CODEOWNERS grew) gets no
 //   Done close-out and its gate waits for the maintainer; then the close-out commit (final summary,
 //   modified files, status Done), one push, never forced, the story PR updated to the pushed head, the approval and
 //   the release path checked again for exactly that head, and then
 //   `gh pr merge --auto --squash --match-head-commit <that head>`. GitHub merges once its required
-//   checks pass on that head, and the Done poll sees the merge. The close-out push cancels the
-//   reviewed head's CI run (ci.yml's cancel-in-progress); the PR poll watches the pushed head only
-//   and reads no check while GitHub still shows another head, so a check cancelled on the reviewed
-//   head never counts for the close-out head.
+//   checks pass on that head, and the Done poll sees the merge. The PR poll watches the pushed head
+//   only and reads no check while GitHub still shows another head, so a check of the reviewed head
+//   never counts for the close-out head.
 // - A conflicting PR with auto-merge off (DIPO-611): the host's `mergeable === "conflicting"` goes
 //   to the conflict hand-off below before the gate, after the auto-merge return, the head-changed
 //   return and `#recordedHandOff`, so the round needs no passed verdict, green checks or
@@ -47,7 +49,7 @@
 //     waiting for it: the round queues in the places' serialized queue, whose drain may wait for
 //     this round's queue (a guarded lift), so a round never awaits it (DIPO-606); a conflict in a
 //     path the worker cannot write parks the story `conflict`;
-//   - on red required checks (on a by-rule PR, the close-out head's), leaves the fix round to the
+//   - on red required checks (the close-out head's), leaves the fix round to the
 //     CI path (`StoryPrs`, `FixRounds.consider`), whose lift sets the story In Progress again; the
 //     next close-out writes the final summary anew;
 //   - on a wait label (`autorelease: pending` always, and `merge.waitLabels`), reopens the gate:
@@ -439,9 +441,10 @@ export class StoryMerges {
   /**
    * True when the PR's merge gate for its head is approved and nothing holds the PR: its verdict
    * is approved or overridden, no wait label is on it and it changes no release path. Opens the
-   * gate when none holds yet. A gate decided by rule opens without waiting for the head's checks;
-   * one that waits for the maintainer opens, and goes on, only on green checks (see the file
-   * comment). Checks already red on the head hold both: the CI path's fix round takes them.
+   * gate when none holds yet. A gate decided by rule opens without waiting for the head's checks,
+   * one that waits for the maintainer only on green checks, and neither goes on to the close-out
+   * before they are green (see the file comment). Checks already red on the head hold both: the CI
+   * path's fix round takes them.
    */
   async #approvedGate(ctx: StoryMergeContext, pr: Pr): Promise<boolean> {
     const { run, stored } = pr;
@@ -460,7 +463,7 @@ export class StoryMerges {
     if (release === null || (!green && release.length > 0)) return false;
     const gate = await this.#gateFor(ctx, pr, { head, verdict, held, release, adr });
     if (gate?.decision?.decision !== "approved" || !coversAdr(gate, adr)) return false;
-    if (!green && gate.waitingOn === "maintainer") return false;
+    if (!green) return false;
     return !this.#heldBack(ctx, run, { number: stored.number, head, held, release });
   }
 
