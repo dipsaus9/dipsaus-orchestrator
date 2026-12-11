@@ -3,10 +3,10 @@ id: DIPO-591
 title: >-
   The chat runs the Ready gate on a branch and sees its checks in the office,
   background and retro
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-07 13:04'
+updated_date: '2026-12-11 11:46'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -23,6 +23,19 @@ references:
   - packages/engine/src/records/retro.ts
   - packages/engine/src/run/chat-tools.ts
   - packages/engine/src/workers/claude-cli/tools.ts
+  - tools/box-probe/RESULTS.md
+modified_files:
+  - docs/decisions/0024-office-chat.md
+  - docs/decisions/0025-chat-dipo-tools.md
+  - packages/engine/src/create/runs.ts
+  - packages/engine/src/gate-decisions/ref-gate.ts
+  - packages/engine/src/run/chat-checks.ts
+  - packages/engine/src/run/chat-facts.ts
+  - packages/engine/src/run/chat-tools.ts
+  - packages/engine/src/views/background.ts
+  - packages/engine/src/workers/claude-cli/tools.ts
+  - packages/engine/test/run/chat-tools-gate.test.ts
+  - packages/engine/test/run/chat-tools-history.test.ts
   - tools/box-probe/RESULTS.md
 priority: medium
 type: feature
@@ -60,8 +73,23 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 the chat calls gate for a story at a ref and gets the gate's result for that tree with the ref's sha, and no gate decision is stored
-- [ ] #2 a running check shows in background and office with its state and holds no run slot, and the retro shows only the checks kept in memory (last 5, 1 hour), never counted as runs, and says none when none is kept
-- [ ] #3 0024's line 50 and 0025's status line name every tool of 0025 as running
-- [ ] #4 the story names P10 step 5 for gate and P12 as its probes, recorded in tools/box-probe/RESULTS.md
+- [x] #1 the chat calls gate for a story at a ref and gets the gate's result for that tree with the ref's sha, and no gate decision is stored
+- [x] #2 a running check shows in background and office with its state and holds no run slot, and the retro shows only the checks kept in memory (last 5, 1 hour), never counted as runs, and says none when none is kept
+- [x] #3 0024's line 50 and 0025's status line name every tool of 0025 as running
+- [x] #4 the story names P10 step 5 for gate and P12 as its probes, recorded in tools/box-probe/RESULTS.md
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-11 11:46 UTC
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 0
+- Budget used: 160,505 of 500,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->

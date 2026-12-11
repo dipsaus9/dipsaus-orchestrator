@@ -52,6 +52,21 @@ export interface CheckView {
   readonly output: readonly string[];
 }
 
+/** What the office's views show of one kept check: never a run, and never more than the memory holds. */
+export interface CheckSummary {
+  readonly id: string;
+  readonly check: string;
+  readonly file?: string;
+  readonly sha: string;
+  readonly state: CheckState;
+  /** When the check was asked for, in ms. */
+  readonly queuedAt: number;
+  /** When it began to run, in ms; null while it waits. */
+  readonly startedAt: number | null;
+  /** When it ended, in ms; null while it waits or runs. */
+  readonly endedAt: number | null;
+}
+
 export type CheckStartAnswer =
   | {
       readonly ok: true;
@@ -68,6 +83,7 @@ interface Record_ {
   readonly request: CheckRequest;
   readonly port: CheckPort;
   state: CheckState;
+  readonly queuedAt: number;
   startedAt: number | null;
   endedAt: number | null;
   detail?: string;
@@ -82,6 +98,8 @@ export interface ChatChecksDeps {
   /** The daemon-owned folder of the output files; none keeps the output in memory only. */
   readonly root?: string;
   readonly warn?: (message: string, fields: Readonly<Record<string, unknown>>) => void;
+  /** Called when a check of `office` started waiting, ran, ended or left the book (the views follow). */
+  readonly changed?: (office: string) => void;
 }
 
 /** Pure: `text` cleaned line by line and cut from the front to `CHECK_OUTPUT_KEEP_BYTES`. */
@@ -106,6 +124,40 @@ export class ChatChecks {
       deps.root === undefined
         ? Promise.resolve()
         : rm(deps.root, { recursive: true, force: true }).catch(() => undefined);
+  }
+
+  #changed(office: string): void {
+    try {
+      this.#deps.changed?.(office);
+    } catch (error) {
+      this.#deps.warn?.("showing a check failed", {
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  /**
+   * The checks of `office` the memory holds now: those that wait or run, and the ended ones of the
+   * last `CHECK_KEEP` within `CHECK_KEEP_MS`. Nothing else is known, so nothing else is shown.
+   */
+  summaries(office: string): CheckSummary[] {
+    const now = this.#deps.clock.now();
+    const own = [...this.#records.values()].filter((r) => r.office === office);
+    const open = own.filter((r) => r.endedAt === null);
+    const ended = own
+      .filter((r) => r.endedAt !== null && now - r.endedAt < CHECK_KEEP_MS)
+      .toSorted((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0))
+      .slice(0, CHECK_KEEP);
+    return [...open, ...ended].map((r) => ({
+      id: r.id,
+      check: r.request.check,
+      ...(r.request.file === undefined ? {} : { file: r.request.file }),
+      sha: r.request.ref,
+      state: r.state,
+      queuedAt: r.queuedAt,
+      startedAt: r.startedAt,
+      endedAt: r.endedAt,
+    }));
   }
 
   /** The checks of the daemon that run now. */
@@ -165,6 +217,7 @@ export class ChatChecks {
       request,
       port,
       state: "queued",
+      queuedAt: now,
       startedAt: null,
       endedAt: null,
       output: "",
@@ -179,6 +232,7 @@ export class ChatChecks {
       this.#records.set(record.id, record);
     }
     times.push(now);
+    this.#changed(office);
     return { ok: true, id: record.id, state: record.state as "queued" | "running", repeat: false };
   }
 
@@ -205,6 +259,7 @@ export class ChatChecks {
       record.detail = started.reason;
       record.endedAt = this.#deps.clock.now();
       record.settle();
+      this.#changed(record.office);
       this.#pump();
       return started.reason;
     }
@@ -248,6 +303,7 @@ export class ChatChecks {
         break;
     }
     record.settle();
+    this.#changed(record.office);
     this.#pump();
   }
 
@@ -287,6 +343,7 @@ export class ChatChecks {
       seen.set(record.office, n);
       if (n > CHECK_KEEP || now - (record.endedAt ?? 0) >= CHECK_KEEP_MS) {
         this.#records.delete(record.id);
+        this.#changed(record.office);
         if (this.#deps.root !== undefined) {
           await rm(join(this.#deps.root, `${record.id}.log`), { force: true }).catch(
             () => undefined,

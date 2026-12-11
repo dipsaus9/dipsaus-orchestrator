@@ -275,3 +275,7 @@ DIPO-593 is set to test-before-merge. At its gate the maintainer runs probe **P1
 ## Run of the checks (DIPO-603): P10 steps 5 to 7 and P4 for `check_result`
 
 Not run yet. The builder's box has no Apple `container`, so the maintainer runs `mcp-probe.sh`'s DIPO-603 questions by hand at the story's test gate (P10 steps 5 to 7: the red test with its output and exit, the verify's exit, the busy, repeat, seventh-start and refused-file answers, and the before and after values equal with no box left; P4: no generated secret in a finished `check_result`) and records the lines here. The engine's tests (`packages/engine/test/run/chat-tools-checks.test.ts`) show the limits, the result and the scrub with a fake `CheckPort`.
+
+## Run of the gate and the checks in the views (DIPO-591): P10 step 5 for `gate` and P12
+
+Not run yet. The builder's box has no Apple `container`, so the maintainer runs `mcp-probe.sh`'s DIPO-591 questions by hand at the story's test gate and records the lines here: P10 step 5 for `gate` (`gate` of `DIPO-2` with `ref` `story:DIPO-1` names the ref and its sha and stores no decision) and P12 (no card is produced; a running check shows in `office` and `background` and holds no run slot; the seventh start of a thread in an hour is refused; a killed daemon leaves no check box and no row; the retro names the check as a check, not a run). The engine's tests (`packages/engine/test/run/chat-tools-gate.test.ts`) show the same with a fake `GatePort` and `CheckPort`.
