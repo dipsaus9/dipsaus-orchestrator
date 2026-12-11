@@ -3,7 +3,7 @@ id: DIPO-618
 title: >-
   The close-out waits for green CI on the reviewed head and then takes a light
   CI run
-status: Parked
+status: Ready
 assignee: []
 created_date: '2026-12-11 10:22'
 updated_date: '2026-12-11 10:45'
@@ -89,10 +89,6 @@ test_plan:
     - kind: "manual"
       check: "After the merge, a rebuilt dipo and a daemon restart, let a small story with no ADR change run through review and merge, and watch its PR's CI runs"
       expect: "The reviewed head runs the full CI once during the review. The close-out commit's run has scope closeout, skips the heavy jobs, and ci-ok turns green within minutes"
-park:
-  reason: "by-maintainer"
-  from: "Ready"
-  note: "Hold until DIPO-617 merges and the ci-change label is added"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
