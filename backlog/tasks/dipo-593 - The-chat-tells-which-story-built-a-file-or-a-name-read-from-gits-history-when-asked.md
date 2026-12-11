@@ -3,10 +3,10 @@ id: DIPO-593
 title: >-
   The chat tells which story built a file or a name, read from git's history
   when asked
-status: In Review
+status: In Progress
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-11 10:31'
+updated_date: '2026-12-11 10:42'
 labels:
   - 'tier:S'
   - 'role:developer'
