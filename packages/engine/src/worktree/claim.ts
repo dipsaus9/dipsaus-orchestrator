@@ -18,6 +18,9 @@
 //   Ready and the caller gets a `pickupCheckFailed` skip with the setup log.
 // - Queue item C re-checks that the claim is still live, then makes the claim commit and pushes.
 //
+// Each step (the remote check, the branch, the worktree setup, the claim commit, the push) is logged
+// at info with its duration through `ClaimDeps.info` (DIPO-613).
+//
 // A new branch needs the exact local ref absent and `git ls-remote --heads <remote> <branch>`
 // empty. It is created by the git writer (`git/write.ts`) with `git update-ref refs/heads/<branch>
 // <start> ""`: the empty old value makes the creation atomic, so a claim that lost the race to
@@ -141,6 +144,31 @@ export interface ClaimDeps {
   readonly clock: Clock;
   /** Called after the claim appended change-log entries outside a command. */
   readonly onChanged?: (office: OfficeId) => void;
+  /** Logs each step of a claim with its duration (the daemon's logger); nothing by default. */
+  readonly info?: (message: string, fields: Readonly<Record<string, unknown>>) => void;
+}
+
+/**
+ * Runs one step of a claim and logs its duration at info (DIPO-613), so the time between a confirm
+ * and the box can be read in the daemon log. The step is logged when it fails too.
+ */
+async function timed<T>(
+  deps: ClaimDeps,
+  request: ClaimRequest<ClaimSetupDone>,
+  step: string,
+  work: () => Promise<T>,
+): Promise<T> {
+  const at = deps.clock.now();
+  try {
+    return await work();
+  } finally {
+    deps.info?.("claim step", {
+      step,
+      story: request.story,
+      run: request.runId,
+      ms: deps.clock.now() - at,
+    });
+  }
 }
 
 /** Claims `request.story`; see the file comment for the order of steps. */
@@ -150,11 +178,14 @@ export async function claimStory<S extends ClaimSetupDone = ClaimSetupDone>(
 ): Promise<ClaimOutcome<S>> {
   assertBranchOf(request);
   const { remote } = deps.git.settings;
-  const hasRemote = await deps.git.run((git) => remoteConfigured(git, remote));
-  if (hasRemote) {
-    const fetched = await deps.git.fetch();
-    if (!fetched.ok) throw fetched.error;
-  }
+  const hasRemote = await timed(deps, request, "remote-check", async () => {
+    const configured = await deps.git.run((git) => remoteConfigured(git, remote));
+    if (configured) {
+      const fetched = await deps.git.fetch();
+      if (!fetched.ok) throw fetched.error;
+    }
+    return configured;
+  });
   const base = await deps.git.resolveBase();
 
   const started = await deps.git.run(async (git): Promise<ClaimSkip | Started> =>
@@ -168,7 +199,10 @@ export async function claimStory<S extends ClaimSetupDone = ClaimSetupDone>(
   if (request.setup !== undefined) {
     let result: S | ClaimSetupFailed;
     try {
-      result = await request.setup(claimOf(deps, request));
+      const claim = claimOf(deps, request);
+      const prepare = request.setup;
+      // The box the story works in: the claim creates no worktree of its own.
+      result = await timed(deps, request, "worktree", () => prepare(claim));
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
       result = { ok: false, reason: why, log: `setup: ${why}` };
@@ -267,12 +301,17 @@ async function startClaim(
 
   const released = releasedBranchFor(deps.office, request.key, request.branch);
   const local = await revParse(git, `refs/heads/${request.branch}`);
-  const remoteHeads = hasRemote ? await lsRemote(git, remote, request.branch) : "";
+  const remoteHeads = hasRemote
+    ? await timed(deps, request, "remote-check-branch", () => lsRemote(git, remote, request.branch))
+    : "";
   const refused = collision(deps, request, { released, local, remoteHeads });
   if (refused !== null) return refused;
 
   // A new branch from the base, created only while no ref of that name exists.
-  if (released === null && !(await createBranch(git, request.branch, baseSha))) {
+  if (
+    released === null &&
+    !(await timed(deps, request, "branch", () => createBranch(git, request.branch, baseSha)))
+  ) {
     return skip(
       deps,
       request,
@@ -388,8 +427,12 @@ async function finishClaim<S extends ClaimSetupDone>(
   try {
     // The claim commit, or the tip when the status was already In Progress; recorded either way,
     // so a live claim without `claim_sha` is one whose setup never finished.
-    const claimSha =
-      (await claimCommit(deps, git, request)) ?? (await branchTip(git, request.branch));
+    const claimSha = await timed(
+      deps,
+      request,
+      "claim-commit",
+      async () => (await claimCommit(deps, git, request)) ?? (await branchTip(git, request.branch)),
+    );
     made.push(claimSha);
     deps.office.immediate(() => updateClaim(deps.office, request.runId, { claimSha }));
   } catch (error) {
@@ -398,7 +441,9 @@ async function finishClaim<S extends ClaimSetupDone>(
     throw error;
   }
 
-  const pushed = created.hasRemote ? await push(deps, git, request) : false;
+  const pushed = created.hasRemote
+    ? await timed(deps, request, "push", () => push(deps, git, request))
+    : false;
   return { ok: true, claim: claimOf(deps, request), pushed, setup };
 }
 

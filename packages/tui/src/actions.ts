@@ -199,6 +199,26 @@ function sentState(sent: Flow, request: CommandRequest) {
   };
 }
 
+/** The error code of a start that answered ok and started nothing (DIPO-613). */
+export const NOT_STARTED = "run.notStarted";
+
+/**
+ * Why a `nextUp.confirm` or `work.run` that answered ok started nothing: the story and the reason
+ * of its first skip, or null when a story started or the reply is no run reply (DIPO-613).
+ */
+export function notStarted(command: string, result: unknown): EngineError | null {
+  if (command !== "nextUp.confirm" && command !== "work.run") return null;
+  const { started, skipped } = (result ?? {}) as { started?: unknown; skipped?: unknown };
+  if (!Array.isArray(started) || started.length > 0 || !Array.isArray(skipped)) return null;
+  const [first] = skipped as { story?: string; reason?: string; detail?: string[] }[];
+  const why = first?.detail?.join("; ") ?? first?.reason ?? "no reason was given";
+  return {
+    code: NOT_STARTED,
+    message: `${first?.story ?? "the story"} was not started: ${why}`,
+    retryable: false,
+  };
+}
+
 /** The verb of each action in its label. */
 const VERBS: Readonly<Record<ActionId, string>> = {
   answer: "answer",
@@ -587,6 +607,12 @@ export function useActions(deps: ActionDeps) {
         setAction({ ...sentState(sent, request), status: "failed", error: outcome.error });
         return;
       }
+      // An ok answer that started nothing is not a start: the reason shows, not "done".
+      const skipped = notStarted(request.command, outcome.result);
+      if (skipped !== null) {
+        setAction({ ...sentState(sent, request), status: "failed", error: skipped });
+        return;
+      }
       // `changed: false`: the state already matched and nothing was written, so there is no write to
       // wait for (0005, 0009).
       const ready = sent.id === "ready" ? readyOf(outcome.result) : undefined;
@@ -908,7 +934,9 @@ export function useActions(deps: ActionDeps) {
         }
         return `${action.label}: done${action.note === undefined ? "" : `; ${action.note}`}`;
       case "failed":
-        return `${action.label}: ${action.error?.code}: ${action.error?.message}`;
+        return action.error?.code === NOT_STARTED
+          ? `${action.label}: ${action.error.message}`
+          : `${action.label}: ${action.error?.code}: ${action.error?.message}`;
     }
   };
 

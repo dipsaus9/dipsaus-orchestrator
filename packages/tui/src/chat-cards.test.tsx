@@ -291,6 +291,39 @@ describe("the cards of the chat view", () => {
     expect(frame).not.toContain("copied");
   });
 
+  it("shows a next card whose confirm started nothing as not started, with its reason (DIPO-613)", async () => {
+    const next: ChatCardView = {
+      ...drop,
+      n: 7,
+      card: { kind: "command", line: "dipo next confirm DIPO-612", effect: "Starts it." },
+      target: "DIPO-612",
+      run: { command: "nextUp.confirm", args: { story: "DIPO-612" } },
+    };
+    const { ui, session } = await open([next]);
+    session.commandReply = (name) =>
+      name === "nextUp.confirm"
+        ? {
+            ok: true,
+            result: {
+              started: [],
+              skipped: [
+                {
+                  story: "DIPO-612",
+                  key: "DIPO-612",
+                  reason: "notRunnable",
+                  detail: ["it is not on the base dipo read"],
+                },
+              ],
+            },
+            changed: true,
+          }
+        : undefined;
+    await ui.press("1");
+    const frame = await ui.waitFor("DIPO-612 was not started: it is not on the base dipo read");
+    expect(frame).not.toContain("✓ sent");
+    expect(frame).not.toContain("started ·");
+  });
+
   it("shows a top-up's caps before and after, and sends it confirmed with 1; a run card sends work.run (DIPO-595)", async () => {
     const topUp: ChatCardView = {
       ...drop,

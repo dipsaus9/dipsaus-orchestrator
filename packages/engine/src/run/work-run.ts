@@ -429,6 +429,20 @@ const SKIP_WHY: Readonly<Record<string, string>> = {
   starting: "its start is already under way",
 };
 
+/** Why a story is skipped, for an answer whose skip carries no detail of its own (DIPO-613). */
+export function skipWhy(reason: string): string {
+  return SKIP_WHY[reason] ?? reason;
+}
+
+/**
+ * What a skip adds when the base the run decided from is older than the base the story index
+ * read: an offer comes from its own read of the base, so a confirm that races the pass reading
+ * the base for `work.run` decides from the older snapshot, which lacks a story that became Ready
+ * since (DIPO-613).
+ */
+export const BASE_BEHIND =
+  "dipo decided from the base as read before its newest commit and is reading it again now; send it again in a moment";
+
 /** `git.fetchFailed` and other git refusals as command errors; anything else as it is. */
 function commandErrorOf(error: unknown): unknown {
   if (error instanceof GitError) return new CommandError(error.code, error.message, error.details);
@@ -711,14 +725,27 @@ export class WorkRun {
             if (identity === undefined) throw new Error(`${ref} was not resolved`);
             return identity;
           });
-    return {
-      result: this.#decideEach(ctx, snapshot, read, candidates, {
-        config,
-        configHash,
-        oneStory: args.stories === undefined,
-        as,
-      }),
-    };
+    const decided = this.#decideEach(ctx, snapshot, read, candidates, {
+      config,
+      configHash,
+      oneStory: args.stories === undefined,
+      as,
+    });
+    // A decision from an older base says so, and the base is read again (DIPO-613).
+    const current = this.#deps.stories.baseSha?.(office) ?? null;
+    if (decided.skipped.length > 0 && snapshot.sha !== current) {
+      void this.refreshBase(office);
+      return {
+        result: {
+          started: decided.started,
+          skipped: decided.skipped.map((skip) => ({
+            ...skip,
+            detail: [...(skip.detail ?? [skipWhy(skip.reason)]), BASE_BEHIND],
+          })),
+        },
+      };
+    }
+    return { result: decided };
   }
 
   /**
