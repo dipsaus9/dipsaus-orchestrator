@@ -1,6 +1,18 @@
 // Example messages for the contract tests. Plain data on purpose: each one must earn its pass by
 // parsing, not by type-checking. Every new contract shape adds a fixture here (DIPO-15 rule).
 
+export const BRIEF = {
+  change: "bug",
+  problem: "The probe fails on a short file",
+  cause: "src/probe.ts:12 reads one line past the end",
+  seen: "2026-12-11, the maintainer, in the office chat",
+  origin: "DIPO-100 wrote the loop without a bound",
+  fix: "Stop the probe at the last line",
+  how: "Bound the loop by the line count.\nAdd a test for a short file.",
+  effort: "One loop and one test, so tier S fits",
+  architecture: "none",
+} as const;
+
 const ULID = "01J9ZK5Q8W3V4X6Y7Z8A9B0C1D";
 const ULID2 = "01J9ZK5Q8W3V4X6Y7Z8A9B0C2E";
 
@@ -88,7 +100,7 @@ export const planningStoryProposal = {
   criteria: ["dipo export writes one CSV row per story"],
   references: ["packages/cli/src/export-command.ts"],
   testPlan: { entries: [{ kind: "automated", check: "(unit) one CSV row per story" }] },
-  summary: { notDoing: ["It does not export Done stories"], adrLines: [], risks: [] },
+  summary: { brief: BRIEF, notDoing: ["It does not export Done stories"], adrLines: [], risks: [] },
   why: "The maintainer asked for it in this session.",
 };
 

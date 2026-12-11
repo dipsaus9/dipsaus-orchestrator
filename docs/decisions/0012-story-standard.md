@@ -12,7 +12,7 @@ A story has a fixed set of fields, stored natively in Backlog.md where possible 
 |---|---|---|---|---|
 | F1 | Id | `DIPO-n`, stable from Refined on; a draft has `DRAFT-n` | Yes | Native id |
 | F2 | Title | Short name | Yes | Native title |
-| F3 | Story | Who wants what, and why, in plain words | Yes | One `Story:` line in the description; technical context goes below it, then, for a story a planning session files, the three summary sections `What it does not do`, `ADR lines that change` and `Risks and choices` (0022) |
+| F3 | Story | Who wants what, and why, in plain words | Yes | One `Story:` line in the description; technical context goes below it, then, for a story a planning session files, the brief's sections `Change`, `Problem`, `Cause`, `Seen`, `Origin`, `Fix`, `How`, `Effort` and `Architecture`, and the three summary sections `What it does not do`, `ADR lines that change` and `Risks and choices` (0022) |
 | F4 | Acceptance criteria | Done-when statements, one checkable fact each | At least one | Native criteria |
 | F5 | Type | `feature`, `bug`, `enhancement`, `task`, `chore`, `docs`, `spike` | Yes | Native type |
 | F6 | Milestone | The milestone it belongs to (milestones replace epics) | Yes | Native milestone |
@@ -28,6 +28,8 @@ A story has a fixed set of fields, stored natively in Backlog.md where possible 
 | F16 | Park record | Reason (0001), the state it left, a note | Only while Parked | Field block |
 | F17 | Extra instructions | Text on top of the role's instructions (0014) | Optional | Native implementation plan |
 | F18 | Priority, ordinal | Order inside the Ready queue | Optional | Native |
+
+**The change kind** is a field of a planning proposal's brief (0022), apart from the type: a `feature` is something that never existed; an `improvement` makes code that works better without changing what it does for the maintainer; a `bug` is behaviour that should already work and does not. `task`, `chore`, `docs` and `spike` stay types.
 
 dipo itself writes the final summary at close (0020). Assignee, parent and subtasks, and definition of done are not used.
 
@@ -122,6 +124,7 @@ Each failure prints `ready <ID> failed <rule>: <message>`. Rule numbers are stab
 
 ## Replaced
 
+- The three summary sections as the whole of what a planning session writes below a story's context (2026-11-06, DIPO-505). Replaced by the brief's nine sections above them (2026-12-11, DIPO-615), so the problem and its cause are on the story.
 - The Refined to Ready row's wait for an M3 `ready` command, with the maintainer setting the status in a backlog PR by hand (2026-10-24). Replaced by the planning session's final confirm (2026-11-06).
 - The planning session's confirm as the only command that sets Refined stories Ready, for the stories that session filed or edited (2026-11-06). Widened by `story.ready`, the Queue's `Y` and `dipo ready` for any Refined story on the base (2026-11-10).
 - Ready only in a second backlog PR after the PR that filed the story merged (2026-11-06). Replaced by filing a story Ready at the maintainer's planning confirm when the gate passes it as filed (2026-11-13).

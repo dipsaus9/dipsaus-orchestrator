@@ -22,12 +22,38 @@ const EXPECT = " => ";
 const SUMMARY_FIELDS: ReadonlySet<string> = new Set(["notDoing", "adrLines", "risks"]);
 const ADR_SEPARATOR = " | ";
 const NEW_LINE = "(new line)";
+// The summary's brief as form fields (DIPO-615): `briefProblem` is `brief.problem`, in this order.
+const BRIEF_FIELDS = [
+  "change",
+  "problem",
+  "cause",
+  "seen",
+  "origin",
+  "fix",
+  "how",
+  "effort",
+  "architecture",
+] as const;
+const BRIEF_FORM_NAMES: ReadonlyMap<string, string> = new Map(
+  BRIEF_FIELDS.map((name) => [`brief${name[0]?.toUpperCase()}${name.slice(1)}`, name]),
+);
 
 type Fields = Readonly<Record<string, unknown>>;
 
-/** The lines of a summary: its three lists, each `name:` and `- item` lines (DIPO-505). */
+/** The lines of a summary: its brief, then its three lists, each `name:` and `- item` lines (DIPO-505). */
 function summaryLines(summary: PlanningSummary, prefix: string): string[] {
+  // A proposal stored before the brief has none to show.
+  const brief = (summary.brief ?? undefined) as Record<string, string> | undefined;
+  const briefLines =
+    brief === undefined
+      ? []
+      : [...BRIEF_FORM_NAMES].flatMap(([form, name]) =>
+          name === "how"
+            ? [`${prefix}${form}:`, ...(brief[name] ?? "").split("\n").map((line) => `  ${line}`)]
+            : [`${prefix}${form}: ${brief[name] ?? ""}`],
+        );
   return [
+    ...briefLines,
     `${prefix}notDoing:`,
     ...summary.notDoing.map((item) => `- ${item}`),
     `${prefix}adrLines:`,
@@ -212,6 +238,10 @@ function valueOf(name: string, field: ReadField): { readonly value: unknown } | 
     const list = summaryListOf(name, field);
     return typeof list === "string" ? list : { value: list };
   }
+  if (BRIEF_FORM_NAMES.has(name)) {
+    const text = [field.scalar ?? "", ...field.block].join("\n").trim();
+    return { value: text };
+  }
   if (name === "testPlan") {
     const plan = testPlanOf(field.scalar, field.items);
     return typeof plan === "string" ? plan : { value: plan };
@@ -272,6 +302,16 @@ export function readProposalForm(
         unknown
       >;
       summary[name] = value.value;
+      continue;
+    }
+    const briefName = BRIEF_FORM_NAMES.get(name);
+    if (briefName !== undefined) {
+      const summary = (target.summary ??= { notDoing: [], adrLines: [], risks: [] }) as Record<
+        string,
+        unknown
+      >;
+      const brief = (summary.brief ??= {}) as Record<string, unknown>;
+      brief[briefName] = value.value;
       continue;
     }
     const empty = value.value === "" || (Array.isArray(value.value) && value.value.length === 0);

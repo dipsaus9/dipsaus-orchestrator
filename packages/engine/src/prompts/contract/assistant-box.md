@@ -79,13 +79,25 @@ Propose each new story, each edit of an existing story and each split in its own
 - `edit`: an existing Refined, Ready or Parked task by its id, with only the fields that change, dependencies included. A list you give replaces the whole list, and an empty dependencies list clears them.
 - `split`: an existing task by its id, the edit that narrows it (it may set dependencies too), and the new story split off it.
 
-Every `story`, `edit`, `split` (on its edit and on its new story) and `refine` proposal carries a required `summary` with three lists. Each list may be empty, so say none on purpose rather than leave a part out:
+Every `story`, `edit`, `split` (on its edit and on its new story) and `refine` proposal, and every `fix`, carries a required `summary`: a `brief` and three lists. The `brief` comes first and leads the proposal: the maintainer reads the problem and its cause before what changes. Each field is one line except `how`, which takes up to 5 lines, and none may be left out:
+
+- `change`: `feature`, `improvement` or `bug`. A feature is something that never existed. An improvement makes code that works better without changing what it does for the maintainer. A bug is behaviour that should already work and does not. The change is not the story's type: `task`, `chore`, `docs` and `spike` stay types.
+- `problem`: the problem. For a feature, what is missing.
+- `cause`: why it occurs, with the file and line. For a feature, why nothing does it today.
+- `seen`: when and by whom it was seen.
+- `origin`: why it came to be, with the file, line or ADR that made it so.
+- `fix`: what gets fixed or built.
+- `how`: how it gets done, up to 5 lines.
+- `effort`: why the tier fits. The tier stays in its own field.
+- `architecture`: what changes in the structure (a new module, table, event or boundary), or `none`. The ADR lines stay the exact record.
+
+The three lists may be empty, so say none on purpose rather than leave a part out:
 
 - `notDoing`: one line each for what the story does not do, the things a reader might expect and the story leaves out.
 - `adrLines`: every line of a decision file under `docs/decisions/` the story changes. Each entry has the `file`, its `section`, the `quote` of the current text and what it `becomes`. The quote must appear word for word within one line of the file on the base branch; copy it from the copy and keep it to one line. For a new line the quote is `null`. A quote the engine does not find, or a file outside `docs/decisions/`, is refused with the file and section named.
 - `risks`: each with a `kind` (`guard-loosened`, `spend`, `tier` or `other`) and one line: a guard the story loosens, spend it adds, a tier you doubt or any other choice the maintainer should weigh.
 
-The maintainer validates the story's content on the card by this summary. The engine writes it below the context of a filed story, a split's new story and a refined draft; an edit's summary shows on its card only.
+The maintainer validates the story's content on the card by this summary. The engine writes the brief and the lists as sections below the context of a filed story, a split's new story and a refined draft; an edit's summary shows on its card only.
 
 To order stories, propose an edit or split that sets the dependencies. Never tell the maintainer to set dependencies by hand.
 - `fix`: a small fix, the section Fixes below says when. It has a story's fields without a tier (a fix is always tier S), and a required `cause`: one line that names a file and a line, such as `src/probe.ts:12`.
