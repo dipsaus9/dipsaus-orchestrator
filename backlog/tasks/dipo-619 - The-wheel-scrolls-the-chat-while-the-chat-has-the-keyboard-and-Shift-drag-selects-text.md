@@ -3,10 +3,10 @@ id: DIPO-619
 title: >-
   The wheel scrolls the chat while the chat has the keyboard, and Shift-drag
   selects text
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-11 10:41'
-updated_date: '2026-12-11 10:50'
+updated_date: '2026-12-11 10:53'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -78,9 +78,9 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Giving the chat the keyboard (panel, dock or Chat full screen) and taking it back writes no mouse reporting off code, and reporting stays on throughout
-- [ ] #2 A wheel report over the chat while the chat has the keyboard scrolls the conversation by the wheel step, and the input, empty or holding a draft, is unchanged
-- [ ] #3 The start writes ?1007l once, and --no-mouse and --inline write no reporting on code and no ?1007l, as before
-- [ ] #4 Reporting is turned off on quit, a signal, Ctrl-Z and a crash, and SIGCONT turns it on again while the chat has the keyboard
-- [ ] #5 Up on an empty input still recalls the previous message, and Up on a typed draft still leaves it unchanged
+- [x] #1 Giving the chat the keyboard (panel, dock or Chat full screen) and taking it back writes no mouse reporting off code, and reporting stays on throughout
+- [x] #2 A wheel report over the chat while the chat has the keyboard scrolls the conversation by the wheel step, and the input, empty or holding a draft, is unchanged
+- [x] #3 The start writes ?1007l once, and --no-mouse and --inline write no reporting on code and no ?1007l, as before
+- [x] #4 Reporting is turned off on quit, a signal, Ctrl-Z and a crash, and SIGCONT turns it on again while the chat has the keyboard
+- [x] #5 Up on an empty input still recalls the previous message, and Up on a typed draft still leaves it unchanged
 <!-- AC:END -->
