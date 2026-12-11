@@ -1,10 +1,10 @@
 ---
 id: DIPO-623
 title: dipo's story index follows the base every time a fetch moves it
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-11 15:12'
-updated_date: '2026-12-11 15:49'
+updated_date: '2026-12-11 15:58'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -70,7 +70,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every fetch that moves _base is followed by one index pass, through one mechanism for every fetch path
-- [ ] #2 Next up and work.run agree after any fetch: a story whose dependency dipo just merged starts on its first confirm, and a planning edit of a story the lane just filed is accepted
-- [ ] #3 Failed operations' stories and claimed stories read as before, a confirm waits for a pass under way, and a failing pass logs one warning
+- [x] #1 Every fetch that moves _base is followed by one index pass, through one mechanism for every fetch path
+- [x] #2 Next up and work.run agree after any fetch: a story whose dependency dipo just merged starts on its first confirm, and a planning edit of a story the lane just filed is accepted
+- [x] #3 Failed operations' stories and claimed stories read as before, a confirm waits for a pass under way, and a failing pass logs one warning
 <!-- AC:END -->
