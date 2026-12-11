@@ -13,23 +13,26 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # 0016: a PR that changes only backlog/ and role files .dipo/roles/<name>.md takes the light path.
-  # This job decides it; on that path the heavy jobs below skip by design, and ready-gate and pr-title
-  # still run. Every push to main and every other PR runs every job.
+  # 0016: a PR that changes only backlog/ and role files .dipo/roles/<name>.md takes the light path
+  # (scope backlog-only), and so does a story's close-out on a parent whose CI passed (scope
+  # closeout, DIPO-618). This job decides it; on those paths the heavy jobs below skip by design, and
+  # ready-gate and pr-title still run. Every push to main and every other PR runs every job.
   changes:
     name: changes
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      actions: read
     outputs:
       scope: ${{ steps.scope.outputs.scope }}
     steps:
-      # Depth 2: on a PR the checkout is GitHub's merge commit, whose first parent is the base and
-      # whose second is the PR head, so HEAD^1...HEAD is exactly what the PR changes.
+      # Depth 3: on a PR the checkout is GitHub's merge commit, whose first parent is the base and
+      # whose second is the PR head, so HEAD^1...HEAD is exactly what the PR changes; the third level
+      # holds the parents of the PR head, for the closeout scope.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       # The scope is decided here with git and the shell, never by code from the PR's checkout, so
       # a PR cannot change the decision without a change under .github/ (code-owner review). Light
       # only when every changed entry is a regular file on both sides (mode 100644, or 000000 where
@@ -38,11 +41,19 @@ jobs:
       # full. A nested or misnamed path under .dipo/roles/ is light here, and the structural check
       # in ready-gate refuses it, so ci-ok fails. -z keeps paths with
       # spaces or newlines whole; output that does not end in a whole entry is full.
+      # A PR that is full by its paths is closeout when its head is a story's close-out (0002): the
+      # head has exactly one parent, the head commit changes only .md files under backlog/tasks/
+      # that are regular files on both sides (mode 100644, so no file is added, removed or changes
+      # its mode), and the newest pull_request run of this workflow on the parent finished with
+      # success, read with gh api. A merge-commit head, any other change, no run, a run still going,
+      # failed or cancelled, and a read that fails are full.
       - name: Classify the changed paths
         id: scope
         env:
           EVENT: ${{ github.event_name }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$EVENT" != "pull_request" ]; then
             echo "scope=full" >> "$GITHUB_OUTPUT"
@@ -52,6 +63,50 @@ jobs:
             echo "The checkout is not the merge commit of the PR head $PR_HEAD"
             exit 1
           fi
+          closeout() {
+            local parents parent raw meta="" path from to n=0 body state
+            read -r -a parents <<< "$(git rev-list --parents -n 1 "$PR_HEAD")"
+            if [ "${#parents[@]}" -ne 2 ]; then
+              echo "Not a close-out: the PR head does not have exactly one parent"
+              return 1
+            fi
+            parent=${parents[1]}
+            raw="$RUNNER_TEMP/closeout.raw"
+            git diff --raw -z --no-renames "$parent" "$PR_HEAD" > "$raw" || return 1
+            while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
+              n=$((n + 1))
+              read -r from to _ <<< "${meta#:}"
+              if [ "$from" != 100644 ] || [ "$to" != 100644 ]; then
+                echo "Not a close-out: the PR head changes a file mode or adds or removes a file"
+                return 1
+              fi
+              case "$path" in
+                backlog/tasks/*.md) ;;
+                *)
+                  echo "Not a close-out: the PR head changes a path outside backlog/tasks/*.md"
+                  return 1
+                  ;;
+              esac
+              meta=""
+            done < "$raw"
+            if [ "$n" -eq 0 ] || [ -n "$meta" ]; then
+              echo "Not a close-out: the PR head changes nothing"
+              return 1
+            fi
+            if ! body=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$parent&event=pull_request&per_page=100"); then
+              echo "Not proven a close-out: the ci runs of the parent $parent could not be read"
+              return 1
+            fi
+            if ! state=$(jq -r --arg sha "$parent" '
+              [.workflow_runs[] | select(.head_sha == $sha and .event == "pull_request")]
+              | max_by(.run_number)
+              | if . == null then "none" else "\(.status)/\(.conclusion)" end' <<< "$body"); then
+              echo "Not proven a close-out: the ci runs of the parent $parent could not be read"
+              return 1
+            fi
+            echo "The ci run of the parent $parent: $state"
+            [ "$state" = "completed/success" ]
+          }
           diff="$RUNNER_TEMP/changes.raw"
           git diff --raw -z --no-renames HEAD^1 HEAD > "$diff"
           scope=backlog-only
@@ -69,6 +124,9 @@ jobs:
             scope=full
           fi
           echo "$count changed entries: $scope"
+          if [ "$scope" = full ] && closeout; then
+            scope=closeout
+          fi
           echo "scope=$scope" >> "$GITHUB_OUTPUT"
 
   # 0016: the Ready gate on every Ready story, on every PR and push, and on a backlog-only PR the
@@ -109,7 +167,7 @@ jobs:
   checks:
     name: checks
     needs: changes
-    if: needs.changes.outputs.scope != 'backlog-only'
+    if: needs.changes.outputs.scope == 'full'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -133,7 +191,7 @@ jobs:
   test-shards:
     name: test-shards
     needs: changes
-    if: needs.changes.outputs.scope != 'backlog-only'
+    if: needs.changes.outputs.scope == 'full'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -152,7 +210,7 @@ jobs:
   verify:
     name: verify (${{ matrix.shard }})
     needs: changes
-    if: needs.changes.outputs.scope != 'backlog-only'
+    if: needs.changes.outputs.scope == 'full'
     strategy:
       fail-fast: false
       matrix:
@@ -186,7 +244,7 @@ jobs:
   dependency-review:
     name: dependency-review
     needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.scope != 'backlog-only'
+    if: github.event_name == 'pull_request' && needs.changes.outputs.scope == 'full'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -204,7 +262,7 @@ jobs:
   smoke:
     name: smoke (${{ matrix.target }})
     needs: changes
-    if: needs.changes.outputs.scope != 'backlog-only'
+    if: needs.changes.outputs.scope == 'full'
     strategy:
       fail-fast: false
       matrix:
@@ -240,7 +298,7 @@ jobs:
   shellcheck:
     name: shellcheck
     needs: changes
-    if: needs.changes.outputs.scope != 'backlog-only'
+    if: needs.changes.outputs.scope == 'full'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -262,7 +320,7 @@ jobs:
   actionlint:
     name: actionlint
     needs: changes
-    if: needs.changes.outputs.scope != 'backlog-only'
+    if: needs.changes.outputs.scope == 'full'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -312,10 +370,11 @@ jobs:
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           # Skipped by design, and nothing else: dependency-review outside pull requests, and the
           # heavy jobs on a pull request that the changes job (which itself succeeded) found changes
-          # only backlog/ and role files .dipo/roles/<name>.md (0016). changes and ready-gate must
-          # always succeed.
+          # only backlog/ and role files .dipo/roles/<name>.md, or is a story's close-out on a parent
+          # whose CI passed (0016). changes and ready-gate must always succeed.
           failed=$(echo "$NEEDS" | jq -r --arg event "$EVENT" '
-            (.changes.result == "success" and .changes.outputs.scope == "backlog-only") as $light
+            (.changes.result == "success"
+              and (.changes.outputs.scope | IN("backlog-only", "closeout"))) as $light
             | to_entries[]
             | select(.value.result != "success")
             | select(
