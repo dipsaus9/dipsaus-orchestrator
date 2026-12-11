@@ -716,6 +716,10 @@
                 "message": "The chat's tool handlers start no process (0025): they read through the read-only connection and the read views only."
               },
               {
+                "group": ["**/box/check-box", "**/box/workers", "**/box/verify"],
+                "message": "The chat's tool handlers never reach the check runner, the box workers or the box command runner (0025): a check starts only through the narrow `CheckPort` of `box/check-port`."
+              },
+              {
                 "group": ["**/platform/host"],
                 "message": "The chat's tool handlers never get the code host (0025): CodeHost writes GitHub. A GitHub read goes through its own read-only interface."
               },

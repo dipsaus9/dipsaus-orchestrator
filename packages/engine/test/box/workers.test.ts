@@ -50,7 +50,8 @@ import {
   withTempRepo,
 } from "@dipsaus-orchestrator/testkit";
 
-import { dipoBoxes } from "../../src/box/apple-container";
+import { answersTheMac, dipoBoxes } from "../../src/box/apple-container";
+import { BOX_USER_UID, containedCommand } from "../../src/box/firewall";
 import { CODE_STAGE_PREFIX, filtersOffConfig } from "../../src/box/code";
 import { BASE_CHECKOUT_CONFIG } from "../../src/git/hardened";
 import type { GitSession } from "../../src/git/office";
@@ -84,6 +85,7 @@ import {
   deleteBox,
   STATE_LABEL_VALUE,
   stateFolderLabel,
+  CHECK_BOX_RUN_PREFIX,
   TEST_BOX_RUN_PREFIX,
 } from "../../src/box/port";
 import {
@@ -1182,6 +1184,61 @@ describe("a test box's web route (DIPO-309)", () => {
         expect((refused as BoxError).code).toBe("box.refused");
       }
       expect(w.boxes.firewalls.some((set) => set.firewall.inbound !== undefined)).toBe(false);
+    }));
+});
+
+describe("a check box holds the developer box's barriers (DIPO-590, 0008)", () => {
+  const CHECK = `${CHECK_BOX_RUN_PREFIX}01J9ZK5Q8W3V4X6Y7Z8A9B0C1D`;
+  const CHECK_BOX = boxName(CHECK);
+
+  it("gets the developer's firewall at its install, runs its command as the box user, and answers no connection", () =>
+    inBoxes(async (repo, tmp) => {
+      const w = await world(repo, tmp, { boxes: { live: () => ({ code: 0 }) } });
+      await created(w, CHECK);
+      await w.workers.install({ runId: CHECK, commands: [["bun", "install"]], timeoutMs: 60_000 });
+      // The firewall of a developer's box: the web route's port out, nothing in.
+      expect(w.boxes.firewalls.at(-1)).toEqual({
+        box: CHECK_BOX,
+        firewall: { hostAddress: BOX_HOST_ADDRESS, ports: [3128] },
+      });
+      const result = await w.workers.verify({
+        runId: CHECK,
+        commands: [["bun", "run", "test", "a.test.ts"]],
+        cwd: ".",
+        timeoutMs: 60_000,
+      });
+      expect(result.kind).toBe("green");
+      const exec = w.boxes.liveExecs.at(-1);
+      expect(exec?.command).toEqual(["bun", "run", "test", "a.test.ts"]);
+      expect(exec?.cwd).toBe("/work");
+      // Every command in a box runs contained as the box user (`containedCommand`, DIPO-334).
+      expect(containedCommand(["bun"]).some((arg) => arg === `--reuid=${BOX_USER_UID}`)).toBe(true);
+      expect(BOX_USER_UID).not.toBe(0);
+      // No way in from the Mac: only a test box answers it.
+      const refused = await w.workers.inbound(CHECK, [5173]).then(
+        () => null,
+        (error: unknown) => error,
+      );
+      expect((refused as BoxError).code).toBe("box.refused");
+      expect(w.boxes.firewalls.some((set) => set.firewall.inbound !== undefined)).toBe(false);
+      expect(answersTheMac(CHECK_BOX)).toBe(false);
+    }));
+
+  it("is left to its own runner by the pass over ended runs", () =>
+    inBoxes(async (repo, tmp) => {
+      const w = await world(repo, tmp);
+      await made(w, CHECK, FAKE_STATE_LABEL);
+      mkdirSync(w.indexDir, { recursive: true });
+      const asked: string[] = [];
+      await w.workers.finishEnded(
+        (runId) => {
+          asked.push(runId);
+          return true;
+        },
+        { listBoxes: true },
+      );
+      expect(asked).not.toContain(CHECK);
+      expect(w.boxes.boxes.has(CHECK_BOX)).toBe(true);
     }));
 });
 

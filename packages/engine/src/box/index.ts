@@ -57,6 +57,7 @@ export {
   BOX_PULL_TIMEOUT_MS,
   BoxError,
   BUILD_BOX_RUN_PREFIX,
+  CHECK_BOX_RUN_PREFIX,
   TEST_BOX_RUN_PREFIX,
   boxName,
   isBoxTimedOut,
@@ -482,6 +483,11 @@ export type {
   RunBoxes,
   RunBoxRequest,
 } from "./lifetime";
+// The chat's check box and its port (DIPO-590, 0025).
+export { CheckBoxes, checkScripts, testCommands } from "./check-box";
+export type { CheckBoxesDeps, CheckOffice, CheckScripts } from "./check-box";
+export { CHECK_FILE_MAX, CHECK_NAMES, CHECK_TEST_MINUTES, checkRefusal } from "./check-port";
+export type { CheckName, CheckOutcome, CheckPort, CheckRequest, CheckStarted } from "./check-port";
 export { BOX_VERIFY_OUTPUT_TAIL, boxFolderOf, runBoxVerify } from "./verify";
 export type { BoxVerifyRequest, BoxVerifyResult } from "./verify";
 // The test box of a story's pushed head and its forwarder on the Mac (DIPO-309).
