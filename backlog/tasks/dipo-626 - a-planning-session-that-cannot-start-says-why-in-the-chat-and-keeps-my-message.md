@@ -1,10 +1,12 @@
 ---
 id: DIPO-626
-title: a planning session that cannot start says why in the chat and keeps my message
+title: >-
+  a message whose planning session could not start stays in the chat as failed
+  and can be sent again
 status: Refined
 assignee: []
 created_date: '2026-12-11 15:29'
-updated_date: '2026-12-11 15:29'
+updated_date: '2026-12-11 15:33'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -12,9 +14,9 @@ milestone: m-11
 dependencies: []
 references:
   - packages/tui/src/planning.tsx
-  - packages/tui/src/checklist.tsx
-  - packages/contract/src/work.ts
+  - packages/client/src/store/office-store.ts
   - packages/engine/src/run/planning-session.ts
+  - packages/contract/src/work.ts
 priority: medium
 type: bug
 ordinal: 579000
@@ -23,18 +25,24 @@ ordinal: 579000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Story: As maintainer I want the chat to tell me when a planning session could not start, with the reason, and to keep my message so I can send it again, so that I never stare at a silent chat or have to rewrite a long goal.
+Story: As maintainer I want a message whose planning session could not start to stay in the chat, marked failed with the reason, and to come back with Up, so that I never stare at a silent chat or have to rewrite a long goal.
 
-Why (2026-12-11, field test of a new office): the maintainer sent a long goal to the first planning session of a new office. The session ended `start-failed` (its box could not be made; the cause was an expired proxy certificate, its own story), and the chat showed nothing: "It doesnt respond in planning?". The next message silently started a new session, which failed the same way. Afterwards the goal text was gone from the TUI: "What was my text for the planning session. I lost it"; it was recovered from dipo's change log by hand.
+Why (2026-12-11, field test of a new office): the maintainer sent a long goal as the first message of a new office's planning session. The session ended `start-failed` (its box could not be made; DIPO-625), and the chat showed nothing: "It doesnt respond in planning?". The next message silently opened a new session, which failed the same way. Afterwards the goal was gone: "What was my text for the planning session. I lost it"; it was recovered from dipo's change log by hand.
 
-The engine already records it: `planning.ended` carries `reason: start-failed` and the detail (`its box could not be made: …`), and the view holds the queued messages (packages/contract/src/work.ts, `queued`). The chat column (packages/tui/src/planning.tsx) does not show an ended session's reason; only the checklist has words for it (packages/tui/src/checklist.tsx, `endedWords`).
+DIPO-558 already has the mechanism: on a start failure `#startFailed` and `#markFailed` (packages/engine/src/run/planning-session.ts) record each held message as failed with the detail and send `planning.updated` with `queued[].failed`; the client keeps the reasons (packages/client/src/store/office-store.ts, `#noteFailed`); the chat's outbox shows a failed message with its reason, and Up recalls failed messages first (packages/tui/src/planning.tsx, `useHistory`). It fails here because:
 
-Change:
+- The opening message opens the thread, so it is marked landed. When the session ends, the client drops the ended view (`#putPlanning` sets `planning: null`), and the outbox filter `!(item.landed === true && !opened(item))` in planning.tsx removes the item although it failed: the failed opening message vanishes from the chat and from Up's failed list.
+- The outbox items are the planning component's own state, so a remount or a TUI restart loses the failed marks; nothing reads them back for a closed thread.
+- A second start-failed path (`initRejected` or `startRefused` to `#stop`) does not call `#markFailed`.
 
-- When a planning session ends with `start-failed` (or another ending that is not the maintainer's own `/end`), the chat shows one line with the ending's words and the detail's first line, in the thread where it happened.
-- The maintainer's messages that the failed session never answered come back into the input (the last one, or all of them joined), so Enter sends them again to the next session.
+Change (a fix of the DIPO-558 outbox, no second mechanism):
 
-Not in this story: why the box could not be made (DIPO-625) and a retry button.
+- A message marked failed stays in the outbox whether or not it landed and whether or not its view still exists, with its reason, until the maintainer sends it again or clears it.
+- The outbox rebuilds its failed items from the client store's failed reasons on mount, so a remount or a reopened chat still shows them and Up still recalls them.
+- The `initRejected` and `startRefused` path marks its held messages failed as `#startFailed` does.
+- The chat shows one line for a thread that ended `start-failed` or `exited` (not for the normal endings switched, rewound, compacted, settings, interrupted or the maintainer's /end), from the failure detail the store keeps.
+
+Not in this story: why the box could not be made (DIPO-625), and a retry button; Up is the way back.
 
 ```dipo
 branch: "DIPO-626/planning-start-failed-shown"
@@ -42,17 +50,21 @@ unknowns: []
 test_plan:
   entries:
     - kind: "automated"
-      check: "(unit, TUI) a planning view whose session ended start-failed with a detail shows one line with the reason and the detail's first line; fails on main"
+      check: "(unit, TUI) an opening message whose session ends start-failed keeps its failed mark and reason in the outbox after the view goes null, and Up recalls it; fails on main"
     - kind: "automated"
-      check: "(unit, TUI) the unanswered messages of a session that ended start-failed are put back in the input, and Enter sends them; a session the maintainer ended with /end puts nothing back; fails on main"
+      check: "(unit, TUI) after a remount of the planning component the failed items come back from the store and Up recalls them; fails on main"
+    - kind: "automated"
+      check: "(unit) a start refused through initRejected or startRefused marks its held messages failed with the detail; fails on main"
+    - kind: "automated"
+      check: "(unit, TUI) a thread that ended start-failed or exited shows one line with the reason; a thread that ended switched, rewound, compacted, settings, interrupted or by /end shows none"
     - kind: "manual"
-      check: "make a planning session fail to start (e.g. no box backend), send a long message"
-      expect: "the chat says it could not start and why, and the message is back in the input"
+      check: "make a planning session fail to start (e.g. no box backend), send a long first message"
+      expect: "the chat shows the message as failed with the reason, and Up brings it back to send again"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A planning session that ends start-failed, or any ending that is not the maintainer's /end, shows its reason and detail in the chat
-- [ ] #2 The maintainer's unanswered messages of that session come back into the input to send again
+- [ ] #1 A failed message, the opening one included, stays in the chat marked failed with its reason after its session ended, and Up recalls it, also after a remount
+- [ ] #2 Every start-failed path marks its held messages failed, and only start-failed and exited endings show a line in the chat
 <!-- AC:END -->
