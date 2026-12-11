@@ -424,6 +424,42 @@ describe("executeCommand", () => {
       }
     }));
 
+  it("waits for the base settle of a command before it decides, up to the deadline (DIPO-623)", () =>
+    withTempDir(async (dir) => {
+      const order: string[] = [];
+      const released = Promise.withResolvers<void>();
+      let hangs = false;
+      const settling: FeatureModule = {
+        name: "test/settle",
+        register: (registry) =>
+          registry.registerBaseSettle("test.settle", ["fixture.touch"], (office) => {
+            order.push(`settle ${office}`);
+            return hangs ? new Promise<void>(() => undefined) : released.promise;
+          }),
+      };
+      const s = await setup(dir, [settling]);
+      try {
+        seedStory(s);
+        const pending = touch(s, R1, { story: "DIPO-7", text: "x" });
+        while (order.length === 0) await Bun.sleep(0);
+        await Bun.sleep(0);
+        expect(s.calls.touch).toBe(0);
+        released.resolve();
+        expect((await pending).ok).toBe(true);
+        expect(s.calls.touch).toBe(1);
+
+        // A settle that never ends does not hold the command past the deadline.
+        hangs = true;
+        const stuck = touch(s, R2, { story: "DIPO-7", text: "y" });
+        while (s.clock.pendingTimers === 0) await Bun.sleep(0);
+        s.clock.advance(STORY_REFRESH_MS);
+        expect((await stuck).ok).toBe(true);
+        expect(s.calls.touch).toBe(2);
+      } finally {
+        s.state.close();
+      }
+    }));
+
   it("answers a retry from its record even after the story it named was removed", () =>
     withTempDir(async (dir) => {
       const s = await setup(dir);

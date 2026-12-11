@@ -26,6 +26,7 @@ import type { OfficeHandle } from "../../src/db/office";
 import { EngineGit } from "../../src/git";
 import { systemSpawn } from "../../src/platform/process";
 import { insertRun } from "../../src/records/run-records";
+import type { Logger } from "../../src/log/logger";
 import { StoryIndex } from "../../src/stories/feature";
 import { type ClaimRecord, insertClaim, liveClaimOf } from "../../src/worktree/records";
 import { BACKLOG_FIXTURE, type OfficeSetup, officeSetup, resultOf, send } from "../office/helpers";
@@ -216,6 +217,10 @@ export interface ReconcileOfficeOptions {
     readonly index: StoryIndex;
     readonly setup: () => OfficeSetup;
   }) => readonly FeatureModule[];
+  /** Wraps the scripted Backlog CLI, for a test that holds a call. */
+  readonly wrapSpawn?: (spawn: Spawn) => Spawn;
+  /** The story index's logger. */
+  readonly logger?: Logger;
   /** The story index takes unchanged views from its cache (DIPO-314); off by default. */
   readonly reuseViews?: boolean;
   /** Runs before the office loads (claims, runs and parks written directly). */
@@ -243,8 +248,9 @@ export function withReconcileOffice(
       const backlog = fakeBacklog(tables);
       const index = new StoryIndex({
         git: engineGit,
-        stories: backlogStoryStore({ spawn: backlog.spawn }),
+        stories: backlogStoryStore({ spawn: options.wrapSpawn?.(backlog.spawn) ?? backlog.spawn }),
         ...(options.reuseViews === true ? { reuseViews: true } : {}),
+        ...(options.logger === undefined ? {} : { logger: options.logger }),
         offices: {
           get: (office) => setup?.manager.get(office),
           config: (office) => setup?.manager.config(office),

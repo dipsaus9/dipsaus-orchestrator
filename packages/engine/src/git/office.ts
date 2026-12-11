@@ -79,6 +79,9 @@ export type FetchOutcome =
     }
   | { readonly ok: false; readonly error: GitError };
 
+/** What follows a fetch that moved the base; its promise settles when its work ended. */
+export type BaseFollower = () => Promise<void> | void;
+
 export interface BaseWorktree {
   readonly path: string;
   readonly base: string;
@@ -106,6 +109,8 @@ export class OfficeGit {
   #settings: GitSettings;
   #fetch: FetchState | null = null;
   #fetchedAt: number | null = null;
+  #follower: BaseFollower | null = null;
+  #followed: Promise<void> | null = null;
 
   constructor(options: OfficeGitOptions) {
     this.officeId = options.officeId;
@@ -233,10 +238,40 @@ export class OfficeGit {
   }
 
   /**
+   * Gives the office's one follower of its base (DIPO-623): called after every fetch that moved
+   * `<remote>/<base>`, whoever fetched, outside the fetch's queue item. The story index is the
+   * follower, so every fetch path is followed by one index pass.
+   */
+  followBase(follower: BaseFollower | null): void {
+    this.#follower = follower;
+  }
+
+  /**
+   * The follower's work for the fetches that moved the base, while it is under way: resolves when
+   * it ended, never rejects. Null when none is under way.
+   */
+  followed(): Promise<void> | null {
+    return this.#followed;
+  }
+
+  /**
    * One queue item: fetch the remote, then move `_base` to `<remote>/<base>` when the fetch moved
    * it (or `_base` is missing or elsewhere). A failed fetch is recorded and returned, never thrown.
+   * A fetch that moved the base is then handed to the base follower.
    */
-  fetch(): Promise<FetchOutcome> {
+  async fetch(): Promise<FetchOutcome> {
+    const outcome = await this.#fetchOnce();
+    if (outcome.ok && outcome.moved && this.#follower !== null) {
+      const followed = (async () => this.#follower?.())().catch(() => undefined);
+      this.#followed = followed;
+      void followed.then(() => {
+        if (this.#followed === followed) this.#followed = null;
+      });
+    }
+    return outcome;
+  }
+
+  #fetchOnce(): Promise<FetchOutcome> {
     return this.run(async (git) => {
       const base = await this.resolveBaseIn(git).catch(() => null);
       const before = base === null ? null : await this.#remoteBaseSha(git, base);

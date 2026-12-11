@@ -4,6 +4,10 @@
 // `work.run` (DIPO-48) call `indexStories(office)`. An office command that names a story the office
 // does not know fetches and indexes at once through the registered story refresh (DIPO-104), so a
 // story merged to the base since the last poll resolves. Passes of one office run one at a time.
+// Every fetch that moves `_base`, whoever runs it, is followed by one pass (DIPO-623): the office's
+// git calls the index's follower, which queues a pass behind the others, shared by every fetch that
+// moves the base while it waits, and skipped when a pass already read the commit (the poll's and the
+// refresh's own). `work.run` and `nextUp.confirm` wait for a pass under way before they decide.
 // After a poll's fetch the office reads its configuration again when `.dipo/office.yaml` changed on
 // the base (DIPO-303), so the next interval and every later read use the configuration in force.
 //
@@ -90,6 +94,8 @@ interface Indexed {
   refreshFetchedAt: number | null;
   /** The pass or poll running now; the next one starts after it. */
   busy: Promise<unknown>;
+  /** The pass that follows a fetch that moved the base, queued and not yet started (DIPO-623). */
+  following: Promise<void> | null;
 }
 
 export class StoryIndex {
@@ -220,7 +226,10 @@ export class StoryIndex {
 
   #track(
     office: OfficeId,
-    values: Omit<Indexed, "timer" | "sha" | "last" | "refreshing" | "refreshFetchedAt" | "busy">,
+    values: Omit<
+      Indexed,
+      "timer" | "sha" | "last" | "refreshing" | "refreshFetchedAt" | "busy" | "following"
+    >,
   ): Indexed {
     const existing = this.#offices.get(office);
     if (existing !== undefined && existing.office === values.office) {
@@ -236,8 +245,11 @@ export class StoryIndex {
       refreshing: null,
       refreshFetchedAt: null,
       busy: Promise.resolve(),
+      following: null,
     };
     this.#offices.set(office, state);
+    // Every fetch that moves the base, whoever runs it, is followed by one pass (DIPO-623).
+    this.#deps.git.forOffice(office)?.followBase(() => this.#follow(office, state));
     return state;
   }
 
@@ -357,6 +369,31 @@ export class StoryIndex {
     }
     // The next interval follows a reloaded `polling.fetchSeconds`.
     if (offices !== undefined) state.fetchSeconds = fetchSecondsOf(offices.config(office));
+  }
+
+  /**
+   * The pass after a fetch that moved `_base` (DIPO-623): queued behind the passes of the office
+   * and shared by every fetch that moves the base while it waits. It reads `_base` when no pass has
+   * read its commit yet, so the poll's and the refresh's own pass is not run twice. A failure is
+   * logged once, never thrown.
+   */
+  #follow(office: OfficeId, state: Indexed): Promise<void> {
+    if (this.#offices.get(office) !== state) return Promise.resolve();
+    if (state.following !== null) return state.following;
+    const run = this.#serial(state, async () => {
+      state.following = null;
+      try {
+        const base = await this.#git(office).ensureBaseWorktree();
+        if (base.sha !== state.sha) await this.#pass(office, state);
+      } catch (error) {
+        this.#deps.logger?.warn("following the office's base failed", {
+          office,
+          reason: error instanceof Error ? error.message : String(error),
+        });
+      }
+    });
+    state.following = run;
+    return run;
   }
 
   /**
