@@ -112,6 +112,7 @@ export function chatRows(input: ChatRowsInput): Span[][] {
             rows: INPUT_ROWS,
             focused,
             recalling: planning.recalling,
+            clearing: planning.clearing,
             ascii,
             idle: "tab to type here",
             panel: true,

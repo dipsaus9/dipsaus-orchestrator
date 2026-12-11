@@ -307,6 +307,7 @@ describe("the key table of DIPO-479", () => {
     expect(entries.get("chatPick")).toBe("1-3");
     expect(FOOTER_KEYS.find((key) => key.id === "askPick")?.key).toBe("1-3");
     expect(entries.get("chatInterrupt")).toBe("esc");
+    expect(entries.get("chatClear")).toBe("esc esc");
     expect(entries.get("chatHistory")).toBe("↑");
     expect(entries.get("chatShortcuts")).toBe("?");
     expect(entries.get("chatLeave")).toBe("1-4 6");

@@ -228,6 +228,8 @@ export function inputSpans(options: {
   readonly rows: number;
   readonly focused: boolean;
   readonly recalling: boolean;
+  /** Esc was pressed once on a typed draft: a second one clears it. */
+  readonly clearing?: boolean;
   readonly ascii: boolean;
   /** The words the input shows while it is empty and has not the keyboard. */
   readonly idle: string;
@@ -274,7 +276,11 @@ export function inputSpans(options: {
     lines.push(...shortcutSpans(ascii));
     return lines;
   }
-  const hint = recalling ? "  ↑↓ earlier messages · esc clear" : "  ? for shortcuts";
+  const hint = recalling
+    ? "  ↑↓ earlier messages · esc clear"
+    : options.clearing === true
+      ? "  esc again to clear"
+      : "  ? for shortcuts";
   lines.push(
     options.chip === undefined || recalling
       ? [{ text: hint, role: "subtle" }]
