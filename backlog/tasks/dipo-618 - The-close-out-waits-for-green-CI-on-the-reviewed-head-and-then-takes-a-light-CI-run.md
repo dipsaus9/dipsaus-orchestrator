@@ -3,10 +3,10 @@ id: DIPO-618
 title: >-
   The close-out waits for green CI on the reviewed head and then takes a light
   CI run
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-12-11 10:22'
-updated_date: '2026-12-11 14:19'
+updated_date: '2026-12-11 14:20'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -93,6 +93,10 @@ test_plan:
     - kind: "manual"
       check: "After the merge, a rebuilt dipo and a daemon restart, let a small story with no ADR change run through review and merge, and watch its PR's CI runs"
       expect: "The reviewed head runs the full CI once during the review. The close-out commit's run has scope closeout, skips the heavy jobs, and ci-ok turns green within minutes"
+park:
+  reason: "ambiguous-spec"
+  from: "In Progress"
+  note: "The reviewer has now blocked four rounds on .github/workflows/ci.yml:170. The finding is that the closeout scope skips the heavy jobs, and that ci-ok accepts those skips, so the close-out head's merge with the current main is never fully tested. That is exactly what criteria #1 and #3 ask for. The story also records it twice as your choice from 2026-12-11: the light run applies even when main moved, and the guard-loosened risk line says only main's own CI after the merge catches a clash. The reviewer says only you can clear the finding, because the review has no recorded answer from you. Do you confirm that the close-out head may merge on the closeout scope's skipped heavy jobs, even when main moved since the reviewed head's run? If you want the light run limited to close-outs whose base has not moved since the parent's run, say so and I will add that condition."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -143,4 +147,13 @@ Parked 2026-12-11 14:00 UTC: review-blocked
 - Last good commit: c9cfc604b34f71ebc050fdf2cb13b854e605e26a
 
 Resumed 2026-12-11 14:17 UTC; grants: +1 review round; note: Tokens are here again
+
+Parked 2026-12-11 14:20 UTC: ambiguous-spec
+- Detail: The reviewer has now blocked four rounds on .github/workflows/ci.yml:170. The finding is that the closeout scope skips the heavy jobs, and that ci-ok accepts those skips, so the close-out head's merg…
+- Run: run_01M9JFW05S1Z4NV2Q2ECMPFT47
+- Criteria met: 8 of 8 (as the worker reported them)
+- Loops: 1 of 8; CI attempts: 0 of 2
+- Review rounds: 3, failed 3 of 4
+- Budget used: 450,852 of 2,000,000 tokens; 126 of 300 turns; 34 of 180 minutes
+- Last good commit: 1f64dd45bf2679b9c731ad3851a3574eb689995b
 <!-- SECTION:NOTES:END -->
