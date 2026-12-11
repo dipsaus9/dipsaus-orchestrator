@@ -258,28 +258,26 @@ describe("runTui mouse reporting (DIPO-515)", () => {
     }
   });
 
-  describe("while the chat has the keyboard (DIPO-562)", () => {
+  describe("while the chat has the keyboard (DIPO-619)", () => {
     const SCROLL_OFF = "\u001b[?1007l";
 
-    it("writes ?1007l once, reporting off when the chat takes the keyboard and on when it gives it back", async () => {
+    it("writes ?1007l once and keeps reporting on when the chat takes and gives back the keyboard", async () => {
       const { terminal, deps, waitScreen } = setup();
       const running = runTui([], deps);
       await waitScreen(DESK);
       expect(countIn(terminal.raw(), SCROLL_OFF)).toBe(1);
-      expect(countIn(terminal.raw(), OFF)).toBe(0);
       await terminal.press("tab");
       await Bun.sleep(50);
-      expect(countIn(terminal.raw(), OFF)).toBe(1);
-      expect(terminal.raw().lastIndexOf(OFF)).toBeGreaterThan(terminal.raw().lastIndexOf(ON));
       await terminal.press("1");
       await Bun.sleep(100);
-      expect(countIn(terminal.raw(), ON)).toBe(2);
+      expect(countIn(terminal.raw(), OFF)).toBe(0);
+      expect(countIn(terminal.raw(), ON)).toBe(1);
       expect(countIn(terminal.raw(), SCROLL_OFF)).toBe(1);
       await terminal.press("ctrl-c");
       await running;
     });
 
-    it("writes off right after on when the dock focus is restored, and SIGCONT keeps it off", async () => {
+    it("leaves reporting on with the dock focus restored, and SIGTSTP then SIGCONT writes off then on", async () => {
       const { terminal, signals, deps, waitScreen } = setup();
       const running = runTui([], {
         ...deps,
@@ -288,11 +286,11 @@ describe("runTui mouse reporting (DIPO-515)", () => {
       });
       await waitScreen(DESK);
       await Bun.sleep(50);
-      const raw = terminal.raw();
-      expect(raw.lastIndexOf(OFF)).toBeGreaterThan(raw.lastIndexOf(ON));
+      expect(countIn(terminal.raw(), OFF)).toBe(0);
       signals.get("SIGTSTP")?.();
+      expect(countIn(terminal.raw(), OFF)).toBe(1);
       signals.get("SIGCONT")?.();
-      expect(countIn(terminal.raw(), ON)).toBe(1);
+      expect(countIn(terminal.raw(), ON)).toBe(2);
       await terminal.press("ctrl-c");
       await running;
     });

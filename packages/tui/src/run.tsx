@@ -3,7 +3,9 @@
 // feeds an `OfficeStore` and hands the App the office of the current directory; the App opens it,
 // else the first registered one, else the switcher, once the daemon runs (DIPO-555). Quitting, Ctrl+C and SIGTERM unmount Ink, which leaves the alternate screen
 // and raw mode, so the shell gets its terminal back. Mouse reporting (`mouse.ts`, DIPO-515) is on
-// from the start unless `--no-mouse` or `--inline`, and off again on every way out.
+// from the start unless `--no-mouse` or `--inline`, stays on while the chat has the keyboard (the
+// wheel scrolls it; a drag selects text with the terminal's modifier, DIPO-619), and is off again
+// on every way out.
 
 import {
   type DipoClient,
@@ -49,14 +51,12 @@ import { ansi16Env, classicalEnv, detectTone } from "./theme";
 import type { ViewerStore } from "./viewer";
 
 /**
- * Mouse reporting on the terminal: `off` writes only while it is on. Reporting is off exactly while
- * the chat has the keyboard, so the terminal selects text by a drag (DIPO-562): `chat` says whether
- * it does, and `on` (the start, SIGCONT) leaves reporting off then.
+ * Mouse reporting on the terminal: `off` writes only while it is on. Reporting stays on while the
+ * chat has the keyboard (DIPO-619), so a drag selects text only with the terminal's modifier.
  */
 interface Mouse {
   readonly on: () => void;
   readonly off: () => void;
-  readonly chat: (keys: boolean) => void;
 }
 
 /** What the TUI needs from a connected client. `DipoClient` is one. */
@@ -131,12 +131,11 @@ export async function runTui(args: readonly string[], deps: TuiDeps): Promise<nu
   // (DIPO-515). Writing the off codes twice does no harm.
   let enabled = false;
   let reporting = false;
-  let inChat = false;
   const mouse: Mouse = {
     on: () => {
       if (!enabled) deps.stdout.write(ALTERNATE_SCROLL_OFF);
       enabled = true;
-      if (inChat || reporting) return;
+      if (reporting) return;
       reporting = true;
       deps.stdout.write(MOUSE_ON);
     },
@@ -144,12 +143,6 @@ export async function runTui(args: readonly string[], deps: TuiDeps): Promise<nu
       if (!reporting) return;
       reporting = false;
       deps.stdout.write(MOUSE_OFF);
-    },
-    chat: (keys) => {
-      inChat = keys;
-      if (!enabled) return;
-      if (keys) mouse.off();
-      else mouse.on();
     },
   };
   const stopExit = deps.onExit?.(mouse.off);
@@ -498,7 +491,6 @@ async function runTuiScreen(args: readonly string[], deps: TuiDeps, mouse: Mouse
       },
       ...(deps.viewer === undefined ? {} : { viewer: deps.viewer }),
       newRequestId: requestIds,
-      mouse: mouse.chat,
       copy: (text) =>
         copyToClipboard(text, {
           env: deps.env,

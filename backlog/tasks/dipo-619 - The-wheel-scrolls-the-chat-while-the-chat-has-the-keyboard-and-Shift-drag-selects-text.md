@@ -3,10 +3,10 @@ id: DIPO-619
 title: >-
   The wheel scrolls the chat while the chat has the keyboard, and Shift-drag
   selects text
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-11 10:41'
-updated_date: '2026-12-11 10:41'
+updated_date: '2026-12-11 11:00'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -19,6 +19,12 @@ references:
   - packages/tui/src/run.test.ts
   - packages/tui/src/chat.test.tsx
   - packages/tui/src/chat-cli.test.tsx
+modified_files:
+  - packages/tui/src/app.tsx
+  - packages/tui/src/chat.test.tsx
+  - packages/tui/src/mouse.ts
+  - packages/tui/src/run.test.ts
+  - packages/tui/src/run.tsx
 type: enhancement
 ordinal: 573000
 ---
@@ -78,9 +84,24 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Giving the chat the keyboard (panel, dock or Chat full screen) and taking it back writes no mouse reporting off code, and reporting stays on throughout
-- [ ] #2 A wheel report over the chat while the chat has the keyboard scrolls the conversation by the wheel step, and the input, empty or holding a draft, is unchanged
-- [ ] #3 The start writes ?1007l once, and --no-mouse and --inline write no reporting on code and no ?1007l, as before
-- [ ] #4 Reporting is turned off on quit, a signal, Ctrl-Z and a crash, and SIGCONT turns it on again while the chat has the keyboard
-- [ ] #5 Up on an empty input still recalls the previous message, and Up on a typed draft still leaves it unchanged
+- [x] #1 Giving the chat the keyboard (panel, dock or Chat full screen) and taking it back writes no mouse reporting off code, and reporting stays on throughout
+- [x] #2 A wheel report over the chat while the chat has the keyboard scrolls the conversation by the wheel step, and the input, empty or holding a draft, is unchanged
+- [x] #3 The start writes ?1007l once, and --no-mouse and --inline write no reporting on code and no ?1007l, as before
+- [x] #4 Reporting is turned off on quit, a signal, Ctrl-Z and a crash, and SIGCONT turns it on again while the chat has the keyboard
+- [x] #5 Up on an empty input still recalls the previous message, and Up on a typed draft still leaves it unchanged
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-11 11:00 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 47,346 of 500,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
