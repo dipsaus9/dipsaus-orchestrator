@@ -3,10 +3,10 @@ id: DIPO-591
 title: >-
   The chat runs the Ready gate on a branch and sees its checks in the office,
   background and retro
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-11 11:24'
+updated_date: '2026-12-11 11:27'
 labels:
   - 'tier:S'
   - 'role:developer'
