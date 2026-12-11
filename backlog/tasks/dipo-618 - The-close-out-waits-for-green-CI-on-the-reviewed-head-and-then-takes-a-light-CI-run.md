@@ -6,10 +6,11 @@ title: >-
 status: Ready
 assignee: []
 created_date: '2026-12-11 10:22'
-updated_date: '2026-12-11 10:45'
+updated_date: '2026-12-11 11:14'
 labels:
   - 'tier:L'
   - 'role:developer'
+  - ci-change
 milestone: m-7
 dependencies:
   - DIPO-617
