@@ -34,7 +34,7 @@ import {
   EvidenceMap,
   GateDecision,
   GateKind,
-  GateRuleFailure,
+  GateRuleResult,
   GateView,
   Lifecycle,
   OutputMarker,
@@ -1135,6 +1135,8 @@ export type GateDependency = z.infer<typeof GateDependency>;
 // (DIPO-251): `warnings` lists the rules that only warn (R29, test plan names no
 // Reference covers; R32, more criteria or references than the tier usually holds), each `ready <ID> warning <rule>: <message>`, absent when none. They do not
 // change `passed`.
+// (DIPO-616): each failure and warning carries its rule's `name` and its `text`, and `storyLine` is
+// the text after `Story:` of the story's first Story line, absent when it has none.
 export const storyGate = defineRead({
   name: "story.gate",
   args: z.object({ office: OfficeId, story: StoryRefValue }),
@@ -1142,13 +1144,14 @@ export const storyGate = defineRead({
     story: StoryId,
     key: StoryKey,
     passed: z.boolean(),
-    failures: z.array(GateRuleFailure),
+    failures: z.array(GateRuleResult),
     waitingOn: z.array(GateDependency).optional(),
-    warnings: z.array(GateRuleFailure).optional(),
+    warnings: z.array(GateRuleResult).optional(),
     // (DIPO-460): how many rules the gate checked, warning rules included, for `Gate ✓ 31 rules`.
     rules: z.int().nonnegative(),
     // (DIPO-460): the story's declared scope (its References), absent when it declares none.
     touches: z.array(z.string()).optional(),
+    storyLine: z.string().optional(),
   }),
 });
 

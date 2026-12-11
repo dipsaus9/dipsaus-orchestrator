@@ -5405,6 +5405,12 @@
               },
               "message": {
                 "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
               }
             },
             "required": ["rule", "message"]
@@ -5435,6 +5441,12 @@
               },
               "message": {
                 "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
               }
             },
             "required": ["rule", "message"]
@@ -5450,6 +5462,9 @@
           "items": {
             "type": "string"
           }
+        },
+        "storyLine": {
+          "type": "string"
         }
       },
       "required": ["story", "key", "passed", "failures", "rules"]

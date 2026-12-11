@@ -10,6 +10,7 @@ import { type TempRepoWithRemote, withBareRemote } from "@dipsaus-orchestrator/t
 
 import type { OfficeHandle } from "../../src/db/office";
 import type { Logger } from "../../src/log/logger";
+import { GATE_RULE_NAMES, type GateRule } from "../../src/gate";
 import { GateStore } from "../../src/gate-decisions";
 import { EngineGit } from "../../src/git";
 import { systemSpawn } from "../../src/platform/process";
@@ -177,7 +178,10 @@ export function key(office: OfficeHandle, id: string): StoryKey {
   return StoryKey.parse(keyOf(office, id));
 }
 
-export const failed = (id: string, rule: string, message: string) => ({
+/** A failure as `story.gate` sends it: the line, the rule's name and the text (DIPO-616). */
+export const failed = (id: string, rule: GateRule, message: string) => ({
   rule,
   message: `ready ${id} failed ${rule}: ${message}`,
+  name: GATE_RULE_NAMES[rule],
+  text: message,
 });

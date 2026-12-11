@@ -201,6 +201,15 @@ export type GateRuleFailure = z.infer<typeof GateRuleFailure>;
 export const StoryGateFailure = GateRuleFailure.extend({ text: z.string() });
 export type StoryGateFailure = z.infer<typeof StoryGateFailure>;
 
+// A failed or warning Ready gate rule as `story.gate` sends it (DIPO-616): `GateRuleFailure`,
+// `name`, the rule's short plain-words name (`Story line` for R05), and `text`, the line after
+// `ready <ID> failed <rule>: ` or `warning <rule>: `. Both are absent from an older engine.
+export const GateRuleResult = GateRuleFailure.extend({
+  name: z.string().optional(),
+  text: z.string().optional(),
+});
+export type GateRuleResult = z.infer<typeof GateRuleResult>;
+
 // The story's PR on the code host (0002). (DIPO-140).
 export const KNOWN_STORY_PR_STATES = ["open", "merged", "closed"] as const;
 export const StoryPrState = openEnum(KNOWN_STORY_PR_STATES);

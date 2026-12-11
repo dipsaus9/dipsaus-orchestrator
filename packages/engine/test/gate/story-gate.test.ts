@@ -9,15 +9,105 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { type OfficeId, StoryId } from "@dipsaus-orchestrator/contract";
+import { type OfficeId, StoryId, StoryKey } from "@dipsaus-orchestrator/contract";
 
 import { ruleCount } from "../../src/gate/evaluate";
 import { CommandError } from "../../src/commands/errors";
-import { cachedGateTasks, GateStore } from "../../src/gate-decisions";
+import { GATE_RULE_NAMES, GATE_RULES } from "../../src/gate";
+import {
+  cachedGateTasks,
+  evaluationOf,
+  GateStore,
+  storyGateResult,
+} from "../../src/gate-decisions";
 import { systemSpawn } from "../../src/platform/process";
 import { countRows } from "../commands/helpers";
 import { backlog, CLI, failed, key, publish, read, withGatedOffice } from "./gated-office";
 import { backlogStoryStore } from "../../src/backlog/store";
+import { description, ID, input, PASSING_BLOCK, ROSTER } from "./fixtures";
+
+describe("the names, texts and Story line story.gate sends (DIPO-616)", () => {
+  const KEY = StoryKey.parse("sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C07");
+  const result = (line: string | undefined) =>
+    storyGateResult(
+      KEY,
+      evaluationOf(
+        StoryId.parse(ID),
+        input(
+          {
+            description:
+              line === undefined
+                ? `Context: the export runs nightly.\n\n${PASSING_BLOCK}`
+                : description(PASSING_BLOCK, line),
+          },
+          { roster: ROSTER },
+        ),
+      ),
+    );
+
+  it("names every R05 failure of a Story line with a backtick and code, and sends the line", () => {
+    const line =
+      "As maintainer I want the export to call `writeRows()` for every row of the table so that I can open the nightly data in a spreadsheet.";
+    const gate = result(`Story: ${line}`);
+    expect(gate.storyLine).toBe(line);
+    expect(gate.failures).toEqual([
+      {
+        rule: "R05",
+        message: `ready ${ID} failed R05: Story line holds a backtick; write it in plain words`,
+        name: "Story line",
+        text: "Story line holds a backtick; write it in plain words",
+      },
+      {
+        rule: "R05",
+        message: `ready ${ID} failed R05: Story line holds code (\`writeRows()\`); write it in plain words`,
+        name: "Story line",
+        text: "Story line holds code (`writeRows()`); write it in plain words",
+      },
+    ]);
+  });
+
+  it("sends no storyLine for a story without one, and names its R05 failure", () => {
+    const gate = result(undefined);
+    expect("storyLine" in gate).toBe(false);
+    expect(gate.failures).toEqual([
+      {
+        rule: "R05",
+        message: `ready ${ID} failed R05: no Story line; add one line that starts with Story:`,
+        name: "Story line",
+        text: "no Story line; add one line that starts with Story:",
+      },
+    ]);
+  });
+
+  it("names and texts every warning the same way", () => {
+    const gate = storyGateResult(
+      KEY,
+      evaluationOf(
+        StoryId.parse(ID),
+        input(
+          {
+            description: description(
+              PASSING_BLOCK.replace("the export writes", "rows.test.ts: the export writes"),
+            ),
+          },
+          { roster: ROSTER },
+        ),
+      ),
+    );
+    expect(gate.warnings?.length).toBeGreaterThan(0);
+    for (const warning of gate.warnings ?? []) {
+      expect(warning.name).toBe(GATE_RULE_NAMES[warning.rule]);
+      expect(warning.message).toBe(`ready ${ID} warning ${warning.rule}: ${warning.text}`);
+    }
+  });
+
+  it("has a plain-words name for every rule, Story line for R05", () => {
+    for (const rule of GATE_RULES) expect(GATE_RULE_NAMES[rule].trim()).not.toBe("");
+    expect(Object.keys(GATE_RULE_NAMES).toSorted()).toEqual([...GATE_RULES].toSorted());
+    expect(GATE_RULE_NAMES.R05).toBe("Story line");
+    expect(GATE_RULE_NAMES.R17).toBe("Role");
+  });
+});
 
 describe("the Ready gate on the Backlog CLI", () => {
   it("counts the rules a mode checks, warnings included", () => {
@@ -38,6 +128,8 @@ describe("the Ready gate on the Backlog CLI", () => {
           passed: false,
           // The rules the Ready gate checks, warnings included, for `Gate ✓ N rules` (DIPO-460).
           rules: ruleCount("ready"),
+          storyLine:
+            "As maintainer I want the export setting to have one name everywhere so that I never guess which name applies.",
           failures: [
             failed(
               "TASK-2",
@@ -141,6 +233,12 @@ describe("the Ready gate on the Backlog CLI", () => {
         );
         expect(mirrored(moved)).toBeGreaterThan(0);
         expect(mirrored(before)).toBeUndefined();
+        // The new description has no Story line: no storyLine, and R05 says so by name (DIPO-616).
+        const shareResult = shareReply.result as { storyLine?: string; failures: unknown[] };
+        expect(shareResult.storyLine).toBeUndefined();
+        expect(shareResult.failures).toContainEqual(
+          failed("TASK-2", "R05", "no Story line; add one line that starts with Story:"),
+        );
 
         // Indexed, then removed on the base with git: the key resolves but the story is not there.
         await repo.git("rm", "--quiet", "-r", "backlog/tasks");
