@@ -15,9 +15,12 @@ import { storyRows } from "./helpers";
 async function moveRemote(o: ReconcileOffice, name: string): Promise<string> {
   writeFileSync(join(o.repo.dir, `${name}.txt`), name);
   await o.repo.commitAll(name);
-  const url = (await o.repo.git("remote", "get-url", "origin")).trim();
-  await o.repo.git("push", "--quiet", url, "HEAD:main");
-  return (await o.repo.git("rev-parse", "HEAD")).trim();
+  const tip = (await o.repo.git("rev-parse", "HEAD")).trim();
+  // Fetched into the bare remote, so no remote-tracking ref of the office's repository moves.
+  await o.repo.git("-C", o.repo.remote, "fetch", "--quiet", o.repo.dir, "+HEAD:refs/heads/main");
+  const tracked = (await o.repo.git("rev-parse", "refs/remotes/origin/main")).trim();
+  if (tracked === tip) throw new Error("the office's remote-tracking ref moved with the remote");
+  return tip;
 }
 
 function gitOf(o: ReconcileOffice) {
@@ -60,7 +63,7 @@ describe("the story index follows the base (DIPO-623)", () => {
       o.setBase(TWO);
       const tip = await moveRemote(o, "one");
       const outcome = await gitOf(o).fetch();
-      expect(outcome.ok && outcome.moved).toBe(true);
+      expect(outcome.ok ? outcome.moved : outcome.error.message).toBe(true);
       await gitOf(o).followed();
       expect(passes(o)).toBe(before + 1);
       expect(o.index.lastPass(o.officeId)?.sha).toBe(tip);
