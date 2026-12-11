@@ -1,10 +1,10 @@
 ---
 id: DIPO-616
 title: The Queue preview names every failed gate rule and shows the Story line
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-11 09:26'
-updated_date: '2026-12-11 09:49'
+updated_date: '2026-12-11 09:59'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -29,6 +29,25 @@ references:
   - docs/design/chat-and-activity/screens/10-queue-now.txt
   - docs/design/chat-and-activity/screens/11-queue-plan.txt
   - docs/decisions/0009-tui.md
+modified_files:
+  - docs/decisions/0009-tui.md
+  - docs/design/chat-and-activity/screens/01-queue-with-dock.txt
+  - docs/design/chat-and-activity/screens/10-queue-now.txt
+  - docs/design/chat-and-activity/screens/11-queue-plan.txt
+  - docs/design/tui-v2/screens/05-queue.txt
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/src/office.ts
+  - packages/contract/src/work.ts
+  - packages/engine/src/gate-decisions/feature.ts
+  - packages/engine/src/gate-decisions/index.ts
+  - packages/engine/src/gate/index.ts
+  - packages/engine/src/gate/types.ts
+  - packages/engine/test/gate/gated-office.ts
+  - packages/engine/test/gate/story-gate.test.ts
+  - packages/tui/src/chain.ts
+  - packages/tui/src/queue-views.test.tsx
+  - packages/tui/src/queue.test.tsx
+  - packages/tui/src/queue.tsx
 type: enhancement
 ordinal: 571000
 ---
@@ -110,3 +129,18 @@ test_plan:
 - [x] #7 A story.gate result without names, texts or storyLine renders as today, with each failure's id and message and no error
 - [x] #8 The Queue mocks 05-queue.txt, 01-queue-with-dock.txt, 09-queue-chat-strip.txt, 10-queue-now.txt and 11-queue-plan.txt show the new preview and pass expectScreen
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-11 09:59 UTC
+- Criteria met: 8 of 8 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 207,705 of 2,000,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 1
+<!-- SECTION:FINAL_SUMMARY:END -->
