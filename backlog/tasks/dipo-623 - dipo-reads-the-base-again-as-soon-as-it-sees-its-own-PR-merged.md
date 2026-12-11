@@ -1,10 +1,10 @@
 ---
 id: DIPO-623
 title: dipo's story index follows the base every time a fetch moves it
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-12-11 15:12'
-updated_date: '2026-12-11 17:12'
+updated_date: '2026-12-11 17:13'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -80,6 +80,10 @@ test_plan:
     - kind: "manual"
       check: "in an office, let dipo merge a story PR that another Ready story depends on, then confirm the dependent from NEXT UP within a minute"
       expect: "it starts at once, without waiting for the next poll"
+park:
+  reason: "budget-exceeded"
+  from: "In Progress"
+  note: "wrap-up sent at 80% of the turn cap: the worker reported blocked with what is left"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -103,6 +107,15 @@ Parked 2026-12-11 16:34 UTC: verify-failing
 - Last good commit: d4592b0c59fbe26f749d59598743031d4ae78d68
 
 Resumed 2026-12-11 16:55 UTC; grants: +1 CI attempt; note: Two of your new tests fail on Linux CI (both pushed heads) but pass in the box: 'the story index follows the base (DIPO-623) > runs one pass after a fetch outside the poll moved the base' (expect(out…
+
+Parked 2026-12-11 17:13 UTC: budget-exceeded
+- Detail: wrap-up sent at 80% of the turn cap: the worker reported blocked with what is left
+- Run: run_01M9JWNXJ30AEHZNEFWRTQKT75
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 1 of 5; CI attempts: 3 of 3
+- Review rounds: 3, failed 1 of 3
+- Budget used: 419,582 of 800,000 tokens; 169 of 200 turns; 21 of 90 minutes
+- Last good commit: 41cc21f231e9307fdfbdf5ad35893ce45e57cd19
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
