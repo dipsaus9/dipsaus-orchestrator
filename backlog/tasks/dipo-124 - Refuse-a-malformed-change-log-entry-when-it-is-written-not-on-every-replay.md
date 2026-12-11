@@ -4,7 +4,7 @@ title: 'Refuse a malformed change-log entry when it is written, not on every rep
 status: Done
 assignee: []
 created_date: '2026-10-16 13:05'
-updated_date: '2026-10-23 06:10'
+updated_date: '2026-12-11 12:30'
 labels:
   - 'tier:S'
 milestone: m-1
@@ -12,7 +12,6 @@ dependencies:
   - DIPO-284
   - DIPO-285
   - DIPO-281
-  - DIPO-288
   - DIPO-159
   - DIPO-290
   - DIPO-149
