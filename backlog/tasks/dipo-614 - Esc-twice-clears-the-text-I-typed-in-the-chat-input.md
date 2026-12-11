@@ -1,10 +1,10 @@
 ---
 id: DIPO-614
 title: Esc twice clears the text I typed in the chat input
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-11 08:52'
-updated_date: '2026-12-11 08:56'
+updated_date: '2026-12-11 09:00'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -76,10 +76,10 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 In full-screen Chat, with a typed draft and no answer in progress, a second Esc within 1 s of the first empties the input, all of its lines
-- [ ] #2 A single Esc on a typed draft leaves the draft unchanged and shows esc again to clear under the input, and any other key removes that hint
-- [ ] #3 Right after a clear, a further Esc does not open the rewind picker. On an empty input, Esc twice still opens it
-- [ ] #4 Esc still stops an answer in progress and still clears a recalled message, as it did before this change
-- [ ] #5 In the dock and the panel, Esc on a typed draft keeps the keyboard in the chat and a second Esc within 1 s empties the input. Esc on an empty input and Tab give the keyboard back to the room as before
-- [ ] #6 keymap.json lists chatClear with key esc esc for chat and dock, and the footer test reads it
+- [x] #1 In full-screen Chat, with a typed draft and no answer in progress, a second Esc within 1 s of the first empties the input, all of its lines
+- [x] #2 A single Esc on a typed draft leaves the draft unchanged and shows esc again to clear under the input, and any other key removes that hint
+- [x] #3 Right after a clear, a further Esc does not open the rewind picker. On an empty input, Esc twice still opens it
+- [x] #4 Esc still stops an answer in progress and still clears a recalled message, as it did before this change
+- [x] #5 In the dock and the panel, Esc on a typed draft keeps the keyboard in the chat and a second Esc within 1 s empties the input. Esc on an empty input and Tab give the keyboard back to the room as before
+- [x] #6 keymap.json lists chatClear with key esc esc for chat and dock, and the footer test reads it
 <!-- AC:END -->
