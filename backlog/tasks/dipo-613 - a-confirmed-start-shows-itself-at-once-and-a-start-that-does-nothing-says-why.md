@@ -1,10 +1,10 @@
 ---
 id: DIPO-613
 title: a confirm of an offered story starts it or says why it did not
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-10 14:11'
-updated_date: '2026-12-11 10:33'
+updated_date: '2026-12-11 10:39'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -64,7 +64,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A confirm of an offered story either starts it or answers with why not; the cause of the 2026-12-10 14:03:37 confirms that answered ok and started nothing is found and fixed or named
-- [ ] #2 The TUI's chat card and desk key confirm show a confirm that started nothing as not started, with its reason
-- [ ] #3 The claim logs its branch, worktree and remote-check steps each with a duration at info
+- [x] #1 A confirm of an offered story either starts it or answers with why not; the cause of the 2026-12-10 14:03:37 confirms that answered ok and started nothing is found and fixed or named
+- [x] #2 The TUI's chat card and desk key confirm show a confirm that started nothing as not started, with its reason
+- [x] #3 The claim logs its branch, worktree and remote-check steps each with a duration at info
 <!-- AC:END -->
