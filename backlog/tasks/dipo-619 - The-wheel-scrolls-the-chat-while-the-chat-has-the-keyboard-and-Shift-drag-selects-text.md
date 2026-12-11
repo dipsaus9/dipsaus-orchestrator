@@ -3,10 +3,10 @@ id: DIPO-619
 title: >-
   The wheel scrolls the chat while the chat has the keyboard, and Shift-drag
   selects text
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-11 10:41'
-updated_date: '2026-12-11 10:41'
+updated_date: '2026-12-11 10:50'
 labels:
   - 'tier:S'
   - 'role:developer'
