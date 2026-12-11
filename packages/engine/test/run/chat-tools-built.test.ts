@@ -30,6 +30,7 @@ interface World extends Scratch {
   /** Commits `file` with `text` on main, pushes it and refetches. */
   readonly commit: (file: string, text: string, subject: string) => Promise<void>;
   readonly advance: (ms: number) => void;
+  readonly reader: GitObjectReader;
   readonly slow: (reader: GitObjectReader) => void;
 }
 
@@ -71,6 +72,7 @@ async function withBuilt(fn: (w: World) => Promise<void>): Promise<void> {
             await scratch.repo.git("push", "--quiet", "origin", "main");
             await objects.fetch();
           },
+          reader,
           advance: (ms) => t.clock.advance(ms),
           slow: (next) => {
             reader = next;
