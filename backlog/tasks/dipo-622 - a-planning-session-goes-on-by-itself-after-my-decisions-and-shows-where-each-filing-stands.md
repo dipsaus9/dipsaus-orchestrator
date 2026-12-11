@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-11 15:06'
-updated_date: '2026-12-11 15:19'
+updated_date: '2026-12-11 15:23'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -41,11 +41,11 @@ In the code (packages/engine/src/run/planning-session.ts):
 
 Change:
 
-- When every proposal, question and card of the session's last turn is decided and every filing those decisions caused has landed (merged on the base, failed, or nothing to file, as a memory or role confirm), dipo sends the held notes and the filing note as the session's next turn by itself. It uses the existing path (`#hold`, `#post`, `#pump`, `#deliver`) and the existing signal that a filing landed (the `core.changes` listener behind `refreshFixes`, as DIPO-598 uses). Answers to questions keep going at once as their own turn.
-- One counter of automatic turns in a row covers refusals, findings and these turns. Any input of the maintainer resets it: a message, an answer to questions, or a confirm, decline or edit; `#deliver` alone does not. So only a chain dipo runs by itself (refusal, findings, continue, with no decision of the maintainer in between) reaches the fixed cap; at the cap the next turn waits for the maintainer, and the chat says so.
-- An automatic turn carries only the held `[dipo]` lines: it records no maintainer message in the planning record or the chat (`#deliver` records each held text as the maintainer's today). It never starts a new model session for a thread that has ended (idle or full); that waits for the maintainer.
+- When every proposal and question of the session's last turn is decided and every filing those decisions caused has landed (its story on the base, or failed; a memory or role confirm has no story to wait for), dipo sends the held notes and the filing note as the session's next turn by itself, triggered by the existing signal that a filing landed (the `core.changes` listener behind `refreshFixes`, as DIPO-598 uses). A turn that showed an action card never continues by itself: a card's Yes sends its own command (or opens its prompt) without the session hearing of it, so such a turn waits for the maintainer. Answers to questions keep going at once as their own turn.
+- One counter of automatic turns in a row covers refusals, findings and these turns. Any input of the maintainer resets it: a message, an answer to questions, a confirm, decline or edit of a proposal, or a card's No (`chat.cardDecline`); `#deliver` alone does not. So only a chain dipo runs by itself reaches the fixed cap; at the cap the next turn waits for the maintainer, and the chat says so.
+- A new notes-only held item carries an automatic turn: `#deliver` sends its `[dipo]` lines without recording a maintainer message (`#recordMessage`), `#pumpOnce` never passes it to `#continueFor` or `#begin` (it waits while no model session of the thread waits: idle, exited, daemon stop or `/end`; after a context-full handover it goes to the fresh session once that waits), and it never makes `#pumpTo` stop the open session as switched. The filing review's findings move to this item too, so they no longer show as a maintainer message. Held notes still live on the open session and end with it; keeping them across sessions is not in this story.
 - The planning prompt (packages/engine/src/prompts/contract/assistant-box.md, where it says the maintainer's next message starts with `[dipo]` lines) tells the session that a turn of `[dipo]` lines alone means: go on with the plan it stated, or end with a question, a proposal or a short summary.
-- The chat shows each confirmed proposal's filed stories as `on the base` once their backlog PR merged (a new state on the proposal view, from `#filedStories`; distinct from `PlanningFixStart`'s `merged`, which means a fix's story PR merged), and the existing working line (packages/tui/src/chat-talk.ts) says whether the planner works or waits for the maintainer, from a waiting field on the planning view (a decision open, or the cap reached), with no second status line.
+- The chat shows each confirmed proposal's filed stories as `on the base` once their backlog PR merged (a new state on the proposal view, from `#filedStories`; distinct from `PlanningFixStart`'s `merged`, which means a fix's story PR merged), and the existing working line (packages/tui/src/chat-talk.ts) says what the planner waits for, from a new field `waitsFor` on the planning view (`maintainer` for an open decision or card or the cap, `filing` while a filing has not landed), named apart from `PlanningState`'s `waiting`; no second status line.
 - The turn follows the filing's merge as soon as the lane notices it (a flush on the poll's backlog PR sync or the merge round), so it may lag the merge by up to one poll.
 - ADR 0022 gets one line for the automatic turn and its cap.
 
@@ -63,24 +63,24 @@ test_plan:
     - kind: "automated"
       check: "(unit) a failed filing, and a memory or role confirm that files no story, each count as landed and trigger the turn"
     - kind: "automated"
-      check: "(unit) while a proposal, question or card still waits, or a filing has not landed, no automatic turn is sent"
+      check: "(unit) while a proposal or question still waits, or a filing has not landed, no automatic turn is sent; a turn that showed a card never continues by itself"
     - kind: "automated"
-      check: "(unit) automatic turns of any kind (refusals, findings, continues) in a row with no maintainer input stop at the cap; a maintainer message, an answer or a confirm, decline or edit resets the count; a delivery alone does not; fails on main"
+      check: "(unit) automatic turns of any kind (refusals, findings, continues) in a row with no maintainer input stop at the cap; a maintainer message, an answer, a confirm, decline or edit, or a card No resets the count; a delivery alone does not; fails on main"
     - kind: "automated"
-      check: "(unit) an automatic turn records no maintainer message in the planning record or the chat, and does not start a new model session for an ended thread"
+      check: "(unit) an automatic turn and the filing review findings record no maintainer message in the planning record or the chat; with no model session waiting (idle, exited, /end) the turn waits and starts none; after a context-full handover it goes to the fresh session; the open session is never stopped as switched"
     - kind: "automated"
-      check: "(unit, TUI) a confirmed proposal whose filed story merged shows it merged; the working line says the planner waits for the maintainer at the cap and while a decision is open; fails on main"
+      check: "(unit, TUI) a confirmed proposal whose filed story is on the base shows on the base; the working line shows waitsFor maintainer at the cap and while a decision or card is open, and waitsFor filing while a filing has not landed; fails on main"
     - kind: "automated"
       check: "(prompt golden) the planning prompt says what a turn of [dipo] lines alone asks of the session"
     - kind: "manual"
       check: "a planning session in the TUI whose plan has several steps; confirm the first proposal and do nothing else"
-      expect: "the filing shows merged, then the planner continues with its next step on its own until it asks something"
+      expect: "the filing shows on the base, then the planner continues with its next step on its own until it asks something"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Once every decision of a turn is made and its filings landed (merged, failed, or nothing to file), the session gets its next turn by itself through the existing delivery path
-- [ ] #2 One counter of automatic turns in a row, reset by any maintainer input (message, answer, confirm, decline, edit) and not by a delivery, stops dipo-only chains at a cap; an automatic turn records no maintainer message and restarts no ended thread; the chat says when the planner waits
+- [ ] #1 Once every proposal and question of a turn is decided and its filings landed (on the base, failed, or no story to wait for), the session gets its next turn by itself as a notes-only item; a turn that showed a card waits for the maintainer
+- [ ] #2 One counter of automatic turns in a row, reset by any maintainer input (message, answer, confirm, decline, edit, card No) and not by a delivery, stops dipo-only chains at a cap; an automatic turn (and the filing review's findings) records no maintainer message and starts no model session; the chat says what the planner waits for
 - [ ] #3 The chat shows a filed story as on the base once its backlog PR merged, and the planning prompt and ADR 0022 describe the automatic turn
 <!-- AC:END -->
