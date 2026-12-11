@@ -1,10 +1,10 @@
 ---
 id: DIPO-616
 title: The Queue preview names every failed gate rule and shows the Story line
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-11 09:26'
-updated_date: '2026-12-11 09:37'
+updated_date: '2026-12-11 09:49'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -101,12 +101,12 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 story.gate gives every failure and every warning its rule's name and its text without the 'ready <ID> failed <rule>: ' prefix
-- [ ] #2 Every rule in the engine's GATE_RULES list has a non-empty plain-words name, and R05's is Story line
-- [ ] #3 story.gate returns the story's Story line text when it has one, and no storyLine when it has none
-- [ ] #4 The Queue preview of a failing story lists every failure in rule order with its id, name and text, including two failures of the same rule
-- [ ] #5 The Next line of a failing Refined story names each rule to fix by its name and id
-- [ ] #6 The Queue preview shows the Story line under the title for Ready, waiting and Refined stories, and a Ready story in now still ends with its start lines
-- [ ] #7 A story.gate result without names, texts or storyLine renders as today, with each failure's id and message and no error
-- [ ] #8 The Queue mocks 05-queue.txt, 01-queue-with-dock.txt, 09-queue-chat-strip.txt, 10-queue-now.txt and 11-queue-plan.txt show the new preview and pass expectScreen
+- [x] #1 story.gate gives every failure and every warning its rule's name and its text without the 'ready <ID> failed <rule>: ' prefix
+- [x] #2 Every rule in the engine's GATE_RULES list has a non-empty plain-words name, and R05's is Story line
+- [x] #3 story.gate returns the story's Story line text when it has one, and no storyLine when it has none
+- [x] #4 The Queue preview of a failing story lists every failure in rule order with its id, name and text, including two failures of the same rule
+- [x] #5 The Next line of a failing Refined story names each rule to fix by its name and id
+- [x] #6 The Queue preview shows the Story line under the title for Ready, waiting and Refined stories, and a Ready story in now still ends with its start lines
+- [x] #7 A story.gate result without names, texts or storyLine renders as today, with each failure's id and message and no error
+- [x] #8 The Queue mocks 05-queue.txt, 01-queue-with-dock.txt, 09-queue-chat-strip.txt, 10-queue-now.txt and 11-queue-plan.txt show the new preview and pass expectScreen
 <!-- AC:END -->
