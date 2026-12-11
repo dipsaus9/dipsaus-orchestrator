@@ -3,10 +3,10 @@ id: DIPO-592
 title: >-
   The chat looks up dipo's code in a map: each file's purpose, its ADRs and who
   imports each name
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-07 13:04'
+updated_date: '2026-12-11 09:58'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -30,6 +30,22 @@ references:
   - tools/box-probe/RESULTS.md
   - packages/engine/src/prompts/contract/assistant-box.md
   - packages/engine/test/prompts/golden/system-assistant-box-assistant.md
+modified_files:
+  - docs/decisions/0003-milestones-and-quality-bar.md
+  - docs/decisions/0014-worker-prompt-assembly.md
+  - docs/decisions/0022-planning-sessions.md
+  - docs/decisions/0024-office-chat.md
+  - docs/decisions/0025-chat-dipo-tools.md
+  - docs/decisions/0027-code-map.md
+  - packages/engine/src/git/objects.ts
+  - packages/engine/src/prompts/contract/assistant-box.md
+  - packages/engine/src/run/chat-tools.ts
+  - packages/engine/src/run/code-map.ts
+  - packages/engine/src/workers/claude-cli/tools.ts
+  - packages/engine/test/prompts/golden/system-assistant-box-assistant.md
+  - packages/engine/test/prompts/planning-contract.test.ts
+  - packages/engine/test/run/chat-tools-history.test.ts
+  - packages/engine/test/run/code-map.test.ts
 priority: high
 type: feature
 ordinal: 549000
@@ -76,9 +92,24 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 the map is built in memory from git objects at the base commit through the hardened read path, one card per non-test source file with package, purpose, ADR numbers with titles and exports, and is rebuilt only when the base sha changes
-- [ ] #2 importers follow barrels (export { x } from, export * from) and as aliases both ways: code_symbol HARDENED_CONFIG finds HARDENED_GIT_CONFIG and counts the alias's importers for it, proven by a test on this repository's tree
-- [ ] #3 code_map and code_symbol are served on dipo's endpoint and listed in PLANNING_DIPO_TOOLS, each result starts with as of <short sha> (<age>), says importers, and keeps 0025's 8,000 characters and 30 items with a stated cut
-- [ ] #4 the assistant's L1 contract holds the two sentences to ask the map first and read source for how, and its golden file matches
-- [ ] #5 the ADR lines of 0027 section 7 for these two tools are changed in 0003, 0014, 0024, 0022 and 0025, the Later item reworded to the map of 0027
+- [x] #1 the map is built in memory from git objects at the base commit through the hardened read path, one card per non-test source file with package, purpose, ADR numbers with titles and exports, and is rebuilt only when the base sha changes
+- [x] #2 importers follow barrels (export { x } from, export * from) and as aliases both ways: code_symbol HARDENED_CONFIG finds HARDENED_GIT_CONFIG and counts the alias's importers for it, proven by a test on this repository's tree
+- [x] #3 code_map and code_symbol are served on dipo's endpoint and listed in PLANNING_DIPO_TOOLS, each result starts with as of <short sha> (<age>), says importers, and keeps 0025's 8,000 characters and 30 items with a stated cut
+- [x] #4 the assistant's L1 contract holds the two sentences to ask the map first and read source for how, and its golden file matches
+- [x] #5 the ADR lines of 0027 section 7 for these two tools are changed in 0003, 0014, 0024, 0022 and 0025, the Later item reworded to the map of 0027
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-11 09:58 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 3, failed 0
+- Budget used: 271,213 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->

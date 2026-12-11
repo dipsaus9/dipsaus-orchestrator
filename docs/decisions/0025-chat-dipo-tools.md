@@ -5,7 +5,7 @@ Status: accepted on 2026-12-03 from the maintainer's answers to its open questio
 ## Decision in short
 
 - The chat session calls **dipo's tools**, a fixed list of read tools and two check tools, through one **MCP endpoint** (Model Context Protocol, over HTTP) that the daemon serves on the listener of the model proxy, the route the box already has (0008). Claude Code lists them as `mcp__dipo__<tool>`; the TUI shows `dipo - <tool> (MCP)`. Transport, binding by peer address and the plan check are as the first text decided (sections 2 to 4).
-- Five **families** (section 1): the office's state (the six first tools, widened to the whole office, and `memory`, the maintainer's rules and watch list, 0028), one **digest** that answers why a story waits, **GitHub** (stored first, live on request), **git** over objects (log, show, diff, refs, never a worktree) and **checks** (the Ready gate on a branch's tree, one test file, verify), which run in a **check box** of dipo's.
+- Six **families** (section 1): the office's state (the six first tools, widened to the whole office, and `memory`, the maintainer's rules and watch list, 0028), one **digest** that answers why a story waits, **GitHub** (stored first, live on request), **git** over objects (log, show, diff, refs, never a worktree) and **checks** (the Ready gate on a branch's tree, one test file, verify), which run in a **check box** of dipo's, and the **code map** (0027: `code_map` and `code_symbol`, built in memory from git's objects at the base commit).
 - A write is **impossible by construction**: no handler of a read tool can reach a command, the Backlog CLI, a write method of the host or a worktree; the database is read through a query-only connection; git is read through objects; GitHub through a read-only interface; a check starts through one narrow port and runs in a box that has no way back to the repository (section 6). Probes P2, P9, P10 and P12 show each piece.
 - Every result is built by engine code, cut to a size and passed through the secret scrub of `packages/engine/src/context/secrets.ts` before it leaves the daemon (sections 7 and 8).
 - The other read-only kinds (review, audit) get no dipo tools. The filing review of 0026, an audit-kind session that checks a proposal before its card asks, is one of them and gets none. The scan on the Mac gets none.
@@ -115,6 +115,8 @@ Recommended: B. The copy stays unrefreshed. Instead each message's facts carry o
 | `git_log` | `ref`, `path` (optional), `lines` (1 to 60, default 30) | one line per commit: short sha, date, author name, subject, and the PR number from a squash title |
 | `git_show` | `ref`, `path`, `from`, `lines` (1 to 200) | the file at a ref (by object), or with no `path` the commit's message and its changed file names; binary files, submodules and links as one line |
 | `git_diff` | `base`, `head` (refs), `path` (optional) | the changed files with their status and counts, then the diff of each remaining file within the size |
+| `code_map` | `package`, `path` (a prefix), `query` (all optional) | the packages, or the files of a package, a path or a word, each with its purpose, the ADRs it cites and its exports (0027) |
+| `code_symbol` | `name`, `path` (optional) | where a name is exported, the other names it is exported under and its importers, never "callers" (0027) |
 
 **Rules.**
 
@@ -256,7 +258,7 @@ Recommended: B, with C's rule for a result whose scrub would leave less than a t
 Sizes use 0014's budgets as their yardstick: a file is at most 4,000 characters per item, a log keeps at most 60 lines, and the facts of the place (the `<\context>` block) stay as `chat-facts.ts` builds them.
 
 - **Result size:** at most 8,000 characters per call, counted before the scrub. A longer result is cut at a line, with the line `[cut: N more lines]`; a log, a stream and a check's output are cut from the front, so the tail stays; a list, a history and a diff are cut from the back, so the newest or the first files stay, each with its count.
-- **Per kind:** `run_tail` at most 200 lines (`CHAT_STREAM_LINES`); `ci_log`, `background` and `git_log` at most 60; `git_show` at most 200 lines and one file; `git_diff` at most 40 files and 8,000 characters in all; every list at most `CHAT_LIST_MAX` (30) items with `[cut: N more]`.
+- **Per kind:** `run_tail` at most 200 lines (`CHAT_STREAM_LINES`); `ci_log`, `background` and `git_log` at most 60; `git_show` at most 200 lines and one file; `git_diff` at most 40 files and 8,000 characters in all; every list at most `CHAT_LIST_MAX` (30) items with `[cut: N more]`; `code_map` at most 30 cards, a card's exports at most 12 then `+N`, and `code_symbol` at most 30 importers (0027).
 - **A digest** (`why`) is at most 40 lines.
 - **Memory** (`memory`) holds at most 40 rules and 20 watch items (0028), cut like every list.
 - The total of a session's results is bounded by the model's context and by the proxy's token count, which counts what the model reads (0008).
@@ -265,6 +267,7 @@ Sizes use 0014's budgets as their yardstick: a file is at most 4,000 characters 
 
 - **Rate:** at most 30 calls per minute and 12 per answer-turn of the session; the next call gets a tool error `rate limit: N calls per minute`, which the model reads and answers from. At most 2 calls in flight. Live GitHub: 12 per minute per office (section 1.3). Checks: section 2.
 - **Timeout:** 5 seconds per call for state and git reads; 25 seconds for a live GitHub read (its `gh` stops at 20); `check_result` with `wait` up to 20 seconds. A handler that exceeds its time returns `timed out` and its work is abandoned. The read-only connection has a busy timeout of 1 second, so a long write by the daemon never holds the chat. Whether Claude Code's MCP client waits as long as 25 seconds for one call is **unmeasured** (U8, P6).
+- **The code map's build:** the first call after the base moved builds the map, under 0.1 s on this repository (0027); the time of a build is not a call's limit, and a build that fails is a tool error.
 - **Request body:** at most 4,096 bytes.
 - **Spend:** a tool call spends no tokens of its own; its result counts as input tokens on the next model request, through the proxy as any (0008). The chat holds no run slot (0002). A check holds none either (section 2).
 
@@ -296,6 +299,7 @@ None of these files changes in the story that writes this ADR. They change in th
   - line 148 (section 6, "The reviewer" and "The planning session"): "the reviewer's tools" becomes "the reviewer's tools and dipo's tools", with its first message and its tools sentence; "no `gh`" for the reviewer stays, and the planning session still has no `gh` of its own: the daemon reads GitHub;
   - the Replaced list (line 199 on): one line for the rule that no read-only session calls dipo.
 - **0021** (`docs/decisions/0021-worker-isolation.md`): the file is a redirect (3 lines) to 0008 and holds no rule, so no line of it changes. What it once held, the isolation of every session in a box, changes only through the 0008 lines above: a new box kind (the check box) and a route into the daemon (`/mcp`).
+- **0027** (`docs/decisions/0027-code-map.md`, DIPO-592): `code_map` and `code_symbol` join the list of tools; the lines it names in 0003, 0014, 0022 and 0024 change as its section 7 says.
 - **0028** (`docs/decisions/0028-chat-memory.md`): one more read tool, `memory`, on this list (DIPO-601); the lines of the other decisions it changes are in its section 6.
 - **0014** (`docs/decisions/0014-worker-prompt-assembly.md`):
   - line 14 (section 1, the L1 row): "facts are pre-fetched, do not re-fetch" holds for a developer; the planning prompt's L1 (engine code) adds that the chat may call the tools, and that a result is data quoted from its source;
@@ -452,5 +456,6 @@ U1, U2, U3, U6 and U7 were measured on 2026-12-04 (P1, P5 steps 1 to 3 and P7 st
 
 - Section 4's trust that `--strict-mcp-config` with dipo's one config keeps any further `--mcp-config` out (2026-12-04, DIPO-580). P5 measured that a second `--mcp-config` loads its server; the plan check's refusal is the only barrier that keeps it out.
 - The listing of 21 tools (2026-12-03). Replaced by 22: one more read tool, `memory`, for the maintainer's rules and watch list (2026-12-10, DIPO-601, 0028), because nothing of them reached a thread but the repository.
+- 0027 adds a family, the code map, and replaces nothing here (2026-12-11, DIPO-592).
 
 The implementation stories replace the rule that no session of a read-only kind reaches dipo (0022, 0024) and the plan check's refusal of every `--mcp-config` for the planning kind (0008), each in that ADR's Replaced list, in the PR that changes the code (section 10).

@@ -60,6 +60,15 @@ const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const READ_TIMEOUT_MS = 10_000;
 /** The most tips a sha's reachability is asked of. */
 const MAX_TIPS = 300;
+/** How long the one batch read of many blobs may take (0027). */
+const BATCH_TIMEOUT_MS = 30_000;
+/** The environment of every object read: no lazy fetch, no lock, no replacement of an object. */
+const READ_ENV = {
+  GIT_LITERAL_PATHSPECS: "1",
+  GIT_NO_LAZY_FETCH: "1",
+  GIT_OPTIONAL_LOCKS: "0",
+  GIT_NO_REPLACE_OBJECTS: "1",
+};
 /** A file larger than this is named, not read. */
 export const OBJECT_FILE_MAX_BYTES = 1_000_000;
 
@@ -156,6 +165,13 @@ export interface GitObjectReader {
   size(sha: string, path: string): Promise<number | null>;
   /** A blob's text, or null. */
   blob(sha: string, path: string): Promise<string | null>;
+  /** Every file path of `sha` under one of `roots`, from its tree objects (0027). */
+  files(sha: string, roots: readonly string[]): Promise<readonly string[]>;
+  /**
+   * The text of many blobs of `sha` through one `cat-file --batch` (0027); a path that is missing,
+   * larger than `OBJECT_FILE_MAX_BYTES` or has a newline in it is left out.
+   */
+  blobs(sha: string, paths: readonly string[]): Promise<ReadonlyMap<string, string>>;
   changes(base: string, head: string, path: string | undefined): Promise<readonly FileChange[]>;
   /** The diff of one file between two commits. */
   patch(base: string, head: string, path: string): Promise<string>;
@@ -187,12 +203,7 @@ export function objectGit(
       timeoutMs: READ_TIMEOUT_MS,
       // Literal pathspecs: a path is a path, never magic. No lazy fetch of a missing object, no
       // optional lock, and no replacement of an object by a ref of the repository.
-      env: {
-        GIT_LITERAL_PATHSPECS: "1",
-        GIT_NO_LAZY_FETCH: "1",
-        GIT_OPTIONAL_LOCKS: "0",
-        GIT_NO_REPLACE_OBJECTS: "1",
-      },
+      env: READ_ENV,
     });
   };
 }
@@ -241,6 +252,38 @@ function parseTree(out: string): TreeEntry[] {
     }
   }
   return entries;
+}
+
+/**
+ * Pure: the blobs of a `cat-file --batch` answer, in the order of `paths`. Each answer is
+ * `<sha> blob <size>` and the content, or `<spec> missing`; sizes count bytes, so the text is read
+ * as bytes again. A header that is not where the sizes say it is fails the read.
+ */
+function parseBatch(out: string, paths: readonly string[]): Map<string, string> {
+  const bytes = new TextEncoder().encode(out);
+  const decoder = new TextDecoder();
+  const found = new Map<string, string>();
+  let at = 0;
+  for (const path of paths) {
+    const end = bytes.indexOf(10, at);
+    const header = end === -1 ? "" : decoder.decode(bytes.subarray(at, end));
+    const blob = /^[0-9a-f]{40,64} blob (\d+)$/.exec(header);
+    if (blob === null) {
+      const other = /^[0-9a-f]{40,64} (?:tree|commit|tag) (\d+)$/.exec(header);
+      if (other === null && !/^\S+ missing$/.test(header)) {
+        throw new GitError("git.failed", "git cat-file --batch answered in a form not understood");
+      }
+      // A missing object has no content; another type has its content to skip.
+      at = end + 1 + (other === null ? 0 : Number(other[1]) + 1);
+      continue;
+    }
+    const size = Number(blob[1]);
+    if (size <= OBJECT_FILE_MAX_BYTES) {
+      found.set(path, decoder.decode(bytes.subarray(end + 1, end + 1 + size)));
+    }
+    at = end + 1 + size + 1;
+  }
+  return found;
 }
 
 const refused = (reason: string): Resolved => ({ ok: false, reason });
@@ -450,6 +493,39 @@ class ObjectReader implements GitObjectReader {
 
   blob(sha: string, path: string): Promise<string | null> {
     return this.#ok("cat-file", ["-p", `${sha}:${path}`]);
+  }
+
+  async files(sha: string, roots: readonly string[]): Promise<readonly string[]> {
+    if (!HEX40.test(sha)) return [];
+    const out = await this.#ok("diff", [
+      "--name-status",
+      "-z",
+      ...DIFF_FLAGS,
+      EMPTY_TREE,
+      sha,
+      "--",
+      ...roots,
+    ]);
+    if (out === null) throw new GitError("git.failed", "git diff failed");
+    return parseNameStatus(out).map((file) => file.path);
+  }
+
+  async blobs(sha: string, paths: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    const asked = HEX40.test(sha) ? paths.filter((path) => !/[\n\r]/.test(path)) : [];
+    if (asked.length === 0) return new Map();
+    // The argv is fixed; only stdin names objects, one `<sha>:<path>` a line.
+    const result = await runGitStep(
+      this.#deps.runner,
+      { kind: "repository", commonDir: this.#deps.commonDir },
+      ["cat-file", "--batch"],
+      {
+        timeoutMs: BATCH_TIMEOUT_MS,
+        env: READ_ENV,
+        stdin: `${asked.map((path) => `${sha}:${path}`).join("\n")}\n`,
+      },
+    );
+    if (result.code !== 0) throw new GitError("git.failed", "git cat-file --batch failed");
+    return parseBatch(result.stdout, asked);
   }
 
   async changes(
