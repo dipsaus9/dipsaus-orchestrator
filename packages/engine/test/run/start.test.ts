@@ -412,6 +412,7 @@ beforeEach(async () => {
       }).state(id),
     // As `claimStory`: the re-check, the claim record, setup (a failure rolls back), the claim.
     claims: {
+      checkBranch: async () => null,
       claim: async (_office, request): Promise<ClaimOutcome> => {
         w.claimCalls.push(request);
         const skip = await request.recheck?.(undefined as never);

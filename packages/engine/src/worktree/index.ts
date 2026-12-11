@@ -2,7 +2,7 @@
 // with no worktree. The one Done check (DIPO-363; 0002), the Done poll and teardown (DIPO-58; 0010):
 // branch and box removal.
 
-export { CLAIM_NOTICES, CLAIM_STATUS, claimStory } from "./claim";
+export { CLAIM_NOTICES, CLAIM_STATUS, checkBranch, claimStory } from "./claim";
 export type {
   ClaimDeps,
   Claimed,
