@@ -1,6 +1,7 @@
 // Changed files and collisions of box runs (DIPO-277, 0008): the prefix rule, the texts,
 // git's output and the conflict item read as data, and on real git the guard that runs no merge
-// driver. The rest of the flow on real git with a bare remote is in collisions.ci.test.ts (CI only,
+// driver and the catch-up of a conflict in a workflow file, the worker's only for a ci-change run
+// (DIPO-617). The rest of the flow on real git with a bare remote is in collisions.ci.test.ts (CI only,
 // DIPO-225).
 
 import { spawnSync } from "node:child_process";
@@ -29,6 +30,7 @@ import {
 } from "@dipsaus-orchestrator/testkit";
 
 import {
+  baseRefOf,
   BoxCollisions,
   type CatchUpFound,
   type CatchUpMerged,
@@ -37,6 +39,7 @@ import {
   changedLockfiles,
   COLLISION_NOTICES,
   CONFLICT_MARKER,
+  conflicted,
   conflictFeedbackItem,
   conflictSignature,
   type CollisionNotice,
@@ -54,6 +57,7 @@ import {
   parseBoxChanges,
   parseMergeTree,
   pathsOverlap,
+  planCatchUp,
   SHOWN_PATHS_MAX,
   shownPaths,
   unwritableNotice,
@@ -609,6 +613,86 @@ describe("a catch-up's guards on real git", () => {
       expect(readFileSync(join(w.b.work, "src/shared.ts"), "utf8")).toBe(lines({ 7: "EIGHT" }));
       expect(w.notices.at(-1)).toMatchObject({ code: COLLISION_NOTICES.conflict });
       expect(w.told.at(-1)!.text).toContain("content: src/shared.ts");
+    }));
+});
+
+describe("the catch-up plan of a conflict in a workflow file (DIPO-617)", () => {
+  /**
+   * The base and the second story's branch change `.github/workflows/ci.yml` in the same line,
+   * and the base also changes `src/shared.ts`; the plan of that branch, with `ciChange` as given.
+   */
+  async function workflowConflict(w: World, ciChange: boolean | undefined) {
+    const branch = w.b.run.branch;
+    await w.repo.git("checkout", "--quiet", branch);
+    write(w.repo.dir, { ".github/workflows/ci.yml": "name: story\n" });
+    await w.repo.commitAll("story changes ci");
+    await w.repo.git("checkout", "--quiet", "main");
+    write(w.repo.dir, { ".github/workflows/ci.yml": "name: base\n" });
+    await w.repo.commitAll("base changes ci");
+    await w.repo.git("push", "--quiet", "origin", "main");
+    await w.repo.git("fetch", "--quiet", "origin");
+    return w.git.run(async (session) => {
+      const base = await baseRefOf(w.git, session);
+      return planCatchUp(session, {
+        stories: backlogLayout,
+        branch,
+        startSha: w.startSha,
+        story: w.b.run.story,
+        base: base!.base,
+        baseRef: base!.ref,
+        write: false,
+        ...(ciChange === undefined ? {} : { ciChange }),
+      });
+    });
+  }
+
+  it("leaves the conflict to the developer of a ci-change story", () =>
+    inWorld(async (w) => {
+      const plan = await workflowConflict(w, true);
+      expect(plan.kind).toBe("merge");
+      if (plan.kind !== "merge") return;
+      expect(plan.conflicts.map((file) => file.path)).toEqual([".github/workflows/ci.yml"]);
+      expect(conflicted(plan)).toBe(true);
+    }));
+
+  for (const flag of [undefined, false] as const) {
+    it(`finds it unwritable when the flag is ${flag === undefined ? "absent" : "false"}`, () =>
+      inWorld(async (w) => {
+        const plan = await workflowConflict(w, flag);
+        expect(plan).toMatchObject({ kind: "unwritable", paths: [".github/workflows/ci.yml"] });
+      }));
+  }
+
+  it("hands the conflict of a ci-change run's part to its worker in the catch-up, with no park", () =>
+    inWorld(async (w) => {
+      w.runs.set(w.b.run.runId, { ...w.b.run, ciChange: true });
+      write(w.b.work, { ".github/workflows/ci.yml": "name: story\n" });
+      await handPart(w, w.b, "B changes ci");
+      expect(w.parks).toEqual([]);
+      write(w.repo.dir, { ".github/workflows/ci.yml": "name: base\n" });
+      await w.repo.commitAll("base changes ci");
+      await w.repo.git("push", "--quiet", "origin", "main");
+      await w.repo.git("fetch", "--quiet", "origin");
+      await w.collisions.check();
+      expect(w.parks).toEqual([]);
+      expect(w.notices.at(-1)).toMatchObject({ code: COLLISION_NOTICES.conflict });
+      expect(w.told.at(-1)).toMatchObject({ runId: w.b.run.runId });
+      expect(w.told.at(-1)!.text).toContain(".github/workflows/ci.yml");
+      expect(
+        markerLines(readFileSync(join(w.b.work, ".github/workflows/ci.yml"), "utf8")),
+      ).not.toEqual([]);
+    }));
+
+  it("still finds a conflict in .github/CODEOWNERS unwritable for a ci-change story", () =>
+    inWorld(async (w) => {
+      await w.repo.git("checkout", "--quiet", w.b.run.branch);
+      write(w.repo.dir, { ".github/CODEOWNERS": "* @story\n" });
+      await w.repo.commitAll("story changes owners");
+      await w.repo.git("checkout", "--quiet", "main");
+      write(w.repo.dir, { ".github/CODEOWNERS": "* @base\n" });
+      await w.repo.commitAll("base changes owners");
+      const plan = await workflowConflict(w, true);
+      expect(plan).toMatchObject({ kind: "unwritable", paths: [".github/CODEOWNERS"] });
     }));
 });
 
