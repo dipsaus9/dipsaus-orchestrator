@@ -12,13 +12,8 @@
 // then scrubbed (`scrubResultText`). A limit or a failed read is a tool error the model reads.
 //
 // The tools built so far: `story`, `desk`, `queue`, `office`, `history`, `run`, `run_tail`,
-<<<<<<< 8486fbbef8ff1c32cd14a25b48d23c1b6ebf3a88
-// `background`, `backlog_prs`, `drafts`, `retro`, `why`, `memory`, the four of git, which read git's
+// `background`, `backlog_prs`, `drafts`, `retro`, `why`, `pr`, `ci_log`, `memory`, the four of git, which read git's
 // objects through the object reader (`git/objects.ts`), and the two of the code map (`code-map.ts`, 0027). Each wave of 0025 adds its own here and to the adapter's list.
-=======
-// `background`, `backlog_prs`, `drafts`, `retro`, `why`, `pr`, `ci_log`, `memory` and the four of git, which read git's
-// objects through the object reader (`git/objects.ts`). Each wave of 0025 adds its own here and to the adapter's list.
->>>>>>> 583dc2d2f33f8b051976df56c257c563e47b915b
 
 import type {
   BackgroundItem,
@@ -1711,21 +1706,14 @@ export interface ChatToolsDeps {
   readonly warn?: (message: string, fields: Readonly<Record<string, unknown>>) => void;
 }
 
-<<<<<<< 8486fbbef8ff1c32cd14a25b48d23c1b6ebf3a88
-/** The context a handler of `office` reads through, as of the call. */
-function readContextOf(
-  deps: ChatToolsDeps,
-  maps: CodeMapCache,
-  id: OfficeId,
-=======
 const toolError = (text: string): McpCallOutcome => ({ kind: "result", text, isError: true });
 
 /** What one call's handler reads through: nothing that writes (0025). */
 function readContext(
   deps: ChatToolsDeps,
   live: GithubLive | undefined,
+  maps: CodeMapCache,
   owner: ProxyOwner,
->>>>>>> 583dc2d2f33f8b051976df56c257c563e47b915b
   office: OfficeHandle,
 ): ReadContext {
   const now = deps.clock.now();
@@ -1754,11 +1742,8 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
   const tools = deps.tools ?? CHAT_TOOLS;
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
   const limits = new ChatCallLimits();
-<<<<<<< 8486fbbef8ff1c32cd14a25b48d23c1b6ebf3a88
   const maps = new CodeMapCache();
-=======
   const live = deps.github === undefined ? undefined : new GithubLive(deps.github, deps.clock);
->>>>>>> 583dc2d2f33f8b051976df56c257c563e47b915b
   const listing = Object.freeze(tools.map(listingOf));
   return {
     list: () => listing,
@@ -1812,11 +1797,7 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
       const refused = limits.admit(owner.run, answerTurn(office, owner.thread), deps.clock.now());
       if (refused !== null) return fail(refused, "refused");
       try {
-<<<<<<< 8486fbbef8ff1c32cd14a25b48d23c1b6ebf3a88
-        const context = readContextOf(deps, maps, owner.office as OfficeId, office);
-=======
-        const context = readContext(deps, live, owner, office);
->>>>>>> 583dc2d2f33f8b051976df56c257c563e47b915b
+        const context = readContext(deps, live, maps, owner, office);
         const answered = await withinTime(
           Promise.resolve().then(() => tool.run(context, taken)),
           deps.clock,

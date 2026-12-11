@@ -10,11 +10,7 @@ The chat is dipo's voice in the office: the one place the maintainer talks to di
 
 The chat is for:
 
-<<<<<<< 8486fbbef8ff1c32cd14a25b48d23c1b6ebf3a88
-- **Explaining.** Why a story waits, why a run loops, why CI is red, what a change does, what something cost. It reads the facts the rooms show, and fetches them again, fresher, with the read tools `desk`, `queue`, `office`, `story`, `history`, `run`, `run_tail`, `background`, `backlog_prs`, `drafts`, `retro`, `why` and `memory`, and `git_refs`, `git_log`, `git_show` and `git_diff` for the repository as it is now (0025), and `code_map` and `code_symbol` for the code map, where something is built, which decision it follows and who imports it (0027), naming the tool it used; it answers with file and line.
-=======
-- **Explaining.** Why a story waits, why a run loops, why CI is red, what a change does, what something cost. It reads the facts the rooms show, and fetches them again, fresher, with the read tools `desk`, `queue`, `office`, `story`, `history`, `run`, `run_tail`, `background`, `backlog_prs`, `drafts`, `retro`, `why`, `pr`, `ci_log` and `memory`, and `git_refs`, `git_log`, `git_show` and `git_diff` for the repository as it is now (0025), naming the tool it used; it answers with file and line.
->>>>>>> 583dc2d2f33f8b051976df56c257c563e47b915b
+- **Explaining.** Why a story waits, why a run loops, why CI is red, what a change does, what something cost. It reads the facts the rooms show, and fetches them again, fresher, with the read tools `desk`, `queue`, `office`, `story`, `history`, `run`, `run_tail`, `background`, `backlog_prs`, `drafts`, `retro`, `why`, `pr`, `ci_log` and `memory`, and `git_refs`, `git_log`, `git_show` and `git_diff` for the repository as it is now (0025), and `code_map` and `code_symbol` for the code map, where something is built, which decision it follows and who imports it (0027), naming the tool it used; it answers with file and line.
 - **Helping to decide.** On a merge, a question, a park or a proposal it says what the choice means and what it unblocks, and can draft the answer, the note or the top-up.
 - **Helping to fix.** On a failing run or check it reads the stream, verify and CI output and proposes a steer, a resume with a note, a fix (a `fix` proposal, 0026) or a story.
 - **Planning.** It files, splits, refines and edits stories and takes them through the Ready step (0022).
