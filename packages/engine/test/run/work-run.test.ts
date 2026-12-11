@@ -149,6 +149,8 @@ interface World {
   readonly resumeStarts: string[];
   /** Holds the claim open when set: `entered` is called as it starts, `open` lets it go on (DIPO-208). */
   claimGate: { readonly entered: () => void; readonly open: Promise<void> } | null;
+  /** What the fake branch check answers: the refusal text, null, or an error to throw. */
+  branchCheck: string | Error | null;
   /** Starts a queued resume through the park resume when set (DIPO-229); else the place only records it. */
   queuedStart: ((office: OfficeId, run: StoredRun) => Promise<boolean>) | null;
   /**
@@ -224,6 +226,7 @@ beforeEach(async () => {
     places,
     resumeStarts,
     claimGate: null,
+    branchCheck: null,
     queuedStart: null,
     setupGate: null,
     setupFails: false,
@@ -268,6 +271,10 @@ beforeEach(async () => {
     statuses: async () => w.statuses,
     startsPaused: (id) => w.startsPaused.state(id),
     claims: {
+      checkBranch: async () => {
+        if (w.branchCheck instanceof Error) throw w.branchCheck;
+        return w.branchCheck;
+      },
       claim: async (_office, request): Promise<ClaimOutcome> => {
         claims.push(request);
         if (w.claimGate !== null) {
@@ -983,6 +990,37 @@ function previewRun(): Promise<Awaited<ReturnType<typeof executeRead>>> {
     },
   );
 }
+
+async function previewed(): Promise<{ story: unknown; problem: string | null }> {
+  const result = await previewRun();
+  if (!result.ok) throw new Error(result.error.message);
+  return result.result as { story: unknown; problem: string | null };
+}
+
+describe("work.preview and the claim's branch check (DIPO-609)", () => {
+  it("shows the story it would start with the claim's refusal text as its problem", async () => {
+    story("TASK-1", "Ready");
+    world.branchCheck = "TASK-1 was not claimed: the branch TASK-1/x already exists locally.";
+    const shown = await previewed();
+    expect(shown.story).toMatchObject({ story: "TASK-1" });
+    expect(shown.problem).toBe(world.branchCheck as string);
+    expect(world.claims).toEqual([]);
+  });
+
+  it("shows no collision problem when the branch check passes", async () => {
+    story("TASK-1", "Ready");
+    expect((await previewed()).problem).not.toContain("was not claimed");
+  });
+
+  it("still answers, with a problem that says the branch could not be checked, when ls-remote fails", async () => {
+    story("TASK-1", "Ready");
+    world.branchCheck = new Error("git ls-remote failed");
+    const shown = await previewed();
+    expect(shown.story).toMatchObject({ story: "TASK-1" });
+    expect(shown.problem).toContain("could not be checked on the remote");
+    expect(shown.problem).toContain("git ls-remote failed");
+  });
+});
 
 describe("a queued resume and a pickup never take the worker place together (DIPO-208)", () => {
   // One slot, so a pickup and a resume compete for it.

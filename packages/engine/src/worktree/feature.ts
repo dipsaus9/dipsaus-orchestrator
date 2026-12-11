@@ -19,6 +19,8 @@ import type { OfficeLoadContext } from "../office/steps";
 import type { StoryStore } from "../story-store/store";
 
 import {
+  type BranchRequest,
+  checkBranch,
   claimStory,
   type ClaimOutcome,
   type ClaimRequest,
@@ -172,6 +174,16 @@ export class StoryClaims {
       },
       request,
     );
+  }
+
+  /** The refusal text the claim would give for the story's branch, or null (see `checkBranch`). */
+  checkBranch(officeId: OfficeId, request: BranchRequest): Promise<string | null> {
+    const loaded = this.#offices.get(officeId);
+    const git = this.#deps.git(officeId);
+    if (loaded === undefined || git === undefined) {
+      return Promise.reject(new Error(`The office ${officeId} is not loaded.`));
+    }
+    return checkBranch({ office: loaded.office, git }, request);
   }
 
   /** The feature module that adds the claims load step. */

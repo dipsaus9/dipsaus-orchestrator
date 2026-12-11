@@ -317,12 +317,32 @@ async function startClaim(
 function collision(
   deps: ClaimDeps,
   request: ClaimRequest<ClaimSetupDone>,
-  found: {
-    readonly released: ReleasedBranch | null;
-    readonly local: string | null;
-    readonly remoteHeads: string;
-  },
+  found: BranchFacts,
 ): ClaimSkip | null {
+  const text = collisionText(deps, request, found);
+  return text === null ? null : skip(deps, request, "collision", CLAIM_NOTICES.collision, text);
+}
+
+/** What the branch check reads: the story's released branch, the local ref and the remote heads. */
+interface BranchFacts {
+  readonly released: ReleasedBranch | null;
+  readonly local: string | null;
+  readonly remoteHeads: string;
+}
+
+/** The story and branch the branch check is about. */
+export type BranchRequest = Pick<ClaimRequest, "key" | "story" | "branch">;
+
+/**
+ * The refusal text of a branch the claim may not create or reuse (a branch that exists locally or
+ * on the remote and is not this story's released branch, or a released branch missing locally), or
+ * null. Read-only: the claim stores its skip and notice, the dry run only reads (DIPO-609).
+ */
+function collisionText(
+  deps: Pick<ClaimDeps, "office" | "git">,
+  request: BranchRequest,
+  found: BranchFacts,
+): string | null {
   const { released, local, remoteHeads } = found;
   const { remote } = deps.git.settings;
   if (released === null && (local !== null || remoteHeads !== "")) {
@@ -338,24 +358,33 @@ function collision(
         : failedClaimOf(deps.office, request.key, request.branch) !== null
           ? "it is left over from an earlier failed claim of this story that dipo could not roll back"
           : "dipo did not create it";
-    return skip(
-      deps,
-      request,
-      "collision",
-      CLAIM_NOTICES.collision,
-      `${request.story} was not claimed: the branch ${request.branch} already exists ${where} and ${why}. dipo never deletes it; remove or rename it by hand if it is stale.`,
-    );
+    return `${request.story} was not claimed: the branch ${request.branch} already exists ${where} and ${why}. dipo never deletes it; remove or rename it by hand if it is stale.`;
   }
   if (released !== null && local === null) {
-    return skip(
-      deps,
-      request,
-      "collision",
-      CLAIM_NOTICES.collision,
-      `${request.story} was not claimed: its released branch ${request.branch} is missing locally. Restore it (for example \`git branch ${request.branch} ${remote}/${request.branch}\`) or forget the release.`,
-    );
+    return `${request.story} was not claimed: its released branch ${request.branch} is missing locally. Restore it (for example \`git branch ${request.branch} ${remote}/${request.branch}\`) or forget the release.`;
   }
   return null;
+}
+
+/**
+ * The dry run's branch check (DIPO-609): the refusal text the claim would give for the story's
+ * branch, or null. Reads the local ref, the remote heads (`git ls-remote`, which throws when the
+ * remote does not answer) and the claim records in the office's git queue; fetches, stores and
+ * creates nothing.
+ */
+export function checkBranch(
+  deps: Pick<ClaimDeps, "office" | "git">,
+  request: BranchRequest,
+): Promise<string | null> {
+  assertBranchOf(request);
+  const { remote } = deps.git.settings;
+  return deps.git.run(async (git) => {
+    const hasRemote = await remoteConfigured(git, remote);
+    const released = releasedBranchFor(deps.office, request.key, request.branch);
+    const local = await revParse(git, `refs/heads/${request.branch}`);
+    const remoteHeads = hasRemote ? await lsRemote(git, remote, request.branch) : "";
+    return collisionText(deps, request, { released, local, remoteHeads });
+  });
 }
 
 /**
@@ -633,7 +662,7 @@ export function releaseUnstarted(deps: RollbackDeps, claim: ClaimRecord, reason:
 
 // ---- helpers ---------------------------------------------------------------------------------
 
-function assertBranchOf(request: ClaimRequest): void {
+function assertBranchOf(request: BranchRequest): void {
   if (!request.branch.startsWith(`${request.story}/`)) {
     throw new GitError(
       "claim.branchMismatch",

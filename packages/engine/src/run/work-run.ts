@@ -239,7 +239,14 @@ export interface WorkRunDeps {
   readonly statuses: (office: OfficeId) => Promise<string | null>;
   /** The office's starts paused (0020, `StartsPaused.state`): no new run starts while it holds. */
   readonly startsPaused: (office: OfficeId) => StartsPausedState | null;
-  readonly claims: { claim(office: OfficeId, request: ClaimRequest): Promise<ClaimOutcome> };
+  readonly claims: {
+    claim(office: OfficeId, request: ClaimRequest): Promise<ClaimOutcome>;
+    /** The claim's branch check as a read (DIPO-609): its refusal text, or null. */
+    checkBranch(
+      office: OfficeId,
+      request: Pick<ClaimRequest, "key" | "story" | "branch">,
+    ): Promise<string | null>;
+  };
   readonly gates: {
     recordGateDecision(
       office: OfficeId,
@@ -1725,9 +1732,28 @@ export class WorkRun {
 
     const { candidate, startable } = chosen;
     const story = { story: candidate.story, key: candidate.key };
+    // The claim's own branch check, which `work.run` meets only after its answer: a collision is
+    // this story's problem, and the launch is still shown (DIPO-609).
+    let collided: string | null;
+    try {
+      collided = await deps.claims.checkBranch(office, {
+        key: candidate.key,
+        story: candidate.story,
+        branch: startable.branch,
+      });
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      collided = `the branch ${startable.branch} could not be checked on the remote: ${why}`;
+    }
     const launcher = deps.launcher;
     if (launcher === undefined) {
-      return { ...info(), story, skipped, launch: null, problem: "this daemon starts no workers" };
+      return {
+        ...info(),
+        story,
+        skipped,
+        launch: null,
+        problem: collided ?? "this daemon starts no workers",
+      };
     }
     try {
       const launch = await launcher.preview({
@@ -1742,13 +1768,13 @@ export class WorkRun {
         taskFile: startable.taskFile,
         base: read.checkout,
       });
-      return { ...info(), story, skipped, launch, problem: null };
+      return { ...info(), story, skipped, launch, problem: collided };
     } catch (error) {
       const problem =
         error instanceof PlanError
           ? planRefusedText(candidate.story, error)
           : `the launch could not be planned: ${error instanceof Error ? error.message : String(error)}`;
-      return { ...info(), story, skipped, launch: null, problem };
+      return { ...info(), story, skipped, launch: null, problem: collided ?? problem };
     }
   }
 
