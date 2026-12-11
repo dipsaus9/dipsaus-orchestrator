@@ -3,10 +3,10 @@ id: DIPO-622
 title: >-
   a planning session goes on by itself once my decisions have landed and shows
   when its stories merged
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-11 15:06'
-updated_date: '2026-12-11 17:45'
+updated_date: '2026-12-11 17:58'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -80,7 +80,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Once every proposal and question of a turn is decided and its filings landed (on the base, failed, or no story to wait for), the session gets its next turn by itself as a notes-only item; a turn that showed a card waits for the maintainer
-- [ ] #2 One counter of automatic turns in a row, reset by any maintainer input (message, answer, confirm, decline, edit, card No) and not by a delivery, stops dipo-only chains at a cap; an automatic turn (and the filing review's findings) records no maintainer message and starts no model session; the chat says what the planner waits for
-- [ ] #3 The chat shows a filed story as on the base once its backlog PR merged, and the planning prompt and ADR 0022 describe the automatic turn
+- [x] #1 Once every proposal and question of a turn is decided and its filings landed (on the base, failed, or no story to wait for), the session gets its next turn by itself as a notes-only item; a turn that showed a card waits for the maintainer
+- [x] #2 One counter of automatic turns in a row, reset by any maintainer input (message, answer, confirm, decline, edit, card No) and not by a delivery, stops dipo-only chains at a cap; an automatic turn (and the filing review's findings) records no maintainer message and starts no model session; the chat says what the planner waits for
+- [x] #3 The chat shows a filed story as on the base once its backlog PR merged, and the planning prompt and ADR 0022 describe the automatic turn
 <!-- AC:END -->
