@@ -83,6 +83,7 @@ import { liveEntries } from "../backlog/lane/journal";
 import { snapshotLane } from "../backlog/lane/progress";
 import { backgroundItems } from "../views/background";
 import { deriveOfficeSummary, summarySettings } from "../overview/summary";
+import type { GithubReads } from "../platform/host";
 import { type ChatCallRecord, createChatTools } from "../run/chat-tools";
 import { startedSessionState } from "../run/started-session";
 import type { RunSteering } from "../run/control";
@@ -169,6 +170,8 @@ export interface RunsOptions {
   readonly planningDesk?: RunPorts["planningDesk"];
   /** The office's planning lane, which files a planning session's confirmed proposals (DIPO-450). */
   readonly planningLane?: RunPorts["planningLane"];
+  /** GitHub's read calls for the chat's `pr` and `ci_log` tools (0025). */
+  readonly github?: GithubReads;
   readonly planningRoleFiles?: RunPorts["planningRoleFiles"];
   readonly planningDecisionFiles?: RunPorts["planningDecisionFiles"];
   readonly planningMemory?: RunPorts["planningMemory"];
@@ -540,6 +543,7 @@ function engineBoxWorkers(
           read: (office) => options.database()?.readOffice(office) ?? null,
           clock,
           ...(options.planningDesk === undefined ? {} : { desk: options.planningDesk }),
+          ...(options.github === undefined ? {} : { github: options.github }),
           git: (office) => options.engineGit.forOffice(office)?.objects(),
           summary: (handle, office) =>
             deriveOfficeSummary(
