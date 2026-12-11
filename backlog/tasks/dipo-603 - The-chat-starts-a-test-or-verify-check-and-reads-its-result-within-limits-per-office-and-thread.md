@@ -3,10 +3,10 @@ id: DIPO-603
 title: >-
   The chat starts a test or verify check and reads its result, within limits per
   office and thread
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-07 12:46'
-updated_date: '2026-12-07 13:04'
+updated_date: '2026-12-11 10:20'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -25,6 +25,19 @@ references:
   - packages/engine/src/box/verify.ts
   - tools/box-probe/mcp-probe.sh
   - tools/box-probe/RESULTS.md
+modified_files:
+  - docs/decisions/0002-review-and-testing.md
+  - docs/decisions/0022-planning-sessions.md
+  - docs/decisions/0024-office-chat.md
+  - docs/decisions/0025-chat-dipo-tools.md
+  - packages/engine/src/create/runs.ts
+  - packages/engine/src/run/chat-checks.ts
+  - packages/engine/src/run/chat-tools.ts
+  - packages/engine/src/workers/claude-cli/tools.ts
+  - packages/engine/test/run/chat-tools-checks.test.ts
+  - packages/engine/test/run/chat-tools-history.test.ts
+  - tools/box-probe/RESULTS.md
+  - tools/box-probe/mcp-probe.sh
 priority: high
 type: feature
 ordinal: 560000
@@ -63,9 +76,24 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 the chat starts a test or verify check with check_start and reads its state, exit, duration, sha and output tail with check_result, reaching the runner only through DIPO-590's CheckPort
-- [ ] #2 a third check in an office gets checks busy, the seventh start in a thread's hour is refused, a repeat returns the running id, and a check past its deadline is timed out with its box killed, each limit a named constant with a test
-- [ ] #3 a check holds no run slot, and its output is scrubbed and kept only in memory and a temp file, never in the database, the backlog or the repository
-- [ ] #4 test runs the run profile's test capability with the file appended and no new office key is added
-- [ ] #5 0002, 0022 and 0024's lines and 0025's status line describe the check tools, and the story names P10 steps 5 to 7 and P4 for tools/box-probe/RESULTS.md
+- [x] #1 the chat starts a test or verify check with check_start and reads its state, exit, duration, sha and output tail with check_result, reaching the runner only through DIPO-590's CheckPort
+- [x] #2 a third check in an office gets checks busy, the seventh start in a thread's hour is refused, a repeat returns the running id, and a check past its deadline is timed out with its box killed, each limit a named constant with a test
+- [x] #3 a check holds no run slot, and its output is scrubbed and kept only in memory and a temp file, never in the database, the backlog or the repository
+- [x] #4 test runs the run profile's test capability with the file appended and no new office key is added
+- [x] #5 0002, 0022 and 0024's lines and 0025's status line describe the check tools, and the story names P10 steps 5 to 7 and P4 for tools/box-probe/RESULTS.md
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-11 10:20 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 3, failed 0
+- Budget used: 223,127 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->

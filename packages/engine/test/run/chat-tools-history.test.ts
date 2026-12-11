@@ -216,6 +216,8 @@ describe("the history, run, run_tail and background tools (0025)", () => {
       "pr",
       "ci_log",
       "memory",
+      "check_start",
+      "check_result",
       "code_map",
       "code_symbol",
     ]);

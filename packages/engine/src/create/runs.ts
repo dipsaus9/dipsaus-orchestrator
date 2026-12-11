@@ -556,6 +556,7 @@ function engineBoxWorkers(
             ),
           version: options.version,
           journal: liveEntries,
+          checksRoot: join(options.stateDir, CHAT_CHECKS_DIR),
           check: (office) =>
             partners.checks.connected ? partners.checks.get()?.port(office) : undefined,
           memory: (office, handle, now) => options.offices.memoryView(office, handle, now),
@@ -1536,6 +1537,8 @@ function mergePortsOf(
 
 /** The folder of the chat's checks in the state folder (DIPO-590). */
 export const CHECK_BOX_DIR = "check-boxes";
+/** The chat checks' output files (0025): temp files, deleted with their record and at the next start. */
+export const CHAT_CHECKS_DIR = "chat-checks";
 
 /**
  * The chat's check boxes (DIPO-590, 0025): each check runs the office's `test` or verify at a
