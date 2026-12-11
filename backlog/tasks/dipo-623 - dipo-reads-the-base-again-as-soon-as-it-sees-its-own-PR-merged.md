@@ -1,10 +1,10 @@
 ---
 id: DIPO-623
 title: dipo's story index follows the base every time a fetch moves it
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-11 15:12'
-updated_date: '2026-12-11 17:32'
+updated_date: '2026-12-11 17:33'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -119,16 +119,18 @@ Resumed 2026-12-11 17:30 UTC; grants: budget +400,000 tokens, +100 turns, +45 mi
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-12-11 17:00 UTC
+Closed 2026-12-11 17:33 UTC
 - Criteria met: 3 of 3 (as the worker reported them)
-- Loops: 0; CI attempts: 2 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 3, failed 1
-- Budget used: 373,444 of 800,000 tokens
-- Runs: 1; resumes: 1
-- Parks: 1
+- Loops: 1; CI attempts: 3 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 4, failed 1
+- Budget used: 447,817 of 1,200,000 tokens
+- Runs: 1; resumes: 2
+- Parks: 2
   - 2026-12-11 16:34 UTC verify-failing: required checks were red on 2 pushed heads (the CI cap is 2). Required check ci-ok failed on the pushed head.
-- Grants: 1
+  - 2026-12-11 17:13 UTC budget-exceeded: wrap-up sent at 80% of the turn cap: the worker reported blocked with what is left
+- Grants: 2
   - 2026-12-11 16:55 UTC +1 CI attempt
+  - 2026-12-11 17:31 UTC budget +400,000 tokens, +100 turns, +45 minutes
 - Web calls: 0 searches, 0 fetches
 - Proposals filed: 0
 <!-- SECTION:FINAL_SUMMARY:END -->
