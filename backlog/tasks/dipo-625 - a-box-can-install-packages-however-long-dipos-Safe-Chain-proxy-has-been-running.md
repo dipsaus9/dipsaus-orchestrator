@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-11 15:29'
-updated_date: '2026-12-11 15:33'
+updated_date: '2026-12-11 15:35'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -34,17 +34,18 @@ Cause, in Safe-Chain's own source (AikidoSec/safe-chain `packages/safe-chain/src
 
 Change:
 
-- dipo restarts the Safe-Chain processes inside the same Safe-Chain box before their leaves expire, with a restart script of its own: unlike the start script it keeps `$dir` (no `rm -rf`), so the CA in `$dir/certs` and the refusal logs in `$dir/log` survive (Safe-Chain appends to its log, so `markSafeChain` and `readSafeChain`, DIPO-376 and DIPO-396, keep counting right). Each new process reports a new loopback port and writes a new bundle with the same CA; its socat forwarder moves with it. The new process and forwarder start before the old ones stop, so a tunnel opened before the switch finishes on the old process; new tunnels go to the new one.
+- dipo restarts the Safe-Chain processes inside the same Safe-Chain box before their leaves expire, with a restart script of its own: unlike the start script it keeps `$dir` (no `rm -rf`), so the CA in `$dir/certs` and the refusal logs in `$dir/log` survive (Safe-Chain appends to its log, so `markSafeChain` and `readSafeChain`, DIPO-376 and DIPO-396, keep counting right). Each new process reports a new loopback port and writes a new bundle with the same CA. The forwarder keeps its fixed port (`SAFE_CHAIN_BOX_PORTS`, so the Safe-Chain box firewall and the box network do not change and 0008's escape probe is not needed): dipo stops only the old socat's listening parent, leaving its forked children (the open tunnels) on the old process, and binds a new forwarder to the new process on the same port. A registry tunnel the web proxy opens while no listener is bound waits up to a bounded few seconds for the new one, then fails closed as today.
+- The old process stops once no tunnel it serves is open (the web proxy's `RegistryTunnels` knows them), and at the latest at its leaf's notAfter.
 - The route's watch on the Safe-Chain exec (packages/engine/src/box/safe-chain-box.ts) follows the restart: a restart does not end the route, and a restarted process that dies still ends it fail-closed with `safeChainEnded`, as today.
 - The restart interval comes from the leaf the route's start check sees (its notAfter minus notBefore, read from the TLS peer certificate in the check), counted from each process's start, with a margin; not from a constant.
-- The CA is never renewed under running boxes: they copied the bundle when they acquired the route (packages/engine/src/box/workers.ts, `#copyDipoFiles`), and Node reads `NODE_EXTRA_CA_CERTS` only at start. A route whose CA has less than one hour plus the margin left restarts no more processes; it is renewed (stop and start, a new CA) when its last user releases it, and while it is still in use when the CA would lapse, it refuses new tunnels with the reason "the Safe-Chain CA expires; dipo renews it when no box uses the route" (fail closed), logged at warn and shown where box refusals show today.
+- The CA is never renewed under running boxes: they copied the bundle when they acquired the route (packages/engine/src/box/workers.ts, `#copyDipoFiles`), and Node reads `NODE_EXTRA_CA_CERTS` only at start. A route whose CA has less than one hour plus the margin left restarts no more processes; it is renewed (stop and start, a new CA) when its last user releases it, and while it is still in use when the CA would lapse, it refuses new registry tunnels with the reason "the Safe-Chain CA expires; dipo renews it when no box uses the route" (fail closed), logged at warn, as the web proxy's refusal reason that the failing install or box start reports.
 - Each restart is logged at info with the process, its old and new port and the leaf's lifetime.
 
 ADR 0008 stays true (the Safe-Chain box still lives as long as dipo's web route); the restart is a line under its Safe-Chain section if the builder finds one needed.
 
 Not in this story: what the chat shows when a session cannot start (DIPO-626), and Safe-Chain's checks themselves.
 
-Guard notes (R30): the old barrier (a route that sends no tunnel to a Safe-Chain that is not running) keeps catching a dead process, a process that never reports ready and a CA about to lapse; each has a test against the real Safe-Chain box, not a fake.
+Guard notes (R30): the old barrier (a route that sends no tunnel to a Safe-Chain that is not running) keeps catching a dead process, a process that never reports ready and a CA about to lapse; each has a test against the real Safe-Chain box, not a fake (the CA-lapse case through a test-only short margin). Bypass forms tested: during the switch no tunnel reaches a registry directly or falls back to a direct route; no other box reaches a Safe-Chain process's loopback or forwarder port directly.
 
 ```dipo
 branch: "DIPO-625/safe-chain-cert-renewal"
@@ -60,7 +61,11 @@ test_plan:
     - kind: "automated"
       check: "(unit) the restart interval follows the leaf lifetime the start check read, with its margin; a CA with less than one hour plus the margin left restarts nothing, refuses new tunnels with its reason while in use, and is renewed when the last user releases the route"
     - kind: "automated"
-      check: "(unit) a tunnel opened before a restart finishes on the old process; tunnels after the switch reach the new one"
+      check: "(box test, real Safe-Chain) a tunnel opened before a restart finishes on the old process; a tunnel opened during the switch waits for the new forwarder; after the switch tunnels reach the new process; the old process stops once its tunnels closed, and at the latest at its leaf's notAfter"
+    - kind: "automated"
+      check: "(box test, real Safe-Chain) with a test-only short CA margin, a route in use refuses new registry tunnels with the CA reason, and no tunnel reaches a registry directly during a switch or a refusal"
+    - kind: "automated"
+      check: "(box test) another box cannot reach a Safe-Chain process port or forwarder port directly, before and after a restart"
     - kind: "manual"
       check: "keep a box running for more than one hour, then open a new office and start its first planning session"
       expect: "its image builds and the session starts; no CERT_HAS_EXPIRED"
@@ -70,6 +75,6 @@ test_plan:
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 Safe-Chain's processes are restarted in the same box before their leaf certificates expire, keeping the CA and the refusal logs, with the interval read from the leaf the start check sees
-- [ ] #2 A restart moves the forwarders without cutting open tunnels, keeps the route's fail-closed watch, and a dead or unready restarted process ends the route as today
+- [ ] #2 A restart keeps the forwarder port, leaves open tunnels on the old process until they close (at the latest at its leaf's expiry), makes new tunnels wait briefly instead of failing, keeps the route's fail-closed watch, and a dead or unready restarted process ends the route as today
 - [ ] #3 The CA is never renewed under running boxes: near its expiry the route refuses new tunnels with a clear reason and is renewed once no box uses it
 <!-- AC:END -->

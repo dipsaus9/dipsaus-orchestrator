@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-11 15:29'
-updated_date: '2026-12-11 15:33'
+updated_date: '2026-12-11 15:35'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -32,17 +32,17 @@ Why (2026-12-11, field test of a new office): the maintainer sent a long goal as
 DIPO-558 already has the mechanism: on a start failure `#startFailed` and `#markFailed` (packages/engine/src/run/planning-session.ts) record each held message as failed with the detail and send `planning.updated` with `queued[].failed`; the client keeps the reasons (packages/client/src/store/office-store.ts, `#noteFailed`); the chat's outbox shows a failed message with its reason, and Up recalls failed messages first (packages/tui/src/planning.tsx, `useHistory`). It fails here because:
 
 - The opening message opens the thread, so it is marked landed. When the session ends, the client drops the ended view (`#putPlanning` sets `planning: null`), and the outbox filter `!(item.landed === true && !opened(item))` in planning.tsx removes the item although it failed: the failed opening message vanishes from the chat and from Up's failed list.
-- The outbox items are the planning component's own state, so a remount or a TUI restart loses the failed marks; nothing reads them back for a closed thread.
+- The outbox items are the planning component's own state, so a remount loses them, and the client store keeps only each failed message's reason (`chatFailed`, id to reason), not its text or thread, so nothing can rebuild them. The store also drops the ended view with its ending and detail.
 - A second start-failed path (`initRejected` or `startRefused` to `#stop`) does not call `#markFailed`.
 
 Change (a fix of the DIPO-558 outbox, no second mechanism):
 
 - A message marked failed stays in the outbox whether or not it landed and whether or not its view still exists, with its reason, until the maintainer sends it again or clears it.
-- The outbox rebuilds its failed items from the client store's failed reasons on mount, so a remount or a reopened chat still shows them and Up still recalls them.
+- The client store keeps each failed message's text, thread and reason (from the view's `queued` items, not only the reason), and the last ended thread's ending and detail; the outbox rebuilds its failed items from it on mount, so a remount or a reopened chat still shows them and Up still recalls them.
 - The `initRejected` and `startRefused` path marks its held messages failed as `#startFailed` does.
-- The chat shows one line for a thread that ended `start-failed` or `exited` (not for the normal endings switched, rewound, compacted, settings, interrupted or the maintainer's /end), from the failure detail the store keeps.
+- The chat shows one line for a thread that ended `start-failed`, or `exited` while no fresh session of the thread runs yet (not for the normal endings switched, rewound, compacted, settings, interrupted or the maintainer's /end), from the ending and detail the store keeps; it is left out when a failed message already shows the same reason.
 
-Not in this story: why the box could not be made (DIPO-625), and a retry button; Up is the way back.
+Not in this story: why the box could not be made (DIPO-625), a retry button (Up is the way back), and failed messages after a TUI restart (the client store is in memory; the engine's record keeps them).
 
 ```dipo
 branch: "DIPO-626/planning-start-failed-shown"
@@ -56,7 +56,9 @@ test_plan:
     - kind: "automated"
       check: "(unit) a start refused through initRejected or startRefused marks its held messages failed with the detail; fails on main"
     - kind: "automated"
-      check: "(unit, TUI) a thread that ended start-failed or exited shows one line with the reason; a thread that ended switched, rewound, compacted, settings, interrupted or by /end shows none"
+      check: "(unit, TUI) a thread that ended start-failed shows one line with the reason unless a failed message already shows it; exited shows it only until a fresh session of the thread runs; switched, rewound, compacted, settings, interrupted and /end show none"
+    - kind: "automated"
+      check: "(unit, client) the store keeps a failed message's text, thread and reason and the last ended thread's ending and detail after the view is dropped"
     - kind: "manual"
       check: "make a planning session fail to start (e.g. no box backend), send a long first message"
       expect: "the chat shows the message as failed with the reason, and Up brings it back to send again"
