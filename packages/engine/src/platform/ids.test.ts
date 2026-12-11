@@ -57,7 +57,7 @@ describe("ULID", () => {
 
 describe("system IdSource", () => {
   it("prefixes a ULID with each 0005 prefix", () => {
-    for (const prefix of ["off", "sto", "run", "agt", "gat", "qst", "tst"] as const) {
+    for (const prefix of ["off", "sto", "run", "agt", "gat", "qst", "tst", "chk"] as const) {
       const id = systemIds.next(prefix);
       expect(id.startsWith(`${prefix}_`)).toBe(true);
       expect(id.slice(prefix.length + 1)).toMatch(CROCKFORD_ULID);
