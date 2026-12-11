@@ -11,7 +11,7 @@
 // story or a review fenced as data with its source, cut to `CHAT_RESULT_MAX_CHARS` at a line and
 // then scrubbed (`scrubResultText`). A limit or a failed read is a tool error the model reads.
 //
-// The tools built so far: `story`, `desk`, `queue`, `office`, `history`, `run`, `run_tail`,
+// The tools built so far: `story`, `gate`, `desk`, `queue`, `office`, `history`, `run`, `run_tail`,
 // `background`, `backlog_prs`, `drafts`, `retro`, `why`, `pr`, `ci_log`, `memory`, the four of git, which read git's
 // objects through the object reader (`git/objects.ts`), and the two of the code map (`code-map.ts`, 0027). Each wave of 0025 adds its own here and to the adapter's list.
 
@@ -27,8 +27,14 @@ import type {
 
 import type { LiveJournalEntry } from "../records/backlog-pr-reads";
 import type { CheckPort } from "../box/check-port";
+import type { GatePort } from "../gate-decisions/ref-gate";
 import { CHECK_NAMES } from "../box/check-port";
-import { CHECK_WAIT_MAX_SECONDS, ChatChecks, type CheckView } from "./chat-checks";
+import {
+  CHECK_WAIT_MAX_SECONDS,
+  ChatChecks,
+  type CheckSummary,
+  type CheckView,
+} from "./chat-checks";
 import type { McpCallOutcome, McpToolListing, McpTools } from "../box/mcp";
 import type { ProxyOwner } from "../box/model-proxy";
 import { isSecretPath, scrubResultText } from "../context/secrets";
@@ -74,6 +80,7 @@ import { fixWhyOf } from "../records/fix-waits";
 import {
   ageText,
   backgroundLog,
+  checkRetroLines,
   CHAT_LIST_MAX,
   deskItemLine,
   officeFacts,
@@ -132,6 +139,8 @@ export interface ReadContext {
   readonly check?: CheckPort;
   /** The book of the chat's checks and the thread asking (0025); absent where the engine gives none. */
   readonly checks?: ChatChecks;
+  /** The Ready gate at a ref, evaluated and never stored (0025); absent where the office has no git or configuration. */
+  readonly gate?: GatePort;
   readonly officeId?: string;
   readonly thread?: string;
 }
@@ -355,6 +364,9 @@ export const OFFICE_TOOL: ChatTool = {
     lines: officeFacts(context.office, context.summary?.(), {
       now: context.now,
       ...(context.version === undefined ? {} : { version: context.version }),
+      ...(context.checks === undefined
+        ? {}
+        : { checks: context.checks.summaries(context.officeId ?? "") }),
     }),
   }),
 };
@@ -1225,7 +1237,10 @@ export const RETRO_TOOL: ChatTool = {
     });
     return {
       first: `retro of the last ${word} ${asOf(context.now)}`,
-      lines: retroLines({ ...figures, period: undefined }),
+      lines: [
+        ...retroLines({ ...figures, period: undefined }),
+        ...checkRetroLines(context.checks?.summaries(context.officeId ?? ""), context.now),
+      ],
     };
   },
 };
@@ -1363,6 +1378,51 @@ export const CHECK_START_TOOL: ChatTool = {
         `state: ${answer.state}${answer.repeat ? " (the same check was already on)" : ""}`,
         `sha: ${at.sha}`,
         "read it with check_result.",
+      ],
+    };
+  },
+};
+
+/** The `gate` tool (0025): the Ready gate for a story as a ref's tree has it, with nothing recorded. */
+export const GATE_TOOL: ChatTool = {
+  name: "gate",
+  description:
+    "Runs the Ready gate on a story as a ref has it (main when absent), for example a story branch: the failures and warnings, with the ref's sha. Records nothing.",
+  properties: {
+    story: { type: "string", pattern: STORY_PATTERN, description: "A story id, such as DIPO-12." },
+    ref: REF_INPUT,
+  },
+  required: ["story"],
+  run: async (context, input) => {
+    const story = input["story"] ?? "";
+    const ref = input["ref"] ?? "main";
+    const first = `gate ${story} at ${ref} ${asOf(context.now)}`;
+    const port = context.gate;
+    if (port === undefined) return { first, lines: ["the gate cannot run now"] };
+    const at = await resolved(context, ref);
+    if (!at.ok) return { first, lines: [at.reason] };
+    let result;
+    try {
+      result = await port.evaluate(at.sha, story);
+    } catch (error) {
+      if (error instanceof Error && error.name === "GateRefError") {
+        return { first, lines: [error.message] };
+      }
+      throw error;
+    }
+    return {
+      first,
+      lines: [
+        `ref: ${ref}`,
+        `sha: ${at.sha}`,
+        `mode: ${result.mode}`,
+        `result: ${result.passed ? "passed" : "failed"} (nothing recorded)`,
+        ...result.failures.map((failure) => failure.message),
+        ...(result.warnings ?? []).map((warning) => warning.message),
+        ...(result.waitingOn ?? []).map(
+          (dependency) =>
+            `waiting on ${dependency.id}${dependency.status === undefined ? "" : ` (${dependency.status})`}`,
+        ),
       ],
     };
   },
@@ -1632,6 +1692,7 @@ export const CHAT_TOOLS: readonly ChatTool[] = [
   PR_TOOL,
   CI_LOG_TOOL,
   MEMORY_TOOL,
+  GATE_TOOL,
   CHECK_START_TOOL,
   CHECK_RESULT_TOOL,
   CODE_MAP_TOOL,
@@ -1815,12 +1876,32 @@ export interface ChatToolsDeps {
   readonly memory?: (office: OfficeId, handle: OfficeHandle, now: number) => MemoryView | undefined;
   /** The check port of an office, for the check tools; none where it has no box. */
   readonly check?: (office: OfficeId) => CheckPort | undefined;
+  /** The gate port of an office, for the `gate` tool; none where it has no git or configuration. */
+  readonly gate?: (office: OfficeId) => GatePort | undefined;
+  /** Called with an office's kept checks whenever they change, for its background items. */
+  readonly checksChanged?: (office: OfficeId, checks: readonly CheckSummary[]) => void;
   /** The daemon-owned folder of the checks' output files (0025); none keeps them in memory only. */
   readonly checksRoot?: string;
   /** Records each call on the run (0025); a failure to record never fails the call. */
   readonly record?: (call: ChatCallRecord) => void;
   /** One line per failed handler, without its input. */
   readonly warn?: (message: string, fields: Readonly<Record<string, unknown>>) => void;
+}
+
+/** The book of the chat's checks, which tells the views when a check changes. */
+function checkBook(deps: ChatToolsDeps): ChatChecks {
+  const book: ChatChecks = new ChatChecks({
+    clock: deps.clock,
+    ...(deps.checksRoot === undefined ? {} : { root: deps.checksRoot }),
+    ...(deps.warn === undefined ? {} : { warn: deps.warn }),
+    ...(deps.checksChanged === undefined
+      ? {}
+      : {
+          changed: (office: string) =>
+            deps.checksChanged?.(office as OfficeId, book.summaries(office)),
+        }),
+  });
+  return book;
 }
 
 const toolError = (text: string): McpCallOutcome => ({ kind: "result", text, isError: true });
@@ -1843,6 +1924,7 @@ function readContext(
   const id = owner.office as OfficeId;
   const git = deps.git?.(id);
   const check = deps.check?.(id);
+  const gate = deps.gate?.(id);
   return {
     office,
     now,
@@ -1857,6 +1939,7 @@ function readContext(
     ...(deps.summary === undefined ? {} : { summary: () => deps.summary?.(office, id) }),
     ...(git === undefined ? {} : { git, codeMap: () => maps.get(id, git) }),
     ...(check === undefined ? {} : { check }),
+    ...(gate === undefined ? {} : { gate }),
     ...rest,
   };
 }
@@ -1866,11 +1949,7 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
   const tools = deps.tools ?? CHAT_TOOLS;
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
   const limits = new ChatCallLimits();
-  const checks = new ChatChecks({
-    clock: deps.clock,
-    ...(deps.checksRoot === undefined ? {} : { root: deps.checksRoot }),
-    ...(deps.warn === undefined ? {} : { warn: deps.warn }),
-  });
+  const checks = checkBook(deps);
   const maps = new CodeMapCache();
   const live = deps.github === undefined ? undefined : new GithubLive(deps.github, deps.clock);
   const listing = Object.freeze(tools.map(listingOf));

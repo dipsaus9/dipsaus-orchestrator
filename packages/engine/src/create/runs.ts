@@ -81,7 +81,9 @@ import {
 import { composeRuns, type ComposedRuns, type RunPorts } from "./compose";
 import { liveEntries } from "../backlog/lane/journal";
 import { snapshotLane } from "../backlog/lane/progress";
-import { backgroundItems } from "../views/background";
+import { type RefGateDeps, refGateOf } from "../gate-decisions/ref-gate";
+import type { CheckSummary } from "../run/chat-checks";
+import { backgroundEntries, backgroundItems, syncCheckItems } from "../views/background";
 import { deriveOfficeSummary, summarySettings } from "../overview/summary";
 import type { GithubReads } from "../platform/host";
 import { type ChatCallRecord, createChatTools } from "../run/chat-tools";
@@ -145,6 +147,41 @@ import type { StoryClaims } from "../worktree/feature";
  */
 export function backlogCliFor(tools: ToolPaths, spawn: Spawn = systemSpawn): BacklogCli {
   return tools.backlog === undefined ? { spawn } : { spawn, command: [tools.backlog] };
+}
+
+/** What the chat's `gate` tool reads a ref's tree with (DIPO-591, 0025). */
+function refGateDeps(options: RunsOptions, clock: Clock, tmpRoot: string): RefGateDeps {
+  return {
+    git: options.engineGit,
+    stories: options.storyStore,
+    config: (id) => options.offices.config(id),
+    roster: (id) => options.offices.roster(id),
+    spawn: options.spawn,
+    clock,
+    tmpRoot,
+  };
+}
+
+/** Shows the chat's kept checks as background items of the office (DIPO-591, 0025): memory only. */
+function showChecks(
+  options: Pick<RunsOptions, "database" | "clock" | "onChanged">,
+  office: OfficeId,
+  checks: readonly CheckSummary[],
+): void {
+  const handle = options.database()?.office(office);
+  if (handle === undefined) return;
+  const at = options.clock.now();
+  syncCheckItems(
+    handle,
+    checks.map((check) => ({
+      id: check.id,
+      name: `${check.check}${check.file === undefined ? "" : ` ${check.file}`} at ${check.sha.slice(0, 8)}`,
+      state: check.state,
+      since: check.endedAt ?? check.startedAt ?? check.queuedAt,
+    })),
+  );
+  handle.immediate(() => appendEntries(handle, backgroundEntries(handle, at), { at }));
+  options.onChanged(office);
 }
 
 /** Records one call of the chat's tools on the model session's run (0025, `chat.call`). */
@@ -557,6 +594,8 @@ function engineBoxWorkers(
           version: options.version,
           journal: liveEntries,
           checksRoot: join(options.stateDir, CHAT_CHECKS_DIR),
+          checksChanged: (office, checks) => showChecks(options, office, checks),
+          gate: (office) => refGateOf(refGateDeps(options, clock, tmpRoot), office),
           check: (office) =>
             partners.checks.connected ? partners.checks.get()?.port(office) : undefined,
           memory: (office, handle, now) => options.offices.memoryView(office, handle, now),

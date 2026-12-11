@@ -158,6 +158,45 @@ export function clearBackground(office: OfficeHandle, kind: BackgroundKind, ref:
   boardOf(office).posted.delete(`${kind} ${ref}`);
 }
 
+/** A check of the chat as the board shows it (DIPO-591, 0025): in memory, never a run. */
+export interface CheckFact {
+  readonly id: string;
+  readonly name: string;
+  readonly state: "queued" | "running" | "green" | "red" | "timed out" | "failed";
+  readonly since: number;
+}
+
+/** The prefix of the `ref` of a check's item. */
+const CHECK_REF = "check ";
+
+/**
+ * Makes the chat's items of the board the checks given: a waiting one is waiting, a running one
+ * running, a green one done and any other end failed. A check that left the book leaves the board.
+ */
+export function syncCheckItems(office: OfficeHandle, checks: readonly CheckFact[]): void {
+  const posted = boardOf(office).posted;
+  const keep = new Set(checks.map((check) => `chat ${CHECK_REF}${check.id}`));
+  for (const id of posted.keys())
+    if (id.startsWith(`chat ${CHECK_REF}`) && !keep.has(id)) posted.delete(id);
+  for (const check of checks) {
+    const state =
+      check.state === "queued"
+        ? "waiting"
+        : check.state === "running"
+          ? "running"
+          : check.state === "green"
+            ? "done"
+            : "failed";
+    postBackground(office, {
+      kind: "chat",
+      ref: `${CHECK_REF}${check.id}`,
+      subject: `check ${check.name} · ${check.state}`,
+      state,
+      since: check.since,
+    });
+  }
+}
+
 const iso = (ms: number): string => new Date(ms).toISOString();
 
 const twoDigits = (n: number): string => String(n).padStart(2, "0");
