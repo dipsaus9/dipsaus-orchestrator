@@ -4,8 +4,9 @@
 // check is what keeps `node_modules` out; the DIPO-290 cases use a box that honours it, as GNU tar
 // does.
 //
-// Only the guard that runs no hook and no filter, and the barriers around the box's own git
-// repository (DIPO-346, 0008), stay local; the other cases are in parts-commit.ci.test.ts (CI only,
+// Only the guard that runs no hook and no filter, the barriers around the box's own git
+// repository (DIPO-346, 0008), and the workflow files of a ci-change run, fail-closed without its
+// flag (DIPO-617), stay local; the other cases are in parts-commit.ci.test.ts (CI only,
 // DIPO-225), and the rules as data are in box/parts.test.ts. The box's repository here is made by
 // dipo's own init script (`boxGitInitCommand`), run on the fake box's folder.
 
@@ -219,6 +220,8 @@ interface WorldOptions {
   readonly gitCalls?: GitCall[];
   /** The kind of the run's role (`PartRun.roleKind`); none: a code run. */
   readonly roleKind?: RoleKind;
+  /** The run's `ci-change` flag (`PartRun.ciChange`, DIPO-617); none: the run has no flag. */
+  readonly ciChange?: boolean;
 }
 
 async function world(repo: TempRepoWithRemote, options: WorldOptions = {}): Promise<World> {
@@ -278,6 +281,7 @@ async function world(repo: TempRepoWithRemote, options: WorldOptions = {}): Prom
     box: "dipo-run_1",
     runDir,
     ...(options.roleKind === undefined ? {} : { roleKind: options.roleKind }),
+    ...(options.ciChange === undefined ? {} : { ciChange: options.ciChange }),
   };
   const w = {
     repo,
@@ -853,6 +857,73 @@ describe("the area of a design or docs run (DIPO-503, 0008)", () => {
         kind === undefined ? {} : { roleKind: kind },
       ));
   }
+});
+
+// ---- a ci-change run (DIPO-617) ------------------------------------------------------------------
+
+describe("the workflow files of a ci-change run (DIPO-617, 0008)", () => {
+  for (const flag of [undefined, false] as const) {
+    it(`parks scope-violation for a changed ci.yml when the run's flag is ${flag === undefined ? "absent" : "false"}`, () =>
+      inParts(
+        async (w) => {
+          write(w.work, { ".github/workflows/ci.yml": "name: ci\non: push\n" });
+          await w.parts.onPart(part("Change CI"));
+          expect(w.parks).toEqual([{ reason: "scope-violation", detail: protectedDetail(["ci"]) }]);
+          await nothingMoved(w);
+        },
+        flag === undefined ? {} : { ciChange: flag },
+      ));
+  }
+
+  it("commits and pushes a part that changes ci.yml, adds release.yml and deletes another workflow", () =>
+    inParts(
+      async (w) => {
+        write(w.work, {
+          ".github/workflows/ci.yml": "name: ci\non: push\n",
+          ".github/workflows/release.yml": "name: release\n",
+        });
+        rmSync(join(w.work, ".github/workflows/old.yml"));
+        await w.parts.onPart(part("Change CI"));
+        expect(w.parks).toEqual([]);
+        const commit = await tip(w, "remote");
+        expect(commit).not.toBe(w.claimTip);
+        expect(await w.repo.git("show", `${commit}:.github/workflows/ci.yml`)).toBe(
+          "name: ci\non: push\n",
+        );
+        expect(await w.repo.git("show", `${commit}:.github/workflows/release.yml`)).toBe(
+          "name: release\n",
+        );
+        expect(
+          (await w.repo.git("ls-tree", "--name-only", commit, ".github/workflows/")).trim(),
+        ).toBe(".github/workflows/ci.yml\n.github/workflows/release.yml");
+      },
+      { ciChange: true, start: { ".github/workflows/old.yml": "name: old\n" } },
+    ));
+
+  it("still parks a change to .github/CODEOWNERS or another protected file in the same part", () =>
+    inParts(
+      async (w) => {
+        write(w.work, {
+          ".github/workflows/ci.yml": "name: ci\non: push\n",
+          ".github/CODEOWNERS": "* @someone\n",
+        });
+        await w.parts.onPart(part("Change owners"));
+        expect(w.parks).toEqual([{ reason: "scope-violation", detail: protectedDetail(["ci"]) }]);
+        await nothingMoved(w);
+      },
+      { ciChange: true },
+    ));
+
+  it("still parks a symlink under .github/workflows/", () =>
+    inParts(
+      async (w) => {
+        symlinkSync("ci.yml", join(w.work, ".github/workflows/linked.yml"));
+        await w.parts.onPart(part("Link CI"));
+        expect(w.parks).toEqual([{ reason: "scope-violation", detail: protectedDetail(["link"]) }]);
+        await nothingMoved(w);
+      },
+      { ciChange: true },
+    ));
 });
 
 // ---- a box that lost its files (DIPO-565) --------------------------------------------------------
