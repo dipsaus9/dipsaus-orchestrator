@@ -91,6 +91,10 @@ export interface FooterExtras {
   readonly ascii: boolean;
   /** True while the retro room lists the stories behind a row (DIPO-531). */
   readonly retroList?: boolean;
+  /** True while the retro room has its watch list focused (DIPO-602). */
+  readonly retroWatch?: boolean;
+  /** The retro room has watch items to focus (DIPO-602). */
+  readonly watchItems?: boolean;
   /** The Queue's view and whether its focus is a milestone's head (DIPO-532). */
   readonly queue?: { readonly view: "now" | "plan"; readonly head: boolean };
   /** The Floor's focus is a BACKGROUND row, which has verbs of its own (DIPO-543). */
@@ -156,13 +160,16 @@ export function footerKeys(
       ? "dock"
       : mode.kind === "retro" && extras.retroList === true
         ? "retroList"
-        : footerView(mode, view);
+        : mode.kind === "retro" && extras.retroWatch === true
+          ? "retroWatch"
+          : footerView(mode, view);
   const ownKeys: readonly FooterView[] = [
     "dock",
     "path",
     "planning",
     "retro",
     "retroList",
+    "retroWatch",
     "roles",
     "palette",
     "help",
@@ -177,6 +184,7 @@ export function footerKeys(
       ? {}
       : { queueView: extras.queue.view, queueHead: extras.queue.head }),
     backgroundRow: extras.backgroundRow === true,
+    watchItems: extras.watchItems === true,
     attention: extras.attention === true,
     back: extras.back === true,
     planningOpen: state.planning !== null,

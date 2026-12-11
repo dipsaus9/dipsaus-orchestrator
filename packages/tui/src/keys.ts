@@ -370,6 +370,7 @@ export type FooterView =
   | "planning"
   | "retro"
   | "retroList"
+  | "retroWatch"
   | "roles"
   | "palette"
   | "help"
@@ -392,6 +393,8 @@ export interface FooterContext {
   /** The Queue's view, `now` or `plan` (DIPO-532); `plan` when absent. */
   readonly queueView?: "now" | "plan";
   /** The Floor's focus is a BACKGROUND row: its verbs come with the row, not the run's (DIPO-543). */
+  /** The retro room has watch items: `w` focuses them (DIPO-602). */
+  readonly watchItems?: boolean;
   readonly backgroundRow?: boolean;
   /** The Queue's focus is a milestone's head: ⏎ folds it (DIPO-532). */
   readonly queueHead?: boolean;
@@ -734,6 +737,18 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     views: ["retro", "retroList"],
     priority: 45,
   },
+  {
+    id: "retroWatch",
+    key: "w",
+    label: "watch list",
+    views: ["retro"],
+    when: (ctx) => ctx.watchItems === true,
+    priority: 35,
+  },
+  { id: "retroWatchMove", key: "↑↓", label: "move", views: ["retroWatch"], priority: 30 },
+  { id: "retroSeen", key: "s", label: "seen again", views: ["retroWatch"], priority: 60 },
+  { id: "retroDrop", key: "x", label: "drop", views: ["retroWatch"], priority: 55 },
+  { id: "retroFile", key: "f", label: "file as a story", views: ["retroWatch"], priority: 50 },
   { id: "retroMove", key: "↑↓", label: "move", views: ["retroList"], priority: 30 },
   { id: "retroStory", key: "⏎", label: "open the story", views: ["retroList"], priority: 60 },
   { id: "rolesMove", key: "↑↓", label: "move", views: ["roles"], priority: 30 },
@@ -871,7 +886,16 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "back",
     key: "esc",
     label: "back",
-    views: ["switcher", "card", "detail", "settings", "checklist", "retroList", "roles"],
+    views: [
+      "switcher",
+      "card",
+      "detail",
+      "settings",
+      "checklist",
+      "retroList",
+      "retroWatch",
+      "roles",
+    ],
     when: (ctx) => ctx.office,
     priority: 90,
     side: "right",
@@ -963,7 +987,7 @@ export const FOOTER_KEYS: readonly FooterKey[] = [
     id: "quit",
     key: "q q",
     label: "quit",
-    views: ["switcher", "retroList", "roles", "settings", "checklist"],
+    views: ["switcher", "retroList", "retroWatch", "roles", "settings", "checklist"],
     priority: NEVER,
     side: "right",
   },
@@ -990,6 +1014,8 @@ const OFFLINE_KEYS: ReadonlySet<string> = new Set([
   "retroTable",
   "retroOpen",
   "retroMove",
+  "retroWatch",
+  "retroWatchMove",
   "retroStory",
   "rolesMove",
   "rolesScroll",

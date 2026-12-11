@@ -62,6 +62,9 @@ import { pass, task } from "../stories/helpers";
 import { insertPark as insertParkRow } from "../run/park-fixture";
 import { keyOf, startRun } from "../views/helpers";
 import { backlogLayout } from "../story-store/backlog";
+import { addWatch } from "../../src/records/ideas";
+import { MEMORY_FILE } from "../../src/roles/memory";
+import { memoryDeskItems, memoryView, type MemoryBase } from "../../src/views/memory";
 
 const STORY_LINE =
   "As maintainer I want the run outcomes split into two modules so that each module stays small enough to read.";
@@ -1562,6 +1565,73 @@ describe("the desk's change notice over real desk items (DIPO-610)", () => {
         expect(read()).toEqual([]);
         expect(await changed()).toBe(true);
         expect(await changed()).toBe(false);
+      } finally {
+        t.state.close();
+      }
+    }));
+});
+
+describe("the chat memory's notices on the desk (DIPO-602)", () => {
+  const DAY = 86_400_000;
+  const NOW = Date.parse("2026-12-10T12:00:00Z");
+  const FILE = [
+    "# Rules",
+    "- Fresh and anchored. (2026-12-01) [docs/design]",
+    "- Decided long ago. (2026-01-01)",
+    "not a rule at all",
+    "",
+  ].join("\n");
+
+  it("shows a stale watch item, a rule marked check and a malformed rule line, and nothing for a watch item still fresh", () =>
+    withTempDir(async (dir) => {
+      const t = await openTestState(dir);
+      try {
+        const office = addOffice(t);
+        office.immediate(() => {
+          addWatch(office, {
+            title: "old gap",
+            evidence: "src/a.ts:1 x",
+            thread: null,
+            at: NOW - 90 * DAY,
+          });
+          addWatch(office, {
+            title: "fresh gap",
+            evidence: "src/b.ts:2 y",
+            thread: null,
+            at: NOW - DAY,
+          });
+        });
+        const base: MemoryBase = {
+          files: new Map([[MEMORY_FILE, FILE]]),
+          present: new Set(["docs/design"]),
+        };
+        const view = memoryView(office, base, { ruleDays: 180, watchDays: 60 }, NOW);
+        const sources: DeskSources = {
+          stories: backlogLayout,
+          ...DESK_SOURCES,
+          officeItems: (_handle, now) => memoryDeskItems(view, now),
+        };
+        const notices = desk(office, all, sources, NOW).filter((item) => item.kind === "NOTICE");
+        const details = notices.map((item) => item.detail);
+        expect(details).toHaveLength(3);
+        expect(
+          details.some((d) => d.startsWith("rule to check (.dipo/memory.md:3): Decided long ago.")),
+        ).toBe(true);
+        expect(
+          details.some((d) => d.startsWith("memory file line refused: .dipo/memory.md:4")),
+        ).toBe(true);
+        expect(details.some((d) => d.startsWith("stale watch item") && d.includes("old gap"))).toBe(
+          true,
+        );
+        expect(notices.some((item) => item.detail.includes("fresh gap"))).toBe(false);
+        // A memory with nothing to look at puts nothing on the desk.
+        const calm = memoryView(
+          office,
+          { files: new Map() },
+          { ruleDays: 180, watchDays: 3650 },
+          NOW,
+        );
+        expect(memoryDeskItems(calm, NOW)).toEqual([]);
       } finally {
         t.state.close();
       }
