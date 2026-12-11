@@ -3,10 +3,10 @@ id: DIPO-617
 title: >-
   A story labelled ci-change may write the CI workflows, with the maintainer
   merging
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-11-26 10:04'
-updated_date: '2026-12-11 10:13'
+updated_date: '2026-12-11 10:19'
 labels:
   - 'tier:L'
   - 'role:developer'
