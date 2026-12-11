@@ -1440,6 +1440,8 @@ export class WorkRun {
           effort: role.effort ?? null,
           kind: role.kind ?? null,
         },
+        // The story's ci-change flag at claim; its parts may write .github/workflows/ (DIPO-617).
+        ciChange: readLabels(view.labels).ciChange,
         model: caps.model,
         startSha: outcome.claim.startSha,
         branch: outcome.claim.branch,

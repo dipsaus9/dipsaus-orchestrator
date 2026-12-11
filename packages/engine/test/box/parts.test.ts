@@ -236,6 +236,78 @@ describe("the protected list", () => {
   });
 });
 
+describe("the protected list of a ci-change story (DIPO-617)", () => {
+  const CI = { ciChange: true } as const;
+
+  it("opens the workflow files, release.yml included, and only with the flag", () => {
+    for (const [path, open] of [
+      [".github/workflows/ci.yml", null],
+      [".github/workflows/release.yml", null],
+      [".github/CODEOWNERS", "ci"],
+      [".github/dependabot.yml", "ci"],
+    ] as const) {
+      expect([path, protectedKind(path, FOLDERS, CI)]).toEqual([path, open]);
+      expect([path, protectedKind(path, FOLDERS)]).toEqual([path, "ci"]);
+      expect([path, protectedKind(path, FOLDERS, { ciChange: false })]).toEqual([path, "ci"]);
+    }
+  });
+
+  it("keeps the rest of .github/ and every other kind protected", () => {
+    for (const [path, kind] of [
+      [".github/actions/smoke/action.yml", "ci"],
+      [".github/workflows", "ci"],
+      [".github/workflows/", "ci"],
+      [".github/workflowsx/ci.yml", "ci"],
+      [".github/workflows/.gitattributes", "gitConfig"],
+      [".github/workflows/bunfig.toml", "bunConfig"],
+      [".github/workflows/.git/config", "git"],
+      [".dipo/office.yaml", "dipo"],
+      ["backlog/tasks/dipo-1 - x.md", "backlog"],
+      [".claude/settings.json", "claude"],
+      [".gitmodules", "gitConfig"],
+      ["backlog.config.yml", "backlogConfig"],
+      [".mcp.json", "mcpConfig"],
+    ] as const) {
+      expect([path, protectedKind(path, FOLDERS, CI)]).toEqual([path, kind]);
+    }
+  });
+
+  it("keeps the bypass forms protected: dot segments, case and look-alike folds", () => {
+    const fullwidthC = String.fromCodePoint(0xff23);
+    const fullwidthG = String.fromCodePoint(0xff47);
+    const longS = String.fromCodePoint(0x17f);
+    for (const path of [
+      ".github/workflows/../CODEOWNERS",
+      ".github/workflows/x/../../CODEOWNERS",
+      ".github/workflows/./ci.yml",
+      ".github/workflows//ci.yml",
+      ".github/workflows/..",
+      ".github/codeowners",
+      ".GITHUB/CODEOWNERS",
+      `.github/${fullwidthC}ODEOWNERS`,
+      `.${fullwidthG}ithub/CODEOWNERS`,
+      ".GitHub/Workflows/ci.yml",
+      ".github/Workflows/ci.yml",
+      `.${fullwidthG}ithub/workflows/ci.yml`,
+      `.github/workflow${longS}/ci.yml`,
+    ]) {
+      expect([path, protectedKind(path, FOLDERS, CI)]).toEqual([path, "ci"]);
+    }
+  });
+
+  it("counts a link hit under .github/workflows/ as protected", () => {
+    const changes: PartChange[] = [
+      { path: ".github/workflows/ci.yml", kind: "added", mode: "100644", id: "1", at: "/x" },
+    ];
+    expect(protectedHits(changes, [], FOLDERS, CI)).toEqual({ kinds: [], paths: [] });
+    expect(protectedHits(changes, [".github/workflows/linked.yml"], FOLDERS, CI)).toEqual({
+      kinds: ["link"],
+      paths: [".github/workflows/linked.yml"],
+    });
+    expect(protectedHits(changes, [], FOLDERS).kinds).toEqual(["ci"]);
+  });
+});
+
 describe("the secret scan", () => {
   it("finds content patterns by kind", () => {
     expect(secretMatches(`const k = "${AWS_KEY}";\n${PRIVATE_KEY}`).map((m) => m.kind)).toEqual([
