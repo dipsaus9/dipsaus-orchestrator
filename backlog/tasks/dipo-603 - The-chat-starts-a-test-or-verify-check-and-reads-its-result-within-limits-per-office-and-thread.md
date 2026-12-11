@@ -3,10 +3,10 @@ id: DIPO-603
 title: >-
   The chat starts a test or verify check and reads its result, within limits per
   office and thread
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07 12:46'
-updated_date: '2026-12-11 10:11'
+updated_date: '2026-12-11 10:20'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -86,11 +86,11 @@ test_plan:
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-12-11 10:02 UTC
+Closed 2026-12-11 10:20 UTC
 - Criteria met: 5 of 5 (as the worker reported them)
 - Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 2, failed 0
-- Budget used: 176,628 of 800,000 tokens
+- Review rounds: 3, failed 0
+- Budget used: 223,127 of 800,000 tokens
 - Runs: 1; resumes: 0
 - Parks: none
 - Grants: none
