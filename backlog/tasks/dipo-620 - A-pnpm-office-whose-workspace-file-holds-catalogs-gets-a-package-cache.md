@@ -1,10 +1,10 @@
 ---
 id: DIPO-620
 title: A pnpm office whose workspace file holds catalogs gets a package cache
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-11 12:32'
-updated_date: '2026-12-11 12:35'
+updated_date: '2026-12-11 12:38'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -93,9 +93,9 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A pnpm-workspace.yaml with packages and a catalog map of registry specs passes the fill input check
-- [ ] #2 A pnpm-workspace.yaml with named catalogs of registry specs passes the fill input check
-- [ ] #3 A catalog or catalogs entry that is a git, tarball, file or link spec is refused with box.cacheUnsupported
-- [ ] #4 The workspace file dipo writes for the fill holds packages, catalog and catalogs as the base has them, and no other key
-- [ ] #5 Any other workspace key, such as configDependencies or pnpmfile, is still refused
+- [x] #1 A pnpm-workspace.yaml with packages and a catalog map of registry specs passes the fill input check
+- [x] #2 A pnpm-workspace.yaml with named catalogs of registry specs passes the fill input check
+- [x] #3 A catalog or catalogs entry that is a git, tarball, file or link spec is refused with box.cacheUnsupported
+- [x] #4 The workspace file dipo writes for the fill holds packages, catalog and catalogs as the base has them, and no other key
+- [x] #5 Any other workspace key, such as configDependencies or pnpmfile, is still refused
 <!-- AC:END -->
