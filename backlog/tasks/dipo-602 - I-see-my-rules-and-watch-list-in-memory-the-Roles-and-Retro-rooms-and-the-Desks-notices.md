@@ -3,10 +3,10 @@ id: DIPO-602
 title: >-
   I see my rules and watch list in /memory, the Roles and Retro rooms and the
   Desk's notices
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-11 08:36'
+updated_date: '2026-12-11 08:48'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -65,8 +65,8 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 /memory in the chat lists the rules and the watch list with their marks and sends nothing to the model
-- [ ] #2 the Roles room shows the rules and each malformed line as a load problem, and the Retro room shows the watch list with sightings and keys that send watchlist seen, watchlist drop and watchlist file
-- [ ] #3 the Desk's notices show a stale watch item, a rule marked check and a malformed rule line
-- [ ] #4 the lines of 0022 and 0024 that 0028 names for the rooms and /memory describe them, each with its Replaced line where one is due, and 0009's keys table lists the new Retro keys
+- [x] #1 /memory in the chat lists the rules and the watch list with their marks and sends nothing to the model
+- [x] #2 the Roles room shows the rules and each malformed line as a load problem, and the Retro room shows the watch list with sightings and keys that send watchlist seen, watchlist drop and watchlist file
+- [x] #3 the Desk's notices show a stale watch item, a rule marked check and a malformed rule line
+- [x] #4 the lines of 0022 and 0024 that 0028 names for the rooms and /memory describe them, each with its Replaced line where one is due, and 0009's keys table lists the new Retro keys
 <!-- AC:END -->
