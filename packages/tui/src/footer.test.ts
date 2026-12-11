@@ -389,3 +389,18 @@ describe("no key is the backtick (DIPO-563)", () => {
     expect(FOOTER_KEYS.find((entry) => entry.id === "retroTable")?.key).toBe("v");
   });
 });
+
+describe("the retro room's watch list keys (DIPO-602)", () => {
+  it("offers w only while the room has watch items, and gives the focused item seen, drop and file", () => {
+    expect(texts("retro")).not.toContain("w watch list");
+    expect(texts("retro", { ...ctx, watchItems: true })).toContain("w watch list");
+    expect(texts("retroWatch")).toEqual([
+      "↑↓ move",
+      "s seen again",
+      "x drop",
+      "f file as a story",
+      "esc back",
+      "q q quit",
+    ]);
+  });
+});

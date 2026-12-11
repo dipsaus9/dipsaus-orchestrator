@@ -28,7 +28,7 @@ What it is not:
 - **One chat per office.** Its conversation is a list of threads. A thread is what a planning session was: a title, its decisions, the stories it filed, and its record (0022). `/new` starts a thread. Nothing refuses a new one while another is open.
 - **Closing.** `/end` closes a thread with the Ready step of 0022: it lists each story the thread filed that stayed Refined, with the gate's first message. A thread idle for `planning.idleHours` (a day) closes by itself. Closing the TUI closes nothing: the thread waits and is shown again when the TUI opens. What was confirmed is already filed when a thread closes.
 - **One answer at a time.** One Claude session answers per office at a time. A message sent while it answers waits in the chat as `queued · sends when the answer ends`. The chat holds no run slot (0002).
-- **Commands in the chat.** `/new`, `/end`, `/threads` (the threads, each with its filed stories), `/general` (asks without the place) and `/here` (adds the focused item to the place).
+- **Commands in the chat.** `/new`, `/end`, `/threads` (the threads, each with its filed stories), `/general` (asks without the place), `/here` (adds the focused item to the place) and `/memory` (lists the maintainer's rules with their `check` marks and the watch list with its sightings, age and `stale` or `due` marks, read from `office.memory`; it is drawn in the TUI and sends nothing to the model).
 
 The box, the model, the interviewing standard, the decision record and the one-Claude-session rule are 0022's and hold unchanged.
 
@@ -76,6 +76,7 @@ The rules:
 
 The planning sessions and their rules that this ADR changes are in 0022's Replaced list.
 
+- The chat's commands without a way to see its memory (2026-12-11, DIPO-602). Replaced by `/memory`, drawn by the TUI from `office.memory` and sent to no model (0028).
 - The rule that no tool in the chat's box calls dipo, and that the chat's facts are only those given with its message (2026-12-05, DIPO-582). Replaced by dipo's read tools of 0025, which read and never act; the chat's box has them and none that acts.
 - The rule that nothing carries across threads except the repository (2026-11-28). Replaced by the memory of the maintainer's rules and watch list, in a thread's first message and by the `memory` tool (2026-12-10, DIPO-601, 0028); a rule changes only by a confirmed card and a reviewed backlog PR.
 - A card's No that only put the card away in the TUI and told the engine nothing (2026-12-04, DIPO-579). Replaced by `chat.cardDecline`, kept in the thread's record and carried once by the next message.

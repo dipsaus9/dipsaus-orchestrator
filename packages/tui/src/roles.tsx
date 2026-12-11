@@ -153,6 +153,69 @@ interface ListRow {
   readonly node: ReactNode;
 }
 
+/** The rules of the memory file with their marks, then the lines that failed to load. */
+function memoryRows(memory: MemoryView, display: Display, left: number): ListRow[] {
+  const listed: ListRow[] = [];
+  if (memory.rules.length > 0) {
+    listed.push({
+      key: "rules",
+      node: (
+        <Colored display={display} role="hi" bold wrap="truncate-end">
+          {" Rules of .dipo/memory.md"}
+        </Colored>
+      ),
+    });
+  }
+  for (const rule of memory.rules) {
+    const lines = wrapWords(ruleText(rule), left - 4);
+    lines.forEach((line, i) => {
+      listed.push({
+        key: `rule:${rule.line}:${i}`,
+        node: (
+          <Colored display={display} wrap="truncate-end">
+            {`   ${line}`}
+          </Colored>
+        ),
+      });
+    });
+    if (rule.check !== undefined) {
+      wrapWords(`check: ${rule.check}`, left - 6).forEach((line, i) => {
+        listed.push({
+          key: `rule:${rule.line}:check:${i}`,
+          node: (
+            <Colored display={display} role="err" wrap="truncate-end">
+              {`     ${line}`}
+            </Colored>
+          ),
+        });
+      });
+    }
+  }
+  if (memory.problems.length > 0) {
+    listed.push({
+      key: "problems",
+      node: (
+        <Colored display={display} role="err" wrap="truncate-end">
+          {" ! lines that failed to load"}
+        </Colored>
+      ),
+    });
+    memory.problems.forEach((problem, p) => {
+      wrapWords(problem, left - 4).forEach((line, i) => {
+        listed.push({
+          key: `problem:${p}:${i}`,
+          node: (
+            <Colored display={display} role="err" wrap="truncate-end">
+              {`   ${line}`}
+            </Colored>
+          ),
+        });
+      });
+    });
+  }
+  return listed;
+}
+
 /** The left column's rows: each role in three, then the files that failed to load. */
 function listRows(
   result: RolesResult,
@@ -216,65 +279,7 @@ function listRows(
       });
     }
   }
-  if (memory !== null) {
-    if (memory.rules.length > 0) {
-      listed.push({
-        key: "rules",
-        node: (
-          <Colored display={display} role="hi" bold wrap="truncate-end">
-            {" Rules of .dipo/memory.md"}
-          </Colored>
-        ),
-      });
-    }
-    for (const rule of memory.rules) {
-      const lines = wrapWords(ruleText(rule), left - 4);
-      lines.forEach((line, i) => {
-        listed.push({
-          key: `rule:${rule.line}:${i}`,
-          node: (
-            <Colored display={display} wrap="truncate-end">
-              {`   ${line}`}
-            </Colored>
-          ),
-        });
-      });
-      if (rule.check !== undefined) {
-        wrapWords(`check: ${rule.check}`, left - 6).forEach((line, i) => {
-          listed.push({
-            key: `rule:${rule.line}:check:${i}`,
-            node: (
-              <Colored display={display} role="err" wrap="truncate-end">
-                {`     ${line}`}
-              </Colored>
-            ),
-          });
-        });
-      }
-    }
-    if (memory.problems.length > 0) {
-      listed.push({
-        key: "problems",
-        node: (
-          <Colored display={display} role="err" wrap="truncate-end">
-            {" ! lines that failed to load"}
-          </Colored>
-        ),
-      });
-      memory.problems.forEach((problem, p) => {
-        wrapWords(problem, left - 4).forEach((line, i) => {
-          listed.push({
-            key: `problem:${p}:${i}`,
-            node: (
-              <Colored display={display} role="err" wrap="truncate-end">
-                {`   ${line}`}
-              </Colored>
-            ),
-          });
-        });
-      });
-    }
-  }
+  if (memory !== null) listed.push(...memoryRows(memory, display, left));
   return listed;
 }
 

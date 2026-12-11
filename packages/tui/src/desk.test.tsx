@@ -1630,29 +1630,29 @@ describe("the Desk's IDEAS (DIPO-538)", () => {
   });
 });
 
-describe("the chat memory's notices on the Desk (DIPO-602)", () => {
-  const notice = (detail: string, hand: string) =>
-    DeskItem.parse({
-      kind: "NOTICE",
-      detail,
-      since: ago(5),
-      blocks: [],
-      actions: [],
-      hand,
-    });
+const memoryNotice = (detail: string, hand: string) =>
+  DeskItem.parse({
+    kind: "NOTICE",
+    detail,
+    since: ago(5),
+    blocks: [],
+    actions: [],
+    hand,
+  });
 
+describe("the chat memory's notices on the Desk (DIPO-602)", () => {
   it("lists a stale watch item, a rule marked check and a refused rule line under NOTICE, as the engine sent them", async () => {
     const { ui } = await openDesk({
       desk: [
-        notice(
+        memoryNotice(
           "stale watch item 01J9ZK5Q8W3V: Old gap (not seen for 71 days)",
           "dipo watchlist drop",
         ),
-        notice(
+        memoryNotice(
           "rule to check (.dipo/memory.md:4): Keep PRs small -- decided 220 days ago, more than 180",
           "change the line",
         ),
-        notice("memory file line refused: .dipo/memory.md:5: not a rule", "fix the line"),
+        memoryNotice("memory file line refused: .dipo/memory.md:5: not a rule", "fix the line"),
       ],
     });
     const frame = await ui.waitFor("NOTICE");
