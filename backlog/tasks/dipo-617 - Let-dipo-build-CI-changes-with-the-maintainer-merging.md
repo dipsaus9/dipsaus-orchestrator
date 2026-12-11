@@ -3,10 +3,10 @@ id: DIPO-617
 title: >-
   A story labelled ci-change may write the CI workflows, with the maintainer
   merging
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-26 10:04'
-updated_date: '2026-12-11 10:29'
+updated_date: '2026-12-11 10:39'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -32,6 +32,38 @@ references:
   - docs/decisions/0012-story-standard.md
   - docs/decisions/0010-backlog-and-git-integration.md
   - docs/decisions/0002-review-and-testing.md
+modified_files:
+  - docs/decisions/0002-review-and-testing.md
+  - docs/decisions/0008-worker-adapter.md
+  - docs/decisions/0010-backlog-and-git-integration.md
+  - docs/decisions/0012-story-standard.md
+  - packages/engine/src/box/collisions.ts
+  - packages/engine/src/box/parts.ts
+  - packages/engine/src/create/runs.ts
+  - packages/engine/src/db/migrations/0029-run-ci-change.ts
+  - packages/engine/src/db/schema.ts
+  - packages/engine/src/gate/rules.ts
+  - packages/engine/src/merge/stories.ts
+  - packages/engine/src/merge/story-git.ts
+  - packages/engine/src/prompts/contract/review-box.md
+  - packages/engine/src/records/run-records.ts
+  - packages/engine/src/run/conflicts.ts
+  - packages/engine/src/run/work-run.ts
+  - packages/engine/src/story-store/fields/labels.ts
+  - packages/engine/src/story-store/index.ts
+  - packages/engine/src/story-store/protected.ts
+  - packages/engine/test/backlog/fields.test.ts
+  - packages/engine/test/box/collisions.test.ts
+  - packages/engine/test/box/parts.test.ts
+  - packages/engine/test/db/migrations.test.ts
+  - packages/engine/test/gate/pickup-protected.test.ts
+  - packages/engine/test/merge/commands.test.ts
+  - packages/engine/test/merge/release-path.test.ts
+  - packages/engine/test/prompts/golden/system-review-box-reviewer.md
+  - packages/engine/test/prompts/review.test.ts
+  - packages/engine/test/run/parts-commit.test.ts
+  - packages/engine/test/run/start.test.ts
+  - scripts/check-ready-gate.test.ts
 type: feature
 ---
 
@@ -118,3 +150,18 @@ test_plan:
 - [x] #8 A ci-change story's PR that changes a workflow file still waits for the maintainer's hand merge: dipo approve refuses it and dipo never merges it
 - [x] #9 ADR 0008, 0012, 0010 and 0002 describe the ci-change label and what it opens, as the ADR lines below say
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-11 10:39 UTC
+- Criteria met: 9 of 9 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 255,133 of 2,000,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
