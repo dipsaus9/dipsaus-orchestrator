@@ -3,10 +3,10 @@ id: DIPO-590
 title: >-
   dipo runs one test file or the verify at a ref in a check box made like a
   developer's box
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-11 08:46'
+updated_date: '2026-12-11 08:55'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -66,10 +66,10 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 dipo runs a test or verify check at a resolved ref in a check box made from git archive of the ref with the developer box's firewall, user and proxies, and deletes it when the check ends, at daemon stop and as a leftover at the next start
-- [ ] #2 the old barrier still catches what it did: the tool module cannot import the runner, the command bus or the process runner, and the developer box's firewall and user hold for the check box, each with a test
-- [ ] #3 bypass forms are refused, each with a test: a file with a shell metacharacter, a quoted or chained argument, a file not at the ref, a non-test file, and a check name off the list
-- [ ] #4 a fail-closed test on the real path: a check that writes /work, pushes or runs git on a host path changes no ref, object, file or row
-- [ ] #5 test runs the run profile's test capability with the file appended as one argv slot and no new office key, and 0008's lines describe the check box with the escape probe recorded in tools/box-probe/RESULTS.md
-- [ ] #6 a check past its deadline (verify deadline for verify, 10 minutes for test) has its box killed and removed by the runner and ends as timed out, tested with a check that sleeps past a short deadline
+- [x] #1 dipo runs a test or verify check at a resolved ref in a check box made from git archive of the ref with the developer box's firewall, user and proxies, and deletes it when the check ends, at daemon stop and as a leftover at the next start
+- [x] #2 the old barrier still catches what it did: the tool module cannot import the runner, the command bus or the process runner, and the developer box's firewall and user hold for the check box, each with a test
+- [x] #3 bypass forms are refused, each with a test: a file with a shell metacharacter, a quoted or chained argument, a file not at the ref, a non-test file, and a check name off the list
+- [x] #4 a fail-closed test on the real path: a check that writes /work, pushes or runs git on a host path changes no ref, object, file or row
+- [x] #5 test runs the run profile's test capability with the file appended as one argv slot and no new office key, and 0008's lines describe the check box with the escape probe recorded in tools/box-probe/RESULTS.md
+- [x] #6 a check past its deadline (verify deadline for verify, 10 minutes for test) has its box killed and removed by the runner and ends as timed out, tested with a check that sleeps past a short deadline
 <!-- AC:END -->
