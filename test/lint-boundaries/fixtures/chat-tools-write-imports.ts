@@ -9,7 +9,18 @@ import { systemSpawn } from "../platform/process";
 import type { CodeHost } from "../platform/host";
 import { pushRef } from "../git/write";
 import { OfficeGit } from "../git";
+import { runGitStep } from "../git/runner";
+import { HARDENED_CONFIG } from "../git/hardened";
 import { spawn } from "node:child_process";
 
-export const reached = [execute, runBacklog, systemSpawn, pushRef, OfficeGit, spawn];
+export const reached = [
+  execute,
+  runBacklog,
+  systemSpawn,
+  pushRef,
+  OfficeGit,
+  runGitStep,
+  HARDENED_CONFIG,
+  spawn,
+];
 export type Reached = [CommandContext, StoryStore, CodeHost];

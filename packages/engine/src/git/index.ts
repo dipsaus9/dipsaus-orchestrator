@@ -82,3 +82,13 @@ export {
   parseGitVersion,
 } from "./version";
 export type { GitVersion } from "./version";
+export { createObjectReader, objectGit, OBJECT_SUBCOMMANDS } from "./objects";
+export type {
+  BranchTip,
+  CommitLine,
+  FileChange,
+  GitObjectReader,
+  Resolved,
+  StoryBranches,
+  TreeEntry,
+} from "./objects";

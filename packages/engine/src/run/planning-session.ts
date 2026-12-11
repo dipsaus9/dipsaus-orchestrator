@@ -152,6 +152,7 @@ import type { z } from "zod";
 
 import { cycleThrough } from "../gate/rules";
 import {
+  baseCopyLine,
   chatFacts,
   type ChatFactSources,
   contextKey,
@@ -693,6 +694,8 @@ interface Open {
   lastBlockAt: number | null;
   /** The base copy the model session reads, as the short commit and the base branch (DIPO-547). */
   base: string | null;
+  /** The base copy's full commit (null before it is made) and the base-copy line of the facts. */
+  copy: { commit: string | null; line: string | undefined };
   /** The base copy's tracked paths, read at the start for the chat's `@` menu (DIPO-548). */
   files: readonly string[];
   state: PlanningState;
@@ -2028,6 +2031,7 @@ export class PlanningSessions {
     const declines = [...pendingDeclines(record).map(declineLine), ...pendingFixStartLines(record)];
     // The facts of the place go once per change of place (DIPO-524).
     const placed = contexts.findLast((context) => context !== undefined);
+    if (placed !== undefined) open.copy.line = await this.#baseLine(open);
     const facts = placed === undefined ? null : this.#placeFacts(open, placed);
     if (
       !(await this.#sendText(
@@ -2088,11 +2092,34 @@ export class PlanningSessions {
     open.lastBlockAt = this.#deps.clock.now();
   }
 
+  /**
+   * The base-copy line of the facts (0025): the base branch's tip now against the commit of the
+   * copy the session reads, which is made once. Undefined when either is not known.
+   */
+  async #baseLine(open: Open): Promise<string | undefined> {
+    const git = this.#deps.git(open.office);
+    if (git === undefined || open.copy.commit === null) return undefined;
+    try {
+      const reader = git.objects();
+      const base = await reader.base();
+      if (base === null) return undefined;
+      const tip = (await reader.log(base.sha, undefined, 1))[0];
+      return baseCopyLine(
+        { sha: base.sha, time: (tip?.time ?? 0) * 1000 },
+        open.copy.commit,
+        this.#deps.clock.now(),
+      );
+    } catch {
+      return undefined;
+    }
+  }
+
   /** What the facts of a place read besides the office's rows. */
   #factSources(open: Open): ChatFactSources {
     const deps = this.#deps;
     return {
       now: deps.clock.now(),
+      ...(open.copy.line === undefined ? {} : { baseLine: open.copy.line }),
       ...(deps.desk === undefined ? {} : { desk: deps.desk }),
       roles: () => {
         const loaded = loadRoleFiles(this.#roleFacts(open)?.files ?? new Map());
@@ -3293,6 +3320,7 @@ export class PlanningSessions {
       lastBlock: null,
       lastBlockAt: null,
       base: null,
+      copy: { commit: null, line: undefined },
       state: "starting",
       turns: 0,
       lastOutputAt: null,
@@ -3324,18 +3352,23 @@ export class PlanningSessions {
       open.files = await this.#baseFiles(git);
       await this.#launch(open, config, git, boxes);
     } catch (error) {
-      const detail = error instanceof CommandError ? error.message : messageOf(error);
-      this.#markFailed(open, args.messages ?? [], detail);
-      open.ending = { reason: "start-failed", detail };
-      await this.#finish(open, null);
-      if (error instanceof CommandError) throw error;
-      throw new CommandError(
-        "planning.startFailed",
-        `The planning session did not start: ${detail}`,
-        { run },
-      );
+      return await this.#startFailed(open, args.messages ?? [], error);
     }
     return handle.deferred(() => this.#viewOf(open));
+  }
+
+  /** Ends a session that did not start: its held messages fail, and the error reaches the caller. */
+  async #startFailed(open: Open, messages: readonly Held[], error: unknown): Promise<never> {
+    const detail = error instanceof CommandError ? error.message : messageOf(error);
+    this.#markFailed(open, messages, detail);
+    open.ending = { reason: "start-failed", detail };
+    await this.#finish(open, null);
+    if (error instanceof CommandError) throw error;
+    throw new CommandError(
+      "planning.startFailed",
+      `The planning session did not start: ${detail}`,
+      { run: open.run },
+    );
   }
 
   /**
@@ -3520,6 +3553,8 @@ export class PlanningSessions {
     const paths = runLaunchPaths(git, deps, run);
     const commit = await (deps.baseCommit ?? defaultBaseCommit)(git);
     open.base = `${commit.slice(0, 8)}${config.base === undefined ? "" : ` (${config.base})`}`;
+    open.copy.commit = commit;
+    open.copy.line = await this.#baseLine(open);
     const preferences = await (deps.planningFile ?? defaultPlanningFile)(git, commit).catch(
       () => null,
     );

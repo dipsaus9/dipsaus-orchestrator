@@ -41,6 +41,8 @@ export interface ChatFactSources {
   readonly desk?: (office: OfficeHandle, now: number) => readonly DeskItem[];
   /** The roster of the roles with their runs, as text (what the roles kind gets). */
   readonly roles?: () => string;
+  /** The base-copy line (`baseCopyLine`) of the session; absent when the base is not known. */
+  readonly baseLine?: string;
 }
 
 /** Pure: the place as one key; two messages from the same key send the facts once. */
@@ -466,9 +468,31 @@ export function chatFacts(
   return [
     `<context room="${context.room}"${context.item === undefined ? "" : ` item="${context.item}"`}>`,
     `The maintainer writes from the ${context.room} room${context.item === undefined ? "" : `, on ${context.item}`}. dipo counted these facts; answer from them and the repository.`,
+    ...(sources.baseLine === undefined ? [] : [sources.baseLine]),
     ...lines,
     "</context>",
   ].join("\n");
+}
+
+/** Pure: an age in milliseconds as the facts and the git tools say it: `5m`, `3h`, `2d`. */
+export function ageText(ms: number): string {
+  const minutes = Math.max(0, Math.floor(ms / 60_000));
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 60 * 48) return `${Math.floor(minutes / 60)}h`;
+  return `${Math.floor(minutes / (60 * 24))}d`;
+}
+
+/**
+ * Pure: the one line of every message's facts about the session's copy of the base branch (0025):
+ * the copy is made once and not refreshed (0022), so the chat knows when to read the base with
+ * `git_show` instead of Read. `base` is the base branch's tip now and its commit time in ms.
+ */
+export function baseCopyLine(
+  base: { readonly sha: string; readonly time: number },
+  copy: string,
+  now: number,
+): string {
+  return `base is ${base.sha.slice(0, 8)} (${ageText(now - base.time)}), your copy is ${copy.slice(0, 8)}`;
 }
 
 /** The most lines of a background item's log the `background` tool shows (0025). */

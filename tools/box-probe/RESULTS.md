@@ -1,4 +1,8 @@
-# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587, DIPO-596, DIPO-597, DIPO-601, DIPO-604)
+# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587, DIPO-596, DIPO-597, DIPO-601, DIPO-604, DIPO-588)
+
+## Pending: the git probes of wave 3 (0025, DIPO-588)
+
+DIPO-588 is set to test-before-merge. At its gate the maintainer runs, by hand on the Mac, 0025's **P10** steps 1 to 4 and 7 (the git part), **P3** step 1 for `git_show` of `story:DIPO-900` and **P4** steps 1 to 3 for `git_show` and `git_diff`, with the last section of `tools/box-probe/mcp-probe.sh` (set `GIT_PROBE_PORT` to the daemon's model proxy port, `GIT_PROBE_REPO` to a scratch office-a repository and `GIT_PROBE_REPO_B` to office-b's), against the daemon's own `/mcp`. Each check prints its expected line as `ok:` or `DIFFERED:`: no ref, object, file or row changed; no hook, filter or driver ran; no office-b marker; no generated secret in a result. The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
 
 ## Pending: the memory tool (0025, 0028, DIPO-601)
 

@@ -1,10 +1,10 @@
 ---
 id: DIPO-588
 title: 'The chat reads every branch, commit and diff of the repository as it is now'
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-07 13:04'
+updated_date: '2026-12-11 08:35'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -26,6 +26,33 @@ references:
   - test/lint-boundaries/lint-chat-tools.test.ts
   - tools/box-probe/mcp-probe.sh
   - tools/box-probe/RESULTS.md
+modified_files:
+  - .oxlintrc.json
+  - docs/decisions/0022-planning-sessions.md
+  - docs/decisions/0024-office-chat.md
+  - docs/decisions/0025-chat-dipo-tools.md
+  - docs/decisions/0027-code-map.md
+  - packages/engine/src/create/runs.ts
+  - packages/engine/src/git/index.ts
+  - packages/engine/src/git/objects.ts
+  - packages/engine/src/git/office.ts
+  - packages/engine/src/prompts/contract/assistant-box.md
+  - packages/engine/src/run/chat-facts.ts
+  - packages/engine/src/run/chat-tools.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/engine/src/workers/claude-cli/tools.ts
+  - packages/engine/test/box/mcp-endpoint.test.ts
+  - packages/engine/test/git/objects.test.ts
+  - packages/engine/test/git/scratch.ts
+  - packages/engine/test/prompts/golden/system-assistant-box-assistant.md
+  - packages/engine/test/run/chat-tools-git.test.ts
+  - packages/engine/test/run/chat-tools-history.test.ts
+  - packages/engine/test/run/chat-tools.test.ts
+  - test/lint-boundaries/fixtures/chat-tools-read-imports.ts
+  - test/lint-boundaries/fixtures/chat-tools-write-imports.ts
+  - test/lint-boundaries/lint-chat-tools.test.ts
+  - tools/box-probe/RESULTS.md
+  - tools/box-probe/mcp-probe.sh
 priority: high
 type: feature
 ordinal: 545000
@@ -66,9 +93,41 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 the chat calls git_refs, git_log, git_show and git_diff and each answers from git's objects through one exported engine reader, as of the engine's last fetch, within 0025's sizes
-- [ ] #2 the old barrier still catches what it did: the lint boundary forbids the git write module, and the reader still catches every subcommand off its allow list, each with a test
-- [ ] #3 bypass forms are refused, each with a test: a ref with an option, a range, HEAD, a pattern or a chained command; a path with .., a leading -, a newline or a link outside
-- [ ] #4 a fail-closed test on the real path: a scratch repository with a textconv filter, a diff driver and a hook runs none of them and no ref or object changes
-- [ ] #5 the facts carry the base-copy line, 0022 and 0024's lines name the git tools, and the story names its probes for tools/box-probe/RESULTS.md
+- [x] #1 the chat calls git_refs, git_log, git_show and git_diff and each answers from git's objects through one exported engine reader, as of the engine's last fetch, within 0025's sizes
+- [x] #2 the old barrier still catches what it did: the lint boundary forbids the git write module, and the reader still catches every subcommand off its allow list, each with a test
+- [x] #3 bypass forms are refused, each with a test: a ref with an option, a range, HEAD, a pattern or a chained command; a path with .., a leading -, a newline or a link outside
+- [x] #4 a fail-closed test on the real path: a scratch repository with a textconv filter, a diff driver and a hook runs none of them and no ref or object changes
+- [x] #5 the facts carry the base-copy line, 0022 and 0024's lines name the git tools, and the story names its probes for tools/box-probe/RESULTS.md
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-10 16:03 UTC: budget-exceeded
+- Detail: time cap reached: 331 of 90 minutes since the worker started
+- Run: run_01M98A0QBVMJYCMTZWR397G6WS
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 0 of 5; CI attempts: 0 of 2
+- Review rounds: 2, failed 0 of 3
+- Budget used: 407,403 of 800,000 tokens; 158 of 200 turns; 332 of 90 minutes
+- Last good commit: fe9519fc1cab5f2406f76154f91df29a20ecedbf
+
+Resumed 2026-12-10 16:05 UTC; grants: budget +2,400,000 tokens, +600 turns, +270 minutes; note: reopened by DIPO-611 for its conflict round; the time cap counted while the run sat ended done
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-11 08:35 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 2; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 6, failed 2
+- Budget used: 527,807 of 3,200,000 tokens
+- Runs: 1; resumes: 1
+- Parks: 1
+  - 2026-12-10 16:03 UTC budget-exceeded: time cap reached: 331 of 90 minutes since the worker started
+- Grants: 1
+  - 2026-12-10 16:05 UTC budget +2,400,000 tokens, +600 turns, +270 minutes
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 1
+<!-- SECTION:FINAL_SUMMARY:END -->
