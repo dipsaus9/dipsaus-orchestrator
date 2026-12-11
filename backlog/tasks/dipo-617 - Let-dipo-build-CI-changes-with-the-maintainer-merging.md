@@ -3,10 +3,10 @@ id: DIPO-617
 title: >-
   A story labelled ci-change may write the CI workflows, with the maintainer
   merging
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-11-26 10:04'
-updated_date: '2026-12-11 10:19'
+updated_date: '2026-12-11 10:29'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -108,13 +108,13 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A story labelled ci-change has a part that adds, changes or deletes a file under .github/workflows/, release.yml included, taken by the part scan, and R31 at pickup and the CI Ready check pass a reference to such a file
-- [ ] #2 The old barrier still catches the rest: for a ci-change story, .github/CODEOWNERS, any other path under .github/ and every other protected kind still refuse the part and fail R31, and a story without the label is refused for every .github/ path as before
-- [ ] #3 Bypass forms stay refused for a ci-change story: a path that leaves .github/workflows/ through dot-dot segments, a case or look-alike fold naming CODEOWNERS, and a link hit are still protected
-- [ ] #4 Fail-closed on the real path: a part delivered through the parts delivery for a run whose flag is absent or unreadable is refused for a workflow file and the story parks scope-violation
-- [ ] #5 A merge from the base that conflicts in a workflow file goes to the developer of a ci-change story as a conflict hand-off, and still parks any other story conflict
-- [ ] #6 ci-change is a reserved label read by readLabels, and the label grammar accepts it
-- [ ] #7 The reviewer's contract makes a removed, skipped or weakened workflow job, step, trigger or required check a blocking correctness finding, and the reviewer golden holds that text
-- [ ] #8 A ci-change story's PR that changes a workflow file still waits for the maintainer's hand merge: dipo approve refuses it and dipo never merges it
-- [ ] #9 ADR 0008, 0012, 0010 and 0002 describe the ci-change label and what it opens, as the ADR lines below say
+- [x] #1 A story labelled ci-change has a part that adds, changes or deletes a file under .github/workflows/, release.yml included, taken by the part scan, and R31 at pickup and the CI Ready check pass a reference to such a file
+- [x] #2 The old barrier still catches the rest: for a ci-change story, .github/CODEOWNERS, any other path under .github/ and every other protected kind still refuse the part and fail R31, and a story without the label is refused for every .github/ path as before
+- [x] #3 Bypass forms stay refused for a ci-change story: a path that leaves .github/workflows/ through dot-dot segments, a case or look-alike fold naming CODEOWNERS, and a link hit are still protected
+- [x] #4 Fail-closed on the real path: a part delivered through the parts delivery for a run whose flag is absent or unreadable is refused for a workflow file and the story parks scope-violation
+- [x] #5 A merge from the base that conflicts in a workflow file goes to the developer of a ci-change story as a conflict hand-off, and still parks any other story conflict
+- [x] #6 ci-change is a reserved label read by readLabels, and the label grammar accepts it
+- [x] #7 The reviewer's contract makes a removed, skipped or weakened workflow job, step, trigger or required check a blocking correctness finding, and the reviewer golden holds that text
+- [x] #8 A ci-change story's PR that changes a workflow file still waits for the maintainer's hand merge: dipo approve refuses it and dipo never merges it
+- [x] #9 ADR 0008, 0012, 0010 and 0002 describe the ci-change label and what it opens, as the ADR lines below say
 <!-- AC:END -->
