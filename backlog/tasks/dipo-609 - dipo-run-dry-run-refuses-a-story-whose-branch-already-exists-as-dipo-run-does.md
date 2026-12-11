@@ -3,10 +3,10 @@ id: DIPO-609
 title: >-
   dipo run --dry-run refuses a story whose branch already exists, as dipo run
   does
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-10 09:14'
-updated_date: '2026-12-11 10:28'
+updated_date: '2026-12-11 10:33'
 labels:
   - 'tier:S'
   - 'role:developer'
