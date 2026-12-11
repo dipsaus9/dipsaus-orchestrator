@@ -1,10 +1,10 @@
 ---
 id: DIPO-623
 title: dipo's story index follows the base every time a fetch moves it
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-12-11 15:12'
-updated_date: '2026-12-11 17:13'
+updated_date: '2026-12-11 17:31'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -80,10 +80,6 @@ test_plan:
     - kind: "manual"
       check: "in an office, let dipo merge a story PR that another Ready story depends on, then confirm the dependent from NEXT UP within a minute"
       expect: "it starts at once, without waiting for the next poll"
-park:
-  reason: "budget-exceeded"
-  from: "In Progress"
-  note: "wrap-up sent at 80% of the turn cap: the worker reported blocked with what is left"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -116,6 +112,8 @@ Parked 2026-12-11 17:13 UTC: budget-exceeded
 - Review rounds: 3, failed 1 of 3
 - Budget used: 419,582 of 800,000 tokens; 169 of 200 turns; 21 of 90 minutes
 - Last good commit: 41cc21f231e9307fdfbdf5ad35893ce45e57cd19
+
+Resumed 2026-12-11 17:30 UTC; grants: budget +400,000 tokens, +100 turns, +45 minutes; note: Your fix worked: verify (1-3) and checks are green on 41cc21f. Only smoke (darwin-arm64) was cancelled without running (no macOS runner); the maintainer side reran it. Finish your report and close ou…
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
