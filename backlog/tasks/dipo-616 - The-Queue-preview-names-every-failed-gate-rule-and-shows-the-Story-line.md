@@ -1,10 +1,10 @@
 ---
 id: DIPO-616
 title: The Queue preview names every failed gate rule and shows the Story line
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-11 09:26'
-updated_date: '2026-12-11 09:26'
+updated_date: '2026-12-11 09:37'
 labels:
   - 'tier:L'
   - 'role:developer'
