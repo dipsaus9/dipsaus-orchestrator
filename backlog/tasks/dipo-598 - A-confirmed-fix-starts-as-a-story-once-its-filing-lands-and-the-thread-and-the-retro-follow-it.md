@@ -3,10 +3,10 @@ id: DIPO-598
 title: >-
   A confirmed fix starts as a story once its filing lands, and the thread and
   the retro follow it
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-11 08:50'
+updated_date: '2026-12-11 09:04'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -28,6 +28,54 @@ references:
   - packages/engine/src/backlog/lane/journal.ts
   - packages/engine/src/run/work-run.ts
   - packages/engine/src/run/next-up.ts
+  - tools/box-probe/RESULTS.md
+modified_files:
+  - docs/decisions/0002-review-and-testing.md
+  - docs/decisions/0007-state-database.md
+  - docs/decisions/0009-tui.md
+  - docs/decisions/0010-backlog-and-git-integration.md
+  - docs/decisions/0022-planning-sessions.md
+  - docs/decisions/0024-office-chat.md
+  - docs/decisions/0025-chat-dipo-tools.md
+  - packages/contract/schema/commands.schema.json
+  - packages/contract/schema/events.schema.json
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/schema/work.schema.json
+  - packages/contract/src/office.ts
+  - packages/contract/src/work.ts
+  - packages/engine/src/backlog/lane/planning.ts
+  - packages/engine/src/create/commands.ts
+  - packages/engine/src/create/compose.ts
+  - packages/engine/src/create/runs.ts
+  - packages/engine/src/db/migrations/0028-fix-starts.ts
+  - packages/engine/src/db/schema.ts
+  - packages/engine/src/overview/chain.ts
+  - packages/engine/src/records/fix-waits.ts
+  - packages/engine/src/records/planning-record.ts
+  - packages/engine/src/retention/policy.ts
+  - packages/engine/src/run-state/places.ts
+  - packages/engine/src/run/chat-facts.ts
+  - packages/engine/src/run/chat-tools.ts
+  - packages/engine/src/run/fix-starts.ts
+  - packages/engine/src/run/next-up.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/engine/src/run/work-run.ts
+  - packages/engine/src/story-store/planning.ts
+  - packages/engine/src/views/history.ts
+  - packages/engine/src/views/origin.ts
+  - packages/engine/src/views/run-record.ts
+  - packages/engine/src/views/why.ts
+  - packages/engine/test/db/migrations.test.ts
+  - packages/engine/test/records/retro.test.ts
+  - packages/engine/test/run-state/chat-fix-places.test.ts
+  - packages/engine/test/run/chat-fix-start-line.test.ts
+  - packages/engine/test/run/fix-starts.test.ts
+  - packages/engine/test/run/next-up.test.ts
+  - packages/engine/test/run/planning-fix.test.ts
+  - packages/engine/test/run/work-run.test.ts
+  - packages/tui/src/chain.ts
+  - packages/tui/src/fix-line.test.ts
+  - packages/tui/src/planning.tsx
   - tools/box-probe/RESULTS.md
 priority: high
 type: feature
@@ -93,3 +141,20 @@ Parked 2026-12-10 15:27 UTC: budget-exceeded
 
 Resumed 2026-12-10 16:05 UTC; grants: budget +400,000 tokens, +100 turns, +45 minutes; note: turn cap hit while reading the ADRs, no PR yet
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-11 09:04 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 0; CI attempts: 1 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 3, failed 0
+- Budget used: 589,872 of 1,200,000 tokens
+- Runs: 1; resumes: 1
+- Parks: 1
+  - 2026-12-10 15:27 UTC budget-exceeded: turn cap (--max-turns) after 201 turns
+- Grants: 1
+  - 2026-12-10 16:05 UTC budget +400,000 tokens, +100 turns, +45 minutes
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
