@@ -1,16 +1,19 @@
 ---
 id: DIPO-620
 title: A pnpm office whose workspace file holds catalogs gets a package cache
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-11 12:32'
-updated_date: '2026-12-11 12:38'
+updated_date: '2026-12-11 12:39'
 labels:
   - 'tier:S'
   - 'role:developer'
 milestone: m-7
 dependencies: []
 references:
+  - packages/engine/src/box/cache-input.ts
+  - packages/engine/test/box/cache-input.test.ts
+modified_files:
   - packages/engine/src/box/cache-input.ts
   - packages/engine/test/box/cache-input.test.ts
 type: feature
@@ -99,3 +102,18 @@ test_plan:
 - [x] #4 The workspace file dipo writes for the fill holds packages, catalog and catalogs as the base has them, and no other key
 - [x] #5 Any other workspace key, such as configDependencies or pnpmfile, is still refused
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-11 12:39 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 30,979 of 500,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
