@@ -1,10 +1,10 @@
 ---
 id: DIPO-623
 title: dipo's story index follows the base every time a fetch moves it
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-11 15:12'
-updated_date: '2026-12-11 16:55'
+updated_date: '2026-12-11 16:59'
 labels:
   - 'tier:M'
   - 'role:developer'
