@@ -3,10 +3,10 @@ id: DIPO-591
 title: >-
   The chat runs the Ready gate on a branch and sees its checks in the office,
   background and retro
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-11 11:27'
+updated_date: '2026-12-11 11:46'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -82,11 +82,11 @@ test_plan:
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-12-11 11:11 UTC
+Closed 2026-12-11 11:46 UTC
 - Criteria met: 4 of 4 (as the worker reported them)
 - Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 1, failed 0
-- Budget used: 128,424 of 500,000 tokens
+- Review rounds: 2, failed 0
+- Budget used: 160,505 of 500,000 tokens
 - Runs: 1; resumes: 0
 - Parks: none
 - Grants: none
