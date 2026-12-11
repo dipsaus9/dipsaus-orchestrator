@@ -3,10 +3,10 @@ id: DIPO-592
 title: >-
   The chat looks up dipo's code in a map: each file's purpose, its ADRs and who
   imports each name
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-11 09:46'
+updated_date: '2026-12-11 09:58'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -102,11 +102,11 @@ test_plan:
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-12-11 09:34 UTC
+Closed 2026-12-11 09:58 UTC
 - Criteria met: 5 of 5 (as the worker reported them)
 - Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 2, failed 0
-- Budget used: 231,417 of 800,000 tokens
+- Review rounds: 3, failed 0
+- Budget used: 271,213 of 800,000 tokens
 - Runs: 1; resumes: 0
 - Parks: none
 - Grants: none
