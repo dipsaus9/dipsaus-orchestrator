@@ -32,6 +32,16 @@ const ADD = {
   why: "Decided today.",
 } as const;
 const ADD_TWO = { ...ADD, text: "Tests stay fast." } as const;
+const QUESTION = {
+  header: "Scope",
+  question: "Should the export cover archived stories?",
+  purpose: "It decides whether the CSV needs a status column.",
+  options: [
+    { label: "No", description: "Only active stories.", recommended: true },
+    { label: "Yes", description: "Archived stories too." },
+  ],
+};
+const ASK = `\`\`\`dipo-questions\n${JSON.stringify({ questions: [QUESTION] })}\n\`\`\``;
 const INVALID = { kind: "memory", action: "add", why: "no text" };
 const FILES = new Map<string, string | undefined>([[".dipo/memory.md", ""]]);
 
@@ -345,6 +355,50 @@ describe("an automatic planning turn (DIPO-622)", () => {
       w.sessions.cardDecline(commandContext(w), { card: 1, kind: "steer", target: "DIPO-512" });
       w.sessions.refreshFilings(office);
       await ticking(w, () => messagesOf(w).length > AUTO_TURNS_MAX);
+    }));
+
+  it("starts the count again at an edit of a proposal of an earlier turn", () =>
+    withWorld({ outcome: "applied" }, async (w, office) => {
+      w.answerText = (n) => (n === 1 ? blocksOf(ADD) : blocksOf(INVALID));
+      await begin(w);
+      // The maintainer's message starts a chain of refusals that reaches the cap.
+      await w.sessions.message(commandContext(w), { text: "Go on." });
+      for (let i = 1; i <= AUTO_TURNS_MAX; i++) {
+        await ticking(w, () => messagesOf(w).length >= i + 1);
+        await settled(w, i + 2);
+      }
+      await quiet();
+      expect(messagesOf(w)).toHaveLength(AUTO_TURNS_MAX + 1);
+      w.sessions.refreshFilings(office);
+      await quiet();
+      expect(messagesOf(w)).toHaveLength(AUTO_TURNS_MAX + 1);
+      await w.sessions.edit(commandContext(w), { proposal: 1, edited: ADD_TWO });
+      w.sessions.refreshFilings(office);
+      await ticking(w, () => messagesOf(w).length > AUTO_TURNS_MAX + 1);
+      expect(messagesOf(w).at(AUTO_TURNS_MAX + 1)).toContain("refused a proposal block");
+    }));
+
+  it("holds the turn while a question waits", () =>
+    withWorld({ outcome: "applied" }, async (w) => {
+      w.answerText = (n) => (n === 1 ? `${blocksOf(ADD)}\n\n${ASK}` : "Next.");
+      await begin(w);
+      await w.sessions.confirm(commandContext(w), { proposal: 1 });
+      await quiet();
+      expect(messagesOf(w)).toEqual([]);
+      expect(viewOf(w)?.waitsFor).toBe("maintainer");
+    }));
+
+  it("starts the count again at an answer to questions", () =>
+    withWorld({ outcome: "applied" }, async (w) => {
+      await toCap(w, `${blocksOf(INVALID)}\n\n${ASK}`);
+      const view = viewOf(w);
+      await w.sessions.answer(commandContext(w), {
+        thread: (view?.session ?? view?.run) as never,
+        block: view?.questions?.[0]?.id ?? "",
+        answers: [{ option: 0 }],
+      });
+      // The answer is the maintainer's turn; the refusal that follows it goes by itself again.
+      await ticking(w, () => messagesOf(w).length >= AUTO_TURNS_MAX + 2);
     }));
 
   it("starts the count again at a message, with a delivery that follows", () =>
