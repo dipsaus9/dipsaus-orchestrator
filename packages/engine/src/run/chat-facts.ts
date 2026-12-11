@@ -17,6 +17,7 @@ import type {
 
 import type { OfficeHandle } from "../db/office";
 import { retro } from "../records/retro";
+import { CHECK_KEEP, CHECK_KEEP_MS, type CheckSummary } from "./chat-checks";
 import { openQuestions } from "../run-state/questions";
 import { shownByCi } from "../records/criteria";
 import { storedFeedbackOf } from "../records/open-feedback";
@@ -160,6 +161,41 @@ export interface OfficeFactSources {
   readonly now: number;
   /** The daemon's version; absent where the engine gives none. */
   readonly version?: string;
+  /** The chat's checks the memory holds (0025); absent where the engine gives none. */
+  readonly checks?: readonly CheckSummary[];
+}
+
+const checkName = (check: CheckSummary): string =>
+  `${check.check}${check.file === undefined ? "" : ` ${check.file}`} at ${check.sha.slice(0, 8)}`;
+
+/** The checks that wait or run, one line each: a check is never a run and holds no slot (0025). */
+export function runningCheckLines(checks: readonly CheckSummary[], now: number): string[] {
+  return checks
+    .filter((check) => check.state === "queued" || check.state === "running")
+    .map(
+      (check) =>
+        `- ${check.id} (${checkName(check)}), ${check.state} ${ageOf(check.startedAt ?? check.queuedAt, now)}`,
+    );
+}
+
+/** The retro's lines of the checks the memory holds: what is kept, or that none is (0025). */
+export function checkRetroLines(
+  checks: readonly CheckSummary[] | undefined,
+  now: number,
+): string[] {
+  const kept = checks ?? [];
+  if (kept.length === 0) {
+    return [
+      `Checks: none kept in memory (the last ${CHECK_KEEP} for ${CHECK_KEEP_MS / 3_600_000} hour); a check is never a run.`,
+    ];
+  }
+  return [
+    `Checks kept in memory (the last ${CHECK_KEEP} for ${CHECK_KEEP_MS / 3_600_000} hour; never counted as runs):`,
+    ...kept.map((check) => {
+      const end = check.endedAt === null ? "" : `, ended ${ageOf(check.endedAt, now)} ago`;
+      return `- ${check.id} (${checkName(check)}): ${check.state}${end}`;
+    }),
+  ];
 }
 
 const usageLine = (name: string, usage: DayUsage | undefined): string =>
@@ -244,6 +280,15 @@ export function officeFacts(
       : [
           `running sessions (${sessions.length}):`,
           ...list(cutList(sessions), "none"),
+          ...(sources.checks === undefined
+            ? []
+            : (() => {
+                const checks = runningCheckLines(sources.checks, sources.now);
+                return [
+                  `running checks (${checks.length}; they hold no run slot and are no run):`,
+                  ...list(cutList(checks), "none"),
+                ];
+              })()),
           "notices:",
           ...list(noticeLines(office), "none"),
           ...fixLines(office),
