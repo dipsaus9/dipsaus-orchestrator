@@ -21,6 +21,12 @@
 //    `safe-chain-test` is refused with 403. No box is admitted before it passes, so its requests
 //    are the only traffic to the box until then, and Safe-Chain must still run when it ends.
 //
+// Restarts (DIPO-625, `safe-chain-restart.ts`): Safe-Chain's leaf certificates last an hour and are
+// never renewed, so after the leaf lifetime the check read, less a margin, its processes are replaced
+// in the same box with the same CA, the forwarders keep their ports, and a registry tunnel waits for
+// a switch. Near the CA's expiry the route restarts nothing and refuses new registry tunnels until
+// the last box releases it (`BoxWebRoute`), when it is started anew with a new CA.
+//
 // A start that fails once the start script ran says, in its reason, what the Safe-Chain box
 // printed and what the upstream listener did (`safeChainFailureDetail`, DIPO-383).
 //
@@ -67,6 +73,7 @@ import {
   boxClockOffset,
   type ClockOffset,
   isCertificateBundle,
+  type LeafValidity,
   refusalsOfBox,
   SAFE_CHAIN_BOX_PORTS,
   SAFE_CHAIN_BOX_RUN_PREFIX,
@@ -81,6 +88,7 @@ import {
   safeChainRefusalsOf,
   sessionClockOffset,
 } from "./safe-chain";
+import { type Generation, portsOfLine, SafeChainRestarts } from "./safe-chain-restart";
 import {
   admittedUrl,
   BoxAdmissions,
@@ -158,7 +166,7 @@ export interface SafeChainRouteDeps {
    * One HTTPS GET of the check through the web proxy at `proxyUrl`, trusting `ca` only; its status.
    * A CONNECT and TLS from the box network's host address by default; tests pass their own.
    */
-  readonly download?: (proxyUrl: string, ca: string, url: string) => Promise<number>;
+  readonly download?: (proxyUrl: string, ca: string, url: string) => Promise<DownloadResult>;
   /**
    * Tests only: the Safe-Chain image's tag in place of the machine-wide `safeChainImageTag()`, so
    * a real-box test can remove and rebuild an image of its own (DIPO-383). dipo never passes it.
@@ -166,6 +174,12 @@ export interface SafeChainRouteDeps {
   readonly imageTag?: string;
   /** Overrides `SAFE_CHAIN_READY_TIMEOUT_MS`. */
   readonly readyTimeoutMs?: number;
+  /** The daemon log's warn line, for the restarts of Safe-Chain's processes (DIPO-625). */
+  readonly warn?: BoxLog;
+  /** Tests only: overrides `SAFE_CHAIN_RESTART_MARGIN_MS`, how long before a leaf expires its processes restart. */
+  readonly restartMarginMs?: number;
+  /** Tests only: overrides the margin of CA time a restart needs beyond one hour. */
+  readonly caMarginMs?: number;
   /**
    * Tests and the escape probe only: told the Safe-Chain box, its address and the upstream
    * listener once the box is ready, so they can try to reach them. dipo never passes it.
@@ -210,8 +224,22 @@ function withTimeout<T>(clock: Clock, ms: number, work: Promise<T>, label: strin
   });
 }
 
+/**
+ * What one download of the check answered: its status, or with it the leaf certificate the TLS
+ * peer presented (DIPO-625), which a real download always reports and a test's may leave out.
+ */
+export type DownloadResult =
+  | number
+  | { readonly status: number; readonly leaf: LeafValidity | null };
+
 /** What the start script printed: ready with its CA bundle, or why not. */
-type ReadyLine = { readonly ready: boolean; readonly bundle?: unknown; readonly reason?: unknown };
+type ReadyLine = {
+  readonly ready: boolean;
+  readonly bundle?: unknown;
+  readonly reason?: unknown;
+  readonly npm?: unknown;
+  readonly pypi?: unknown;
+};
 
 /**
  * Reads stdout lines until one parses as the start script's ready line, or the stream ends; `into`
@@ -279,6 +307,33 @@ export function proxiedStatus(
   url: string,
   clock: Clock,
 ): Promise<number> {
+  return proxiedExchange({ proxy, hostAddress, ca, url, clock });
+}
+
+/** What `proxiedExchange` does: the arguments of `proxiedStatus`. */
+export interface ProxiedRequest {
+  readonly proxy: { readonly host: string; readonly port: number };
+  readonly hostAddress: string;
+  readonly ca: string;
+  readonly url: string;
+  readonly clock: Clock;
+  /** The proxy user and password of a box the web proxy admitted (`user:password`), if any. */
+  readonly credentials?: string;
+}
+
+/**
+ * `proxiedStatus`, with `onLeaf` hearing the leaf certificate the peer presented (DIPO-625), null
+ * when it cannot be read.
+ */
+export function proxiedExchange(
+  request: ProxiedRequest,
+  onLeaf?: (leaf: LeafValidity | null) => void,
+): Promise<number> {
+  const { proxy, hostAddress, ca, url, clock } = request;
+  const credentials =
+    request.credentials === undefined
+      ? ""
+      : `Proxy-Authorization: Basic ${Buffer.from(request.credentials).toString("base64")}\r\n`;
   const target = new URL(url);
   return new Promise((resolveStatus, reject) => {
     const socket = connectToBox({ address: proxy.host, port: proxy.port, hostAddress });
@@ -301,7 +356,7 @@ export function proxiedStatus(
     socket.once("close", () => fail(new Error("the web proxy closed the connection")));
     socket.once("connect", () =>
       socket.write(
-        `CONNECT ${target.hostname}:443 HTTP/1.1\r\nHost: ${target.hostname}:443\r\n\r\n`,
+        `CONNECT ${target.hostname}:443 HTTP/1.1\r\nHost: ${target.hostname}:443\r\n${credentials}\r\n`,
       ),
     );
     const onHead = (chunk: Buffer) => {
@@ -316,11 +371,21 @@ export function proxiedStatus(
       const secure = tlsConnect({ socket, servername: target.hostname, ca });
       let answer = "";
       secure.once("error", fail);
-      secure.once("secureConnect", () =>
+      secure.once("secureConnect", () => {
+        if (onLeaf !== undefined) {
+          const peer = secure.getPeerCertificate();
+          const notBefore = Date.parse(peer.valid_from);
+          const notAfter = Date.parse(peer.valid_to);
+          onLeaf(
+            Number.isFinite(notBefore) && Number.isFinite(notAfter)
+              ? { notBefore, notAfter }
+              : null,
+          );
+        }
         secure.write(
           `GET ${target.pathname} HTTP/1.1\r\nHost: ${target.hostname}\r\nConnection: close\r\n\r\n`,
-        ),
-      );
+        );
+      });
       secure.on("data", (data: Buffer) => {
         answer += data.toString("latin1");
         const status = statusOf(answer);
@@ -449,6 +514,8 @@ interface Started {
   output: string;
   /** The upstream listener's events so far, the last ones kept (DIPO-383). */
   readonly upstreamEvents: WebProxyEvent[];
+  /** The restarts of Safe-Chain's processes, once the box is ready (DIPO-625). */
+  restarts: SafeChainRestarts | null;
 }
 
 /** How many characters of the start script's output a route keeps. */
@@ -489,6 +556,7 @@ async function failureDetail(deps: SafeChainRouteDeps, started: Started): Promis
 
 async function stopStarted(deps: SafeChainRouteDeps, started: Started): Promise<void> {
   started.stopping = true;
+  started.restarts?.stop();
   started.process?.kill("SIGKILL");
   const box = started.box;
   if (box !== null) {
@@ -513,7 +581,7 @@ async function startSafeChainBox(
   started: Started,
   listeners: { readonly proxy: RunningBoxWebProxy; readonly upstream: RunningBoxWebProxy },
   setSource: (address: string) => void,
-): Promise<{ target: SafeChainTarget; ca: string }> {
+): Promise<{ target: SafeChainTarget; ca: string; first: Generation }> {
   const { boxes } = deps;
   const { proxy, upstream } = listeners;
   const image = await ensureSafeChainImage(
@@ -547,6 +615,7 @@ async function startSafeChainBox(
   if (address === null) throw new Error("the Safe-Chain box has no address on the box network");
   setSource(address);
   const readyTimeoutMs = deps.readyTimeoutMs ?? SAFE_CHAIN_READY_TIMEOUT_MS;
+  const spawnedAt = deps.clock.now();
   const process = boxes.execLive(name, [SAFE_CHAIN_START_SCRIPT], {
     env: {
       HTTPS_PROXY: upstream.url,
@@ -579,7 +648,61 @@ async function startSafeChainBox(
   await mkdir(dirname(deps.caFile), { recursive: true, mode: 0o700 });
   await rm(deps.caFile, { force: true });
   await writeFile(deps.caFile, read.stdout, { flag: "wx", mode: 0o600 });
-  return { target: { address, ports: SAFE_CHAIN_BOX_PORTS }, ca: read.stdout };
+  return {
+    target: { address, ports: SAFE_CHAIN_BOX_PORTS },
+    ca: read.stdout,
+    first: { n: 0, process, spawnedAt, ports: portsOfLine(ready as Record<string, unknown>) },
+  };
+}
+
+/** The restarts of a started route's Safe-Chain processes (DIPO-625); `ended` is the route's end. */
+function newRestarts(
+  deps: SafeChainRouteDeps,
+  started: Started,
+  route: { readonly upstream: RunningBoxWebProxy; readonly tunnels: RegistryTunnels },
+  ended: (code: number | null) => void,
+): SafeChainRestarts {
+  const readyTimeoutMs = deps.readyTimeoutMs ?? SAFE_CHAIN_READY_TIMEOUT_MS;
+  return new SafeChainRestarts({
+    boxes: deps.boxes,
+    clock: deps.clock,
+    box: started.box ?? "",
+    upstreamUrl: route.upstream.url,
+    tunnels: route.tunnels,
+    readyTimeoutMs,
+    loadSeconds: safeChainLoadSeconds(readyTimeoutMs),
+    ...(deps.restartMarginMs === undefined ? {} : { restartMarginMs: deps.restartMarginMs }),
+    ...(deps.caMarginMs === undefined ? {} : { caMarginMs: deps.caMarginMs }),
+    info: deps.info,
+    warn: deps.warn ?? deps.info,
+    keep: (text) => (started.output = (started.output + text).slice(-OUTPUT_KEPT)),
+    onEnded: (code) => ended(code),
+  });
+}
+
+/**
+ * The route's check through its web proxy: its problem, or null, and the leaf certificate the check
+ * saw, which sets the interval of the restarts (DIPO-625).
+ */
+async function checkRoute(
+  deps: SafeChainRouteDeps,
+  hostAddress: string,
+  proxy: RunningBoxWebProxy,
+  ca: string,
+): Promise<{ problem: string | null; leaf: LeafValidity | null }> {
+  let leaf: LeafValidity | null = null;
+  const problem = await runSafeChainCheck(deps.clock, async (url) => {
+    if (deps.download === undefined) {
+      return proxiedExchange({ proxy, hostAddress, ca, url, clock: deps.clock }, (seen) => {
+        leaf = seen ?? leaf;
+      });
+    }
+    const result = await deps.download(proxy.url, ca, url);
+    if (typeof result === "number") return result;
+    leaf = result.leaf ?? leaf;
+    return result.status;
+  });
+  return { problem, leaf };
 }
 
 /**
@@ -600,14 +723,30 @@ export async function startBoxWebRoute(
     stopping: false,
     output: "",
     upstreamEvents: [],
+    restarts: null,
   };
   let target: SafeChainTarget | null = null;
   let source: string | null = null;
+  let restarts: SafeChainRestarts | null = null;
   const admissions = new BoxAdmissions();
   const tunnels = new RegistryTunnels(proxyDeps.clock);
   try {
     const proxy = await startBoxWebProxy(
-      { network, safeChain: () => target, admissions, tunnels },
+      {
+        network,
+        // The restarts' state is read for each tunnel (DIPO-625).
+        safeChain: () =>
+          target === null || restarts === null
+            ? target
+            : {
+                ...target,
+                generation: restarts.generation,
+                switching: restarts.switching,
+                refusal: restarts.refusal,
+              },
+        admissions,
+        tunnels,
+      },
       proxyDeps,
     );
     started.proxy = proxy;
@@ -627,34 +766,31 @@ export async function startBoxWebRoute(
       source = address;
     });
     target = box.target;
-    // Safe-Chain ending, or its box going away, ends the start script's exec: from then on no
-    // tunnel goes to the box, and no connection is taken as the box's (DIPO-343, fail-closed).
-    const watched = started.process;
-    void watched?.exited.then(
-      (exit) => {
-        if (started.stopping) return;
-        target = null;
-        source = null;
-        deps.onRoute?.({ kind: "safeChainEnded", box: started.box ?? "", code: exit.code });
-      },
-      () => {
-        target = null;
-        source = null;
-      },
-    );
+    // Safe-Chain ending, or its box going away, ends the exec of the generation that serves: from
+    // then on no tunnel goes to the box, and no connection is taken as the box's (DIPO-343,
+    // fail-closed). A restart (DIPO-625) hands the watch to its own exec, and one that fails ends
+    // the route the same way.
+    const ended = (code: number | null) => {
+      if (started.stopping) return;
+      target = null;
+      source = null;
+      deps.onRoute?.({ kind: "safeChainEnded", box: started.box ?? "", code });
+    };
+    restarts = newRestarts(deps, started, { upstream, tunnels }, ended);
+    started.restarts = restarts;
+    restarts.adopt(box.first);
     deps.onSafeChain?.({
       name: started.box ?? "",
       address: box.target.address,
       upstreamUrl: upstream.url,
     });
-    const problem = await runSafeChainCheck(deps.clock, (url) =>
-      deps.download === undefined
-        ? proxiedStatus(proxy, network.hostAddress, box.ca, url, deps.clock)
-        : deps.download(proxy.url, box.ca, url),
-    );
+    const { problem, leaf } = await checkRoute(deps, network.hostAddress, proxy, box.ca);
     if (problem !== null) throw new Error(`the Safe-Chain check failed: ${problem}`);
     // Fail-closed: a Safe-Chain that ended while it was checked never passes (DIPO-383).
     if (target === null) throw new Error("the Safe-Chain check failed: Safe-Chain ended during it");
+    if (leaf === null) throw new Error("the Safe-Chain check failed: no leaf certificate was seen");
+    const unkept = restarts.begin(leaf, box.ca);
+    if (unkept !== null) throw new Error(`the Safe-Chain check failed: ${unkept}`);
   } catch (error) {
     const detail = await failureDetail(deps, started);
     await stopStarted(deps, started);

@@ -486,6 +486,7 @@ function boxRouteStarter(
         boxId: ids.boxId,
         buildId: ids.buildId,
         info: (message, fields) => options.logger.info(message, fields),
+        warn: (message, fields) => options.logger.warn(message, fields),
         onEvent: (event) =>
           options.logger.warn("a Safe-Chain image build box was not cleaned up", {
             box: event.box,

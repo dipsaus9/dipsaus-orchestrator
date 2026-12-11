@@ -30,7 +30,7 @@
 //   (`debianBase`), the box network tools and the official release binary pinned by sha256, with
 //   no npm install: building it needs no Safe-Chain, while building an office image does.
 
-import { createHash } from "node:crypto";
+import { createHash, X509Certificate } from "node:crypto";
 
 import {
   refusalKey,
@@ -163,13 +163,77 @@ export function isCertificateBundle(text: string): boolean {
     .every((line) => line.trim() === "" || line.startsWith("#"));
 }
 
+/**
+ * A leaf certificate Safe-Chain made for a host, as the start check sees it (DIPO-625): when it is
+ * valid, in ms. Safe-Chain keeps each host's leaf for the life of its process and never renews it.
+ */
+export interface LeafValidity {
+  readonly notBefore: number;
+  readonly notAfter: number;
+}
+
+/** Safe-Chain reuses its CA, on a start, only while more than this much of it is left. */
+export const SAFE_CHAIN_CA_MIN_LEFT_MS = 60 * 60_000;
+/** How long before a leaf expires its processes are replaced, so a restart has time to finish. */
+export const SAFE_CHAIN_RESTART_MARGIN_MS = 10 * 60_000;
+/** The most time dipo gives a restart's switch of the forwarders. */
+export const SAFE_CHAIN_SWITCH_TIMEOUT_MS = 30_000;
+/** The most a registry tunnel waits for a switch of the forwarders before it fails closed. */
+export const SAFE_CHAIN_SWITCH_WAIT_MS = 5_000;
+
+/** Pure: how long a leaf is valid, in ms; null for one that is not valid for any time. */
+export function leafLifetimeMs(leaf: LeafValidity): number | null {
+  const lifetime = leaf.notAfter - leaf.notBefore;
+  return Number.isFinite(lifetime) && lifetime > 0 ? lifetime : null;
+}
+
+/**
+ * Pure: how long after a process starts the next one is started (DIPO-625): its leaf's lifetime
+ * less the margin; half the lifetime when the margin is not shorter than the lifetime.
+ */
+export function restartDelayMs(lifetimeMs: number, marginMs: number): number {
+  return lifetimeMs > marginMs ? lifetimeMs - marginMs : Math.floor(lifetimeMs / 2);
+}
+
+/** Pure: the PEM text of the certificate of Safe-Chain's own CA in a bundle, or null. */
+export function safeChainCaOf(bundle: string): string | null {
+  for (const block of bundle.replaceAll("\r\n", "\n").match(CERTIFICATE_BLOCK) ?? []) {
+    try {
+      if (new X509Certificate(block).subject.includes("safe-chain proxy")) return block;
+    } catch {
+      // Not a certificate Node reads.
+    }
+  }
+  return null;
+}
+
+/** Pure: when Safe-Chain's own CA in a bundle expires, in ms; null when the bundle holds none. */
+export function safeChainCaExpiry(bundle: string): number | null {
+  const ca = safeChainCaOf(bundle);
+  return ca === null ? null : Date.parse(new X509Certificate(ca).validTo);
+}
+
+/**
+ * Pure: true when a restart at `now` would find the CA reusable (DIPO-625): Safe-Chain makes a new
+ * CA, under boxes that copied the old one, once an hour or less of it is left. `marginMs` keeps the
+ * restart clear of that.
+ */
+export function caAllowsRestart(caExpiry: number, now: number, marginMs: number): boolean {
+  return caExpiry - now >= SAFE_CHAIN_CA_MIN_LEFT_MS + marginMs;
+}
+
+/** What a route says when it refuses a registry tunnel because its CA is about to lapse. */
+export const SAFE_CHAIN_CA_REFUSAL =
+  "the Safe-Chain CA expires; dipo renews it when no box uses the route";
+
 /** The holder: stands in for the package manager, reports Safe-Chain's proxy and CA, and waits. */
 export function holderScript(): string {
   return [
     "#!/bin/sh",
     "# dipo (DIPO-84, DIPO-343): stands in for the package manager, so Safe-Chain keeps its proxy up.",
     `report="$${HOLDER_REPORT_ENV}"`,
-    `printf '%s\\n%s\\n' "$HTTPS_PROXY" "$NODE_EXTRA_CA_CERTS" > "$report.tmp" && mv "$report.tmp" "$report" || exit 1`,
+    // The third line is the holder's own pid: stopping it ends its Safe-Chain process (DIPO-625).
+    `printf '%s\\n%s\\n%s\\n' "$HTTPS_PROXY" "$NODE_EXTRA_CA_CERTS" "$$" > "$report.tmp" && mv "$report.tmp" "$report" || exit 1`,
     "exec tail -f /dev/null",
     "",
   ].join("\n");
@@ -213,7 +277,7 @@ export const SAFE_CHAIN_DEADLINE_LINE = `deadline=$(( $(date +%s) + \${${SAFE_CH
 export function safeChainLoadLines(): string[] {
   return [
     "load() {",
-    '  proxy=$(sed -n 1p "$dir/out/$1")',
+    '  proxy=$(sed -n 1p "$dir/out/$1.$gen")',
     `  until curl -fsS -m ${SAFE_CHAIN_LOAD_TRY_SECONDS} -o /dev/null --proxy "$proxy" --cacert "$bundle" "$2" 2> "$dir/load-$1.err"; do`,
     '    if [ "$(date +%s)" -ge "$deadline" ]; then',
     `      fail "the $1 Safe-Chain process could not load its malware list in time: $(tr -d '"\\\\' < "$dir/load-$1.err" | tr '\\n' ' ' | cut -c1-200)"`,
@@ -227,23 +291,74 @@ export function safeChainLoadLines(): string[] {
   ];
 }
 
-/** One Safe-Chain process of the start script, with the holder in the manager's place. */
-function startLines(ecosystem: SafeChainEcosystem): string[] {
+/** The restart script, run in the box as the box user (DIPO-625). */
+export const SAFE_CHAIN_RESTART_SCRIPT = `${SAFE_CHAIN_IMAGE_DIR}/restart.sh`;
+/** How long a restart script waits for dipo to switch the forwarders, in seconds. */
+export const SAFE_CHAIN_SWITCH_GO_SECONDS = 120;
+/** The file dipo makes to tell the restart script of generation `gen` to switch the forwarders. */
+export function safeChainGoFile(gen: number): string {
+  return `${SAFE_CHAIN_RUN_DIR}/out/go.${gen}`;
+}
+
+/**
+ * One Safe-Chain process of the start and restart scripts, with the holder in the manager's place.
+ * It reports in `out/<ecosystem>.$gen`; the script sets `gen` (0 for the start script, DIPO-625).
+ * The restart script appends to the log the start script made, so the refusals before it stay.
+ */
+function startLines(ecosystem: SafeChainEcosystem, restart: boolean): string[] {
   const command = SAFE_CHAIN_HOLDER_COMMANDS[ecosystem].join(" ");
-  const forward = SAFE_CHAIN_BOX_PORTS[ecosystem];
   return [
-    `${HOLDER_REPORT_ENV}="$dir/out/${ecosystem}" ${logFileEnv(ecosystem)} PATH="${SAFE_CHAIN_IMAGE_DIR}/holder:/usr/bin:/bin" "$dir/bin/safe-chain" ${command} < /dev/null > "$dir/${ecosystem}.log" 2>&1 &`,
+    `${HOLDER_REPORT_ENV}="$dir/out/${ecosystem}.$gen" ${logFileEnv(ecosystem)} PATH="${SAFE_CHAIN_IMAGE_DIR}/holder:/usr/bin:/bin" "$dir/bin/safe-chain" ${command} < /dev/null ${restart ? ">>" : ">"} "$dir/${ecosystem}.log" 2>&1 &`,
+    `echo $! > "$dir/pid/${ecosystem}.$gen"`,
     "tries=0",
-    `until [ -s "$dir/out/${ecosystem}" ]; do`,
+    `until [ -s "$dir/out/${ecosystem}.$gen" ]; do`,
     "  tries=$((tries + 1))",
     `  if [ "$tries" -gt ${SAFE_CHAIN_START_SECONDS * 10} ]; then fail "the ${ecosystem} Safe-Chain process did not start its proxy"; fi`,
     "  sleep 0.1",
     "done",
-    `port=$(sed -n 1p "$dir/out/${ecosystem}" | sed -n 's|^http://127\\.0\\.0\\.1:\\([0-9][0-9]*\\)$|\\1|p')`,
-    `[ -n "$port" ] || fail "the ${ecosystem} Safe-Chain process reported no proxy on the loopback"`,
-    `socat TCP-LISTEN:${forward},fork,reuseaddr TCP:127.0.0.1:"$port" &`,
+    `port_${ecosystem}=$(sed -n 1p "$dir/out/${ecosystem}.$gen" | sed -n 's|^http://127\\.0\\.0\\.1:\\([0-9][0-9]*\\)$|\\1|p')`,
+    `[ -n "$port_${ecosystem}" ] || fail "the ${ecosystem} Safe-Chain process reported no proxy on the loopback"`,
   ];
 }
+
+/** The start script's forwarder of one ecosystem: a `socat` on the box network's fixed port. */
+function forwardLines(ecosystem: SafeChainEcosystem): string[] {
+  return [
+    `socat TCP-LISTEN:${SAFE_CHAIN_BOX_PORTS[ecosystem]},fork,reuseaddr TCP:127.0.0.1:"$port_${ecosystem}" &`,
+    `echo $! > "$dir/pid/${ecosystem}.socat"`,
+  ];
+}
+
+/**
+ * The restart script's switch of one ecosystem's forwarder (DIPO-625): the old `socat`'s listening
+ * parent is stopped, which leaves its forked children (the open tunnels) on the old Safe-Chain
+ * process, and a new one is bound to the new process on the same port. A bind that did not take
+ * yet (the old listener not gone) is tried again, for about 5 seconds.
+ */
+function switchLines(ecosystem: SafeChainEcosystem): string[] {
+  const forward = SAFE_CHAIN_BOX_PORTS[ecosystem];
+  return [
+    `if [ -s "$dir/pid/${ecosystem}.socat" ]; then kill "$(cat "$dir/pid/${ecosystem}.socat")" 2>/dev/null || true; fi`,
+    "tries=0",
+    "while :; do",
+    `  socat TCP-LISTEN:${forward},fork,reuseaddr TCP:127.0.0.1:"$port_${ecosystem}" &`,
+    "  pid=$!",
+    "  sleep 0.2",
+    // curl's exit 7 is a refused connection: no listener is bound; a timeout means one is.
+    `  rc=0; curl -s -m 1 -o /dev/null telnet://127.0.0.1:${forward} > /dev/null 2>&1 || rc=$?`,
+    '  if [ "$rc" -ne 7 ]; then break; fi',
+    '  kill "$pid" 2>/dev/null || true',
+    "  tries=$((tries + 1))",
+    `  if [ "$tries" -gt 25 ]; then fail "the ${ecosystem} forwarder could not bind its port"; fi`,
+    "  sleep 0.2",
+    "done",
+    `echo "$pid" > "$dir/pid/${ecosystem}.socat"`,
+  ];
+}
+
+/** The ready line: the CA bundle and each process's loopback port (for the daemon's log). */
+const READY_LINE =
+  'printf \'{"ready":true,"bundle":"%s","npm":%s,"pypi":%s}\\n\' "$bundle" "$port_npm" "$port_pypi"';
 
 /**
  * The start script (`SAFE_CHAIN_START_SCRIPT`), run in the box as the box user with `HTTPS_PROXY`
@@ -260,25 +375,80 @@ export function safeChainStartScript(): string {
     '[ -n "${HTTPS_PROXY:-}" ] || fail "no upstream proxy"',
     SAFE_CHAIN_DEADLINE_LINE,
     `dir="${SAFE_CHAIN_RUN_DIR}"`,
+    "gen=0",
     'rm -rf "$dir"',
-    'mkdir -p "$dir/bin" "$dir/out" "$dir/tmp" "$dir/log"',
+    'mkdir -p "$dir/bin" "$dir/out" "$dir/tmp" "$dir/log" "$dir/pid"',
     `cp ${SAFE_CHAIN_IMAGE_DIR}/bin/safe-chain "$dir/bin/safe-chain"`,
     'export TMPDIR="$dir/tmp"',
     // One after the other: the first makes the CA in the install folder, the second loads it.
-    ...SAFE_CHAIN_ECOSYSTEMS.flatMap(startLines),
-    'bundle=$(sed -n 2p "$dir/out/npm")',
+    ...SAFE_CHAIN_ECOSYSTEMS.flatMap((ecosystem) => [
+      ...startLines(ecosystem, false),
+      ...forwardLines(ecosystem),
+    ]),
+    'bundle=$(sed -n 2p "$dir/out/npm.$gen")',
     'case "$bundle" in "$dir/tmp/"*) ;; *) fail "Safe-Chain named no CA bundle in its temp folder" ;; esac',
     // Each process loads its malware list now, not at the box's first install (DIPO-383).
     ...safeChainLoadLines(),
-    'printf \'{"ready":true,"bundle":"%s"}\\n\' "$bundle"',
+    READY_LINE,
     "wait",
     "",
   ].join("\n");
 }
 
-/** The files of the Safe-Chain image's build folder, besides the three scripts. */
+/**
+ * The restart script (`SAFE_CHAIN_RESTART_SCRIPT`, DIPO-625), run in the box as the box user with
+ * the same `HTTPS_PROXY` and load deadline as the start script and the generation as its argument.
+ * Unlike the start script it keeps the run folder, so the CA in it and the logs survive: Safe-Chain
+ * reuses the CA while more than an hour of it is left. It starts the generation's two processes
+ * beside the old ones, has each load its malware list, and prints `{"prepared":true,...}`; then it
+ * waits for dipo to make `safeChainGoFile`, switches each forwarder to the new process
+ * (`switchLines`) and prints the ready line. The old processes serve until dipo stops them.
+ */
+export function safeChainRestartScript(): string {
+  return [
+    "#!/bin/sh",
+    "# dipo's Safe-Chain box (DIPO-625): new Safe-Chain processes with the same CA, before the leaf certificates of the old ones expire.",
+    "set -eu",
+    SAFE_CHAIN_FAIL_FUNCTION,
+    '[ -n "${HTTPS_PROXY:-}" ] || fail "no upstream proxy"',
+    SAFE_CHAIN_DEADLINE_LINE,
+    `dir="${SAFE_CHAIN_RUN_DIR}"`,
+    'gen="${1:-}"',
+    'case "$gen" in ""|*[!0-9]*) fail "no generation" ;; esac',
+    '[ -x "$dir/bin/safe-chain" ] || fail "no Safe-Chain to restart"',
+    'export TMPDIR="$dir/tmp"',
+    ...SAFE_CHAIN_ECOSYSTEMS.flatMap((ecosystem) => startLines(ecosystem, true)),
+    'bundle=$(sed -n 2p "$dir/out/npm.$gen")',
+    'case "$bundle" in "$dir/tmp/"*) ;; *) fail "Safe-Chain named no CA bundle in its temp folder" ;; esac',
+    ...safeChainLoadLines(),
+    'printf \'{"prepared":true,"bundle":"%s","npm":%s,"pypi":%s}\\n\' "$bundle" "$port_npm" "$port_pypi"',
+    "waited=0",
+    'until [ -e "$dir/out/go.$gen" ]; do',
+    "  waited=$((waited + 1))",
+    `  if [ "$waited" -gt ${SAFE_CHAIN_SWITCH_GO_SECONDS * 10} ]; then fail "dipo did not switch the forwarders in time"; fi`,
+    "  sleep 0.1",
+    "done",
+    ...SAFE_CHAIN_ECOSYSTEMS.flatMap(switchLines),
+    READY_LINE,
+    "wait",
+    "",
+  ].join("\n");
+}
+
+/**
+ * Stops the processes of generation `$1` in the box (DIPO-625): each holder, which ends its
+ * Safe-Chain process, and the process itself. Its forwarders are not touched: the switch replaced
+ * the listening ones, and the forked ones end with their tunnels. The argument is dipo's own number.
+ */
+export const SAFE_CHAIN_STOP_GENERATION = [
+  `dir="${SAFE_CHAIN_RUN_DIR}"`,
+  'for eco in npm pypi; do holder=$(sed -n 3p "$dir/out/$eco.$1" 2>/dev/null || true); pid=$(cat "$dir/pid/$eco.$1" 2>/dev/null || true); for p in "$holder" "$pid"; do case "$p" in ""|*[!0-9]*) ;; *) kill "$p" 2>/dev/null || true ;; esac; done; done',
+].join("; ");
+
+/** The files of the Safe-Chain image's build folder, besides the three build scripts. */
 export const SAFE_CHAIN_BUILD_FILES = {
   start: "start.sh",
+  restart: "restart.sh",
   holder: "holder.sh",
 } as const;
 
@@ -329,6 +499,7 @@ export function safeChainBuildPlan(): SafeChainBuildPlan {
           `install -o 0 -g 0 -m 0755 ${BUILD_DIR_IN_BOX}/${SAFE_CHAIN_BUILD_FILES.holder} ${SAFE_CHAIN_IMAGE_DIR}/holder/${SAFE_CHAIN_HOLDER_COMMANDS[ecosystem][0]}`,
       ),
       `install -o 0 -g 0 -m 0755 ${BUILD_DIR_IN_BOX}/${SAFE_CHAIN_BUILD_FILES.start} ${SAFE_CHAIN_START_SCRIPT}`,
+      `install -o 0 -g 0 -m 0755 ${BUILD_DIR_IN_BOX}/${SAFE_CHAIN_BUILD_FILES.restart} ${SAFE_CHAIN_RESTART_SCRIPT}`,
       ...boxUserLines(),
     ],
   );
@@ -351,6 +522,7 @@ export function safeChainBuildPlan(): SafeChainBuildPlan {
       [BUILD_SYSTEM_SCRIPT]: system,
       [BUILD_STEPS_SCRIPT]: build,
       [SAFE_CHAIN_BUILD_FILES.start]: safeChainStartScript(),
+      [SAFE_CHAIN_BUILD_FILES.restart]: safeChainRestartScript(),
       [SAFE_CHAIN_BUILD_FILES.holder]: holderScript(),
     },
   };

@@ -11,19 +11,33 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "bun:test";
 
+import {
+  OTHER_SAFE_CHAIN_CA_PEM,
+  SAFE_CHAIN_CA_NOT_AFTER,
+  SAFE_CHAIN_CA_PEM,
+} from "./safe-chain-ca";
 import { guardRuns, ManualClock, withTempDir } from "@dipsaus-orchestrator/testkit";
 
 import { BUILD_DIR_IN_BOX, BUILD_STEPS_SCRIPT, BUILD_SYSTEM_SCRIPT } from "../../src/box/image";
 import { BOX_NETWORK_NAME } from "../../src/box/apple-args";
-import { BoxError, type BoxNetwork } from "../../src/box/port";
+import { BoxError, type BoxNetwork, type BoxProcess } from "../../src/box/port";
+import type { ChildExit } from "@dipsaus-orchestrator/contract";
+import { SAFE_CHAIN_RETIRE_POLL_MS } from "../../src/box/safe-chain-restart";
 import {
   SAFE_CHAIN_BOX_PORTS,
+  SAFE_CHAIN_CA_REFUSAL,
   SAFE_CHAIN_LOAD_SECONDS_ENV,
+  SAFE_CHAIN_RESTART_MARGIN_MS,
+  SAFE_CHAIN_RESTART_SCRIPT,
   SAFE_CHAIN_START_SCRIPT,
+  SAFE_CHAIN_STOP_GENERATION,
+  SAFE_CHAIN_SWITCH_TIMEOUT_MS,
+  SAFE_CHAIN_SWITCH_WAIT_MS,
+  safeChainGoFile,
   safeChainImageTag,
 } from "../../src/box/safe-chain";
 import type { SafeChainRouteEvent } from "../../src/box/safe-chain-box";
-import type { WebProxyEvent } from "../../src/box/web-proxy";
+import { BoxWebRoute, type WebProxyEvent } from "../../src/box/web-proxy";
 import {
   proxiedStatus,
   runSafeChainCheck,
@@ -45,11 +59,15 @@ import {
   writeNetTools,
 } from "./fake-boxes";
 
-const PEM =
+const PEM = SAFE_CHAIN_CA_PEM;
+/** A certificate that is not Safe-Chain's CA (and not one Node reads). */
+const NO_CA_PEM =
   "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIBATAKBggqhkjOPQQDAjA=\n-----END CERTIFICATE-----\n";
 const BUNDLE = "/home/dipo/sc/tmp/safe-chain-ca-bundle-1.pem";
 const NETWORK: BoxNetwork = { name: BOX_NETWORK_NAME, mode: "hostOnly", hostAddress: "127.0.0.1" };
 const SAFE_CHAIN_BOX = "dipo-safe-chain-0123456789abcdef";
+/** The leaf the fake downloads of the check report: what Safe-Chain makes. */
+const LEAF_LIFETIME_MS = 60 * 60_000;
 
 /** False only where a sandbox refuses loopback TCP listens; the route listens on TCP. */
 async function loopbackListens(): Promise<boolean> {
@@ -100,11 +118,19 @@ interface Setup {
   readonly safeChainSilent?: boolean;
   /** Runs before each download of the check, with the boxes. */
   readonly onDownload?: (url: string, boxes: FakeBoxes) => Promise<void> | void;
+  /** Every line the route's box calls log, by level (DIPO-625). */
+  readonly logs?: { level: string; message: string; fields: Readonly<Record<string, unknown>> }[];
+  /** Tests only: the route's restart margin and its CA margin (DIPO-625). */
+  readonly restartMarginMs?: number;
+  readonly caMarginMs?: number;
+  /** How long the leaf the fake check sees is valid; an hour by default. */
+  readonly leafLifetimeMs?: number;
   /** Filled while the route starts: its boxes, and the ports it listens on (web proxy first). */
   readonly seen?: { boxes: FakeBoxes | null; readonly ports: number[] };
 }
 
 async function route(tmp: string, setup: Setup = {}) {
+  const clock = setup.clock ?? new ManualClock();
   const tag = safeChainImageTag();
   const toolsRoot = join(tmp, "tools");
   if (setup.built !== false) writeNetTools(toolsRoot, tag);
@@ -127,9 +153,12 @@ async function route(tmp: string, setup: Setup = {}) {
   const started = await startBoxWebRoute(
     NETWORK,
     {
-      info: () => undefined,
+      info: (message, fields) => setup.logs?.push({ level: "info", message, fields }),
+      warn: (message, fields) => setup.logs?.push({ level: "warn", message, fields }),
+      ...(setup.restartMarginMs === undefined ? {} : { restartMarginMs: setup.restartMarginMs }),
+      ...(setup.caMarginMs === undefined ? {} : { caMarginMs: setup.caMarginMs }),
       boxes,
-      clock: setup.clock ?? new ManualClock(),
+      clock,
       scratchRoot: join(tmp, "scratch"),
       toolsRoot,
       caFile,
@@ -141,20 +170,26 @@ async function route(tmp: string, setup: Setup = {}) {
             download: async (proxy: string, ca: string, url: string) => {
               downloads.push({ proxy, ca, url });
               await setup.onDownload?.(url, boxes);
-              return (
-                setup.statuses?.[url] ??
-                (url === SAFE_CHAIN_CHECK_ALLOWED_URL
-                  ? 200
-                  : url === SAFE_CHAIN_CHECK_BLOCKED_URL
-                    ? 403
-                    : 0)
-              );
+              const now = clock.now();
+              return {
+                status:
+                  setup.statuses?.[url] ??
+                  (url === SAFE_CHAIN_CHECK_ALLOWED_URL
+                    ? 200
+                    : url === SAFE_CHAIN_CHECK_BLOCKED_URL
+                      ? 403
+                      : 0),
+                leaf: {
+                  notBefore: now,
+                  notAfter: now + (setup.leafLifetimeMs ?? LEAF_LIFETIME_MS),
+                },
+              };
             },
           }),
       onRoute: (event) => routeEvents.push(event),
     },
     {
-      clock: setup.clock ?? new ManualClock(),
+      clock,
       onEvent: (event) => proxyEvents.push(event),
       // Each upstream connection is recorded and lands on a port nothing listens on.
       connect: (address, port) => {
@@ -706,5 +741,368 @@ describe("a failed start's detail (DIPO-383)", () => {
     expect(lines[2]).toBe(`  ${"x".repeat(200)}`);
     expect(lines.at(-1)).toBe("the upstream listener's events: none");
     expect(safeChainFailureDetail({ box: null, output: "x", events: [event(1)] })).toBe("");
+  });
+});
+
+// The restarts of Safe-Chain's processes in their box (DIPO-625), on the fake backend: the restart
+// script is driven by the test, line by line, as the real one prints them.
+
+/** A restart script's exec in the box, driven by the test. */
+function restartScript() {
+  let out!: ReadableStreamDefaultController<Uint8Array>;
+  const stdout = new ReadableStream<Uint8Array>({ start: (c) => void (out = c) });
+  const { promise: exited, resolve } = Promise.withResolvers<ChildExit>();
+  let open = true;
+  const end = (code: number | null) => {
+    if (!open) return;
+    open = false;
+    out.close();
+    resolve({ code, signal: null });
+  };
+  const process: BoxProcess = {
+    stdin: { write: () => {}, end: () => {} },
+    stdout,
+    stderr: new ReadableStream<Uint8Array>({ start: (c) => c.close() }),
+    exited,
+    kill: () => end(null),
+  };
+  return {
+    process,
+    end,
+    say: (line: string) => out.enqueue(new TextEncoder().encode(`${line}\n`)),
+  };
+}
+
+/** Makes the restart scripts of `boxes` the test's; the ones started so far, in order. */
+function scriptRestarts(boxes: FakeBoxes) {
+  const scripts: ReturnType<typeof restartScript>[] = [];
+  const original = boxes.execLive.bind(boxes);
+  boxes.execLive = (name, command, options) => {
+    if (command[0] !== SAFE_CHAIN_RESTART_SCRIPT) return original(name, command, options);
+    boxes.liveExecs.push({
+      box: name,
+      command,
+      ...(options?.env === undefined ? {} : { env: options.env }),
+    });
+    const script = restartScript();
+    scripts.push(script);
+    return script.process;
+  };
+  return scripts;
+}
+
+const PREPARED = `{"prepared":true,"bundle":"${BUNDLE}","npm":41001,"pypi":42001}`;
+const READY = `{"ready":true,"bundle":"${BUNDLE}","npm":41001,"pypi":42001}`;
+const START_READY = `{"ready":true,"bundle":"${BUNDLE}","npm":40001,"pypi":40002}\n`;
+
+async function until(check: () => boolean, what: string): Promise<void> {
+  for (let i = 0; i < 400 && !check(); i += 1) await Bun.sleep(5);
+  if (!check()) throw new Error(`never happened: ${what}`);
+}
+
+const touched = (boxes: FakeBoxes) => boxes.execs.filter((e) => e.command[0] === "touch");
+const stopped = (boxes: FakeBoxes) =>
+  boxes.execs.filter(
+    (e) => e.command[0] === "sh" && e.command.includes(SAFE_CHAIN_STOP_GENERATION),
+  );
+
+/** The route's setup for the restart tests: the clock, and a start script that reports its ports. */
+const setup = (clock: ManualClock, more: Partial<Setup> = {}): Setup => ({
+  clock,
+  ready: { stdout: START_READY, hang: true },
+  ...more,
+});
+
+describe.skipIf(!RUNS)("the restarts of Safe-Chain's processes (DIPO-625)", () => {
+  it("restarts after the leaf's lifetime less the margin, counted from the start, and switches the forwarders", () =>
+    withTempDir(async (tmp) => {
+      const clock = new ManualClock();
+      const logs: NonNullable<Setup["logs"]> = [];
+      const { started, boxes, routeEvents, connects } = await route(tmp, setup(clock, { logs }));
+      if (!started.ok) throw new Error(started.reason);
+      const scripts = scriptRestarts(boxes);
+      clock.advance(LEAF_LIFETIME_MS - SAFE_CHAIN_RESTART_MARGIN_MS - 1);
+      await Bun.sleep(20);
+      expect(scripts).toHaveLength(0);
+      clock.advance(1);
+      await until(() => scripts.length === 1, "the restart script ran");
+      const exec = boxes.liveExecs.at(-1);
+      expect(exec?.command).toEqual([SAFE_CHAIN_RESTART_SCRIPT, "1"]);
+      expect(exec?.env?.["HTTPS_PROXY"]).toStartWith("http://");
+      expect(exec?.env?.[SAFE_CHAIN_LOAD_SECONDS_ENV]).toBeDefined();
+      // Nothing switches before the new processes are prepared, and then dipo says go.
+      expect(touched(boxes)).toHaveLength(0);
+      scripts[0]?.say(PREPARED);
+      await until(() => touched(boxes).length === 1, "the go file was made");
+      expect(touched(boxes)[0]?.command).toEqual(["touch", "--", safeChainGoFile(1)]);
+      scripts[0]?.say(READY);
+      await until(
+        () => logs.some((l) => l.level === "info" && l.message.includes("restarted")),
+        "logged",
+      );
+      const npm = logs.find((l) => l.fields["process"] === "npm");
+      expect(npm?.fields).toMatchObject({
+        generation: 1,
+        oldPort: 40001,
+        newPort: 41001,
+        leafLifetimeMs: LEAF_LIFETIME_MS,
+      });
+      // The forwarder keeps its port: a tunnel goes to the same address and port.
+      expect(await connectLine(started.route.port, "registry.npmjs.org:443")).toBe(
+        "HTTP/1.1 502 Bad Gateway",
+      );
+      expect(connects).toEqual([`192.168.65.9:${SAFE_CHAIN_BOX_PORTS.npm}`]);
+      expect(routeEvents).toEqual([]);
+      // The next restart comes one interval after this one started.
+      clock.advance(LEAF_LIFETIME_MS - SAFE_CHAIN_RESTART_MARGIN_MS);
+      await until(() => scripts.length === 2, "the second restart ran");
+      expect(boxes.liveExecs.at(-1)?.command).toEqual([SAFE_CHAIN_RESTART_SCRIPT, "2"]);
+      await started.route.stop();
+    }));
+
+  it("does not end the route when the old generation's exec ends after a restart, but does when the new one dies", () =>
+    withTempDir(async (tmp) => {
+      const clock = new ManualClock();
+      const { started, boxes, routeEvents } = await route(tmp, setup(clock));
+      if (!started.ok) throw new Error(started.reason);
+      const scripts = scriptRestarts(boxes);
+      clock.advance(LEAF_LIFETIME_MS - SAFE_CHAIN_RESTART_MARGIN_MS);
+      await until(() => scripts.length === 1, "the restart script ran");
+      scripts[0]?.say(PREPARED);
+      await until(() => touched(boxes).length === 1, "the go file was made");
+      scripts[0]?.say(READY);
+      await until(() => stopped(boxes).length === 1, "the old generation was stopped");
+      expect(stopped(boxes)[0]?.command.at(-1)).toBe("0");
+      // The old start script's exec ends with its processes: nothing to say.
+      await boxes.stop(SAFE_CHAIN_BOX);
+      await Bun.sleep(20);
+      expect(routeEvents).toEqual([]);
+      // The current generation's ends the route, fail-closed.
+      scripts[0]?.end(7);
+      await until(() => routeEvents.length === 1, "the route ended");
+      expect(routeEvents).toEqual([{ kind: "safeChainEnded", box: SAFE_CHAIN_BOX, code: 7 }]);
+      expect(await connectLine(started.route.port, "registry.npmjs.org:443")).toBe(
+        "HTTP/1.1 503 Service Unavailable",
+      );
+    }));
+
+  it("ends the route, fail-closed, when a restarted process dies, never reports ready, or makes another CA", async () => {
+    for (const how of ["dies", "silent", "no switch", "other CA"] as const) {
+      await withTempDir(async (tmp) => {
+        const clock = new ManualClock();
+        let reads = 0;
+        const { started, boxes, routeEvents, connects } = await route(tmp, {
+          ...setup(clock),
+          boxes: {
+            exec: (_box, command) =>
+              command[0] === "cat"
+                ? {
+                    code: 0,
+                    stderr: "",
+                    stdout: (reads += 1) > 1 && how === "other CA" ? OTHER_SAFE_CHAIN_CA_PEM : PEM,
+                  }
+                : undefined,
+          },
+        });
+        if (!started.ok) throw new Error(started.reason);
+        const scripts = scriptRestarts(boxes);
+        clock.advance(LEAF_LIFETIME_MS - SAFE_CHAIN_RESTART_MARGIN_MS);
+        await until(() => scripts.length === 1, `${how}: the restart script ran`);
+        if (how === "dies") scripts[0]?.end(1);
+        else if (how === "silent") clock.advance(SAFE_CHAIN_READY_TIMEOUT_MS);
+        else {
+          scripts[0]?.say(PREPARED);
+          if (how === "no switch") {
+            await until(() => touched(boxes).length === 1, "the go file was made");
+            clock.advance(SAFE_CHAIN_SWITCH_TIMEOUT_MS);
+          }
+        }
+        await until(() => routeEvents.length === 1, `${how}: the route ended`);
+        expect(routeEvents[0]).toMatchObject({ kind: "safeChainEnded", box: SAFE_CHAIN_BOX });
+        // No tunnel goes anywhere from then on.
+        expect(await connectLine(started.route.port, "registry.npmjs.org:443")).toBe(
+          "HTTP/1.1 503 Service Unavailable",
+        );
+        expect(connects).toEqual([]);
+        await started.route.stop();
+        expect(routeEvents).toHaveLength(1);
+      });
+    }
+  });
+
+  it("makes a tunnel opened during the switch wait for the new forwarder, then connect", () =>
+    withTempDir(async (tmp) => {
+      const clock = new ManualClock();
+      const { started, boxes, connects } = await route(tmp, setup(clock));
+      if (!started.ok) throw new Error(started.reason);
+      const scripts = scriptRestarts(boxes);
+      clock.advance(LEAF_LIFETIME_MS - SAFE_CHAIN_RESTART_MARGIN_MS);
+      await until(() => scripts.length === 1, "the restart script ran");
+      scripts[0]?.say(PREPARED);
+      await until(() => touched(boxes).length === 1, "the go file was made");
+      // The switch is on: the tunnel connects nowhere yet, and no registry is reached any other way.
+      const answer = connectLine(started.route.port, "registry.npmjs.org:443");
+      await Bun.sleep(50);
+      expect(connects).toEqual([]);
+      scripts[0]?.say(READY);
+      expect(await answer).toBe("HTTP/1.1 502 Bad Gateway");
+      expect(connects).toEqual([`192.168.65.9:${SAFE_CHAIN_BOX_PORTS.npm}`]);
+      await started.route.stop();
+    }));
+
+  it("fails a tunnel closed when the switch takes longer than the wait", () =>
+    withTempDir(async (tmp) => {
+      const clock = new ManualClock();
+      const { started, boxes, connects, proxyEvents } = await route(tmp, setup(clock));
+      if (!started.ok) throw new Error(started.reason);
+      const scripts = scriptRestarts(boxes);
+      clock.advance(LEAF_LIFETIME_MS - SAFE_CHAIN_RESTART_MARGIN_MS);
+      await until(() => scripts.length === 1, "the restart script ran");
+      scripts[0]?.say(PREPARED);
+      await until(() => touched(boxes).length === 1, "the go file was made");
+      const answer = connectLine(started.route.port, "pypi.org:443");
+      await Bun.sleep(50);
+      clock.advance(SAFE_CHAIN_SWITCH_WAIT_MS);
+      // Past the wait it tries the forwarder, which is not bound: 502, never a direct route.
+      expect(await answer).toBe("HTTP/1.1 502 Bad Gateway");
+      expect(connects).toEqual([`192.168.65.9:${SAFE_CHAIN_BOX_PORTS.pypi}`]);
+      expect(proxyEvents.some((e) => e.kind === "direct")).toBe(false);
+      await started.route.stop();
+    }));
+
+  it("keeps the old generation while a tunnel to it is open, and stops it at its leaf's expiry at the latest", async () => {
+    for (const closes of [true, false]) {
+      await withTempDir(async (tmp) => {
+        const clock = new ManualClock();
+        const taken = new Set<Socket>();
+        const server = createServer((socket) => {
+          taken.add(socket);
+          socket.on("error", () => undefined);
+        });
+        await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+        const leafLifetimeMs = 5 * 60_000;
+        try {
+          const address = server.address();
+          const safeChainPort = typeof address === "object" && address !== null ? address.port : 0;
+          const { started, boxes } = await route(
+            tmp,
+            setup(clock, { safeChainPort, leafLifetimeMs }),
+          );
+          if (!started.ok) throw new Error(started.reason);
+          const scripts = scriptRestarts(boxes);
+          // A tunnel to the first generation, open for the whole test.
+          const client = connect(started.route.port, "127.0.0.1", () =>
+            client.write(
+              "CONNECT registry.npmjs.org:443 HTTP/1.1\r\nHost: registry.npmjs.org:443\r\n\r\n",
+            ),
+          );
+          client.on("error", () => undefined);
+          await until(() => started.route.tunnels.openIn(0) === 1, "the tunnel opened");
+          // 5 minutes of leaf with a margin of 10: restarts after half of it.
+          clock.advance(leafLifetimeMs / 2);
+          await until(() => scripts.length === 1, "the restart script ran");
+          scripts[0]?.say(PREPARED);
+          await until(() => touched(boxes).length === 1, "the go file was made");
+          scripts[0]?.say(READY);
+          await Bun.sleep(30);
+          clock.advance(SAFE_CHAIN_RETIRE_POLL_MS * 2);
+          await Bun.sleep(30);
+          expect(stopped(boxes)).toHaveLength(0);
+          if (closes) {
+            client.destroy();
+            await until(() => started.route.tunnels.openIn(0) === 0, "the tunnel closed");
+            clock.advance(SAFE_CHAIN_RETIRE_POLL_MS);
+          } else {
+            // Still open: it ends with the old leaf, which expires leafLifetimeMs after it started.
+            clock.advance(leafLifetimeMs / 2 - SAFE_CHAIN_RETIRE_POLL_MS * 2);
+          }
+          await until(() => stopped(boxes).length === 1, "the old generation was stopped");
+          expect(stopped(boxes)[0]?.command.at(-1)).toBe("0");
+          client.destroy();
+          await started.route.stop();
+        } finally {
+          for (const socket of taken) socket.destroy();
+          await new Promise<void>((resolve) => server.close(() => resolve()));
+        }
+      });
+    }
+  });
+
+  it("restarts nothing near the CA's expiry, refuses new tunnels with its reason while in use, and is renewed when the last box leaves", () =>
+    withTempDir(async (tmp) => {
+      // 80 minutes of the CA are left; the restart, 50 minutes on, would leave 30: under 1 hour and the margin.
+      const clock = new ManualClock(SAFE_CHAIN_CA_NOT_AFTER - 80 * 60_000);
+      const logs: NonNullable<Setup["logs"]> = [];
+      let routes = 0;
+      const seen: Awaited<ReturnType<typeof route>>[] = [];
+      const web = new BoxWebRoute(async () => {
+        routes += 1;
+        const made = await route(join(tmp, `route-${routes}`), setup(clock, { logs }));
+        seen.push(made);
+        if (!made.started.ok) throw new Error(made.started.reason);
+        return made.started.route;
+      });
+      const first = await web.acquire("box-a");
+      const scripts = scriptRestarts(seen[0]?.boxes as FakeBoxes);
+      expect(await connectLine(first.port, "registry.npmjs.org:443")).toBe(
+        "HTTP/1.1 502 Bad Gateway",
+      );
+      clock.advance(LEAF_LIFETIME_MS - SAFE_CHAIN_RESTART_MARGIN_MS);
+      await until(() => logs.some((l) => l.level === "warn"), "the warning was logged");
+      expect(scripts).toHaveLength(0);
+      expect(logs.find((l) => l.level === "warn")?.message).toContain("CA is about to expire");
+      expect(await connectLine(first.port, "registry.npmjs.org:443")).toBe(
+        "HTTP/1.1 503 Service Unavailable",
+      );
+      expect(await connectLine(first.port, "pypi.org:443")).toBe(
+        "HTTP/1.1 503 Service Unavailable",
+      );
+      expect(seen[0]?.proxyEvents.at(-1)).toEqual({
+        kind: "refused",
+        target: "pypi.org:443",
+        reason: SAFE_CHAIN_CA_REFUSAL,
+      });
+      expect(seen[0]?.connects).toHaveLength(1);
+      // Another box joins the same route, which still refuses; it is renewed when the last leaves.
+      expect(await web.acquire("box-b")).toBe(first);
+      await web.release("box-a");
+      expect(web.running).toBe(true);
+      await web.release("box-b");
+      expect(web.running).toBe(false);
+      expect(seen[0]?.boxes.boxes.has(SAFE_CHAIN_BOX)).toBe(false);
+      const second = await web.acquire("box-c");
+      expect(second).not.toBe(first);
+      expect(await connectLine(second.port, "registry.npmjs.org:443")).toBe(
+        "HTTP/1.1 502 Bad Gateway",
+      );
+      await web.close();
+    }));
+
+  it("keeps the margin of the CA a test sets, so a short one refuses at the first restart", () =>
+    withTempDir(async (tmp) => {
+      const clock = new ManualClock();
+      const logs: NonNullable<Setup["logs"]> = [];
+      const { started, boxes, proxyEvents } = await route(
+        tmp,
+        setup(clock, { logs, caMarginMs: 400 * 24 * 60 * 60_000 }),
+      );
+      if (!started.ok) throw new Error(started.reason);
+      const scripts = scriptRestarts(boxes);
+      clock.advance(LEAF_LIFETIME_MS - SAFE_CHAIN_RESTART_MARGIN_MS);
+      await until(() => logs.some((l) => l.level === "warn"), "the warning was logged");
+      expect(scripts).toHaveLength(0);
+      expect(await connectLine(started.route.port, "registry.npmjs.org:443")).toBe(
+        "HTTP/1.1 503 Service Unavailable",
+      );
+      expect(proxyEvents.at(-1)).toMatchObject({ kind: "refused", reason: SAFE_CHAIN_CA_REFUSAL });
+      await started.route.stop();
+    }));
+
+  it("refuses to start a route whose check saw no leaf, or whose CA bundle holds no Safe-Chain CA", async () => {
+    await withTempDir(async (tmp) => {
+      const { started } = await route(tmp, { cat: { code: 0, stdout: NO_CA_PEM } });
+      expect(started.ok).toBe(false);
+      if (!started.ok) expect(started.reason).toContain("holds no Safe-Chain CA");
+    });
   });
 });
