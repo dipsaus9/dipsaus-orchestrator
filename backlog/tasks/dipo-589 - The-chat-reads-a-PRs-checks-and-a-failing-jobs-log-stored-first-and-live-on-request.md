@@ -3,10 +3,10 @@ id: DIPO-589
 title: >-
   The chat reads a PR's checks and a failing job's log, stored first and live on
   request
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-11 08:53'
+updated_date: '2026-12-11 09:07'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -97,11 +97,11 @@ test_plan:
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-12-11 08:36 UTC
+Closed 2026-12-11 09:07 UTC
 - Criteria met: 5 of 5 (as the worker reported them)
 - Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 5, failed 1
-- Budget used: 440,033 of 800,000 tokens
+- Review rounds: 6, failed 1
+- Budget used: 498,699 of 800,000 tokens
 - Runs: 1; resumes: 0
 - Parks: none
 - Grants: none
