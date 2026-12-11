@@ -28,6 +28,7 @@ A story has a fixed set of fields, stored natively in Backlog.md where possible 
 | F16 | Park record | Reason (0001), the state it left, a note | Only while Parked | Field block |
 | F17 | Extra instructions | Text on top of the role's instructions (0014) | Optional | Native implementation plan |
 | F18 | Priority, ordinal | Order inside the Ready queue | Optional | Native |
+| F19 | CI change | The story may write .github/workflows/ (0008); set only by the maintainer; its PR still ends at the maintainer's hand merge (0002) | Optional | Label ci-change |
 
 **The change kind** is a field of a planning proposal's brief (0022), apart from the type: a `feature` is something that never existed; an `improvement` makes code that works better without changing what it does for the maintainer; a `bug` is behaviour that should already work and does not. `task`, `chore`, `docs` and `spike` stay types.
 
@@ -107,7 +108,7 @@ Every other transition is refused. Three more rules:
 | R25 | An input under `docs/design/<X>/` has `<X>` as a dependency |
 | R26 | The story contract (title, Story line, criteria, references, test plan, resolved unknowns, extra instructions) is at most `prompt.contractMax` characters (0014) |
 | R30 | A story whose title or Story line names a security phrase (`story.securityPhrases`) has criteria for what the old barrier caught, the bypass forms to test and a fail-closed test against the real path (CLAUDE.md). Spikes are exempt |
-| R31 | (pickup only) No reference names a path the box protects (`protectedKind`, the check the scope-violation park uses), except a link. A story for a builder or the maintainer may name such a path and stay Ready; the pickup refuses it before any claim |
+| R31 | (pickup only) No reference names a path the box protects (`protectedKind`, the check the scope-violation park uses), except a link, and a file under .github/workflows/ for a story labelled ci-change. A story for a builder or the maintainer may name such a path and stay Ready; the pickup refuses it before any claim |
 
 Each failure prints `ready <ID> failed <rule>: <message>`. Rule numbers are stable once released, and new rules get new numbers.
 
