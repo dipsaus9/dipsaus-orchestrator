@@ -3,10 +3,10 @@ id: DIPO-590
 title: >-
   dipo runs one test file or the verify at a ref in a check box made like a
   developer's box
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-11 08:55'
+updated_date: '2026-12-11 09:05'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -26,6 +26,27 @@ references:
   - tools/box-probe/probe.sh
   - tools/box-probe/mcp-probe.sh
   - tools/box-probe/RESULTS.md
+modified_files:
+  - .oxlintrc.json
+  - docs/decisions/0008-worker-adapter.md
+  - docs/decisions/0013-repo-scan-and-script-standard.md
+  - docs/decisions/0025-chat-dipo-tools.md
+  - packages/contract/src/runtime.ts
+  - packages/engine/src/box/check-box.ts
+  - packages/engine/src/box/check-port.ts
+  - packages/engine/src/box/index.ts
+  - packages/engine/src/box/port.ts
+  - packages/engine/src/box/workers.ts
+  - packages/engine/src/create/create-engine.ts
+  - packages/engine/src/create/runs.ts
+  - packages/engine/src/platform/ids.test.ts
+  - packages/engine/src/run/chat-tools.ts
+  - packages/engine/test/box/check-box.test.ts
+  - packages/engine/test/box/workers.test.ts
+  - test/lint-boundaries/fixtures/chat-tools-write-imports.ts
+  - test/lint-boundaries/lint-chat-tools.test.ts
+  - tools/box-probe/RESULTS.md
+  - tools/box-probe/probe.sh
 priority: high
 type: feature
 ordinal: 547000
@@ -73,3 +94,18 @@ test_plan:
 - [x] #5 test runs the run profile's test capability with the file appended as one argv slot and no new office key, and 0008's lines describe the check box with the escape probe recorded in tools/box-probe/RESULTS.md
 - [x] #6 a check past its deadline (verify deadline for verify, 10 minutes for test) has its box killed and removed by the runner and ends as timed out, tested with a check that sleeps past a short deadline
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-11 09:05 UTC
+- Criteria met: 6 of 6 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 238,017 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
