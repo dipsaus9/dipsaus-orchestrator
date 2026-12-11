@@ -1,10 +1,10 @@
 ---
 id: DIPO-620
 title: A pnpm office whose workspace file holds catalogs gets a package cache
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-11 12:32'
-updated_date: '2026-12-11 12:32'
+updated_date: '2026-12-11 12:35'
 labels:
   - 'tier:S'
   - 'role:developer'
