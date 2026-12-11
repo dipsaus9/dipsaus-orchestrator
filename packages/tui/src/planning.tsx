@@ -57,7 +57,14 @@ import {
   pickerSpans,
   type ThreadRow,
 } from "./chat-slash";
-import { askSpans, answerSeconds, inputSpans, rewindSpans, workingSpans } from "./chat-talk";
+import {
+  askSpans,
+  answerSeconds,
+  inputSpans,
+  rewindSpans,
+  waitsSpans,
+  workingSpans,
+} from "./chat-talk";
 import {
   MENTION_ROWS,
   type MentionMenu,
@@ -1549,7 +1556,7 @@ function filingWords(
     return `filing${ellipsis}${lane === null ? "" : ` waiting for ${waitsOn(lane)}`}`;
   }
   const ids = item.stories ?? [];
-  return `filed${ids.length === 0 ? "" : ` as ${ids.join(", ")}`}`;
+  return `${item.onBase === true ? "on the base" : "filed"}${ids.length === 0 ? "" : ` as ${ids.join(", ")}`}`;
 }
 
 /**
@@ -1824,7 +1831,9 @@ export function conversationRows(
           }),
         },
       ]
-    : rows;
+    : planning.view?.waitsFor === undefined
+      ? rows
+      : [...rows, { spans: [] }, { spans: waitsSpans(planning.view.waitsFor, display.ascii) }];
   if (options.draw === true) {
     planning.window.room = room;
     planning.window.total = all.length;

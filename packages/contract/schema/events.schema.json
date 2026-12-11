@@ -5826,6 +5826,9 @@
                     },
                     "required": ["state"]
                   },
+                  "onBase": {
+                    "type": "boolean"
+                  },
                   "at": {
                     "type": "string",
                     "format": "date-time",
@@ -5854,6 +5857,17 @@
                 },
                 "required": ["at", "problems"]
               }
+            },
+            "waitsFor": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": ["maintainer", "filing"]
+                },
+                {
+                  "type": "string"
+                }
+              ]
             },
             "cards": {
               "type": "array",
@@ -8812,6 +8826,9 @@
                     },
                     "required": ["state"]
                   },
+                  "onBase": {
+                    "type": "boolean"
+                  },
                   "at": {
                     "type": "string",
                     "format": "date-time",
@@ -8840,6 +8857,17 @@
                 },
                 "required": ["at", "problems"]
               }
+            },
+            "waitsFor": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": ["maintainer", "filing"]
+                },
+                {
+                  "type": "string"
+                }
+              ]
             },
             "cards": {
               "type": "array",
@@ -11785,6 +11813,9 @@
                     },
                     "required": ["state"]
                   },
+                  "onBase": {
+                    "type": "boolean"
+                  },
                   "at": {
                     "type": "string",
                     "format": "date-time",
@@ -11813,6 +11844,17 @@
                 },
                 "required": ["at", "problems"]
               }
+            },
+            "waitsFor": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": ["maintainer", "filing"]
+                },
+                {
+                  "type": "string"
+                }
+              ]
             },
             "cards": {
               "type": "array",
@@ -14942,6 +14984,9 @@
                     },
                     "required": ["state"]
                   },
+                  "onBase": {
+                    "type": "boolean"
+                  },
                   "at": {
                     "type": "string",
                     "format": "date-time",
@@ -14970,6 +15015,17 @@
                 },
                 "required": ["at", "problems"]
               }
+            },
+            "waitsFor": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": ["maintainer", "filing"]
+                },
+                {
+                  "type": "string"
+                }
+              ]
             },
             "cards": {
               "type": "array",
@@ -17938,6 +17994,9 @@
                     },
                     "required": ["state"]
                   },
+                  "onBase": {
+                    "type": "boolean"
+                  },
                   "at": {
                     "type": "string",
                     "format": "date-time",
@@ -17966,6 +18025,17 @@
                 },
                 "required": ["at", "problems"]
               }
+            },
+            "waitsFor": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": ["maintainer", "filing"]
+                },
+                {
+                  "type": "string"
+                }
+              ]
             },
             "cards": {
               "type": "array",

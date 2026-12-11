@@ -264,6 +264,7 @@ describe("the filing review (0026, DIPO-596)", () => {
           n <= 2 ? blocksOf({ ...PROPOSAL, why: `Revision ${n}.` }) : "Noted.";
         const thread = await started(w);
         const before = messagesOf(w).length;
+        const recorded = viewOf(w)?.messages?.length;
         await enter(w, thread);
         // One message with both findings goes to the chat; nothing shows meanwhile.
         await tick(w, () => messagesOf(w).length === before + 1);
@@ -281,6 +282,8 @@ describe("the filing review (0026, DIPO-596)", () => {
         expect(card?.review).toEqual({ round: 2, findings: [FINDING, CAUSE] });
         // Nothing more goes to the chat, and the card is the maintainer's to confirm or decline.
         expect(messagesOf(w)).toHaveLength(before + 1);
+        // The findings are a turn dipo sent by itself: no maintainer message was recorded (DIPO-622).
+        expect(viewOf(w)?.messages?.length).toBe(recorded);
         const declined = await w.sessions.decline(commandContext(w), { proposal: 2 });
         expect(declined.result.state).toBe("declined");
       },

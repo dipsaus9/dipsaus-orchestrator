@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { ChatCard, PlanningView } from "@dipsaus-orchestrator/contract";
 import { withTempDir } from "@dipsaus-orchestrator/testkit";
 
-import { AUTO_REFUSALS_MAX } from "../../src/run/planning-proposals";
+import { AUTO_TURNS_MAX } from "../../src/run/planning-proposals";
 import {
   cardRefusalMessage,
   checkCard,
@@ -382,7 +382,7 @@ describe("a chat session's cards (DIPO-525)", () => {
       w.t.clock.advance(1_000);
       await until(() => viewOf(w)?.turns === 2 && viewOf(w)?.state === "waiting");
       expect(viewOf(w)?.cards).toBeUndefined();
-      expect(AUTO_REFUSALS_MAX).toBeGreaterThan(0);
+      expect(AUTO_TURNS_MAX).toBeGreaterThan(0);
     }));
 });
 

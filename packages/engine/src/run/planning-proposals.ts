@@ -42,10 +42,11 @@ export const PROPOSAL_BLOCK_MAX_CHARS = 32_000;
 /** How many refused blocks the planning view shows: the latest. */
 export const PLANNING_REFUSALS_SHOWN = 3;
 /**
- * How many answers in a row dipo refuses by itself, sending the problems to the session at once; after
- * that the problems wait for the maintainer's next message, so a session never loops on its own.
+ * How many turns in a row dipo sends the session by itself, with no input of the maintainer between:
+ * refusals, the filing review's findings and the turn that carries what the maintainer decided
+ * (DIPO-622). After that the next turn waits for the maintainer, so a session never loops on its own.
  */
-export const AUTO_REFUSALS_MAX = 2;
+export const AUTO_TURNS_MAX = 3;
 /** The statuses a confirmed edit applies from (0012: never In Progress, In Review or Done). */
 export const REVISABLE_STATUSES = ["Refined", "Ready", "Parked", "To Do"];
 

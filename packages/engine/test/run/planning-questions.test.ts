@@ -17,7 +17,7 @@ import {
   planningRecordText,
   readPlanningRecord,
 } from "../../src/records/planning-record";
-import { AUTO_REFUSALS_MAX } from "../../src/run/planning-proposals";
+import { AUTO_TURNS_MAX } from "../../src/run/planning-proposals";
 import {
   answersMessage,
   QUESTIONS_BLOCK_MAX_CHARS,
@@ -260,13 +260,13 @@ describe("a planning session's question blocks (DIPO-455)", () => {
     withWorld(async (w) => {
       w.answerText = () => questionsOf({ questions: [{ ...QUESTION, options: [] }] });
       await w.sessions.start(commandContext(w), { kind: "plan", goal: "Export" });
-      for (let i = 1; i <= AUTO_REFUSALS_MAX; i++) {
+      for (let i = 1; i <= AUTO_TURNS_MAX; i++) {
         await until(() => messagesOf(w).length === i);
         w.t.clock.advance(1_000);
         await until(() => viewOf(w)?.turns === i + 1 && viewOf(w)?.state === "waiting");
       }
       const sent = messagesOf(w);
-      expect(sent).toHaveLength(AUTO_REFUSALS_MAX);
+      expect(sent).toHaveLength(AUTO_TURNS_MAX);
       expect(sent[0]).toContain("[dipo] dipo refused a question block of your last answer");
       expect(sent[0]).toContain("questions.0.options");
       const view = PlanningView.parse(viewOf(w));

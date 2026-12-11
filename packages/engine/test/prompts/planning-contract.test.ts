@@ -61,6 +61,15 @@ describe("the planning L1 with its role (0014, 0025)", () => {
     expect(render()).toBe(render());
   });
 
+  it("says what a turn of dipo lines alone asks of the session (DIPO-622)", () => {
+    const text = render();
+    expect(text).toContain("dipo may also send you a turn by itself");
+    expect(text).toContain("`[dipo]` lines alone");
+    expect(text).toContain("every filing the decisions caused has landed");
+    expect(text).toContain("never after an answer that showed a card");
+    expect(text).toContain("take the next step of the plan the maintainer agreed");
+  });
+
   it("defines the three kinds of change and the brief's fields, and asks the filing review to check its cause and origin (DIPO-615)", () => {
     const text = render();
     expect(text).toContain("A feature is something that never existed.");

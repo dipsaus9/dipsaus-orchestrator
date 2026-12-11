@@ -928,6 +928,59 @@ describe("the filing line with the backlog PR (DIPO-481)", () => {
   });
 });
 
+/** The rows of a conversation whose thread waits for `waitsFor` (DIPO-622). */
+const rowsOf = (waitsFor: string | undefined) =>
+  texts(
+    conversationRows(
+      {
+        ...planning(2, null),
+        view: waitsFor === undefined ? null : { waitsFor },
+      } as unknown as Planning,
+      60,
+      display,
+      20,
+    ),
+  );
+
+describe("what a filed story and a waiting thread show (DIPO-622)", () => {
+  it("shows a filed story as on the base once its backlog PR merged, and as filed before", async () => {
+    const unmerged = await open({
+      columns: 112,
+      rows: 30,
+      snapshots: new Map([
+        [OFFICES.dipsaus, { ...golden(), planning: filingView("filed", ["DIPO-489"]) }],
+      ]),
+    });
+    await unmerged.ui.press("5");
+    const before = await unmerged.ui.waitFor("filed as DIPO-489 · Export as XML");
+    expect(before).not.toContain("on the base");
+    const merged = planningView({
+      proposals: [
+        {
+          ...proposal(1, "Export as XML", "S"),
+          state: "filed",
+          stories: ["DIPO-489"],
+          onBase: true,
+        },
+      ],
+    } as Partial<PlanningView>);
+    const done = await open({
+      columns: 112,
+      rows: 30,
+      snapshots: new Map([[OFFICES.dipsaus, { ...golden(), planning: merged }]]),
+    });
+    await done.ui.press("5");
+    await done.ui.waitFor("on the base as DIPO-489 · Export as XML");
+  });
+
+  it("says what the thread waits for under the conversation: the maintainer, or a filing", () => {
+    expect(rowsOf("maintainer").at(-1)).toBe("· waiting for you");
+    expect(rowsOf("filing").at(-1)).toBe("· waiting for filing");
+    expect(rowsOf("something new").at(-1)).toBe("· waiting for something new");
+    expect(rowsOf(undefined).join("")).not.toContain("waiting for");
+  });
+});
+
 describe("the Ready gate's answer under a filed proposal (DIPO-495)", () => {
   it("shows whether each story was filed Ready, or Refined with the gate's messages", async () => {
     const planning = planningView({

@@ -47,7 +47,11 @@
 // each turn end the answer's proposal blocks are read (`planning-proposals.ts`). A valid one joins
 // the planning view as an open proposal with its number, tier and why; an invalid one is refused,
 // shown in the view, and its problems go to the session at once as its next message, at most
-// `AUTO_REFUSALS_MAX` answers in a row, after which they wait for the maintainer's next message.
+// `AUTO_TURNS_MAX` answers in a row, after which they wait for the maintainer's next message.
+// Automatic turns (DIPO-622, 0022): once every proposal and question of the last answer is decided,
+// no card was shown and every filing it caused landed, the held `[dipo]` lines and the filing note
+// go to the session as its next turn (`#autoTurn`), as do the filing review's findings; the same
+// counter as the refusals stops a chain, and any input of the maintainer starts it again.
 // The maintainer decides each proposal with a command:
 //
 // - `planning.confirm` journals it in the office's planning lane (0010): a new story as a `file`
@@ -143,6 +147,7 @@ import {
   type MemoryView,
   type PlanningModelSession,
   type PlanningView,
+  type WaitsFor,
   RunId,
   type StayedRefined,
   type StoryKey,
@@ -247,7 +252,7 @@ import {
 } from "./planning-questions";
 import type { RunSteering } from "./control-types";
 import {
-  AUTO_REFUSALS_MAX,
+  AUTO_TURNS_MAX,
   checkProposal,
   editFieldsOf,
   fileTargetOf,
@@ -727,8 +732,14 @@ interface Open {
   cards: ChatCardView[];
   /** The refused proposal blocks, newest last. */
   refusals: { readonly at: number; readonly problems: readonly string[] }[];
-  /** How many answers in a row dipo refused by itself (`AUTO_REFUSALS_MAX`). */
-  autoRefusals: number;
+  /** How many turns in a row dipo sent by itself, until the maintainer's next input (`AUTO_TURNS_MAX`). */
+  autoTurns: number;
+  /** True while an automatic turn is being built or sent, so no other send overtakes it. */
+  sending: boolean;
+  /** True when the last answer showed an action card: it waits for the maintainer (DIPO-622). */
+  cardTurn: boolean;
+  /** The findings of the filing review that wait for a turn to be sent by itself. */
+  findings: { readonly item: OpenProposal; readonly text: string }[];
   /** The question blocks code built for proposals (0026): block id to the proposals it asks about. */
   readonly asks: Map<string, number[]>;
   /** The `[dipo]` lines the next maintainer message carries before it. */
@@ -841,6 +852,8 @@ interface OpenProposal {
   notDone: string | null;
   /** Set once the findings reached the chat: the next answer that does not revise it ends the wait. */
   awaitingTurn: boolean;
+  /** The answer it came from: the count of answers the model session had ended (DIPO-622). */
+  readonly turn: number;
 }
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -930,6 +943,8 @@ export class PlanningSessions {
   readonly #general = new Set<OfficeId>();
   /** The `#pump` running for each office, and the offices it goes round again for. */
   readonly #pumps = new Map<OfficeId, Promise<void>>();
+  /** What each thread last showed of its filings (`refreshFilings`), by thread. */
+  readonly #landedSeen = new Map<RunId, string>();
   /** The fix lines each thread last showed (`refreshFixes`), by thread. */
   readonly #fixSeen = new Map<string, string>();
   /** The filing reviews of each office, one after the other (0026). */
@@ -1264,6 +1279,7 @@ export class PlanningSessions {
     const handle = ctx.office;
     const thread = this.#threadOf(office, handle, args.thread);
     const result: CardDeclineResult = { thread, card: args.card };
+    this.#inputOf(office);
     const seen = pendingDeclines(handle.deferred(() => readPlanningRecord(handle, thread))).some(
       (decline) =>
         decline.n === args.card && decline.kind === args.kind && decline.target === args.target,
@@ -1281,6 +1297,12 @@ export class PlanningSessions {
     );
     this.#deps.onChanged?.(office);
     return { result, changed: true };
+  }
+
+  /** The maintainer's input of any kind: the chain of automatic turns starts over (DIPO-622). */
+  #inputOf(office: OfficeId): void {
+    const open = this.#open.get(office);
+    if (open !== undefined) open.autoTurns = 0;
   }
 
   /** The open thread a command of the chat names, else the current one; `planning.notOpen` for none. */
@@ -1608,6 +1630,7 @@ export class PlanningSessions {
     item: Pick<Held, "thread" | "opens" | "text" | "context">,
     mentions: readonly string[] = [],
   ): Held {
+    this.#inputOf(office);
     const done = Promise.withResolvers<void>();
     // A failure is read from `state` and `error`; a caller that waits reads it from `done`.
     done.promise.catch(() => undefined);
@@ -1755,7 +1778,9 @@ export class PlanningSessions {
 
   /** The model session of `open` takes the held messages of its thread, or ends for another's. */
   async #pumpTo(open: Open, first: Held): Promise<void> {
-    if (open.settled || open.ending !== null || open.state !== "waiting") return;
+    if (open.settled || open.ending !== null || open.state !== "waiting" || open.sending) {
+      return;
+    }
     if (first.thread !== open.session) {
       await this.#stop(open, { reason: "switched" });
       return;
@@ -2025,7 +2050,23 @@ export class PlanningSessions {
     ids: readonly (string | undefined)[] = [],
   ): Promise<void> {
     if (open.ending !== null || open.settled) throw notOpen(`${open.run} is ending`);
-    const notes = open.notes;
+    open.sending = true;
+    try {
+      await this.#deliverNow(open, texts, ats, contexts, ids);
+    } finally {
+      open.sending = false;
+    }
+  }
+
+  /** `#deliver`, with the open session marked as sending. */
+  async #deliverNow(
+    open: Open,
+    texts: readonly string[],
+    ats: readonly number[],
+    contexts: readonly (ChatContext | undefined)[],
+    ids: readonly (string | undefined)[],
+  ): Promise<void> {
+    const notes = [...open.notes];
     const filing = await this.#filingNote(open);
     const record = open.handle.deferred(() => readPlanningRecord(open.handle, open.session));
     const declines = [...pendingDeclines(record).map(declineLine), ...pendingFixStartLines(record)];
@@ -2060,7 +2101,6 @@ export class PlanningSessions {
     this.#append(open, () => [this.#updated(open)]);
     if (filing !== null) open.filedSeen = filing.signature;
     open.notes = open.notes.slice(notes.length);
-    open.autoRefusals = 0;
   }
 
   /**
@@ -2201,7 +2241,9 @@ export class PlanningSessions {
     const asked = open.asks.get(block.id);
     if (asked !== undefined) {
       // Code's own question (0026): its answers settle the proposals and reach the chat as `[dipo]` lines.
+      this.#inputOf(office);
       this.#answerAsked(open, block, asked, read.answers);
+      void this.#autoTurn(open);
       return { result: { run: open.run, block: block.id, delivered: "next-turn" }, changed: true };
     }
     const held = this.#hold(office, {
@@ -2278,6 +2320,7 @@ export class PlanningSessions {
       if (!(error instanceof PlanningRefusedError)) throw error;
       throw new CommandError("planning.notFiled", error.message, { proposal: item.n });
     }
+    this.#inputOf(open.office);
     item.state = "confirmed";
     item.changes = changes;
     this.#append(open, () => [this.#updated(open)]);
@@ -2308,6 +2351,7 @@ export class PlanningSessions {
             : `[dipo] The maintainer confirmed proposal ${item.n}${stories.length === 0 ? "; dipo files it in its backlog PR" : `: ${stories.join(" and ")} in dipo's backlog PR`}.${(view.gate ?? []).map((line) => ` ${line.replace(/\.$/, "")}.`).join("")} Do not propose it again.`,
     );
     this.#append(open, () => [this.#updated(open)]);
+    void this.#autoTurn(open);
     return {
       result: {
         run: open.run,
@@ -2348,6 +2392,7 @@ export class PlanningSessions {
         { proposal: item.n, problems: [...checked.problems] },
       );
     }
+    this.#inputOf(open.office);
     item.proposal = checked.proposal;
     item.edited = true;
     item.state = "open";
@@ -2370,12 +2415,14 @@ export class PlanningSessions {
     if (item.state === "confirmed" && this.#proposalView(open, item).state !== "failed") {
       throw proposalClosed(item, "it was confirmed and is filed through the backlog lane");
     }
+    this.#inputOf(open.office);
     item.state = "declined";
     item.changes = [];
     open.notes.push(
       `[dipo] The maintainer declined proposal ${item.n}; nothing was filed for it. Do not propose it again unless they ask.`,
     );
     this.#append(open, () => [this.#updated(open)]);
+    void this.#autoTurn(open);
     return { result, changed: true };
   }
 
@@ -2814,6 +2861,7 @@ export class PlanningSessions {
    */
   #readAnswer(open: Open): boolean {
     const text = this.#keepAnswer(open);
+    open.cardTurn = false;
     if (text === "") return false;
     const at = this.#deps.clock.now();
     const refused: (readonly string[])[] = [];
@@ -2855,6 +2903,7 @@ export class PlanningSessions {
     for (const read of readCards(text, this.#cardFacts(open))) {
       if (read.ok) {
         open.cards.push(cardView(open.cards.length + 1, read, iso(at)));
+        open.cardTurn = true;
       } else {
         refusedCards.push(read.problems);
         open.refusals.push({ at, problems: read.problems });
@@ -2870,8 +2919,8 @@ export class PlanningSessions {
       ...(refusedQuestions.length === 0 ? [] : [questionsRefusalMessage(refusedQuestions)]),
     ].join("\n\n");
     // Sent at once while the session refused fewer answers in a row than the cap, so it never loops.
-    if (open.autoRefusals < AUTO_REFUSALS_MAX && open.ending === null) {
-      open.autoRefusals += 1;
+    if (open.autoTurns < AUTO_TURNS_MAX && open.ending === null) {
+      open.autoTurns += 1;
       void this.#sendText(open, message).then((sent) => {
         if (sent) return;
         open.notes.push(message);
@@ -2904,6 +2953,7 @@ export class PlanningSessions {
       findings: [],
       notDone: null,
       awaitingTurn: false,
+      turn: open.turns,
     };
     if (revised !== undefined) {
       const was = settableOf(revised.proposal);
@@ -3091,20 +3141,8 @@ export class PlanningSessions {
       item.findings = outcome.findings;
       if (item.round < FILING_REVIEW_ROUNDS && open.ending === null && !open.settled) {
         item.stage = "revising";
-        const held = this.#hold(open.office, {
-          thread: open.session,
-          text: findingsMessage(item.n, outcome.findings),
-        });
-        void this.#post(open.office, held);
-        void held.done.promise.then(
-          () => {
-            item.awaitingTurn = item.stage === "revising";
-          },
-          () => {
-            if (item.stage === "revising") item.stage = "card";
-            this.#append(open, () => [this.#updated(open)]);
-          },
-        );
+        open.findings.push({ item, text: findingsMessage(item.n, outcome.findings) });
+        void this.#autoTurn(open);
       }
     }
     this.#append(open, () => [this.#updated(open)]);
@@ -3186,8 +3224,19 @@ export class PlanningSessions {
       ...(detail === undefined ? {} : { detail }),
       ...(review === null ? {} : { review }),
       ...(fixStart === undefined ? {} : { fixStart }),
+      ...(state === "filed" && stories.length > 0 && stories.every((id) => this.#onBase(open, id))
+        ? { onBase: true }
+        : {}),
       at: iso(item.at),
     };
+  }
+
+  /** True when the session's story `id` is on the base: its filing PR merged (DIPO-622). */
+  #onBase(open: Open, id: string): boolean {
+    const entry = this.#sessionStories(open).find((candidate) => candidate.story === id);
+    return (
+      entry === undefined || (entry.filing === undefined ? entry.key !== null : entry.filing.merged)
+    );
   }
 
   /** `planning.end`, the alias of `/end`: the current thread closes with its Ready step. */
@@ -3279,6 +3328,8 @@ export class PlanningSessions {
       readonly context?: ChatContext;
       /** The held messages this model session starts for: marked failed when it does not start. */
       readonly messages?: readonly Held[];
+      /** What a model session that ended on a full context hands on (DIPO-622). */
+      readonly carry?: { readonly notes: readonly string[]; readonly autoTurns: number };
     },
   ): Promise<PlanningView> {
     const deps = this.#deps;
@@ -3338,9 +3389,12 @@ export class PlanningSessions {
       proposals: [],
       cards: [],
       refusals: [],
-      autoRefusals: 0,
+      autoTurns: args.carry?.autoTurns ?? 0,
+      sending: false,
+      cardTurn: false,
+      findings: [],
       asks: new Map(),
-      notes: [],
+      notes: [...(args.carry?.notes ?? [])],
       filedSeen: null,
       mergedSince: new Map(),
     };
@@ -3791,7 +3845,9 @@ export class PlanningSessions {
     }, hours * HOUR_MS);
     this.#append(open, () => [this.#updated(open)]);
     // The held messages go now, unless a refusal went first: its answer's end sends them.
-    if (!refusing) void this.#pump(open.office);
+    if (refusing) return;
+    if ((this.#held.get(open.office) ?? []).length > 0) void this.#pump(open.office);
+    else void this.#autoTurn(open);
   }
 
   /**
@@ -3904,6 +3960,8 @@ export class PlanningSessions {
       if (continuing) this.#starting.delete(open.office);
       // What the chat holds goes on: to the fresh model session, or to the thread it waits for.
       void this.#pump(open.office);
+      const next = this.#open.get(open.office);
+      if (continuing && next !== undefined) void this.#autoTurn(next);
     }
   }
 
@@ -3941,6 +3999,7 @@ export class PlanningSessions {
       kind: open.kind,
       goal: open.goal,
       session: open.session,
+      carry: { notes: open.notes, autoTurns: open.autoTurns },
       continued: {
         previous: open.run,
         reason,
@@ -3991,6 +4050,134 @@ export class PlanningSessions {
       return entries.length;
     });
     if (appended > 0) this.#deps.onChanged?.(open.office);
+  }
+
+  /**
+   * A filing may have landed (DIPO-622): the session whose decisions have all landed gets its
+   * next turn, and the chat shows the stories that merged.
+   */
+  refreshFilings(office: OfficeId): void {
+    for (const open of this.#open.values()) {
+      if (open.office !== office) continue;
+      void this.#autoTurn(open);
+      // Only when what the view shows of the filings changed: the refresh is a change itself.
+      const seen = JSON.stringify([
+        open.proposals.map((item) => this.#proposalView(open, item).onBase ?? false),
+        this.#waitsFor(open) ?? null,
+      ]);
+      if (this.#landedSeen.get(open.session) === seen) continue;
+      this.#landedSeen.set(open.session, seen);
+      this.#append(open, () => [this.#updated(open)]);
+    }
+  }
+
+  /** True when the model session of `open` waits and the maintainer has nothing held for it. */
+  #idle(open: Open): boolean {
+    return (
+      !open.settled &&
+      open.ending === null &&
+      open.state === "waiting" &&
+      !this.#stopped &&
+      !this.#starting.has(open.office) &&
+      this.#open.get(open.office) === open &&
+      (this.#held.get(open.office) ?? []).length === 0
+    );
+  }
+
+  /**
+   * Sends what dipo holds as the session's next turn by itself (DIPO-622): first the filing
+   * review's findings, then, once every proposal and question of the last answer is decided, no card
+   * waits and every filing it caused landed, the `[dipo]` lines and the filing note. It records no
+   * maintainer message and starts no model session; at the cap, or with nothing to say, it waits.
+   */
+  async #autoTurn(open: Open): Promise<void> {
+    if (open.sending || !this.#idle(open)) return;
+    if (open.autoTurns >= AUTO_TURNS_MAX) {
+      this.#heldFindings(open);
+      return;
+    }
+    const findings = open.findings.splice(0);
+    if (findings.length === 0 && this.#waitsFor(open) !== undefined) return;
+    if (findings.length === 0 && open.notes.length === 0) return;
+    open.sending = true;
+    let sent = false;
+    let counted = false;
+    try {
+      const notes = [...open.notes];
+      const filing = await this.#filingNote(open);
+      // Counted before the text goes: the answer may end, and be refused, before the send returns.
+      open.autoTurns += 1;
+      counted = true;
+      for (const { item } of findings) item.awaitingTurn = item.stage === "revising";
+      sent =
+        this.#idle(open) &&
+        (await this.#sendText(
+          open,
+          [
+            ...notes,
+            ...(filing === null ? [] : [filing.note]),
+            ...findings.map((f) => f.text),
+          ].join("\n\n"),
+        ));
+      if (sent) {
+        if (filing !== null) open.filedSeen = filing.signature;
+        open.notes = open.notes.slice(notes.length);
+      }
+    } catch (error) {
+      this.#deps.warn?.("sending an automatic planning turn failed", {
+        run: open.run,
+        reason: messageOf(error),
+      });
+    } finally {
+      open.sending = false;
+      if (sent) {
+        // The answer may have ended while this ran: what came meanwhile waits for no other trigger.
+        void this.#autoTurn(open);
+      } else {
+        if (counted) open.autoTurns -= 1;
+        for (const { item } of findings) item.awaitingTurn = false;
+        open.findings.unshift(...findings);
+        // Findings that no turn took go to the card at once, as a refusal's problems wait in the notes.
+        this.#heldFindings(open);
+        void this.#pump(open.office);
+      }
+    }
+  }
+
+  /** Findings no automatic turn can carry now wait in the notes, and their cards ask (DIPO-622). */
+  #heldFindings(open: Open): void {
+    if (open.autoTurns < AUTO_TURNS_MAX) return;
+    const held = open.findings.splice(0);
+    if (held.length === 0) return;
+    for (const { item, text } of held) {
+      open.notes.push(text);
+      if (item.stage === "revising") item.stage = "card";
+    }
+    this.#append(open, () => [this.#updated(open)]);
+  }
+
+  /**
+   * What the thread waits for while its model session waits (DIPO-622): the maintainer while a
+   * proposal of the last answer, a question or a card is open, or the chain reached its cap with
+   * something to say; the filing while a confirmed one has not landed. Undefined when nothing waits.
+   */
+  #waitsFor(open: Open): WaitsFor | undefined {
+    if (open.state !== "waiting" || open.ending !== null || open.settled) return undefined;
+    const views = open.proposals.map((item) => ({ item, view: this.#proposalView(open, item) }));
+    const undecided = views.some(
+      ({ item }) =>
+        item.turn === open.turns && item.stage !== "superseded" && item.state === "open",
+    );
+    if (undecided || open.cardTurn || this.#blocksOf(open).length > 0) return "maintainer";
+    const filing =
+      views.some(({ view }) => view.state === "filing") ||
+      this.#sessionStories(open).some(
+        (entry) =>
+          entry.filing !== undefined && !entry.filing.merged && entry.filing.outcome !== "closed",
+      );
+    if (filing) return "filing";
+    const pending = open.notes.length > 0 || open.findings.length > 0;
+    return pending && open.autoTurns >= AUTO_TURNS_MAX ? "maintainer" : undefined;
   }
 
   /**
@@ -4152,6 +4339,7 @@ export class PlanningSessions {
               .filter((item) => item.stage === "card")
               .map((item) => this.#proposalView(open, item)),
           }),
+      ...this.#waitsField(open),
       ...cardsField(open.cards),
       ...(open.refusals.length === 0
         ? {}
@@ -4168,6 +4356,12 @@ export class PlanningSessions {
       files: [...open.files],
       ...this.#chatFields(open, sessions),
     };
+  }
+
+  /** The view's `waitsFor`, when the thread waits for something (DIPO-622). */
+  #waitsField(open: Open): { waitsFor?: WaitsFor } {
+    const waitsFor = this.#waitsFor(open);
+    return waitsFor === undefined ? {} : { waitsFor };
   }
 
   /** What `/model`, `/effort`, `/context` and `/cost` read of the thread (DIPO-547). */

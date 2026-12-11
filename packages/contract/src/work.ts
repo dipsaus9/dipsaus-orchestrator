@@ -1102,9 +1102,18 @@ export const PlanningProposalView = z.object({
   detail: z.string().optional(),
   review: PlanningProposalReview.optional(),
   fixStart: PlanningFixStart.optional(),
+  // True once the backlog PR of every story it filed merged, so each is on the base (DIPO-622).
+  onBase: z.boolean().optional(),
   at: Timestamp,
 });
 export type PlanningProposalView = z.infer<typeof PlanningProposalView>;
+
+// What a thread waits for before it goes on (DIPO-622): `maintainer` while a proposal, a question or a
+// card is open, or the chain of automatic turns reached its cap; `filing` while a confirmed filing
+// has not landed.
+export const KNOWN_WAITS_FOR = ["maintainer", "filing"] as const;
+export const WaitsFor = openEnum(KNOWN_WAITS_FOR);
+export type WaitsFor = z.infer<typeof WaitsFor>;
 
 // A proposal block the engine refused, with its problems, as the message to the session listed them.
 export const PlanningRefusal = z.object({ at: Timestamp, problems: z.array(z.string()) });
@@ -1224,6 +1233,9 @@ export const PlanningView = z.object({
   messages: z.array(PlanningMessageView).optional(),
   proposals: z.array(PlanningProposalView).optional(),
   refusals: z.array(PlanningRefusal).optional(),
+  // What the thread waits for while its model session waits (DIPO-622); absent when it waits for
+  // nothing but the maintainer's next message.
+  waitsFor: WaitsFor.optional(),
   // The action cards of the thread's answers (DIPO-525).
   cards: z.array(ChatCardView).optional(),
   // The question blocks the maintainer has not answered yet (DIPO-455).
