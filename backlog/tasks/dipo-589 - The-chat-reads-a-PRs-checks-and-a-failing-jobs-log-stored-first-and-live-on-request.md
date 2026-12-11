@@ -3,10 +3,10 @@ id: DIPO-589
 title: >-
   The chat reads a PR's checks and a failing job's log, stored first and live on
   request
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-10 16:19'
+updated_date: '2026-12-11 08:36'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -33,14 +33,14 @@ modified_files:
   - packages/engine/src/create/commands.ts
   - packages/engine/src/create/runs.ts
   - packages/engine/src/platform/host.ts
-  - packages/engine/src/prompts/contract/planning-box.md
+  - packages/engine/src/prompts/contract/assistant-box.md
   - packages/engine/src/records/story-prs.ts
   - packages/engine/src/run/chat-github.ts
   - packages/engine/src/run/chat-stored-prs.ts
   - packages/engine/src/run/chat-tools.ts
   - packages/engine/src/workers/claude-cli/tools.ts
   - packages/engine/test/box/mcp-endpoint.test.ts
-  - packages/engine/test/prompts/golden/system-planning-box-planner.md
+  - packages/engine/test/prompts/golden/system-assistant-box-assistant.md
   - packages/engine/test/run/chat-github-tools.test.ts
   - packages/engine/test/run/chat-tools-history.test.ts
   - packages/engine/test/run/chat-tools.test.ts
@@ -97,11 +97,11 @@ test_plan:
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-12-07 14:43 UTC
+Closed 2026-12-11 08:36 UTC
 - Criteria met: 5 of 5 (as the worker reported them)
 - Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 3, failed 1
-- Budget used: 331,928 of 800,000 tokens
+- Review rounds: 5, failed 1
+- Budget used: 440,033 of 800,000 tokens
 - Runs: 1; resumes: 0
 - Parks: none
 - Grants: none
