@@ -10,7 +10,7 @@ export {
   unkeyedPassingHashes,
 } from "./decisions";
 export type { GateDecisionRecord, RuleResult, StoreDecision } from "./decisions";
-export { gateConfigOf, GateStore } from "./feature";
+export { evaluationOf, gateConfigOf, GateStore, storyGateResult } from "./feature";
 export type { BaseCheckout, GateEvaluation, GateStoreDeps, StoredGateDecision } from "./feature";
 export { BaseTreeCache, listTreeFiles, treePaths } from "./tree";
 export { readGateInput, StoryNotFoundError, waitingOnOf } from "./read";

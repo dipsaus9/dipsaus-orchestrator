@@ -95,6 +95,8 @@ function stamp(view: Awaited<ReturnType<typeof mount>>, events: [number, string,
 }
 
 const SKILLS = "Write proposed decision 0023 on granting skills and plugins to each session";
+const SKILLS_LINE =
+  "As maintainer I want a proposed decision on how each session is granted skills and plugins so that every role gets only what it needs.";
 
 /** The mock of `now`: two stories can start, two wait, three are not Ready yet. */
 function nowScenario() {
@@ -133,6 +135,7 @@ function nowScenario() {
           warnings: [],
           rules: 31,
           touches: ["docs/decisions/", "packages/engine/src/workers/"],
+          storyLine: SKILLS_LINE,
         },
       ],
     ]),

@@ -5,18 +5,18 @@
 [hi]**CAN START NOW**[/]                                              [dim]2  [/][faint]│[/]  [dim]READY · tier M · next up[/]
 [sel][acc]▌[/] [ok]→[/] [dim]DIPO-519[/]  [hi]Write proposed decision 0023…   [/][dim]M[/]  [ok]next up[/]      [/][faint]│[/]  [hi]**DIPO-519 Write proposed decision 0023 on**[/]
   [ok]→[/] [dim]DIPO-521[/]  Show granted skills in the card [dim]S[/]  [dim]ready[/]        [faint]│[/]  [hi]**granting skills and plugins to each session**[/]
-                                                              [faint]│[/]
-[dim]SLOTS[/]                                [dim]1 of 3 running · 2 free  [/][faint]│[/]  [dim]Gate     [/][ok]✓[/] 31 rules
+                                                              [faint]│[/]  As maintainer I want a proposed decision on how
+[dim]SLOTS[/]                                [dim]1 of 3 running · 2 free  [/][faint]│[/]  each session is granted skills and plugins so
+                                                              [faint]│[/]  that every role gets only what it needs.
+[dim]  2 waiting on a dependency · 3 not Ready yet[/]                 [faint]│[/]
+[dim]  [acc]→[/] plan view shows them by milestone[/]                         [faint]│[/]  [dim]Gate     [/][ok]✓[/] 31 rules
                                                               [faint]│[/]  [dim]Needs    [/][ok]all done[/]
-[dim]  2 waiting on a dependency · 3 not Ready yet[/]                 [faint]│[/]  [dim]Unblocks [/]DIPO-518
-[dim]  [acc]→[/] plan view shows them by milestone[/]                         [faint]│[/]  [dim]Touches  [/]docs/decisions/
+                                                              [faint]│[/]  [dim]Unblocks [/]DIPO-518
+                                                              [faint]│[/]  [dim]Touches  [/]docs/decisions/
                                                               [faint]│[/]  [dim]         [/]packages/engine/src/workers/
                                                               [faint]│[/]
                                                               [faint]│[/]  [dim]Starts on r, or by itself as next up once[/]
                                                               [faint]│[/]  [dim]its files overlap no running story.[/]
-                                                              [faint]│[/]
-                                                              [faint]│[/]
-                                                              [faint]│[/]
                                                               [faint]│[/]
                                                               [faint]│[/]
                                                               [faint]│[/]
@@ -31,5 +31,5 @@
 [acc]↑↓[/] move   [acc]r[/] run now   [acc]p[/] park   [acc]X[/] drop   [acc]⏎[/] story   [acc]←→[/] view   [acc]c[/] copy id          [dim][acc]\[/] show chat   [acc]:[/] commands   [acc]?[/] keys[/]
 --- notes ---
 The Queue has two views, switched with ←→ like Retro's period; the switch sits at the right end of the rooms row (`now  plan`, the current one hi and underlined in its own colour). The Queue opens on `now`; the choice is remembered.
-`now` lists only the stories that can start: Ready, dependencies Done, in next-up order (the first is next up). Under them the slots from `office.summary` and one dim line counting what is not shown, pointing at the plan view. The preview is 05-queue.txt's, plus a dim line saying how the story starts.
+`now` lists only the stories that can start: Ready, dependencies Done, in next-up order (the first is next up). Under them the slots from `office.summary` and one dim line counting what is not shown, pointing at the plan view. The preview is 05-queue.txt's, plus a dim line saying how the story starts. Under the title the story's Story line from `story.gate`, wrapped to the preview's width (DIPO-616).
 Everything 05-queue.txt binds still works here; space is left out of the footer because nothing in this view is Refined; the footer is the keys the focused story offers, so X drop and c copy id show, and the chat line and the ticker sit under the body as on every screen.

@@ -47,6 +47,44 @@ export const GATE_RULES = [
 ] as const;
 export type GateRule = (typeof GATE_RULES)[number];
 
+/**
+ * A short plain-words name per rule, so a view names a failure without 0012's table at hand
+ * (DIPO-616): `fix the Story line (R05)`. The short form of that table.
+ */
+export const GATE_RULE_NAMES: Readonly<Record<GateRule, string>> = {
+  R01a: "Status",
+  R01b: "Status",
+  R02: "Field block",
+  R03: "Subtasks",
+  R04: "Title",
+  R05: "Story line",
+  R06: "Type",
+  R07: "Milestone",
+  R08: "Criteria",
+  R09: "Criteria text",
+  R10: "Banned phrases",
+  R11: "References",
+  R12: "Reference paths",
+  R13: "Dependencies",
+  R14: "Dependency cycle",
+  R15: "Unknowns",
+  R16: "Tier",
+  R17: "Role",
+  R18: "Branch",
+  R19: "Branch in use",
+  R20: "Test plan",
+  R21: "Manual test",
+  R22: "Spike ADR",
+  R23: "Spike test plan",
+  R24: "Role scope",
+  R25: "Design inputs",
+  R26: "Contract size",
+  R29: "Test plan names",
+  R30: "Security criteria",
+  R31: "Protected paths",
+  R32: "Story size",
+};
+
 export interface GateCriterion {
   /** The number Backlog.md prints, `#<n>`. */
   readonly index: number;

@@ -32,7 +32,17 @@ import { findStoryByKey } from "../records/story-keys";
 import { StoryStoreError } from "../story-store/errors";
 import type { StoryStore } from "../story-store/store";
 import { evaluateGate, ruleCount } from "../gate/evaluate";
-import type { GateConfig, GateMode, GateResult, GateRole, GateTask } from "../gate/types";
+import { gateText, storyLines } from "../gate/rules";
+import {
+  GATE_RULE_NAMES,
+  type GateConfig,
+  type GateFailure,
+  type GateInput,
+  type GateMode,
+  type GateResult,
+  type GateRole,
+  type GateTask,
+} from "../gate/types";
 
 import { baseSha, cachedGateTasks } from "./cache";
 import { type GateDecisionRecord, storeGateDecision } from "./decisions";
@@ -87,6 +97,47 @@ export interface GateEvaluation {
   readonly rosterHash: string;
   /** The story's declared scope (its References), for the Queue's preview (DIPO-460). */
   readonly touches: readonly string[];
+  /** The text after `Story:` of the story's first Story line, trimmed; absent when it has none or it is empty (DIPO-616). */
+  readonly storyLine?: string;
+}
+
+/**
+ * The gate of `story` on `input`, in `mode`; without a mode a Ready story is checked as the pickup
+ * check sees it, any other in ready mode.
+ */
+export function evaluationOf(story: StoryId, input: GateInput, mode?: GateMode): GateEvaluation {
+  const resolved = mode ?? (input.story.status === "Ready" ? "pickup" : "ready");
+  const roster = input.roster ?? [];
+  const storyLine = storyLines(input.story.description)[0]?.trim() ?? "";
+  return {
+    story,
+    result: evaluateGate({ ...input, roster }, resolved),
+    contentHash: gateContentHash(input.story),
+    rosterHash: rosterHash(roster),
+    touches: input.story.references,
+    ...(storyLine === "" ? {} : { storyLine }),
+  };
+}
+
+/** A failure or warning as `story.gate` sends it: with its rule's name and its text (DIPO-616). */
+function ruleResult({ rule, message }: GateFailure) {
+  return { rule, message, name: GATE_RULE_NAMES[rule], text: gateText(rule, message) };
+}
+
+/** The result of the read `story.gate` for one evaluation of the story `key`. */
+export function storyGateResult(key: StoryKey, evaluation: GateEvaluation) {
+  const { result, touches, storyLine } = evaluation;
+  return {
+    story: evaluation.story,
+    key,
+    passed: result.passed,
+    failures: result.failures.map(ruleResult),
+    rules: ruleCount(result.mode),
+    ...(touches.length === 0 ? {} : { touches: [...touches] }),
+    ...(result.warnings === undefined ? {} : { warnings: result.warnings.map(ruleResult) }),
+    ...(result.waitingOn === undefined ? {} : { waitingOn: [...result.waitingOn] }),
+    ...(storyLine === undefined ? {} : { storyLine }),
+  };
 }
 
 /** The first line of a CLI error, without the command line the runner prefixes. */
@@ -198,16 +249,7 @@ export class GateStore {
     } catch (error) {
       throw gateReadError(office, story, base.base, error);
     }
-    // Without a mode, a Ready story is checked as the pickup check sees it, any other in ready mode.
-    const resolved = mode ?? (input.story.status === "Ready" ? "pickup" : "ready");
-    const roster = this.#deps.offices.roster(office);
-    return {
-      story,
-      result: evaluateGate({ ...input, roster }, resolved),
-      contentHash: gateContentHash(input.story),
-      rosterHash: rosterHash(roster),
-      touches: input.story.references,
-    };
+    return evaluationOf(story, { ...input, roster: this.#deps.offices.roster(office) }, mode);
   }
 
   /**
@@ -330,19 +372,8 @@ export class GateStore {
             if (ctx.office === undefined || identity === undefined) {
               throw new Error("story.gate runs with its office and its story resolved");
             }
-            const { result, touches } = await this.checkStory(ctx.office.officeId, identity.story);
-            return {
-              story: identity.story,
-              key: identity.key,
-              passed: result.passed,
-              failures: result.failures.map(({ rule, message }) => ({ rule, message })),
-              rules: ruleCount(result.mode),
-              ...(touches.length === 0 ? {} : { touches: [...touches] }),
-              ...(result.warnings === undefined
-                ? {}
-                : { warnings: result.warnings.map(({ rule, message }) => ({ rule, message })) }),
-              ...(result.waitingOn === undefined ? {} : { waitingOn: [...result.waitingOn] }),
-            };
+            const evaluation = await this.checkStory(ctx.office.officeId, identity.story);
+            return storyGateResult(identity.key, evaluation);
           },
         });
       },
