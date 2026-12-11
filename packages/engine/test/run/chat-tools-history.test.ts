@@ -213,6 +213,8 @@ describe("the history, run, run_tail and background tools (0025)", () => {
       "drafts",
       "retro",
       "why",
+      "pr",
+      "ci_log",
       "memory",
     ]);
     expect(PLANNING_DIPO_TOOLS).toEqual(CHAT_TOOLS.map((tool) => `mcp__dipo__${tool.name}`));

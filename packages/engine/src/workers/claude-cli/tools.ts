@@ -68,6 +68,8 @@ export const PLANNING_DIPO_TOOLS: readonly string[] = [
   "drafts",
   "retro",
   "why",
+  "pr",
+  "ci_log",
   "memory",
 ].map((tool) => `${DIPO_MCP_PREFIX}${tool}`);
 

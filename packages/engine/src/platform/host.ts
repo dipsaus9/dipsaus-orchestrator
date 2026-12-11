@@ -208,6 +208,36 @@ export interface PrReviewHost {
 }
 
 /**
+ * What the chat's tools may read of GitHub (0025): four read methods and nothing that writes. The
+ * tool modules get this and never `CodeHost`, `commentPr`, `createPr`, `closePr`, `enableAutoMerge`
+ * or `rerunFailedJobs`; an oxlint rule keeps them from importing the rest of this file. Every
+ * method throws `CodeHostError`.
+ */
+export interface GithubReads {
+  /** A pull request as the host reports it. */
+  viewPr(repo: string, number: number): Promise<HostPr>;
+  /** Every check of the pull request's head, required or not. */
+  prChecks(repo: string, number: number): Promise<PrCheck[]>;
+  /** The failed-step log tail of an Actions job's check `link`; null for any other link. */
+  failedJobLog(repo: string, link: string): Promise<string | null>;
+  /** The open pull requests of `repo` whose head branch starts with `prefix`, oldest first. */
+  listOpenPrs(repo: string, prefix: string): Promise<HostPr[]>;
+}
+
+/**
+ * Exactly the four reads of `GithubReads` from a host: a new object that holds those four methods
+ * and nothing else, so no write method of the host is reachable through it, even by a cast.
+ */
+export function githubReadsOf(host: GithubReads): GithubReads {
+  return {
+    viewPr: (repo, number) => host.viewPr(repo, number),
+    prChecks: (repo, number) => host.prChecks(repo, number),
+    failedJobLog: (repo, link) => host.failedJobLog(repo, link),
+    listOpenPrs: (repo, prefix) => host.listOpenPrs(repo, prefix),
+  };
+}
+
+/**
  * Reruns the failed jobs of a GitHub Actions run (DIPO-465): a red head whose failed required checks
  * are all infrastructure failures. Kept apart from `PrReviewHost`, like `PrStateHost`.
  */
