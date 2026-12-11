@@ -44,6 +44,7 @@ import { proxiedUsageLedger } from "../records/proxied-usage";
 import { BoxParts, partStageRoot, type BoxPartsDeps, type PartRun } from "../box/parts";
 import { boxName, type BoxNetwork, type BoxPort, stateFolderLabel } from "../box/port";
 import { startBoxWebRoute } from "../box/safe-chain-box";
+import { CheckBoxes, checkScripts, type CheckOffice } from "../box/check-box";
 import { TestBoxes, type TestBoxesDeps } from "../box/test-box";
 import {
   BOX_INDEX_DIR,
@@ -82,6 +83,7 @@ import { liveEntries } from "../backlog/lane/journal";
 import { snapshotLane } from "../backlog/lane/progress";
 import { backgroundItems } from "../views/background";
 import { deriveOfficeSummary, summarySettings } from "../overview/summary";
+import type { GithubReads } from "../platform/host";
 import { type ChatCallRecord, createChatTools } from "../run/chat-tools";
 import { startedSessionState } from "../run/started-session";
 import type { RunSteering } from "../run/control";
@@ -169,6 +171,8 @@ export interface RunsOptions {
   readonly planningDesk?: RunPorts["planningDesk"];
   /** The office's planning lane, which files a planning session's confirmed proposals (DIPO-450). */
   readonly planningLane?: RunPorts["planningLane"];
+  /** GitHub's read calls for the chat's `pr` and `ci_log` tools (0025). */
+  readonly github?: GithubReads;
   readonly planningRoleFiles?: RunPorts["planningRoleFiles"];
   readonly planningDecisionFiles?: RunPorts["planningDecisionFiles"];
   readonly planningMemory?: RunPorts["planningMemory"];
@@ -296,6 +300,8 @@ export interface EngineRuns {
   stopBoxPasses(): void;
   /** The test boxes (DIPO-309); null without a box backend. */
   readonly testBoxes: TestBoxes | null;
+  /** The chat's check boxes (DIPO-590); null without a box backend. */
+  readonly checkBoxes: CheckBoxes | null;
   /** Runs `hook` after each pass of the box minute tick (DIPO-309: the test sweep). */
   onBoxTick(hook: () => Promise<void>): void;
   /**
@@ -376,6 +382,7 @@ interface RunsPartners {
   readonly control: Partner<RunControl>;
   readonly collisions: Partner<BoxCollisions | null>;
   readonly workers: Partner<BoxWorkers>;
+  readonly checks: Partner<CheckBoxes | null>;
 }
 
 /** The box workers, the delivery of their parts and the backend, or null without a backend. */
@@ -539,6 +546,7 @@ function engineBoxWorkers(
           read: (office) => options.database()?.readOffice(office) ?? null,
           clock,
           ...(options.planningDesk === undefined ? {} : { desk: options.planningDesk }),
+          ...(options.github === undefined ? {} : { github: options.github }),
           git: (office) => options.engineGit.forOffice(office)?.objects(),
           summary: (handle, office) =>
             deriveOfficeSummary(
@@ -548,6 +556,8 @@ function engineBoxWorkers(
             ),
           version: options.version,
           journal: liveEntries,
+          check: (office) =>
+            partners.checks.connected ? partners.checks.get()?.port(office) : undefined,
           memory: (office, handle, now) => options.offices.memoryView(office, handle, now),
           background: (office, now) => {
             const handle = options.offices.get(office);
@@ -836,6 +846,7 @@ interface BoxPasses {
   readonly finishEndedBoxes: (finishOptions?: { readonly listBoxes?: boolean }) => Promise<void>;
   readonly stopBoxPasses: () => void;
   readonly testBoxes: TestBoxes | null;
+  readonly checkBoxes: CheckBoxes | null;
   readonly onBoxTick: (hook: () => Promise<void>) => void;
 }
 
@@ -868,6 +879,7 @@ function boxPassesOf(options: RunsOptions, boxed: BoxedRuns | null, paths: RunPa
           warn: (message, fields) => options.logger.warn(message, fields),
           info: (message, fields) => options.logger.info(message, fields),
         });
+  const checkBoxes = boxed === null ? null : checkBoxesOf(options, boxed);
   // What else runs on the box tick: the sweep of the tests nobody records (DIPO-309).
   const hooks: (() => Promise<void>)[] = [];
   const afterBoxPass = async (): Promise<void> => {
@@ -893,6 +905,7 @@ function boxPassesOf(options: RunsOptions, boxed: BoxedRuns | null, paths: RunPa
       boxTick = null;
     },
     testBoxes,
+    checkBoxes,
     onBoxTick: (hook) => void hooks.push(hook),
   };
 }
@@ -1325,6 +1338,7 @@ function connectRunsPartners(
     readonly control: RunControl;
     readonly collisions: BoxCollisions | null;
     readonly workers: BoxWorkers | null;
+    readonly checks: CheckBoxes | null;
   },
 ): void {
   // Box parts <-> run control: a part is taken only while its run is live, and a part that keeps
@@ -1337,6 +1351,8 @@ function connectRunsPartners(
   // part the door takes through the parts. No box workers without a box backend: nothing reads
   // the door then.
   if (services.workers !== null) partners.workers.connect(services.workers);
+  // The chat's tools call the check boxes, built after the box workers they are made from.
+  partners.checks.connect(services.checks);
 }
 
 /** The run services of the engine's offices, from claim to merge. */
@@ -1345,6 +1361,7 @@ export function buildRuns(options: RunsOptions): EngineRuns {
     control: new Partner("run control"),
     collisions: new Partner("the box collisions"),
     workers: new Partner("the box workers"),
+    checks: new Partner("the check boxes"),
   };
   const tmpRoot = realDir(options.tmpRoot);
   const paths = runPathsOf(options, tmpRoot);
@@ -1408,6 +1425,7 @@ export function buildRuns(options: RunsOptions): EngineRuns {
     control: composed.control,
     collisions,
     workers: boxed?.workers ?? null,
+    checks: passes.checkBoxes,
   });
   collisions?.start();
   return engineRunsOf(options, {
@@ -1458,6 +1476,7 @@ function engineRunsOf(
     finishEndedBoxes: passes.finishEndedBoxes,
     stopBoxPasses: passes.stopBoxPasses,
     testBoxes: passes.testBoxes,
+    checkBoxes: passes.checkBoxes,
     onBoxTick: passes.onBoxTick,
     considerFixRound: async (office, runId) => (await fixRounds?.consider(office, runId)) ?? false,
     recoverFixRounds: async () => {
@@ -1513,4 +1532,40 @@ function mergePortsOf(
       );
     },
   };
+}
+
+/** The folder of the chat's checks in the state folder (DIPO-590). */
+export const CHECK_BOX_DIR = "check-boxes";
+
+/**
+ * The chat's check boxes (DIPO-590, 0025): each check runs the office's `test` or verify at a
+ * resolved sha in a box made like a developer's, and the boxes a stopped daemon left are deleted
+ * here at start.
+ */
+function checkBoxesOf(options: RunsOptions, boxed: BoxedRuns): CheckBoxes {
+  const checks = new CheckBoxes({
+    workers: boxed.workers,
+    boxes: boxed.boxes,
+    clock: options.clock,
+    office: (office): CheckOffice | null => {
+      const git = options.engineGit.forOffice(office);
+      const handle = options.offices.get(office);
+      const config = options.offices.config(office);
+      if (git === undefined || handle === undefined || config === undefined) return null;
+      const profile = currentProfile(handle);
+      if (profile === null) return { ok: false, reason: "the office has no run profile yet" };
+      const scripts = checkScripts({ profile: profile.profile, config });
+      return scripts.ok ? { ok: true, git, scripts: scripts.scripts } : scripts;
+    },
+    tracked: async (office, sha, file) => {
+      const entry = await options.engineGit.forOffice(office)?.objects().entry(sha, file);
+      return entry?.type === "blob";
+    },
+    newId: () => options.ids.next("chk"),
+    root: join(options.stateDir, CHECK_BOX_DIR),
+    warn: (message, fields) => options.logger.warn(message, fields),
+    info: (message, fields) => options.logger.info(message, fields),
+  });
+  void checks.sweep().catch(() => undefined);
+  return checks;
 }

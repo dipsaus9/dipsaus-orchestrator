@@ -129,6 +129,7 @@ import { boxModelEnvironment, type ProxyOwner, type RunningModelProxy } from "./
 import {
   BoxError,
   BUILD_BOX_RUN_PREFIX,
+  CHECK_BOX_RUN_PREFIX,
   type BoxClientCommand,
   type BoxNetwork,
   type BoxLog,
@@ -1935,6 +1936,8 @@ export class BoxWorkers {
       // A test box lives as long as its test (DIPO-419): only run/tests.ts deletes it, when the
       // test closes or at recovery when its test is gone (`TestBoxes.close`, `TestBoxes.sweep`).
       if (runId.startsWith(TEST_BOX_RUN_PREFIX)) continue;
+      // A check box (DIPO-590) lives as long as its check: only `CheckBoxes` deletes it.
+      if (runId.startsWith(CHECK_BOX_RUN_PREFIX)) continue;
       const state = ended(runId);
       if (state === BOX_WAITING) {
         // The story waits: its box stops, files kept, until its next session (DIPO-278).

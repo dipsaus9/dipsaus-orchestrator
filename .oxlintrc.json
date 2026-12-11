@@ -676,10 +676,82 @@
     // through the read-only connection and the read views only; it may not import the command bus,
     // the Backlog CLI runner, the process runner, the code host or the git write module. Proven in
     // test/lint-boundaries/lint-chat-tools.test.ts. The sync process entries of the engine block are
-    // repeated, because an override replaces the rule's options.
+    // repeated, because an override replaces the rule's options, and so are the clock entries of the
+    // base rule. GitHub is reached through GithubReads only: the host module is imported by name
+    // (allowImportNames) and no GitHub write method is called.
     {
-      "files": ["packages/engine/src/run/chat-tools.ts"],
+      "files": [
+        "packages/engine/src/run/chat-tools.ts",
+        "packages/engine/src/run/chat-github.ts",
+        "packages/engine/src/run/chat-stored-prs.ts"
+      ],
       "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "Date",
+            "property": "now",
+            "message": "Read time and arm timers only through the injected Clock (0017); the real clock belongs in packages/engine/src/platform/."
+          },
+          {
+            "object": "globalThis",
+            "property": "setTimeout",
+            "message": "Read time and arm timers only through the injected Clock (0017); the real clock belongs in packages/engine/src/platform/."
+          },
+          {
+            "object": "globalThis",
+            "property": "setInterval",
+            "message": "Read time and arm timers only through the injected Clock (0017); the real clock belongs in packages/engine/src/platform/."
+          },
+          {
+            "object": "globalThis",
+            "property": "setImmediate",
+            "message": "Read time and arm timers only through the injected Clock (0017); the real clock belongs in packages/engine/src/platform/."
+          },
+          {
+            "object": "globalThis",
+            "property": "clearTimeout",
+            "message": "Read time and arm timers only through the injected Clock (0017); the real clock belongs in packages/engine/src/platform/."
+          },
+          {
+            "object": "globalThis",
+            "property": "clearInterval",
+            "message": "Read time and arm timers only through the injected Clock (0017); the real clock belongs in packages/engine/src/platform/."
+          },
+          {
+            "object": "globalThis",
+            "property": "clearImmediate",
+            "message": "Read time and arm timers only through the injected Clock (0017); the real clock belongs in packages/engine/src/platform/."
+          },
+          {
+            "property": "commentPr",
+            "message": "The chat's tool handlers call no GitHub write (0025): GithubReads has four read methods, and commentPr is not one of them."
+          },
+          {
+            "property": "createPr",
+            "message": "The chat's tool handlers call no GitHub write (0025): GithubReads has four read methods, and createPr is not one of them."
+          },
+          {
+            "property": "updatePr",
+            "message": "The chat's tool handlers call no GitHub write (0025): GithubReads has four read methods, and updatePr is not one of them."
+          },
+          {
+            "property": "closePr",
+            "message": "The chat's tool handlers call no GitHub write (0025): GithubReads has four read methods, and closePr is not one of them."
+          },
+          {
+            "property": "enableAutoMerge",
+            "message": "The chat's tool handlers call no GitHub write (0025): GithubReads has four read methods, and enableAutoMerge is not one of them."
+          },
+          {
+            "property": "disableAutoMerge",
+            "message": "The chat's tool handlers call no GitHub write (0025): GithubReads has four read methods, and disableAutoMerge is not one of them."
+          },
+          {
+            "property": "rerunFailedJobs",
+            "message": "The chat's tool handlers call no GitHub write (0025): GithubReads has four read methods, and rerunFailedJobs is not one of them."
+          }
+        ],
         "no-restricted-imports": [
           "error",
           {
@@ -716,8 +788,20 @@
                 "message": "The chat's tool handlers start no process (0025): they read through the read-only connection and the read views only."
               },
               {
+                "group": ["**/box/check-box", "**/box/workers", "**/box/verify"],
+                "message": "The chat's tool handlers never reach the check runner, the box workers or the box command runner (0025): a check starts only through the narrow `CheckPort` of `box/check-port`."
+              },
+              {
                 "group": ["**/platform/host"],
-                "message": "The chat's tool handlers never get the code host (0025): CodeHost writes GitHub. A GitHub read goes through its own read-only interface."
+                "allowImportNames": [
+                  "GithubReads",
+                  "HostPr",
+                  "PrCheck",
+                  "CheckBucket",
+                  "CodeHostError",
+                  "actionsJobOf"
+                ],
+                "message": "The chat's tool handlers never get the code host (0025): CodeHost, GhHost and the write interfaces write GitHub. They import only GithubReads and the read types and helpers of platform/host."
               },
               {
                 "group": [

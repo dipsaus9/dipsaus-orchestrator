@@ -11,6 +11,7 @@ import { pushRef } from "../git/write";
 import { OfficeGit } from "../git";
 import { runGitStep } from "../git/runner";
 import { HARDENED_CONFIG } from "../git/hardened";
+import { CheckBoxes } from "../box/check-box";
 import { spawn } from "node:child_process";
 
 export const reached = [
@@ -22,5 +23,6 @@ export const reached = [
   runGitStep,
   HARDENED_CONFIG,
   spawn,
+  CheckBoxes,
 ];
 export type Reached = [CommandContext, StoryStore, CodeHost];

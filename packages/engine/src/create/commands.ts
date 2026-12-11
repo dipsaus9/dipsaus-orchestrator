@@ -19,6 +19,7 @@ import { gitStoryMergeOps } from "../merge/story-git";
 import { Reconciler } from "../reconcile/feature";
 import { gitParkWriter, gitUnparkWriter } from "../run/park";
 import { IdeaAnswers } from "../run/idea-answers";
+import { githubReadsOf } from "../platform/host";
 import { createUlid } from "../platform/ids";
 import { background } from "../platform/background";
 import { signalProcess } from "../platform/process";
@@ -92,9 +93,10 @@ function runsOf(
     onChanged: core.onChanged,
     logger: core.logger.child({ component: "runs" }),
     storyStore: core.stories,
+    github: githubReadsOf(core.host),
     storyPr: story.storyPrs,
     holdResumer: () => story.planning,
-    // A story resumed to wait In Review again goes back to the auto-merge (0002).
+    // A story resumed to wait In Review goes back to the auto-merge (0002).
     mergeReentry: () => partners.autoMerge.get(),
     autoMergeGuard: story.autoMergeGuard,
     ...(deps.workerPort === undefined ? {} : { workerPort: deps.workerPort }),
@@ -109,7 +111,7 @@ function runsOf(
     planningLane: (office) => story.lane.planning(office),
     // ... and checks its role proposals against the role files on the base (DIPO-474).
     planningRoleFiles: (office) => offices.roleFiles(office),
-    // ... and the ADR quotes of its summaries against the decision files there (DIPO-505).
+    // ... and the ADR quotes of its summaries against the decision files (DIPO-505).
     planningDecisionFiles: (office) => offices.decisionFiles(office),
     planningMemory: (office, handle, now) => offices.memoryView(office, handle, now),
     // ... and a fix's limits against the base's code owners file (0026).
@@ -117,8 +119,7 @@ function runsOf(
       const codeowners = offices.codeowners(office);
       return codeowners === undefined ? undefined : { codeowners, storyFolders: [BACKLOG_FOLDER] };
     },
-    // The question code asks before a proposal's card lists the office's open milestones (0026),
-    // read through the engine's own `office.milestones`: a milestone with an open story, or none yet.
+    // A proposal card's question lists the open milestones (0026), read through `office.milestones`.
     planningMilestones: (office) => {
       const read = core.registry.read(officeMilestones.name);
       if (read === undefined || read.waits) return [];
