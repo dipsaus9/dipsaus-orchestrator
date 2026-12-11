@@ -2,6 +2,7 @@
 // pickers of `/model`, `/effort` and `/resume`, `/context`, `/cost`, `/compact`, `/clear` and
 // `/help`, with the screens of `docs/design/chat-cli/screens/` cell for cell.
 
+import { MEMORY } from "../test/support/memory-fixture";
 import { afterEach, describe, expect, it } from "bun:test";
 
 import {
@@ -174,6 +175,7 @@ describe("the list of slash commands, pure (DIPO-547)", () => {
       "resume",
       "compact",
       "cost",
+      "memory",
       "copy",
       "new",
       "end",
@@ -225,7 +227,7 @@ describe("the / list and ? (chat-cli 03)", () => {
     await ui.press("/");
     await ui.waitFor("↑↓ more");
     await Bun.sleep(100);
-    expectScreen(ui, "03-input-menus.txt", "K3 Slash commands: / opens", 16);
+    expectScreen(ui, "03-input-menus.txt", "K3 Slash commands: / opens", 15);
   });
 
   it("narrows as the maintainer types, cell for cell", async () => {
@@ -648,5 +650,42 @@ describe("/copy (DIPO-561)", () => {
   it("is in the narrowed list and /help", () => {
     expect(slashMatches("co").map((command) => command.name)).toContain("copy");
     expect(parseSlash("/copy 2")).toEqual({ name: "copy", rest: "2" });
+  });
+});
+
+describe("/memory (DIPO-602)", () => {
+  it("lists the rules with their check marks and the watch list with sightings, age and stale or due marks, and sends nothing to the model", async () => {
+    const { ui, session } = await openChat(planningView());
+    session.memory = MEMORY;
+    const before = session.commands.length;
+    await ui.press("/memory");
+    await ui.press("enter");
+    const frame = await ui.waitFor("Watch list (2)");
+    expect(frame).toContain("Rules (2)");
+    expect(frame).toContain(
+      "The code wins over a stale mock (2026-12-07, docs/design/tui-v2/spec.md)",
+    );
+    expect(frame).toContain("check: decided 220 days ago, more than 180");
+    expect(frame).toContain("failed to load: .dipo/memory.md:5: a rule needs a date");
+    expect(frame).toContain("Retro rows never wrap");
+    expect(frame).toContain("seen 3 times");
+    expect(frame).toContain("10 days old");
+    expect(frame).toContain("due");
+    expect(frame).toContain("seen 1 time");
+    expect(frame).toContain("71 days old");
+    expect(frame).toContain("stale");
+    expect(session.reads.some((read) => read.name === "office.memory")).toBe(true);
+    expect(session.commands.length).toBe(before);
+  });
+
+  it("says an engine refusal in the output", async () => {
+    const { ui } = await openChat(planningView());
+    await ui.press("/memory");
+    await ui.press("enter");
+    await ui.waitFor("capability.missing");
+  });
+
+  it("is in the list of commands", () => {
+    expect(slashMatches("mem").map((command) => command.name)).toEqual(["memory"]);
   });
 });

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 
 import { type Event, StreamName } from "@dipsaus-orchestrator/contract";
 
+import { MEMORY } from "../test/support/memory-fixture";
 import { goldenSnapshots, OFFICES } from "../test/support/fake-session";
 import { mount } from "../test/support/setup";
 import { BATCH_MS } from "./batch";
@@ -235,5 +236,33 @@ describe("the Roles room's chat (DIPO-475, DIPO-526)", () => {
     expect(session.commands.find((c) => c.name === "planning.confirm")?.args).toEqual({
       proposal: 1,
     });
+  });
+});
+
+describe("the Roles room's rules (DIPO-602)", () => {
+  it("shows the rules of .dipo/memory.md in their own section with their check marks, and each refused line as a load problem", async () => {
+    const { ui, session } = await open();
+    session.roles = ROLES;
+    session.memory = MEMORY;
+    await ui.press("6");
+    const frame = await ui.waitFor("Rules of .dipo/memory.md");
+    expect(frame).toContain("The code wins over a stale mock");
+    expect(frame).toContain("Keep PRs small");
+    expect(frame).toContain("check: decided 220 days ago");
+    expect(frame).toContain("lines that failed to load");
+    expect(frame).toContain(".dipo/memory.md:5: a rule needs a date");
+    // The roster's own load problem stays where it was.
+    expect(frame).toContain(".dipo/roles/broken.md");
+    expect(session.reads.some((read) => read.name === "office.memory")).toBe(true);
+  });
+
+  it("shows no rules section when the memory file has no rule and no problem", async () => {
+    const { ui, session } = await open();
+    session.roles = ROLES;
+    session.memory = { rules: [], problems: [], watch: [] };
+    await ui.press("6");
+    await ui.waitFor("Builds a story");
+    await Bun.sleep(50);
+    expect(ui.frame()).not.toContain("Rules of .dipo/memory.md");
   });
 });

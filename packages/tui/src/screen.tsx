@@ -166,6 +166,8 @@ function screenKeys(props: ScreenProps, columns: number): Hint[] {
     back: props.focus.back,
     ascii: display.ascii,
     retroList: props.retro.list !== null,
+    retroWatch: props.retro.watching,
+    watchItems: (props.retro.memory.result?.watch.length ?? 0) > 0,
     queue: { view: home.queueView, head: home.queueHead },
     backgroundRow: home.backgroundItem !== null,
     planning: {
