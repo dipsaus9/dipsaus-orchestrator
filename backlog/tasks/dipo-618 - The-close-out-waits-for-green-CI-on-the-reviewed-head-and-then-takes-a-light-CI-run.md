@@ -3,10 +3,10 @@ id: DIPO-618
 title: >-
   The close-out waits for green CI on the reviewed head and then takes a light
   CI run
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-12-11 10:22'
-updated_date: '2026-12-11 12:56'
+updated_date: '2026-12-11 13:56'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -93,10 +93,6 @@ test_plan:
     - kind: "manual"
       check: "After the merge, a rebuilt dipo and a daemon restart, let a small story with no ADR change run through review and merge, and watch its PR's CI runs"
       expect: "The reviewed head runs the full CI once during the review. The close-out commit's run has scope closeout, skips the heavy jobs, and ci-ok turns green within minutes"
-park:
-  reason: "worker-failed"
-  from: "In Progress"
-  note: "plan limit (no reset time given)"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -134,4 +130,6 @@ Parked 2026-12-11 12:56 UTC: worker-failed
 - Review rounds: 2, failed 2 of 3
 - Budget used: 351,611 of 2,000,000 tokens; 110 of 300 turns; 29 of 180 minutes
 - Last good commit: 488f7323310702204c50f1feeba08334e758ff9d
+
+Resumed 2026-12-11 13:56 UTC; grants: none; note: none
 <!-- SECTION:NOTES:END -->
