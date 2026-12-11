@@ -754,7 +754,7 @@ describe("Esc twice rewinds (DIPO-549, chat.rewind)", () => {
     await ui.press("escape");
     await Bun.sleep(100);
     expect(ui.frame()).not.toContain("Rewind");
-    expect(ui.frame()).toContain("? for shortcuts");
+    expect(ui.frame()).toContain("esc again to clear");
     await ui.press("backspace");
     await ui.press("escape");
     await ui.press("escape");
@@ -981,5 +981,59 @@ describe("a fix proposal's card draws 07-fix-card.txt", () => {
     await ui.waitFor("Fix it now?");
     await Bun.sleep(150);
     expectScreen(ui, "07-fix-card.txt", "K7 A fix proposal's card");
+  });
+});
+
+async function typed() {
+  const opened = await openChat(planningView({ state: "waiting" }), INTERRUPT_OUTPUT);
+  opened.session.historyRows = REWIND_HISTORY;
+  await opened.ui.waitFor("? for shortcuts");
+  for (const key of ["o", "n", "e", "\\", "enter", "t", "w", "o"]) await opened.ui.press(key);
+  await opened.ui.waitFor("two_");
+  return opened;
+}
+
+describe("Esc twice clears a typed draft (DIPO-614)", () => {
+  it("keeps the draft on one Esc with the hint, and empties every line on the second", async () => {
+    const { ui } = await typed();
+    await ui.press("escape");
+    const frame = await ui.waitFor("esc again to clear");
+    expect(frame).toContain("one");
+    expect(frame).toContain("two");
+    await ui.press("escape");
+    await ui.waitFor("? for shortcuts");
+    expect(ui.frame()).not.toContain("one");
+    expect(ui.frame()).not.toContain("two");
+    // A third Esc right after opens no picker.
+    await ui.press("escape");
+    await Bun.sleep(100);
+    expect(ui.frame()).not.toContain("Rewind");
+  });
+
+  it("leaves the draft when the Escs are more than a second apart or a key comes between", async () => {
+    const { ui, clock } = await typed();
+    await ui.press("escape");
+    clock.advance(1500);
+    await ui.press("escape");
+    await ui.waitFor("esc again to clear");
+    expect(ui.frame()).toContain("two");
+    await ui.press("x");
+    await ui.press("escape");
+    await Bun.sleep(100);
+    expect(ui.frame()).toContain("twox");
+    expect(ui.frame()).not.toContain("? for shortcuts");
+    await ui.press("backspace");
+    expect(ui.frame()).not.toContain("esc again to clear");
+  });
+
+  it("still clears a recalled message and stops an answer without clearing the input", async () => {
+    const { ui, session } = await openChat(planningView({ state: "waiting" }), INTERRUPT_OUTPUT);
+    session.historyRows = REWIND_HISTORY;
+    await ui.waitFor("? for shortcuts");
+    await ui.press("up");
+    await ui.waitFor("esc clear");
+    await ui.press("escape");
+    await ui.waitFor("? for shortcuts");
+    expect(ui.frame()).not.toContain("esc again to clear");
   });
 });

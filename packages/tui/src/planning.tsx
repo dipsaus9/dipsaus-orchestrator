@@ -202,6 +202,8 @@ export interface Planning {
   readonly shortcuts: boolean;
   /** The input holds an earlier message that Up recalled (DIPO-546). */
   readonly recalling: boolean;
+  /** An Esc on a typed draft waits for a second one to clear it. */
+  readonly clearing: boolean;
   /** The chat's action cards and what became of the ones sent (DIPO-525). */
   readonly chatCards: ChatCards;
   /** The number of the proposal whose form the input holds, or null. */
@@ -1067,6 +1069,7 @@ function useRewind(
   const { actions, state } = args;
   const [picker, setPicker] = useState<RewindPicker | null>(null);
   const lastEsc = useRef<number | null>(null);
+  const [armed, setArmed] = useState(false);
   const open = async () => {
     if (state.office === null || thread === null) return;
     const outcome = await actions.readHistory(state.office);
@@ -1097,17 +1100,29 @@ function useRewind(
   };
   return {
     picker,
-    /** An Esc that did nothing else; true when it was the second of a double tap. */
-    tap(): boolean {
+    /** The first Esc of a double tap on a typed draft was pressed: the hint offers the clear. */
+    armed,
+    /**
+     * An Esc that did nothing else; true when it was the second of a double tap. On a typed draft
+     * the second Esc empties the input, on an empty one it opens the picker.
+     */
+    tap(typed = false): boolean {
       const now = args.clock.now();
       const second = lastEsc.current !== null && now - lastEsc.current <= DOUBLE_ESC_MS;
       lastEsc.current = second ? null : now;
-      if (second) void open();
+      setArmed(typed && !second);
+      if (second) {
+        if (typed) setDraft("");
+        else void open();
+      }
       return second;
     },
     /** The keys of the picker while it is open, true when taken; any key but Esc ends a double tap. */
     key(key: Key): boolean {
-      if (!key.escape) lastEsc.current = null;
+      if (!key.escape) {
+        lastEsc.current = null;
+        if (armed) setArmed(false);
+      }
       if (picker === null) return false;
       if (key.escape) setPicker(null);
       else if (key.upArrow) setPicker({ ...picker, at: Math.max(0, picker.at - 1) });
@@ -1147,8 +1162,8 @@ function interruptAnswer(args: PlanningArgs, draft: string, setDraft: (draft: st
 }
 
 /**
- * Esc stops the answer in progress; then it clears a recalled message; then, on an empty input,
- * a second Esc in a row opens the rewind picker. Chat stays open.
+ * Esc stops the answer in progress; then it clears a recalled message; then a second Esc in a row
+ * empties a typed draft, or on an empty input opens the rewind picker. Chat stays open.
  */
 function escape(
   args: PlanningArgs,
@@ -1162,7 +1177,7 @@ function escape(
 ): void {
   args.setMessage(null);
   if (on.answering) interruptAnswer(args, on.draft, on.setDraft);
-  else if (!on.history.clear() && on.draft === "") on.rewinding.tap();
+  else if (!on.history.clear()) on.rewinding.tap(on.draft !== "");
 }
 
 /** `/end` was sent: the draft goes and the end question asks. */
@@ -1323,6 +1338,7 @@ export function usePlanning(args: PlanningArgs): Planning {
     asking: state.planning === null || questions.dialog !== null ? null : cards.asking,
     rewinding: rewinding.picker,
     recalling: history.recalling,
+    clearing: rewinding.armed,
     menu: slash.menu ?? mention.menu,
     choosing: slash.picker,
     local: slash.local,
@@ -1924,6 +1940,7 @@ export function PlanningMode(props: PlanningModeProps) {
     rows: editing === null ? FULL_INPUT_ROWS : FORM_ROWS,
     focused: true,
     recalling: planning.recalling,
+    clearing: planning.clearing,
     ascii,
     idle: "",
     panel: false,

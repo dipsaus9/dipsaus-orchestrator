@@ -22,6 +22,7 @@ import { branchDiff } from "../story-pr/git";
 import type { CommandServices } from "./commands";
 import { controlFeature, sumOverOffices } from "./control";
 import { trackUpdate } from "../views/background";
+import { memoryDeskItems } from "../views/memory";
 import { SelfUpdate } from "../update/self-update";
 import { selfUpdateOf, updateDeskItems } from "./update-service";
 import type { Core } from "./core";
@@ -130,6 +131,11 @@ export function featureList(core: Core, services: Services): FeatureModule[] {
           ...story.lane.deskItems(handle, now),
           ...story.backlogPrs.loadFailureDeskItems(handle.officeId as OfficeId),
           ...updateDeskItems(selfUpdate, handle.officeId as OfficeId, now),
+          // A stale watch item, a rule to check and a refused line of the chat memory (0028, DIPO-602).
+          ...memoryDeskItems(
+            core.offices.memoryView(handle.officeId as OfficeId, handle, now),
+            now,
+          ),
         ],
         // The stories offered for free run slots (DIPO-440, 0010).
         nextUp: (handle) => commands.nextUp.offers(handle.officeId as OfficeId),

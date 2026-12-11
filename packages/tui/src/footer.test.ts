@@ -307,6 +307,7 @@ describe("the key table of DIPO-479", () => {
     expect(entries.get("chatPick")).toBe("1-3");
     expect(FOOTER_KEYS.find((key) => key.id === "askPick")?.key).toBe("1-3");
     expect(entries.get("chatInterrupt")).toBe("esc");
+    expect(entries.get("chatClear")).toBe("esc esc");
     expect(entries.get("chatHistory")).toBe("↑");
     expect(entries.get("chatShortcuts")).toBe("?");
     expect(entries.get("chatLeave")).toBe("1-4 6");
@@ -387,5 +388,20 @@ describe("no key is the backtick (DIPO-563)", () => {
     expect(keyOf("chatFullScreen")).toBe("shift-tab");
     expect(FOOTER_KEYS.find((entry) => entry.id === "chatFullScreen")?.key).toBe("shift-tab");
     expect(FOOTER_KEYS.find((entry) => entry.id === "retroTable")?.key).toBe("v");
+  });
+});
+
+describe("the retro room's watch list keys (DIPO-602)", () => {
+  it("offers w only while the room has watch items, and gives the focused item seen, drop and file", () => {
+    expect(texts("retro")).not.toContain("w watch list");
+    expect(texts("retro", { ...ctx, watchItems: true })).toContain("w watch list");
+    expect(texts("retroWatch")).toEqual([
+      "↑↓ move",
+      "s seen again",
+      "x drop",
+      "f file as a story",
+      "esc back",
+      "q q quit",
+    ]);
   });
 });

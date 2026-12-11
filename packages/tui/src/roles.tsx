@@ -2,6 +2,8 @@
 // each with its purpose, model and effort, the files that failed to load below them with their
 // problem, and the selected role's instructions beside the list. Read-only. The engine holds the
 // roster (`office.roles`); the TUI reads it when the room opens and again on `roles.changed`.
+// The rules of `.dipo/memory.md` (0028, DIPO-602) show in their own section below the roles, each with
+// the mark `office.memory` gave it, and each refused line of the file shows as a load problem.
 // Up and down select a role, PgUp and PgDn scroll its instructions; Esc goes back home. Its footer
 // keys come from the key registry (`FOOTER_KEYS`).
 
@@ -9,6 +11,7 @@ import type { OfficeStore, OfficeStoreState } from "@dipsaus-orchestrator/client
 import type {
   EngineError,
   InvalidRoleFile,
+  MemoryView,
   OfficeId,
   RoleView,
 } from "@dipsaus-orchestrator/contract";
@@ -18,6 +21,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import type { TuiActions } from "./app";
 import { Colored } from "./colour";
 import { truncate, wrapWords } from "./format";
+import { type MemoryState, ruleText, useMemory } from "./memory";
 import type { Display } from "./options";
 import { glyphs } from "./views";
 
@@ -44,6 +48,8 @@ export function listWidth(columns: number): number {
 export interface Roles {
   readonly result: RolesResult | null;
   readonly error: EngineError | null;
+  /** The chat's memory: the rules and the lines of the memory file that failed to load. */
+  readonly memory: MemoryState;
   /** The selected role's index among `result.roles`. */
   readonly selected: number;
   /** The first instruction line shown. */
@@ -72,6 +78,7 @@ export function useRoles(options: {
     result: RolesResult | null;
     error: EngineError | null;
   }>({ result: null, error: null });
+  const memory = useMemory({ store, actions, office, active });
   const [selected, setSelected] = useState(0);
   const [top, setTop] = useState(0);
 
@@ -112,6 +119,7 @@ export function useRoles(options: {
   const last = Math.max(0, lines.length - height);
   return {
     ...state,
+    memory,
     selected: at,
     top: Math.min(top, last),
     onKey: (input, key) => {
@@ -145,9 +153,73 @@ interface ListRow {
   readonly node: ReactNode;
 }
 
+/** The rules of the memory file with their marks, then the lines that failed to load. */
+function memoryRows(memory: MemoryView, display: Display, left: number): ListRow[] {
+  const listed: ListRow[] = [];
+  if (memory.rules.length > 0) {
+    listed.push({
+      key: "rules",
+      node: (
+        <Colored display={display} role="hi" bold wrap="truncate-end">
+          {" Rules of .dipo/memory.md"}
+        </Colored>
+      ),
+    });
+  }
+  for (const rule of memory.rules) {
+    const lines = wrapWords(ruleText(rule), left - 4);
+    lines.forEach((line, i) => {
+      listed.push({
+        key: `rule:${rule.line}:${i}`,
+        node: (
+          <Colored display={display} wrap="truncate-end">
+            {`   ${line}`}
+          </Colored>
+        ),
+      });
+    });
+    if (rule.check !== undefined) {
+      wrapWords(`check: ${rule.check}`, left - 6).forEach((line, i) => {
+        listed.push({
+          key: `rule:${rule.line}:check:${i}`,
+          node: (
+            <Colored display={display} role="err" wrap="truncate-end">
+              {`     ${line}`}
+            </Colored>
+          ),
+        });
+      });
+    }
+  }
+  if (memory.problems.length > 0) {
+    listed.push({
+      key: "problems",
+      node: (
+        <Colored display={display} role="err" wrap="truncate-end">
+          {" ! lines that failed to load"}
+        </Colored>
+      ),
+    });
+    memory.problems.forEach((problem, p) => {
+      wrapWords(problem, left - 4).forEach((line, i) => {
+        listed.push({
+          key: `problem:${p}:${i}`,
+          node: (
+            <Colored display={display} role="err" wrap="truncate-end">
+              {`   ${line}`}
+            </Colored>
+          ),
+        });
+      });
+    });
+  }
+  return listed;
+}
+
 /** The left column's rows: each role in three, then the files that failed to load. */
 function listRows(
   result: RolesResult,
+  memory: MemoryView | null,
   selected: number,
   display: Display,
   left: number,
@@ -207,6 +279,7 @@ function listRows(
       });
     }
   }
+  if (memory !== null) listed.push(...memoryRows(memory, display, left));
   return listed;
 }
 
@@ -245,7 +318,7 @@ export function RolesMode(props: RolesModeProps) {
       </Box>
     );
   }
-  const listed = listRows(result, roles.selected, display, left);
+  const listed = listRows(result, roles.memory.result, roles.selected, display, left);
   // Each role takes three rows; the list scrolls to keep the selected one in view.
   const first = Math.max(0, Math.min(roles.selected * 3, roles.selected * 3 + 3 - rows));
   const role = result.roles[roles.selected];

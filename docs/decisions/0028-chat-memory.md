@@ -119,7 +119,7 @@ Also by name, with their lines found when the stories are written: 0010 (the pla
 
 ## Replaced
 
-The implementation stories replace the rule that nothing carries across threads except the repository, in the PR that changes the code. The rules file and the `memory` card landed with DIPO-599 (2026-12-07) and the watch list with its four commands with DIPO-600 (2026-12-08), and the first message's memory section and the `memory` tool with DIPO-601 (2026-12-10); `/memory` and the room views are still to come.
+The implementation stories replace the rule that nothing carries across threads except the repository, in the PR that changes the code. The rules file and the `memory` card landed with DIPO-599 (2026-12-07) and the watch list with its four commands with DIPO-600 (2026-12-08), and the first message's memory section and the `memory` tool with DIPO-601 (2026-12-10); `/memory`, the Roles and Retro views and the Desk's notices landed with DIPO-602 (2026-12-11).
 
 - The watch list's commands named `dipo watch add`, `seen`, `drop` and `file` (2026-12-04). Replaced by `dipo watchlist` (2026-12-07, DIPO-600), because `dipo watch [<id>]` already follows a story's run; `dipo watch` is unchanged.
 - The path and date of the newest retro note in the first message's memory section (2026-12-04). Left out of the section (2026-12-10, DIPO-601), because M8 has not defined where retro notes live; the M8 retro-note story adds that line.

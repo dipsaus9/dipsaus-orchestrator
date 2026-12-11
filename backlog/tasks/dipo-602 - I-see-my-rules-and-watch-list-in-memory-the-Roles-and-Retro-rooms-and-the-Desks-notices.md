@@ -3,10 +3,10 @@ id: DIPO-602
 title: >-
   I see my rules and watch list in /memory, the Roles and Retro rooms and the
   Desk's notices
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-07 13:04'
+updated_date: '2026-12-11 09:04'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -24,6 +24,35 @@ references:
   - packages/tui/src/desk.tsx
   - docs/decisions/0009-tui.md
   - packages/contract/src/office.ts
+modified_files:
+  - docs/decisions/0009-tui.md
+  - docs/decisions/0022-planning-sessions.md
+  - docs/decisions/0024-office-chat.md
+  - docs/decisions/0028-chat-memory.md
+  - docs/design/chat-cli/screens/03-input-menus.txt
+  - docs/design/chat-cli/spec.md
+  - packages/engine/src/create/steps.ts
+  - packages/engine/src/views/memory.ts
+  - packages/engine/test/overview/desk.test.ts
+  - packages/tui/src/app.tsx
+  - packages/tui/src/chat-slash-state.ts
+  - packages/tui/src/chat-slash.test.tsx
+  - packages/tui/src/chat-slash.ts
+  - packages/tui/src/desk.test.tsx
+  - packages/tui/src/footer.test.ts
+  - packages/tui/src/footer.ts
+  - packages/tui/src/keys.ts
+  - packages/tui/src/memory.ts
+  - packages/tui/src/retro-watch.ts
+  - packages/tui/src/retro.test.tsx
+  - packages/tui/src/retro.tsx
+  - packages/tui/src/roles.test.tsx
+  - packages/tui/src/roles.tsx
+  - packages/tui/src/run.tsx
+  - packages/tui/src/screen.tsx
+  - packages/tui/test/support/fake-session.ts
+  - packages/tui/test/support/memory-fixture.ts
+  - packages/tui/test/support/setup.tsx
 priority: medium
 type: feature
 ordinal: 559000
@@ -65,8 +94,23 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 /memory in the chat lists the rules and the watch list with their marks and sends nothing to the model
-- [ ] #2 the Roles room shows the rules and each malformed line as a load problem, and the Retro room shows the watch list with sightings and keys that send watchlist seen, watchlist drop and watchlist file
-- [ ] #3 the Desk's notices show a stale watch item, a rule marked check and a malformed rule line
-- [ ] #4 the lines of 0022 and 0024 that 0028 names for the rooms and /memory describe them, each with its Replaced line where one is due, and 0009's keys table lists the new Retro keys
+- [x] #1 /memory in the chat lists the rules and the watch list with their marks and sends nothing to the model
+- [x] #2 the Roles room shows the rules and each malformed line as a load problem, and the Retro room shows the watch list with sightings and keys that send watchlist seen, watchlist drop and watchlist file
+- [x] #3 the Desk's notices show a stale watch item, a rule marked check and a malformed rule line
+- [x] #4 the lines of 0022 and 0024 that 0028 names for the rooms and /memory describe them, each with its Replaced line where one is due, and 0009's keys table lists the new Retro keys
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-11 09:04 UTC
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 1; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 219,472 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
