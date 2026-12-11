@@ -239,7 +239,14 @@ export interface WorkRunDeps {
   readonly statuses: (office: OfficeId) => Promise<string | null>;
   /** The office's starts paused (0020, `StartsPaused.state`): no new run starts while it holds. */
   readonly startsPaused: (office: OfficeId) => StartsPausedState | null;
-  readonly claims: { claim(office: OfficeId, request: ClaimRequest): Promise<ClaimOutcome> };
+  readonly claims: {
+    claim(office: OfficeId, request: ClaimRequest): Promise<ClaimOutcome>;
+    /** The claim's branch check as a read (DIPO-609): its refusal text, or null. */
+    checkBranch(
+      office: OfficeId,
+      request: Pick<ClaimRequest, "key" | "story" | "branch">,
+    ): Promise<string | null>;
+  };
   readonly gates: {
     recordGateDecision(
       office: OfficeId,
@@ -428,6 +435,20 @@ const SKIP_WHY: Readonly<Record<string, string>> = {
   pickupCheckFailed: "it fails its pickup check on the base",
   starting: "its start is already under way",
 };
+
+/** Why a story is skipped, for an answer whose skip carries no detail of its own (DIPO-613). */
+export function skipWhy(reason: string): string {
+  return SKIP_WHY[reason] ?? reason;
+}
+
+/**
+ * What a skip adds when the base the run decided from is older than the base the story index
+ * read: an offer comes from its own read of the base, so a confirm that races the pass reading
+ * the base for `work.run` decides from the older snapshot, which lacks a story that became Ready
+ * since (DIPO-613).
+ */
+export const BASE_BEHIND =
+  "dipo decided from the base as read before its newest commit and is reading it again now; send it again in a moment";
 
 /** `git.fetchFailed` and other git refusals as command errors; anything else as it is. */
 function commandErrorOf(error: unknown): unknown {
@@ -711,14 +732,27 @@ export class WorkRun {
             if (identity === undefined) throw new Error(`${ref} was not resolved`);
             return identity;
           });
-    return {
-      result: this.#decideEach(ctx, snapshot, read, candidates, {
-        config,
-        configHash,
-        oneStory: args.stories === undefined,
-        as,
-      }),
-    };
+    const decided = this.#decideEach(ctx, snapshot, read, candidates, {
+      config,
+      configHash,
+      oneStory: args.stories === undefined,
+      as,
+    });
+    // A decision from an older base says so, and the base is read again (DIPO-613).
+    const current = this.#deps.stories.baseSha?.(office) ?? null;
+    if (decided.skipped.length > 0 && snapshot.sha !== current) {
+      void this.refreshBase(office);
+      return {
+        result: {
+          started: decided.started,
+          skipped: decided.skipped.map((skip) => ({
+            ...skip,
+            detail: [...(skip.detail ?? [skipWhy(skip.reason)]), BASE_BEHIND],
+          })),
+        },
+      };
+    }
+    return { result: decided };
   }
 
   /**
@@ -1440,6 +1474,8 @@ export class WorkRun {
           effort: role.effort ?? null,
           kind: role.kind ?? null,
         },
+        // The story's ci-change flag at claim; its parts may write .github/workflows/ (DIPO-617).
+        ciChange: readLabels(view.labels).ciChange,
         model: caps.model,
         startSha: outcome.claim.startSha,
         branch: outcome.claim.branch,
@@ -1723,9 +1759,28 @@ export class WorkRun {
 
     const { candidate, startable } = chosen;
     const story = { story: candidate.story, key: candidate.key };
+    // The claim's own branch check, which `work.run` meets only after its answer: a collision is
+    // this story's problem, and the launch is still shown (DIPO-609).
+    let collided: string | null;
+    try {
+      collided = await deps.claims.checkBranch(office, {
+        key: candidate.key,
+        story: candidate.story,
+        branch: startable.branch,
+      });
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      collided = `the branch ${startable.branch} could not be checked on the remote: ${why}`;
+    }
     const launcher = deps.launcher;
     if (launcher === undefined) {
-      return { ...info(), story, skipped, launch: null, problem: "this daemon starts no workers" };
+      return {
+        ...info(),
+        story,
+        skipped,
+        launch: null,
+        problem: collided ?? "this daemon starts no workers",
+      };
     }
     try {
       const launch = await launcher.preview({
@@ -1740,13 +1795,13 @@ export class WorkRun {
         taskFile: startable.taskFile,
         base: read.checkout,
       });
-      return { ...info(), story, skipped, launch, problem: null };
+      return { ...info(), story, skipped, launch, problem: collided };
     } catch (error) {
       const problem =
         error instanceof PlanError
           ? planRefusedText(candidate.story, error)
           : `the launch could not be planned: ${error instanceof Error ? error.message : String(error)}`;
-      return { ...info(), story, skipped, launch: null, problem };
+      return { ...info(), story, skipped, launch: null, problem: collided ?? problem };
     }
   }
 

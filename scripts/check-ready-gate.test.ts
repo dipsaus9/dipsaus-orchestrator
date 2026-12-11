@@ -33,6 +33,10 @@ interface FixtureStory {
   readonly dependencies?: readonly string[];
   /** The branch of its field block; `<id>/export-rows` when not set. */
   readonly branch?: string;
+  /** Labels besides its tier and role (`ci-change`, DIPO-617). */
+  readonly labels?: readonly string[];
+  /** Its References; `packages/export/` when not set. */
+  readonly references?: readonly string[];
 }
 
 const RULE = "-".repeat(50);
@@ -93,9 +97,9 @@ function viewOf(story: FixtureStory, listed: ReadonlySet<string> = new Set()): s
     `Status: ○ ${story.status}`,
     "Created: 2026-10-12 11:28 (UTC)",
     "Type: feature",
-    `Labels: tier:M${story.role === null ? "" : `, role:${story.role ?? "developer"}`}`,
+    `Labels: ${["tier:M", ...(story.role === null ? [] : [`role:${story.role ?? "developer"}`]), ...(story.labels ?? [])].join(", ")}`,
     "Milestone: m-0",
-    "References: packages/export/",
+    `References: ${(story.references ?? ["packages/export/"]).join(", ")}`,
     "",
     ...dependsOf(story, listed),
     "Description:",
@@ -266,6 +270,36 @@ describe("the Ready gate over the backlog", () => {
       { id: "DIPO-3", status: "Refined", testPlan: MISSING_EXPECT },
     ]);
     expect(report).toEqual({ checked: 1, passed: ["DIPO-1"], failures: [] });
+  });
+
+  it("passes a ci-change story naming a workflow file, and fails R31 for one without the label (DIPO-617)", async () => {
+    const references = [".github/workflows/ci.yml", "packages/export/"];
+    const { report } = await run([
+      { id: "DIPO-8", status: "Ready", testPlan: CLEAN, labels: ["ci-change"], references },
+      { id: "DIPO-9", status: "Ready", testPlan: CLEAN, references },
+    ]);
+    expect(report).toEqual({
+      checked: 2,
+      passed: ["DIPO-8"],
+      failures: [
+        'ready DIPO-9 failed R31: reference ".github/workflows/ci.yml" names CI configuration (.github/), which only dipo or the maintainer writes; a builder or the maintainer takes such a story',
+      ],
+    });
+  });
+
+  it("fails R31 for a ci-change story naming .github/ outside the workflows (DIPO-617)", async () => {
+    const failures = await failuresOf([
+      {
+        id: "DIPO-8",
+        status: "Ready",
+        testPlan: CLEAN,
+        labels: ["ci-change"],
+        references: [".github/CODEOWNERS"],
+      },
+    ]);
+    expect(failures).toEqual([
+      expect.stringContaining('failed R31: reference ".github/CODEOWNERS"'),
+    ]);
   });
 
   it("reports an R29 warning of a Ready story without failing it", async () => {

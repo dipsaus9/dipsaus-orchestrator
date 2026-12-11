@@ -118,7 +118,7 @@ Inside the box there are no per-call checks, no permission prompts, no hooks and
 
 1. On W1, and once more on done, dipo streams the changes since the last delivered part out of the box as one `tar`, leaving the box's `.git` out, into a fresh folder of its own. It never uses `container cp`, which keeps symlinks as links.
 2. dipo scans the part:
-   - **Protected files:** the story's task file, CI workflows, dipo's configuration, and the configuration of tools dipo runs on checkouts (`backlog.config.yml`, `.backlog/`, `bunfig.toml`, `.mcp.json`).
+   - **Protected files:** the story's task file, CI configuration (.github/; for a story labelled ci-change, all but .github/workflows/), dipo's configuration, and the configuration of tools dipo runs on checkouts (`backlog.config.yml`, `.backlog/`, `bunfig.toml`, `.mcp.json`).
    - **Area:** for a design or docs run (the kind of its role, 0012), every added, changed or deleted path must be in its kind's area (`docs/design/<ID>/` for design; Markdown outside the decisions and designs for docs). A code run has no area check.
    - **Secrets:** values from the files in `box.files`, and token formats.
 
@@ -200,6 +200,7 @@ An adapter implements section 1. An Agent SDK adapter would share `interpret`, b
 
 ## Replaced
 
+- CI workflows protected for every story, with no opt-in (2026-10-24). Replaced by the `ci-change` label, which opens `.github/workflows/` to that story alone, its PR still at the maintainer's hand merge (2026-12-11, DIPO-617), because every CI story needed a builder or the maintainer.
 - No read-only session called dipo: every `--mcp-config` and MCP tool was refused for every read-only kind (DIPO-447). Replaced for the planning kind by dipo's one MCP server on the model proxy's `/mcp` and the exact list of its tools (2026-12-04, DIPO-581, 0025), because the chat guessed facts dipo holds; the reviewer and the audit still get none.
 - Tier S on haiku with 300,000 tokens. Replaced by sonnet with 500,000 tokens (2026-12-02), because tier S features parked about twice per story, five times the rate of tier M features.
 - A model mismatch at init parked `worker-failed` at once, with one line of cause (2026-12-01, DIPO-571). Replaced by one retry of the developer session on the planned model, with the evidence kept as a run step, and a second mismatch parks with its cause, because a CLI choice of another model parked two runs of 2026-12-01 (DIPO-544, DIPO-547) that passed on their earlier sessions.

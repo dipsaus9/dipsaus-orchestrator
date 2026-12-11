@@ -3,6 +3,8 @@
 // key handler; `useMouse` listens to stdin's data events, which see every chunk Ink reads without
 // taking it away. Reporting is press, release and wheel only (`?1000`), in SGR form (`?1006`), with
 // no drag or motion. The Desk acts on it (`desk.tsx`, `home.tsx`) and the wheel scrolls the chat (DIPO-536).
+// Reporting stays on while the chat has the keyboard, so a drag selects text only with the
+// terminal's modifier (Shift in Warp, Option in iTerm2; DIPO-619).
 
 import { useStdin } from "ink";
 import { useEffect, useRef } from "react";

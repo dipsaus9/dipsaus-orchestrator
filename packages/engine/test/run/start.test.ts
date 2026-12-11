@@ -412,6 +412,7 @@ beforeEach(async () => {
       }).state(id),
     // As `claimStory`: the re-check, the claim record, setup (a failure rolls back), the claim.
     claims: {
+      checkBranch: async () => null,
       claim: async (_office, request): Promise<ClaimOutcome> => {
         w.claimCalls.push(request);
         const skip = await request.recheck?.(undefined as never);
@@ -1370,5 +1371,30 @@ describe("a host start that fails before or after its pending row (DIPO-564)", (
         reason: expect.stringContaining("exited at once"),
       }),
     );
+  });
+});
+
+describe("the run carries the story's ci-change flag from its labels at claim (DIPO-617)", () => {
+  it("records the flag for a story labelled ci-change", async () => {
+    story("TASK-1", "Ready", { labels: ["tier:M", DEVELOPER_LABEL, "ci-change"] });
+    const result = resultOf<RunResult>(await run());
+    const runId = result.started[0]?.run as RunId;
+    expect(findRun(world.office, runId)?.ciChange).toBe(true);
+  });
+
+  it("records no flag for a story without the label, and reads an unreadable stored flag as none", async () => {
+    story("TASK-1", "Ready");
+    const result = resultOf<RunResult>(await run());
+    const runId = result.started[0]?.run as RunId;
+    expect(findRun(world.office, runId)?.ciChange).toBe(false);
+    for (const stored of [0, 2, -1]) {
+      world.office.immediate(() =>
+        world.office.run(
+          "update runs set ci_change = $stored where office_id = $office_id and run_id = $run",
+          { run: runId, stored },
+        ),
+      );
+      expect([stored, findRun(world.office, runId)?.ciChange]).toEqual([stored, false]);
+    }
   });
 });

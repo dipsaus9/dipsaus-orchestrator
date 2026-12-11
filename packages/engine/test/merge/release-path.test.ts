@@ -20,6 +20,7 @@ describe("the repository's own CODEOWNERS", () => {
     expect(
       owned(text, [
         ".github/workflows/ci.yml",
+        ".github/workflows/release.yml",
         ".github/CODEOWNERS",
         ".github/actions/smoke/action.yml",
         "install.sh",
@@ -31,6 +32,7 @@ describe("the repository's own CODEOWNERS", () => {
       ".github/CODEOWNERS",
       ".github/actions/smoke/action.yml",
       ".github/workflows/ci.yml",
+      ".github/workflows/release.yml",
       ".release-please-manifest.json",
       "install.sh",
       "release-please-config.json",

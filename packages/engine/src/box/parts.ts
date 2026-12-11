@@ -35,7 +35,8 @@
 // 3. The scans (0008). A path with a control, bidirectional or invisible character is
 //    refused. A protected-file check (`protectedKind`, folded as APFS folds names, with a
 //    look-alike fold as a second layer: git's own folder, every story folder with the story's task
-//    file (compared normalised, whole segments, `story-store/paths.ts`), `.dipo/`, `.github/`,
+//    file (compared normalised, whole segments, `story-store/paths.ts`), `.dipo/`, `.github/` (but
+//    `.github/workflows/` for a run with the story's `ci-change` flag, `PartRun.ciChange`),
 //    the Claude settings, `.gitattributes`/`.gitmodules`, and the configuration of the tools dipo
 //    runs on checkouts of the repository: the Backlog CLI's, Bun's and Claude Code's MCP servers',
 //    DIPO-312) runs
@@ -450,18 +451,19 @@ export function blobId(format: "sha1" | "sha256", content: Uint8Array | string):
 export const SECRET_NAME_KIND = "a secret file name";
 
 /**
- * Pure: the protected-file check of a part's changes and link hits; `folders` as in
- * `protectedKind`.
+ * Pure: the protected-file check of a part's changes and link hits; `folders` and `options` (the
+ * run's `ci-change` flag) as in `protectedKind`. A link hit counts whatever folder it is in.
  */
 export function protectedHits(
   changes: readonly PartChange[],
   linkHits: readonly string[],
   folders: readonly string[],
+  options: { readonly ciChange?: boolean } = {},
 ): { readonly kinds: ProtectedKind[]; readonly paths: string[] } {
   const kinds = new Set<ProtectedKind>();
   const paths: string[] = [];
   for (const change of changes) {
-    const kind = protectedKind(change.path, folders);
+    const kind = protectedKind(change.path, folders, options);
     if (kind === null) continue;
     kinds.add(kind);
     paths.push(change.path);
@@ -1027,6 +1029,11 @@ export interface PartRun {
   readonly runDir?: string;
   /** The kind of the run's role (DIPO-503); absent: a code run, whose parts have no area check. */
   readonly roleKind?: RoleKind;
+  /**
+   * The run's `ci-change` flag (`StoredRun.ciChange`, DIPO-617): its parts may write
+   * `.github/workflows/`. Absent: they may not (fail-closed).
+   */
+  readonly ciChange?: boolean;
 }
 
 /** What the box's `/work` holds besides the start commit (`BoxParts.changedSinceStart`). */
@@ -1800,7 +1807,9 @@ export class BoxParts {
       if ([...changes.map((change) => change.path), ...linkHits].some(unsafePath)) {
         return refused("path");
       }
-      const guarded = protectedHits(changes, linkHits, folders);
+      const guarded = protectedHits(changes, linkHits, folders, {
+        ciChange: run.ciChange === true,
+      });
       if (guarded.kinds.length > 0) {
         this.#hitRecord(run, PART_HITS.protectedFile, guarded.paths);
         return {

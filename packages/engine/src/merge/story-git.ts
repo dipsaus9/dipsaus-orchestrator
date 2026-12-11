@@ -65,6 +65,11 @@ export interface StoryMergeRun {
   readonly criteriaCi?: readonly number[];
   /** The conflict item's character budget (`prompt.budgets.feedbackItem` of its tier). */
   readonly itemMax?: number;
+  /**
+   * The run's `ci-change` flag (`StoredRun.ciChange`, DIPO-617): a conflict under
+   * `.github/workflows/` goes to its developer. Absent: it parks the story (fail-closed).
+   */
+  readonly ciChange?: boolean;
 }
 
 /** What the conflict merge did. */
@@ -402,6 +407,7 @@ function conflictMergeIn(
         base: base.base,
         baseRef: base.ref,
         scratch,
+        ciChange: run.ciChange === true,
       };
       const planned = await planCatchUp(session, { ...input, write: false });
       if (planned.kind === "current" || planned.kind === "apart") return { kind: "none" };

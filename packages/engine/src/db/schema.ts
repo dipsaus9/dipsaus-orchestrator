@@ -30,6 +30,7 @@ import { initRejectedSteps } from "./migrations/0025-init-rejected-steps";
 import { planningDeclined } from "./migrations/0026-planning-declined";
 import { watchingIdeas } from "./migrations/0027-watching-ideas";
 import { fixStarts } from "./migrations/0028-fix-starts";
+import { runCiChange } from "./migrations/0029-run-ci-change";
 
 /**
  * Software-wide tables (0007). Every other table is office-scoped and has `office_id` as the first
@@ -66,4 +67,5 @@ export const MIGRATIONS: readonly Migration[] = [
   planningDeclined,
   watchingIdeas,
   fixStarts,
+  runCiChange,
 ];

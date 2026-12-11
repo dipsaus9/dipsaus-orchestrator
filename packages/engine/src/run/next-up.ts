@@ -19,7 +19,9 @@
 //   while stories run.
 // - Confirm. `nextUp.confirm` starts the offered story through `work.run` with the story named, the
 //   same start as `dipo run <id>`, and answers as `work.run` does, at its decision (DIPO-456): it
-//   never waits for a claim, a box or an install, its own or another story's.
+//   never waits for a claim, a box or an install, its own or another story's. A skip in its answer
+//   always carries its reason (DIPO-613): an offer comes from its own read of the base, and a confirm
+//   that decides from an older `work.run` base says so and reads the base again.
 // - Decline. `nextUp.decline` keeps the story's hash in `next_up_declines` and offers the next story
 //   at once. A declined story is offered again once its task file changes (its hash differs) or a
 //   run of it started after the decline.
@@ -70,7 +72,7 @@ import { liveClaimOf, liveClaims } from "../worktree/records";
 
 import { unstartedFixKeys } from "../records/fix-waits";
 
-import type { RunBase } from "./work-run";
+import { type RunBase, skipWhy } from "./work-run";
 
 /** The error of a confirm or decline of a story the desk does not offer now. */
 export const NOT_OFFERED = "nextUp.notOffered";
@@ -320,6 +322,18 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** A start that skipped a story says why, whatever the skip carried (DIPO-613). */
+function withReasons(result: RunResult): RunResult {
+  return {
+    ...result,
+    skipped: result.skipped.map((skip) =>
+      skip.detail !== undefined && skip.detail.length > 0
+        ? skip
+        : { ...skip, detail: [skipWhy(skip.reason)] },
+    ),
+  };
+}
+
 export class NextUp {
   readonly #deps: NextUpDeps;
   readonly #offices = new Map<OfficeId, OfficeOffers>();
@@ -401,7 +415,8 @@ export class NextUp {
    */
   #launch(ctx: CommandContext, state: OfficeOffers, key: StoryKey): CommandOutcome<RunResult> {
     try {
-      return this.#deps.start(ctx, key);
+      const outcome = this.#deps.start(ctx, key);
+      return { ...outcome, result: withReasons(outcome.result) };
     } finally {
       state.signature = null;
       void this.refresh(ctx.office.officeId);

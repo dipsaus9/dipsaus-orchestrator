@@ -596,6 +596,20 @@ describe("confirm and decline", () => {
     expect(await refresh()).toEqual([]);
   });
 
+  it("a confirm whose start skipped the story answers with the skip's reason, never a bare ok (DIPO-613)", async () => {
+    story("DIPO-1", { milestone: "m-1" });
+    await refresh();
+    w.skips.set("DIPO-1", "notRunnable");
+    const result = resultOf<{
+      started: unknown[];
+      skipped: { story: string; reason: string; detail?: string[] }[];
+    }>(await command("nextUp.confirm", { story: "DIPO-1" }));
+    expect(result.started).toEqual([]);
+    expect(result.skipped).toMatchObject([
+      { story: "DIPO-1", reason: "notRunnable", detail: [expect.stringContaining("cannot start")] },
+    ]);
+  });
+
   it("confirms of two items start side by side: each answers at its decision, before any claim (DIPO-456)", async () => {
     story("DIPO-1", { milestone: "m-1" });
     story("DIPO-2", { milestone: "m-1" });

@@ -8,15 +8,15 @@ import type { OfficeStoreState } from "@dipsaus-orchestrator/client";
 import type { ChatCardView, Clock } from "@dipsaus-orchestrator/contract";
 import { useEffect, useState } from "react";
 
-import type { CommandOutcome, CommandRequest } from "./actions";
+import { type CommandOutcome, type CommandRequest } from "./actions";
 import {
   type CardSend,
   cardRequest,
   declineRequest,
   copyCard,
-  deliveredWords,
   dropTarget,
   resumeNoteRequest,
+  replySend,
   retryKind,
 } from "./chat-cards";
 import { clockTime } from "./views";
@@ -101,17 +101,7 @@ export function useChatCards(planning: ChatCardArgs): ChatCards {
     setSend(n, { status: "sending", request });
     void actions.sendCommand(request).then((outcome) => {
       const at = clockTime(args.clock.now());
-      setSend(
-        n,
-        outcome.ok
-          ? {
-              status: "sent",
-              request,
-              at,
-              words: deliveredWords(found.card, outcome.result, found.run),
-            }
-          : { status: "failed", request, error: outcome.error, at },
-      );
+      setSend(n, replySend(found, request, outcome, at));
     });
   };
 

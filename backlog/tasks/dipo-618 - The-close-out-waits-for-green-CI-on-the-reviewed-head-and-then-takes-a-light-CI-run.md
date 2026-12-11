@@ -3,10 +3,10 @@ id: DIPO-618
 title: >-
   The close-out waits for green CI on the reviewed head and then takes a light
   CI run
-status: Ready
+status: Refined
 assignee: []
 created_date: '2026-12-11 10:22'
-updated_date: '2026-12-11 10:23'
+updated_date: '2026-12-11 11:13'
 labels:
   - 'tier:L'
   - 'role:developer'

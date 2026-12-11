@@ -57,7 +57,8 @@
 //   file is dipo's: the merge takes the base's version of it (a temporary index in dipo's stage
 //   folder, from git objects), and once the branch moved the branch's status is written back
 //   through the single field write path (`taskStatus`). A conflict in any other protected path
-//   (`protectedKind`: the rest of the story folders, `.dipo/`, `.github/`, the Claude settings, git's
+//   (`protectedKind`: the rest of the story folders, `.dipo/`, `.github/` but, for a run with the
+//   story's `ci-change` flag (DIPO-617), `.github/workflows/`, the Claude settings, git's
 //   attribute files, and the configuration of the Backlog CLI, Bun and Claude Code's MCP servers),
 //   or a task-file conflict other than in its content, merges nothing, into neither the branch nor
 //   the box, and parks `conflict`.
@@ -789,10 +790,10 @@ export type CatchUpPlan =
   | { readonly kind: "apart"; readonly onto: string }
   /**
    * The merge conflicts in paths the worker cannot write (0002): any protected path
-   * (`protectedKind`: the story folders, `.dipo/`, `.github/`, the Claude settings, git's attribute
-   * files, and the configuration of the Backlog CLI, Bun and Claude Code's MCP servers) other than
-   * the story's own task file, or that task file conflicting other than in its content. Nothing is
-   * merged.
+   * (`protectedKind`: the story folders, `.dipo/`, `.github/` but `.github/workflows/` for a run
+   * with the `ci-change` flag, the Claude settings, git's attribute files, and the configuration
+   * of the Backlog CLI, Bun and Claude Code's MCP servers) other than the story's own task file,
+   * or that task file conflicting other than in its content. Nothing is merged.
    */
   | {
       readonly kind: "unwritable";
@@ -873,6 +874,11 @@ export async function planCatchUp(
     readonly scratch?: string;
     /** The store that finds the story's own file and its folders at the branch tip. */
     readonly stories: Pick<StoryStore, "fileAt" | "storyFolders">;
+    /**
+     * The run's `ci-change` flag (DIPO-617): a conflict under `.github/workflows/` is then the
+     * worker's to resolve. Absent: it is unwritable (fail-closed).
+     */
+    readonly ciChange?: boolean;
   },
 ): Promise<CatchUpPlan> {
   const repo = session.repository;
@@ -905,7 +911,7 @@ export async function planCatchUp(
   const conflicts = parsed.conflicts.filter((file) => file.path !== own);
   const unwritable = conflicts
     .map((file) => file.path)
-    .filter((path) => protectedKind(path, folders) !== null);
+    .filter((path) => protectedKind(path, folders, { ciChange: input.ciChange === true }) !== null);
   const baseTask =
     ownConflict === undefined || own === null ? null : await revParse(session, `${onto}:${own}`);
   if (ownConflict !== undefined && (ownConflict.kind !== "content" || baseTask === null)) {
@@ -1698,6 +1704,7 @@ export class BoxCollisions {
         base: base.base,
         baseRef: base.ref,
         write,
+        ciChange: run.ciChange === true,
         ...(scratch === undefined ? {} : { scratch }),
       });
       return { ...plan, base: base.base };

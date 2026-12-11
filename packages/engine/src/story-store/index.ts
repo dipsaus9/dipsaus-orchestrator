@@ -29,6 +29,7 @@ export {
 export { foldName, inStoryFolder, linkTargetOf, repoPathOf } from "./paths";
 export type { RepoFileRead } from "./folder";
 export {
+  CI_CHANGE,
   isValidLabel,
   LABEL_GRAMMAR,
   readLabels,

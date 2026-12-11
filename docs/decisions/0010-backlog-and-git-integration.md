@@ -68,7 +68,7 @@ The Backlog.md implementation is this ADR: the CLI, the task-file commits of the
 
 ## 3. Stories in the task file
 
-- **Labels** carry enumerations, because the CLI filters on them: tier `tier:S|M|L`, role `role:<name>`, the flag `test-before-merge`, and `slice:<name>`. These names are reserved. dipo sets labels with `--labels` only when it creates a story, and changes them only with `--add-label` and `--remove-label`.
+- **Labels** carry enumerations, because the CLI filters on them: tier `tier:S|M|L`, role `role:<name>`, the flags `test-before-merge` and `ci-change`, and `slice:<name>`. These names are reserved. dipo sets labels with `--labels` only when it creates a story, and changes them only with `--add-label` and `--remove-label`.
 - **The field block** carries structured data: one fenced block with the info string `dipo`, last in the description.
 
   | Key | Holds |

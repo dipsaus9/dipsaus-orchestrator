@@ -81,6 +81,11 @@ export interface NewRun {
   readonly scope?: readonly string[] | null;
   /** The role file of `role` the story run started with (DIPO-477). */
   readonly roleFile?: RunRoleFile | null;
+  /**
+   * The story's `ci-change` flag at claim (DIPO-617, 0012 F19): its parts and catch-ups may write
+   * `.github/workflows/`. Absent or false: the workflows stay protected.
+   */
+  readonly ciChange?: boolean;
 }
 
 export interface StoredRun extends NewRun {
@@ -143,6 +148,7 @@ interface RunRow {
   role_model: string | null;
   role_effort: string | null;
   role_kind: string | null;
+  ci_change: number | null;
   gate_changes: string | null;
   safe_chain: string | null;
   ended_at: number | null;
@@ -155,7 +161,7 @@ interface RunRow {
 
 const COLUMNS = `run_id, kind, key, story_id, tier, role, model, start_sha, branch, budget_unit, budget_limit, loop_cap, max_turns, max_minutes, review_round_cap, ci_cap,
   conflict_cap, review_max_turns, review_max_minutes, review_max_tokens, config_hash, override_keys,
-  run_profile_id, started_at, scope, role_instructions, role_model, role_effort, role_kind, gate_changes,
+  run_profile_id, started_at, scope, role_instructions, role_model, role_effort, role_kind, ci_change, gate_changes,
   ended_at, end_kind, parked_ms, waiting,
   waiting_since, safe_chain, box_view_sha`;
 
@@ -205,6 +211,8 @@ function toRecord(row: RunRow): StoredRun {
             effort: row.role_effort,
             kind: row.role_kind === null ? null : (row.role_kind as RoleKind),
           },
+    // Only a stored 1 opens the workflows; any other value keeps them protected.
+    ciChange: row.ci_change === 1,
     gateChanges: jsonList(row.gate_changes),
     safeChain: row.safe_chain === null ? null : parseSafeChainRecord(row.safe_chain),
     endedAt: row.ended_at,
@@ -225,7 +233,7 @@ export function insertRun(office: OfficeHandle, run: NewRun): void {
        $branch, $budget_unit, $budget_limit, $loop_cap, $max_turns,
        $max_minutes, $review_round_cap, $ci_cap, $conflict_cap, $review_max_turns,
        $review_max_minutes, $review_max_tokens, $config_hash, $override_keys, $run_profile_id,
-       $started_at, $scope, $role_instructions, $role_model, $role_effort, $role_kind, $ended_at, $end_kind, $parked_ms, $waiting, $waiting_since)`,
+       $started_at, $scope, $role_instructions, $role_model, $role_effort, $role_kind, $ci_change, $ended_at, $end_kind, $parked_ms, $waiting, $waiting_since)`,
     {
       ended_at: state.endedAt,
       end_kind: state.ending,
@@ -261,6 +269,7 @@ export function insertRun(office: OfficeHandle, run: NewRun): void {
       role_model: run.roleFile?.model ?? null,
       role_effort: run.roleFile?.effort ?? null,
       role_kind: run.roleFile?.kind ?? null,
+      ci_change: run.ciChange === true ? 1 : null,
     },
   );
 }
