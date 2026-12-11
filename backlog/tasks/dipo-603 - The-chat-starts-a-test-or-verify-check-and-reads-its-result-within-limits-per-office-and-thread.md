@@ -3,10 +3,10 @@ id: DIPO-603
 title: >-
   The chat starts a test or verify check and reads its result, within limits per
   office and thread
-status: In Review
+status: In Progress
 assignee: []
 created_date: '2026-12-07 12:46'
-updated_date: '2026-12-11 09:35'
+updated_date: '2026-12-11 09:47'
 labels:
   - 'tier:M'
   - 'role:developer'
