@@ -293,11 +293,12 @@ export function chatKey(options: {
   const { chat, planning, place, input, key } = options;
   const free = idle(planning);
   if (free && key.escape) {
-    // Esc stops an answer in progress and clears a recalled message; with neither it gives the
-    // keys back to the room.
+    // Esc stops an answer in progress, clears a recalled message and, twice, a typed draft; on an
+    // empty input it gives the keys back to the room.
     if (chat.pick !== null) chat.setPick(null);
-    else if (planning.answering || planning.recalling) planning.onKey(input, key);
-    else chat.blur();
+    else if (planning.answering || planning.recalling || planning.draft !== "") {
+      planning.onKey(input, key);
+    } else chat.blur();
     return;
   }
   if (free && key.tab) {

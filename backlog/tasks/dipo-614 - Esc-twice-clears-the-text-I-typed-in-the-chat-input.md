@@ -1,10 +1,10 @@
 ---
 id: DIPO-614
 title: Esc twice clears the text I typed in the chat input
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-11 08:52'
-updated_date: '2026-12-11 08:52'
+updated_date: '2026-12-11 09:01'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -18,6 +18,15 @@ references:
   - packages/tui/src/chat-cli.test.tsx
   - packages/tui/src/chat.test.tsx
   - packages/tui/src/footer.test.ts
+modified_files:
+  - docs/design/tui-v2/keymap.json
+  - packages/tui/src/chat-cli.test.tsx
+  - packages/tui/src/chat-rows.ts
+  - packages/tui/src/chat-talk.ts
+  - packages/tui/src/chat.test.tsx
+  - packages/tui/src/chat.tsx
+  - packages/tui/src/footer.test.ts
+  - packages/tui/src/planning.tsx
 type: enhancement
 ordinal: 569000
 ---
@@ -76,10 +85,25 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 In full-screen Chat, with a typed draft and no answer in progress, a second Esc within 1 s of the first empties the input, all of its lines
-- [ ] #2 A single Esc on a typed draft leaves the draft unchanged and shows esc again to clear under the input, and any other key removes that hint
-- [ ] #3 Right after a clear, a further Esc does not open the rewind picker. On an empty input, Esc twice still opens it
-- [ ] #4 Esc still stops an answer in progress and still clears a recalled message, as it did before this change
-- [ ] #5 In the dock and the panel, Esc on a typed draft keeps the keyboard in the chat and a second Esc within 1 s empties the input. Esc on an empty input and Tab give the keyboard back to the room as before
-- [ ] #6 keymap.json lists chatClear with key esc esc for chat and dock, and the footer test reads it
+- [x] #1 In full-screen Chat, with a typed draft and no answer in progress, a second Esc within 1 s of the first empties the input, all of its lines
+- [x] #2 A single Esc on a typed draft leaves the draft unchanged and shows esc again to clear under the input, and any other key removes that hint
+- [x] #3 Right after a clear, a further Esc does not open the rewind picker. On an empty input, Esc twice still opens it
+- [x] #4 Esc still stops an answer in progress and still clears a recalled message, as it did before this change
+- [x] #5 In the dock and the panel, Esc on a typed draft keeps the keyboard in the chat and a second Esc within 1 s empties the input. Esc on an empty input and Tab give the keyboard back to the room as before
+- [x] #6 keymap.json lists chatClear with key esc esc for chat and dock, and the footer test reads it
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-11 09:01 UTC
+- Criteria met: 6 of 6 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 62,560 of 500,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
