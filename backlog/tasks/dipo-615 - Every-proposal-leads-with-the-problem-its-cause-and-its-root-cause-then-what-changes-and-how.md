@@ -3,10 +3,10 @@ id: DIPO-615
 title: >-
   Every proposal leads with the problem, its cause and its root cause, then what
   changes and how
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-11 09:12'
-updated_date: '2026-12-11 09:12'
+updated_date: '2026-12-11 09:18'
 labels:
   - 'tier:M'
   - 'role:developer'
