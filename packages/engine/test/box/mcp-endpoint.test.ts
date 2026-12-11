@@ -182,6 +182,9 @@ describe("a planning session's box calls dipo's tools on /mcp (0025)", () => {
           additionalProperties: false,
         });
       }
+      for (const tool of shown.slice(4)) {
+        expect(tool.inputSchema["additionalProperties"]).toBe(false);
+      }
       // Nothing of it reached the model upstream.
       expect(w.upstream).toEqual([]);
     }));

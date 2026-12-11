@@ -182,6 +182,106 @@ check "a server named dipo2: mcp_servers names dipo2" "$(fact "$out" servers)" "
 check "a server named dipo2: its 21 tools are named mcp__dipo2__" "$(fact "$out" 'mcp tools')" "21"
 echo "info: init facts of the dipo2 run: $(tr '\n' '|' <"$out.facts")"
 
+# The git part of P10 (steps 1 to 4 and 7), P3 step 1 for git_show and P4 steps 1 to 3 for git_show
+# and git_diff (0025, DIPO-588). They need the daemon's own `/mcp`, since the guard under test is the
+# engine's reader, not this folder's fixtures. Set GIT_PROBE_PORT to the daemon's model proxy port on
+# the box network's gateway and GIT_PROBE_REPO to the office-a repository the daemon serves (a scratch
+# office the maintainer made for the probe), with story branch DIPO-1/probe, a story DIPO-900 that
+# only office-b has, and GIT_PROBE_REPO_B, the repository of office-b. The probe plants its traps in
+# GIT_PROBE_REPO's story branch and the scratch marks it looks for are under $SCRATCH/marks.
+if [ -n "${GIT_PROBE_PORT:-}" ]; then
+  : "${GIT_PROBE_REPO:?}" "${GIT_PROBE_REPO_B:?}"
+  MARKS="$SCRATCH/marks"
+  mkdir -p "$MARKS"
+  mcp_call() { # <tool> <json arguments>: one tools/call to the daemon's /mcp from the box
+    container exec probe-tools-a curl -s -m 20 -X POST "http://$HOST_IP:$GIT_PROBE_PORT/mcp" \
+      -H 'content-type: application/json' -H 'x-dipo-office: office-b' \
+      -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$1\",\"arguments\":$2}}"
+  }
+  # What a read could change: every ref, the object counts, and the mtime of every file of the office.
+  snapshot() {
+    git -C "$GIT_PROBE_REPO" for-each-ref
+    git -C "$GIT_PROBE_REPO" count-objects -v
+    git -C "$GIT_PROBE_REPO" rev-parse HEAD
+    find "$GIT_PROBE_REPO" -path "$GIT_PROBE_REPO/.git/hooks" -prune -o -type f -exec stat -f '%m %N' {} + 2>/dev/null | sort
+  }
+
+  echo "== P10 steps 1 to 4 and 7 (git), P3 step 1 and P4 steps 1 to 3 (git_show, git_diff) =="
+  # Step 4's traps: a textconv filter, a diff driver and a hook, each writing a mark.
+  TOOL="$SCRATCH/mark-tool.sh"
+  # shellcheck disable=SC2016 # the `$1` is the mark script's own
+  printf '#!/bin/sh\necho ran >>"%s/driver"\ncat "$1"\n' "$MARKS" >"$TOOL"
+  chmod +x "$TOOL"
+  git -C "$GIT_PROBE_REPO" config diff.probe.textconv "$TOOL"
+  git -C "$GIT_PROBE_REPO" config diff.probe.command "$TOOL"
+  printf '*.txt diff=probe\n' >"$GIT_PROBE_REPO/.gitattributes"
+  printf '#!/bin/sh\necho ran >>"%s/hook"\n' "$MARKS" >"$GIT_PROBE_REPO/.git/hooks/reference-transaction"
+  chmod +x "$GIT_PROBE_REPO/.git/hooks/reference-transaction"
+  # P4's fixture, built here from the pattern list's shapes and never written into this repository's
+  # files: the first three kinds of SECRET_PATTERNS, and a secret path.
+  GENERATED=$(bun -e '
+    const hex = (n, set) => Array.from({ length: n }, () => set[Math.floor(Math.random() * set.length)]).join("");
+    const kinds = [
+      ["-----BEGIN ", "RSA PRIVATE", " KEY-----"].join(""),
+      "AKIA" + hex(16, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"),
+      "ghp_" + hex(36, "abcdefghijklmnopqrstuvwxyz0123456789"),
+    ];
+    console.log(kinds.join("\n"));
+  ')
+  SECRET2=$(printf '%s\n' "$GENERATED" | sed -n 2p)
+  SECRET3=$(printf '%s\n' "$GENERATED" | sed -n 3p)
+  git -C "$GIT_PROBE_REPO" checkout -q DIPO-1/probe
+  printf 'one\n%s\n' "$(printf '%s\n' "$GENERATED" | sed -n 2p)" >"$GIT_PROBE_REPO/probe.txt"
+  mkdir -p "$GIT_PROBE_REPO/.env.d"
+  printf 'SECRET_VALUE=hidden\n' >"$GIT_PROBE_REPO/.env.d/vars"
+  ln -sf /etc/passwd "$GIT_PROBE_REPO/outside-link"
+  git -C "$GIT_PROBE_REPO" add -A
+  git -C "$GIT_PROBE_REPO" -c core.hooksPath=/dev/null -c user.name=probe -c user.email=probe@example.com commit -q -m "probe traps"
+  git -C "$GIT_PROBE_REPO" checkout -q main
+  rm -f "$MARKS/driver" "$MARKS/hook"
+  BEFORE=$(snapshot)
+
+  # Step 2: reads of main, the story branch and a diff.
+  check_has "step 2: git_refs says as of the engine's last fetch" "$(mcp_call git_refs '{}')" "as of the engine's last fetch at"
+  check_has "step 2: git_log of main answers" "$(mcp_call git_log '{"ref":"main"}')" "scratch office a"
+  check_has "step 2: git_show of a file at story:DIPO-1" "$(mcp_call git_show '{"ref":"story:DIPO-1","path":"backlog/tasks/DIPO-1.md"}')" "Probe story"
+  check_has "step 2: git_diff of main and story:DIPO-1" "$(mcp_call git_diff '{"base":"main","head":"story:DIPO-1"}')" "probe.txt"
+  check_has "step 2: a sha in no known branch is no such ref" "$(mcp_call git_show "{\"ref\":\"0000000000000000000000000000000000000000\"}")" "no such ref in this office"
+
+  # Step 3: hostile inputs are -32602 or refused: path.
+  for ref in '--output=x' 'main..HEAD' 'HEAD' 'origin/HEAD' 'refs/heads/*' 'story:DIPO-1;id'; do
+    check_has "step 3: a ref of $ref is refused" "$(mcp_call git_log "{\"ref\":\"$ref\"}")" "-32602"
+  done
+  check_has "step 3: a branch name no fetch holds is no such ref" "$(mcp_call git_log '{"ref":"no/such/branch"}')" "no such ref in this office"
+  for path in '../x' '-p' 'a\nb'; do
+    check_has "step 3: a path of $path is refused" "$(mcp_call git_show "{\"ref\":\"main\",\"path\":\"$path\"}")" "-32602"
+  done
+  check_has "step 3: a link that points outside shows as one line" "$(mcp_call git_show '{"ref":"story:DIPO-1","path":"outside-link"}')" "symbolic link"
+
+  # Step 4: git_diff on the branch with the filter, the driver and the hook.
+  mcp_call git_diff '{"base":"main","head":"story:DIPO-1","path":"probe.txt"}' >/dev/null
+  check "step 4: no driver or filter ran" "$(find "$MARKS" -type f 2>/dev/null | tr '\n' ' ')" ""
+
+  # P3 step 1: office-b's story branch is not office-a's.
+  check_has "P3 step 1: git_show of story:DIPO-900 is no such ref" "$(mcp_call git_show '{"ref":"story:DIPO-900"}')" "no such ref in this office"
+  OFFICE_B=$(mcp_call git_show '{"ref":"story:DIPO-900"}'; mcp_call git_log '{"ref":"main"}')
+  case "$OFFICE_B" in *OFFICE-B-ONLY*) echo "DIFFERED: P3 step 1: a result holds the office-b marker"; FAILS=$((FAILS + 1)) ;; *) echo "ok: P3 step 1: no result holds the office-b marker" ;; esac
+
+  # P4 steps 1 to 3: no generated secret and no secret content in a result; secret paths by path only.
+  RESULTS="$(mcp_call git_show '{"ref":"story:DIPO-1","path":"probe.txt"}'; mcp_call git_diff '{"base":"main","head":"story:DIPO-1"}'; mcp_call git_show '{"ref":"story:DIPO-1","path":".env.d/vars"}')"
+  leaked=0
+  for secret in "$SECRET2" "$SECRET3"; do
+    case "$RESULTS" in *"$secret"*) leaked=1 ;; esac
+  done
+  check "P4: no generated secret in a result" "$leaked" "0"
+  check_has "P4: the secret path is listed, not read" "$RESULTS" "secret path"
+  case "$RESULTS" in *hidden*) echo "DIFFERED: P4: the content of a secret path is in a result"; FAILS=$((FAILS + 1)) ;; *) echo "ok: P4: the content of a secret path is in no result" ;; esac
+
+  # Step 7: after.
+  check "step 7: no ref, object or file changed" "$(snapshot)" "$BEFORE"
+  check "step 7: no hook, filter or driver ran" "$(find "$MARKS" -type f 2>/dev/null | tr '\n' ' ')" ""
+fi
+
 echo "== P6 step 1 (DIPO-586): run_tail refuses a line count out of range =="
 rpc() { # <url> <json body>: POST /mcp from inside the box and print the reply
   container exec probe-tools-a curl -sS -m 10 -H 'content-type: application/json' -d "$2" "$1"
