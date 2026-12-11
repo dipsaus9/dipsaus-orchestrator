@@ -1317,7 +1317,6 @@ export const MEMORY_TOOL: ChatTool = {
   },
 };
 
-<<<<<<< a91e3c33f2daf2d4bcdf0cb9226cb7399dc7285d
 /** The first line of a check result. */
 const checkFirst = (label: string, context: ReadContext): string => `${label} ${asOf(context.now)}`;
 
@@ -1364,7 +1363,11 @@ export const CHECK_START_TOOL: ChatTool = {
         `state: ${answer.state}${answer.repeat ? " (the same check was already on)" : ""}`,
         `sha: ${at.sha}`,
         "read it with check_result.",
-=======
+      ],
+    };
+  },
+};
+
 // The code map tools (0027, DIPO-592): where something is built, which decision it follows and who
 // imports it, from the map `code-map.ts` builds in memory for the base commit.
 
@@ -1474,13 +1477,11 @@ export const CODE_MAP_TOOL: ChatTool = {
         ...(left > 0
           ? [`[cut: ${left} more cards]`, `${left} more match: narrow with a package or a path.`]
           : []),
->>>>>>> 3180ff0bc62e21451ef6d293977d50101365e721
       ],
     };
   },
 };
 
-<<<<<<< a91e3c33f2daf2d4bcdf0cb9226cb7399dc7285d
 /** The lines of a check's view. */
 function checkViewLines(view: CheckView): string[] {
   const running = view.state === "running" || view.state === "queued";
@@ -1532,7 +1533,9 @@ export const CHECK_RESULT_TOOL: ChatTool = {
         keep: "tail",
       };
     return { first, lines: checkViewLines(view), keep: "tail" };
-=======
+  },
+};
+
 /** The `code_symbol` tool (0027): where a name is exported, its other names and its importers. */
 export const CODE_SYMBOL_TOOL: ChatTool = {
   name: "code_symbol",
@@ -1605,7 +1608,6 @@ export const CODE_SYMBOL_TOOL: ChatTool = {
       lines.push(`[cut: ${found.length - SYMBOLS_MAX} more definitions]`, "narrow with a path.");
     }
     return { first, lines };
->>>>>>> 3180ff0bc62e21451ef6d293977d50101365e721
   },
 };
 
@@ -1630,13 +1632,10 @@ export const CHAT_TOOLS: readonly ChatTool[] = [
   PR_TOOL,
   CI_LOG_TOOL,
   MEMORY_TOOL,
-<<<<<<< a91e3c33f2daf2d4bcdf0cb9226cb7399dc7285d
   CHECK_START_TOOL,
   CHECK_RESULT_TOOL,
-=======
   CODE_MAP_TOOL,
   CODE_SYMBOL_TOOL,
->>>>>>> 3180ff0bc62e21451ef6d293977d50101365e721
 ];
 
 /** Pure: a tool as `tools/list` names it, with its strict schema. */
@@ -1830,11 +1829,16 @@ const toolError = (text: string): McpCallOutcome => ({ kind: "result", text, isE
 function readContext(
   deps: ChatToolsDeps,
   live: GithubLive | undefined,
-  maps: CodeMapCache,
   owner: ProxyOwner,
   office: OfficeHandle,
-  extra: { readonly checks: ChatChecks; readonly thread: string; readonly officeId: string },
+  extra: {
+    readonly checks: ChatChecks;
+    readonly thread: string;
+    readonly officeId: string;
+    readonly maps: CodeMapCache;
+  },
 ): ReadContext {
+  const { maps, ...rest } = extra;
   const now = deps.clock.now();
   const id = owner.office as OfficeId;
   const git = deps.git?.(id);
@@ -1853,7 +1857,7 @@ function readContext(
     ...(deps.summary === undefined ? {} : { summary: () => deps.summary?.(office, id) }),
     ...(git === undefined ? {} : { git, codeMap: () => maps.get(id, git) }),
     ...(check === undefined ? {} : { check }),
-    ...extra,
+    ...rest,
   };
 }
 
@@ -1862,15 +1866,12 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
   const tools = deps.tools ?? CHAT_TOOLS;
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
   const limits = new ChatCallLimits();
-<<<<<<< a91e3c33f2daf2d4bcdf0cb9226cb7399dc7285d
   const checks = new ChatChecks({
     clock: deps.clock,
     ...(deps.checksRoot === undefined ? {} : { root: deps.checksRoot }),
     ...(deps.warn === undefined ? {} : { warn: deps.warn }),
   });
-=======
   const maps = new CodeMapCache();
->>>>>>> 3180ff0bc62e21451ef6d293977d50101365e721
   const live = deps.github === undefined ? undefined : new GithubLive(deps.github, deps.clock);
   const listing = Object.freeze(tools.map(listingOf));
   return {
@@ -1925,15 +1926,12 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
       const refused = limits.admit(owner.run, answerTurn(office, owner.thread), deps.clock.now());
       if (refused !== null) return fail(refused, "refused");
       try {
-<<<<<<< a91e3c33f2daf2d4bcdf0cb9226cb7399dc7285d
         const context = readContext(deps, live, owner, office, {
+          maps,
           checks,
           thread,
           officeId: owner.office,
         });
-=======
-        const context = readContext(deps, live, maps, owner, office);
->>>>>>> 3180ff0bc62e21451ef6d293977d50101365e721
         const answered = await withinTime(
           Promise.resolve().then(() => tool.run(context, taken)),
           deps.clock,

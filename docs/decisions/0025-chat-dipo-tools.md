@@ -456,10 +456,7 @@ U1, U2, U3, U6 and U7 were measured on 2026-12-04 (P1, P5 steps 1 to 3 and P7 st
 
 - Section 4's trust that `--strict-mcp-config` with dipo's one config keeps any further `--mcp-config` out (2026-12-04, DIPO-580). P5 measured that a second `--mcp-config` loads its server; the plan check's refusal is the only barrier that keeps it out.
 - The listing of 21 tools (2026-12-03). Replaced by 22: one more read tool, `memory`, for the maintainer's rules and watch list (2026-12-10, DIPO-601, 0028), because nothing of them reached a thread but the repository.
-<<<<<<< a91e3c33f2daf2d4bcdf0cb9226cb7399dc7285d
 - The listing of 22 tools (2026-12-10). Replaced by 24: two more tools, `check_start` and `check_result`, for the chat's test and verify checks (2026-12-11, DIPO-603).
-=======
 - 0027 adds a family, the code map, and replaces nothing here (2026-12-11, DIPO-592).
->>>>>>> 3180ff0bc62e21451ef6d293977d50101365e721
 
 The implementation stories replace the rule that no session of a read-only kind reaches dipo (0022, 0024) and the plan check's refusal of every `--mcp-config` for the planning kind (0008), each in that ADR's Replaced list, in the PR that changes the code (section 10).

@@ -71,13 +71,10 @@ export const PLANNING_DIPO_TOOLS: readonly string[] = [
   "pr",
   "ci_log",
   "memory",
-<<<<<<< a91e3c33f2daf2d4bcdf0cb9226cb7399dc7285d
   "check_start",
   "check_result",
-=======
   "code_map",
   "code_symbol",
->>>>>>> 3180ff0bc62e21451ef6d293977d50101365e721
 ].map((tool) => `${DIPO_MCP_PREFIX}${tool}`);
 
 /** The kinds whose sessions only read, with their tool sets. */
