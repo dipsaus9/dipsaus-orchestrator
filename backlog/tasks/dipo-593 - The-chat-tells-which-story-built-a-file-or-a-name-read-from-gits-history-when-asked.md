@@ -3,10 +3,10 @@ id: DIPO-593
 title: >-
   The chat tells which story built a file or a name, read from git's history
   when asked
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-11 10:12'
+updated_date: '2026-12-11 10:17'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -65,8 +65,8 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 code_built by story lists the commits whose subject holds (DIPO-n) with their changed files and statuses, read by git log --grep through the hardened git
-- [ ] #2 code_built by path shows each commit's story id from its squash subject, and none where the subject names no story
-- [ ] #3 code_built by name runs git log -S limited to one path, and a name without a path is refused
-- [ ] #4 results keep 0025's ref and secret-path rules, 8,000 characters, 30 commits with a stated cut and the 5-second timeout, and 0025's lines for code_built are changed
+- [x] #1 code_built by story lists the commits whose subject holds (DIPO-n) with their changed files and statuses, read by git log --grep through the hardened git
+- [x] #2 code_built by path shows each commit's story id from its squash subject, and none where the subject names no story
+- [x] #3 code_built by name runs git log -S limited to one path, and a name without a path is refused
+- [x] #4 results keep 0025's ref and secret-path rules, 8,000 characters, 30 commits with a stated cut and the 5-second timeout, and 0025's lines for code_built are changed
 <!-- AC:END -->
