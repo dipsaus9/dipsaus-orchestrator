@@ -277,10 +277,34 @@ describe("pnpm", () => {
     for (const workspace of [
       "packages: [a]\nconfigDependencies: { x: '1.0.0+sha512-x' }\n",
       "packages: [a]\npnpmfile: .pnpmfile.cjs\n",
-      "catalog: { x: 1.0.0 }\n",
       "packages: ['../outside']\n",
     ]) {
       refused(base("pnpm", lock(""), files(workspace)));
+    }
+  });
+
+  it("passes catalog and catalogs and writes them with packages", () => {
+    for (const extra of [
+      { catalog: { x: "1.0.0" } },
+      { catalogs: { tools: { x: "^1.0.0" } } },
+      { catalog: { x: "1.0.0" }, catalogs: { tools: { y: "npm:z@2.0.0" } } },
+    ]) {
+      const source = { packages: ["packages/*"], ...extra };
+      const checked = checkFillInput(base("pnpm", lock(""), files(`${JSON.stringify(source)}\n`)));
+      const workspace = checked.find((file) => file.path === "pnpm-workspace.yaml");
+      expect(parseYamlDocument(workspace!.text)).toEqual({ ok: true, value: source });
+    }
+  });
+
+  it("refuses a catalog entry that is not a registry spec", () => {
+    for (const spec of [
+      "github:owner/repo",
+      "https://example.com/x.tgz",
+      "file:../outside",
+      "link:../outside",
+    ]) {
+      refused(base("pnpm", lock(""), files(`catalog: { x: '${spec}' }\n`)));
+      refused(base("pnpm", lock(""), files(`catalogs: { tools: { x: '${spec}' } }\n`)));
     }
   });
 
