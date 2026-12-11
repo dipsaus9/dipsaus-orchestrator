@@ -37,6 +37,8 @@ export interface WhySources {
   readonly background?: () => readonly BackgroundItem[] | undefined;
   /** The lane's journal entries that wait or failed, of a story's key; read only inside `backlog/` (0010). */
   readonly journal?: (key: StoryKey) => readonly LiveJournalEntry[];
+  /** What a confirmed fix of the chat waits for or why it did not start, of a story's key (0026). */
+  readonly fixStart?: (key: StoryKey) => string | undefined;
   /** The open questions of a run, from the questions store (a layer above the views). */
   readonly questions?: (run: string) => readonly { text: string; askedAt: number }[];
 }
@@ -257,6 +259,14 @@ const slots: Cause = ({ desk, view, sources }) => {
   ];
 };
 
+/** 6b. A chat fix that waits for a slot, was refused or was cancelled (0026). */
+const fixStart: Cause = ({ key, sources }) => {
+  const text = sources.fixStart?.(key);
+  return text === undefined
+    ? []
+    : [cause("fix start", oneLine(text), "the fix's start record", sources.now)];
+};
+
 /** 7. The run: phase, health, budget, loops, review rounds, the open question, an unclaimed host. */
 const runCause: Cause = ({ office, key, sources }) => {
   const work = activeWorkViews(office).find((candidate) => candidate.work.key === key);
@@ -346,6 +356,7 @@ const CAUSES: readonly (readonly [string, Cause])[] = [
   ["the lane journal", laneJournal],
   ["the claims", claims],
   ["the run slots", slots],
+  ["the fix start", fixStart],
   ["the run", runCause],
   ["the story PR's checks", storyPr],
 ];

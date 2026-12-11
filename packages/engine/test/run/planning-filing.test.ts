@@ -178,7 +178,10 @@ describe("filing a planning session's confirmed proposals through the lane (DIPO
         expect(text).toContain(`Story: ${STORY_PROPOSAL.storyLine}`);
         expect(text).toContain("The export reads the base, as the queue does.");
         expect(text).toContain(
-          "The export reads the base, as the queue does.\n\n## What it does not do\n- It does not change the box",
+          "The export reads the base, as the queue does.\n\n## Change\nbug\n\n## Problem\nThe probe fails on a short file",
+        );
+        expect(text).toContain(
+          "## Architecture\nnone\n\n## What it does not do\n- It does not change the box",
         );
         expect(text).toContain("## ADR lines that change");
         expect(text).toContain(

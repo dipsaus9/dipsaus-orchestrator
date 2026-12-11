@@ -4000,6 +4000,84 @@
                           "summary": {
                             "type": "object",
                             "properties": {
+                              "brief": {
+                                "type": "object",
+                                "properties": {
+                                  "change": {
+                                    "type": "string",
+                                    "enum": ["feature", "improvement", "bug"],
+                                    "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                  },
+                                  "problem": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: the problem; for a feature, what is missing"
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                  },
+                                  "seen": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: when and by whom it was seen"
+                                  },
+                                  "origin": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                  },
+                                  "fix": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what gets fixed or built"
+                                  },
+                                  "how": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1500,
+                                    "description": "how it gets done, up to 5 lines"
+                                  },
+                                  "effort": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why the tier fits"
+                                  },
+                                  "architecture": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                  }
+                                },
+                                "required": [
+                                  "change",
+                                  "problem",
+                                  "cause",
+                                  "seen",
+                                  "origin",
+                                  "fix",
+                                  "how",
+                                  "effort",
+                                  "architecture"
+                                ],
+                                "additionalProperties": false,
+                                "description": "the problem, its cause and what changes, read before the lists"
+                              },
                               "notDoing": {
                                 "maxItems": 10,
                                 "type": "array",
@@ -4081,7 +4159,7 @@
                                 "description": "the risks and choices; empty for none"
                               }
                             },
-                            "required": ["notDoing", "adrLines", "risks"],
+                            "required": ["brief", "notDoing", "adrLines", "risks"],
                             "additionalProperties": false,
                             "description": "what the story leaves out, the decision lines it changes, its risks"
                           },
@@ -4257,6 +4335,84 @@
                           "summary": {
                             "type": "object",
                             "properties": {
+                              "brief": {
+                                "type": "object",
+                                "properties": {
+                                  "change": {
+                                    "type": "string",
+                                    "enum": ["feature", "improvement", "bug"],
+                                    "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                  },
+                                  "problem": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: the problem; for a feature, what is missing"
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                  },
+                                  "seen": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: when and by whom it was seen"
+                                  },
+                                  "origin": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                  },
+                                  "fix": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what gets fixed or built"
+                                  },
+                                  "how": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1500,
+                                    "description": "how it gets done, up to 5 lines"
+                                  },
+                                  "effort": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why the tier fits"
+                                  },
+                                  "architecture": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                  }
+                                },
+                                "required": [
+                                  "change",
+                                  "problem",
+                                  "cause",
+                                  "seen",
+                                  "origin",
+                                  "fix",
+                                  "how",
+                                  "effort",
+                                  "architecture"
+                                ],
+                                "additionalProperties": false,
+                                "description": "the problem, its cause and what changes, read before the lists"
+                              },
                               "notDoing": {
                                 "maxItems": 10,
                                 "type": "array",
@@ -4338,7 +4494,7 @@
                                 "description": "the risks and choices; empty for none"
                               }
                             },
-                            "required": ["notDoing", "adrLines", "risks"],
+                            "required": ["brief", "notDoing", "adrLines", "risks"],
                             "additionalProperties": false,
                             "description": "what the story leaves out, the decision lines it changes, its risks"
                           },
@@ -4451,6 +4607,84 @@
                           "summary": {
                             "type": "object",
                             "properties": {
+                              "brief": {
+                                "type": "object",
+                                "properties": {
+                                  "change": {
+                                    "type": "string",
+                                    "enum": ["feature", "improvement", "bug"],
+                                    "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                  },
+                                  "problem": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: the problem; for a feature, what is missing"
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                  },
+                                  "seen": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: when and by whom it was seen"
+                                  },
+                                  "origin": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                  },
+                                  "fix": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what gets fixed or built"
+                                  },
+                                  "how": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1500,
+                                    "description": "how it gets done, up to 5 lines"
+                                  },
+                                  "effort": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why the tier fits"
+                                  },
+                                  "architecture": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                  }
+                                },
+                                "required": [
+                                  "change",
+                                  "problem",
+                                  "cause",
+                                  "seen",
+                                  "origin",
+                                  "fix",
+                                  "how",
+                                  "effort",
+                                  "architecture"
+                                ],
+                                "additionalProperties": false,
+                                "description": "the problem, its cause and what changes, read before the lists"
+                              },
                               "notDoing": {
                                 "maxItems": 10,
                                 "type": "array",
@@ -4532,7 +4766,7 @@
                                 "description": "the risks and choices; empty for none"
                               }
                             },
-                            "required": ["notDoing", "adrLines", "risks"],
+                            "required": ["brief", "notDoing", "adrLines", "risks"],
                             "additionalProperties": false,
                             "description": "the summary of this edit, shown on its card only"
                           },
@@ -4629,6 +4863,84 @@
                               "summary": {
                                 "type": "object",
                                 "properties": {
+                                  "brief": {
+                                    "type": "object",
+                                    "properties": {
+                                      "change": {
+                                        "type": "string",
+                                        "enum": ["feature", "improvement", "bug"],
+                                        "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                      },
+                                      "problem": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: the problem; for a feature, what is missing"
+                                      },
+                                      "cause": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                      },
+                                      "seen": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: when and by whom it was seen"
+                                      },
+                                      "origin": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                      },
+                                      "fix": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: what gets fixed or built"
+                                      },
+                                      "how": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 1500,
+                                        "description": "how it gets done, up to 5 lines"
+                                      },
+                                      "effort": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why the tier fits"
+                                      },
+                                      "architecture": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                      }
+                                    },
+                                    "required": [
+                                      "change",
+                                      "problem",
+                                      "cause",
+                                      "seen",
+                                      "origin",
+                                      "fix",
+                                      "how",
+                                      "effort",
+                                      "architecture"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "the problem, its cause and what changes, read before the lists"
+                                  },
                                   "notDoing": {
                                     "maxItems": 10,
                                     "type": "array",
@@ -4710,7 +5022,7 @@
                                     "description": "the risks and choices; empty for none"
                                   }
                                 },
-                                "required": ["notDoing", "adrLines", "risks"],
+                                "required": ["brief", "notDoing", "adrLines", "risks"],
                                 "additionalProperties": false,
                                 "description": "the summary of this edit, shown on its card only"
                               }
@@ -4869,6 +5181,84 @@
                               "summary": {
                                 "type": "object",
                                 "properties": {
+                                  "brief": {
+                                    "type": "object",
+                                    "properties": {
+                                      "change": {
+                                        "type": "string",
+                                        "enum": ["feature", "improvement", "bug"],
+                                        "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                      },
+                                      "problem": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: the problem; for a feature, what is missing"
+                                      },
+                                      "cause": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                      },
+                                      "seen": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: when and by whom it was seen"
+                                      },
+                                      "origin": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                      },
+                                      "fix": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: what gets fixed or built"
+                                      },
+                                      "how": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 1500,
+                                        "description": "how it gets done, up to 5 lines"
+                                      },
+                                      "effort": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why the tier fits"
+                                      },
+                                      "architecture": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                      }
+                                    },
+                                    "required": [
+                                      "change",
+                                      "problem",
+                                      "cause",
+                                      "seen",
+                                      "origin",
+                                      "fix",
+                                      "how",
+                                      "effort",
+                                      "architecture"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "the problem, its cause and what changes, read before the lists"
+                                  },
                                   "notDoing": {
                                     "maxItems": 10,
                                     "type": "array",
@@ -4950,7 +5340,7 @@
                                     "description": "the risks and choices; empty for none"
                                   }
                                 },
-                                "required": ["notDoing", "adrLines", "risks"],
+                                "required": ["brief", "notDoing", "adrLines", "risks"],
                                 "additionalProperties": false,
                                 "description": "what the story leaves out, the decision lines it changes, its risks"
                               }
@@ -5139,6 +5529,84 @@
                           "summary": {
                             "type": "object",
                             "properties": {
+                              "brief": {
+                                "type": "object",
+                                "properties": {
+                                  "change": {
+                                    "type": "string",
+                                    "enum": ["feature", "improvement", "bug"],
+                                    "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                  },
+                                  "problem": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: the problem; for a feature, what is missing"
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                  },
+                                  "seen": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: when and by whom it was seen"
+                                  },
+                                  "origin": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                  },
+                                  "fix": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what gets fixed or built"
+                                  },
+                                  "how": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1500,
+                                    "description": "how it gets done, up to 5 lines"
+                                  },
+                                  "effort": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why the tier fits"
+                                  },
+                                  "architecture": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                  }
+                                },
+                                "required": [
+                                  "change",
+                                  "problem",
+                                  "cause",
+                                  "seen",
+                                  "origin",
+                                  "fix",
+                                  "how",
+                                  "effort",
+                                  "architecture"
+                                ],
+                                "additionalProperties": false,
+                                "description": "the problem, its cause and what changes, read before the lists"
+                              },
                               "notDoing": {
                                 "maxItems": 10,
                                 "type": "array",
@@ -5220,7 +5688,7 @@
                                 "description": "the risks and choices; empty for none"
                               }
                             },
-                            "required": ["notDoing", "adrLines", "risks"],
+                            "required": ["brief", "notDoing", "adrLines", "risks"],
                             "additionalProperties": false,
                             "description": "what the story leaves out, the decision lines it changes, its risks"
                           },
@@ -5344,6 +5812,19 @@
                       }
                     },
                     "required": ["round"]
+                  },
+                  "fixStart": {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": ["waiting", "started", "merged", "parked", "refused", "cancelled"]
+                      },
+                      "why": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["state"]
                   },
                   "at": {
                     "type": "string",
@@ -6505,6 +6986,84 @@
                           "summary": {
                             "type": "object",
                             "properties": {
+                              "brief": {
+                                "type": "object",
+                                "properties": {
+                                  "change": {
+                                    "type": "string",
+                                    "enum": ["feature", "improvement", "bug"],
+                                    "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                  },
+                                  "problem": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: the problem; for a feature, what is missing"
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                  },
+                                  "seen": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: when and by whom it was seen"
+                                  },
+                                  "origin": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                  },
+                                  "fix": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what gets fixed or built"
+                                  },
+                                  "how": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1500,
+                                    "description": "how it gets done, up to 5 lines"
+                                  },
+                                  "effort": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why the tier fits"
+                                  },
+                                  "architecture": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                  }
+                                },
+                                "required": [
+                                  "change",
+                                  "problem",
+                                  "cause",
+                                  "seen",
+                                  "origin",
+                                  "fix",
+                                  "how",
+                                  "effort",
+                                  "architecture"
+                                ],
+                                "additionalProperties": false,
+                                "description": "the problem, its cause and what changes, read before the lists"
+                              },
                               "notDoing": {
                                 "maxItems": 10,
                                 "type": "array",
@@ -6586,7 +7145,7 @@
                                 "description": "the risks and choices; empty for none"
                               }
                             },
-                            "required": ["notDoing", "adrLines", "risks"],
+                            "required": ["brief", "notDoing", "adrLines", "risks"],
                             "additionalProperties": false,
                             "description": "what the story leaves out, the decision lines it changes, its risks"
                           },
@@ -6762,6 +7321,84 @@
                           "summary": {
                             "type": "object",
                             "properties": {
+                              "brief": {
+                                "type": "object",
+                                "properties": {
+                                  "change": {
+                                    "type": "string",
+                                    "enum": ["feature", "improvement", "bug"],
+                                    "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                  },
+                                  "problem": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: the problem; for a feature, what is missing"
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                  },
+                                  "seen": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: when and by whom it was seen"
+                                  },
+                                  "origin": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                  },
+                                  "fix": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what gets fixed or built"
+                                  },
+                                  "how": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1500,
+                                    "description": "how it gets done, up to 5 lines"
+                                  },
+                                  "effort": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why the tier fits"
+                                  },
+                                  "architecture": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                  }
+                                },
+                                "required": [
+                                  "change",
+                                  "problem",
+                                  "cause",
+                                  "seen",
+                                  "origin",
+                                  "fix",
+                                  "how",
+                                  "effort",
+                                  "architecture"
+                                ],
+                                "additionalProperties": false,
+                                "description": "the problem, its cause and what changes, read before the lists"
+                              },
                               "notDoing": {
                                 "maxItems": 10,
                                 "type": "array",
@@ -6843,7 +7480,7 @@
                                 "description": "the risks and choices; empty for none"
                               }
                             },
-                            "required": ["notDoing", "adrLines", "risks"],
+                            "required": ["brief", "notDoing", "adrLines", "risks"],
                             "additionalProperties": false,
                             "description": "what the story leaves out, the decision lines it changes, its risks"
                           },
@@ -6956,6 +7593,84 @@
                           "summary": {
                             "type": "object",
                             "properties": {
+                              "brief": {
+                                "type": "object",
+                                "properties": {
+                                  "change": {
+                                    "type": "string",
+                                    "enum": ["feature", "improvement", "bug"],
+                                    "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                  },
+                                  "problem": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: the problem; for a feature, what is missing"
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                  },
+                                  "seen": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: when and by whom it was seen"
+                                  },
+                                  "origin": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                  },
+                                  "fix": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what gets fixed or built"
+                                  },
+                                  "how": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1500,
+                                    "description": "how it gets done, up to 5 lines"
+                                  },
+                                  "effort": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why the tier fits"
+                                  },
+                                  "architecture": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                  }
+                                },
+                                "required": [
+                                  "change",
+                                  "problem",
+                                  "cause",
+                                  "seen",
+                                  "origin",
+                                  "fix",
+                                  "how",
+                                  "effort",
+                                  "architecture"
+                                ],
+                                "additionalProperties": false,
+                                "description": "the problem, its cause and what changes, read before the lists"
+                              },
                               "notDoing": {
                                 "maxItems": 10,
                                 "type": "array",
@@ -7037,7 +7752,7 @@
                                 "description": "the risks and choices; empty for none"
                               }
                             },
-                            "required": ["notDoing", "adrLines", "risks"],
+                            "required": ["brief", "notDoing", "adrLines", "risks"],
                             "additionalProperties": false,
                             "description": "the summary of this edit, shown on its card only"
                           },
@@ -7134,6 +7849,84 @@
                               "summary": {
                                 "type": "object",
                                 "properties": {
+                                  "brief": {
+                                    "type": "object",
+                                    "properties": {
+                                      "change": {
+                                        "type": "string",
+                                        "enum": ["feature", "improvement", "bug"],
+                                        "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                      },
+                                      "problem": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: the problem; for a feature, what is missing"
+                                      },
+                                      "cause": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                      },
+                                      "seen": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: when and by whom it was seen"
+                                      },
+                                      "origin": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                      },
+                                      "fix": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: what gets fixed or built"
+                                      },
+                                      "how": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 1500,
+                                        "description": "how it gets done, up to 5 lines"
+                                      },
+                                      "effort": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why the tier fits"
+                                      },
+                                      "architecture": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                      }
+                                    },
+                                    "required": [
+                                      "change",
+                                      "problem",
+                                      "cause",
+                                      "seen",
+                                      "origin",
+                                      "fix",
+                                      "how",
+                                      "effort",
+                                      "architecture"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "the problem, its cause and what changes, read before the lists"
+                                  },
                                   "notDoing": {
                                     "maxItems": 10,
                                     "type": "array",
@@ -7215,7 +8008,7 @@
                                     "description": "the risks and choices; empty for none"
                                   }
                                 },
-                                "required": ["notDoing", "adrLines", "risks"],
+                                "required": ["brief", "notDoing", "adrLines", "risks"],
                                 "additionalProperties": false,
                                 "description": "the summary of this edit, shown on its card only"
                               }
@@ -7374,6 +8167,84 @@
                               "summary": {
                                 "type": "object",
                                 "properties": {
+                                  "brief": {
+                                    "type": "object",
+                                    "properties": {
+                                      "change": {
+                                        "type": "string",
+                                        "enum": ["feature", "improvement", "bug"],
+                                        "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                      },
+                                      "problem": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: the problem; for a feature, what is missing"
+                                      },
+                                      "cause": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                      },
+                                      "seen": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: when and by whom it was seen"
+                                      },
+                                      "origin": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                      },
+                                      "fix": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: what gets fixed or built"
+                                      },
+                                      "how": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 1500,
+                                        "description": "how it gets done, up to 5 lines"
+                                      },
+                                      "effort": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why the tier fits"
+                                      },
+                                      "architecture": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                      }
+                                    },
+                                    "required": [
+                                      "change",
+                                      "problem",
+                                      "cause",
+                                      "seen",
+                                      "origin",
+                                      "fix",
+                                      "how",
+                                      "effort",
+                                      "architecture"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "the problem, its cause and what changes, read before the lists"
+                                  },
                                   "notDoing": {
                                     "maxItems": 10,
                                     "type": "array",
@@ -7455,7 +8326,7 @@
                                     "description": "the risks and choices; empty for none"
                                   }
                                 },
-                                "required": ["notDoing", "adrLines", "risks"],
+                                "required": ["brief", "notDoing", "adrLines", "risks"],
                                 "additionalProperties": false,
                                 "description": "what the story leaves out, the decision lines it changes, its risks"
                               }
@@ -7644,6 +8515,84 @@
                           "summary": {
                             "type": "object",
                             "properties": {
+                              "brief": {
+                                "type": "object",
+                                "properties": {
+                                  "change": {
+                                    "type": "string",
+                                    "enum": ["feature", "improvement", "bug"],
+                                    "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                  },
+                                  "problem": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: the problem; for a feature, what is missing"
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                  },
+                                  "seen": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: when and by whom it was seen"
+                                  },
+                                  "origin": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                  },
+                                  "fix": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what gets fixed or built"
+                                  },
+                                  "how": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1500,
+                                    "description": "how it gets done, up to 5 lines"
+                                  },
+                                  "effort": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why the tier fits"
+                                  },
+                                  "architecture": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                  }
+                                },
+                                "required": [
+                                  "change",
+                                  "problem",
+                                  "cause",
+                                  "seen",
+                                  "origin",
+                                  "fix",
+                                  "how",
+                                  "effort",
+                                  "architecture"
+                                ],
+                                "additionalProperties": false,
+                                "description": "the problem, its cause and what changes, read before the lists"
+                              },
                               "notDoing": {
                                 "maxItems": 10,
                                 "type": "array",
@@ -7725,7 +8674,7 @@
                                 "description": "the risks and choices; empty for none"
                               }
                             },
-                            "required": ["notDoing", "adrLines", "risks"],
+                            "required": ["brief", "notDoing", "adrLines", "risks"],
                             "additionalProperties": false,
                             "description": "what the story leaves out, the decision lines it changes, its risks"
                           },
@@ -7849,6 +8798,19 @@
                       }
                     },
                     "required": ["round"]
+                  },
+                  "fixStart": {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": ["waiting", "started", "merged", "parked", "refused", "cancelled"]
+                      },
+                      "why": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["state"]
                   },
                   "at": {
                     "type": "string",
@@ -8997,6 +9959,84 @@
                           "summary": {
                             "type": "object",
                             "properties": {
+                              "brief": {
+                                "type": "object",
+                                "properties": {
+                                  "change": {
+                                    "type": "string",
+                                    "enum": ["feature", "improvement", "bug"],
+                                    "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                  },
+                                  "problem": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: the problem; for a feature, what is missing"
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                  },
+                                  "seen": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: when and by whom it was seen"
+                                  },
+                                  "origin": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                  },
+                                  "fix": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what gets fixed or built"
+                                  },
+                                  "how": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1500,
+                                    "description": "how it gets done, up to 5 lines"
+                                  },
+                                  "effort": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why the tier fits"
+                                  },
+                                  "architecture": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                  }
+                                },
+                                "required": [
+                                  "change",
+                                  "problem",
+                                  "cause",
+                                  "seen",
+                                  "origin",
+                                  "fix",
+                                  "how",
+                                  "effort",
+                                  "architecture"
+                                ],
+                                "additionalProperties": false,
+                                "description": "the problem, its cause and what changes, read before the lists"
+                              },
                               "notDoing": {
                                 "maxItems": 10,
                                 "type": "array",
@@ -9078,7 +10118,7 @@
                                 "description": "the risks and choices; empty for none"
                               }
                             },
-                            "required": ["notDoing", "adrLines", "risks"],
+                            "required": ["brief", "notDoing", "adrLines", "risks"],
                             "additionalProperties": false,
                             "description": "what the story leaves out, the decision lines it changes, its risks"
                           },
@@ -9254,6 +10294,84 @@
                           "summary": {
                             "type": "object",
                             "properties": {
+                              "brief": {
+                                "type": "object",
+                                "properties": {
+                                  "change": {
+                                    "type": "string",
+                                    "enum": ["feature", "improvement", "bug"],
+                                    "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                  },
+                                  "problem": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: the problem; for a feature, what is missing"
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                  },
+                                  "seen": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: when and by whom it was seen"
+                                  },
+                                  "origin": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                  },
+                                  "fix": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what gets fixed or built"
+                                  },
+                                  "how": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1500,
+                                    "description": "how it gets done, up to 5 lines"
+                                  },
+                                  "effort": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why the tier fits"
+                                  },
+                                  "architecture": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                  }
+                                },
+                                "required": [
+                                  "change",
+                                  "problem",
+                                  "cause",
+                                  "seen",
+                                  "origin",
+                                  "fix",
+                                  "how",
+                                  "effort",
+                                  "architecture"
+                                ],
+                                "additionalProperties": false,
+                                "description": "the problem, its cause and what changes, read before the lists"
+                              },
                               "notDoing": {
                                 "maxItems": 10,
                                 "type": "array",
@@ -9335,7 +10453,7 @@
                                 "description": "the risks and choices; empty for none"
                               }
                             },
-                            "required": ["notDoing", "adrLines", "risks"],
+                            "required": ["brief", "notDoing", "adrLines", "risks"],
                             "additionalProperties": false,
                             "description": "what the story leaves out, the decision lines it changes, its risks"
                           },
@@ -9448,6 +10566,84 @@
                           "summary": {
                             "type": "object",
                             "properties": {
+                              "brief": {
+                                "type": "object",
+                                "properties": {
+                                  "change": {
+                                    "type": "string",
+                                    "enum": ["feature", "improvement", "bug"],
+                                    "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                  },
+                                  "problem": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: the problem; for a feature, what is missing"
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                  },
+                                  "seen": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: when and by whom it was seen"
+                                  },
+                                  "origin": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                  },
+                                  "fix": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what gets fixed or built"
+                                  },
+                                  "how": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1500,
+                                    "description": "how it gets done, up to 5 lines"
+                                  },
+                                  "effort": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why the tier fits"
+                                  },
+                                  "architecture": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                  }
+                                },
+                                "required": [
+                                  "change",
+                                  "problem",
+                                  "cause",
+                                  "seen",
+                                  "origin",
+                                  "fix",
+                                  "how",
+                                  "effort",
+                                  "architecture"
+                                ],
+                                "additionalProperties": false,
+                                "description": "the problem, its cause and what changes, read before the lists"
+                              },
                               "notDoing": {
                                 "maxItems": 10,
                                 "type": "array",
@@ -9529,7 +10725,7 @@
                                 "description": "the risks and choices; empty for none"
                               }
                             },
-                            "required": ["notDoing", "adrLines", "risks"],
+                            "required": ["brief", "notDoing", "adrLines", "risks"],
                             "additionalProperties": false,
                             "description": "the summary of this edit, shown on its card only"
                           },
@@ -9626,6 +10822,84 @@
                               "summary": {
                                 "type": "object",
                                 "properties": {
+                                  "brief": {
+                                    "type": "object",
+                                    "properties": {
+                                      "change": {
+                                        "type": "string",
+                                        "enum": ["feature", "improvement", "bug"],
+                                        "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                      },
+                                      "problem": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: the problem; for a feature, what is missing"
+                                      },
+                                      "cause": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                      },
+                                      "seen": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: when and by whom it was seen"
+                                      },
+                                      "origin": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                      },
+                                      "fix": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: what gets fixed or built"
+                                      },
+                                      "how": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 1500,
+                                        "description": "how it gets done, up to 5 lines"
+                                      },
+                                      "effort": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why the tier fits"
+                                      },
+                                      "architecture": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                      }
+                                    },
+                                    "required": [
+                                      "change",
+                                      "problem",
+                                      "cause",
+                                      "seen",
+                                      "origin",
+                                      "fix",
+                                      "how",
+                                      "effort",
+                                      "architecture"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "the problem, its cause and what changes, read before the lists"
+                                  },
                                   "notDoing": {
                                     "maxItems": 10,
                                     "type": "array",
@@ -9707,7 +10981,7 @@
                                     "description": "the risks and choices; empty for none"
                                   }
                                 },
-                                "required": ["notDoing", "adrLines", "risks"],
+                                "required": ["brief", "notDoing", "adrLines", "risks"],
                                 "additionalProperties": false,
                                 "description": "the summary of this edit, shown on its card only"
                               }
@@ -9866,6 +11140,84 @@
                               "summary": {
                                 "type": "object",
                                 "properties": {
+                                  "brief": {
+                                    "type": "object",
+                                    "properties": {
+                                      "change": {
+                                        "type": "string",
+                                        "enum": ["feature", "improvement", "bug"],
+                                        "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                      },
+                                      "problem": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: the problem; for a feature, what is missing"
+                                      },
+                                      "cause": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                      },
+                                      "seen": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: when and by whom it was seen"
+                                      },
+                                      "origin": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                      },
+                                      "fix": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: what gets fixed or built"
+                                      },
+                                      "how": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 1500,
+                                        "description": "how it gets done, up to 5 lines"
+                                      },
+                                      "effort": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why the tier fits"
+                                      },
+                                      "architecture": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                      }
+                                    },
+                                    "required": [
+                                      "change",
+                                      "problem",
+                                      "cause",
+                                      "seen",
+                                      "origin",
+                                      "fix",
+                                      "how",
+                                      "effort",
+                                      "architecture"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "the problem, its cause and what changes, read before the lists"
+                                  },
                                   "notDoing": {
                                     "maxItems": 10,
                                     "type": "array",
@@ -9947,7 +11299,7 @@
                                     "description": "the risks and choices; empty for none"
                                   }
                                 },
-                                "required": ["notDoing", "adrLines", "risks"],
+                                "required": ["brief", "notDoing", "adrLines", "risks"],
                                 "additionalProperties": false,
                                 "description": "what the story leaves out, the decision lines it changes, its risks"
                               }
@@ -10136,6 +11488,84 @@
                           "summary": {
                             "type": "object",
                             "properties": {
+                              "brief": {
+                                "type": "object",
+                                "properties": {
+                                  "change": {
+                                    "type": "string",
+                                    "enum": ["feature", "improvement", "bug"],
+                                    "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                  },
+                                  "problem": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: the problem; for a feature, what is missing"
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                  },
+                                  "seen": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: when and by whom it was seen"
+                                  },
+                                  "origin": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                  },
+                                  "fix": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what gets fixed or built"
+                                  },
+                                  "how": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1500,
+                                    "description": "how it gets done, up to 5 lines"
+                                  },
+                                  "effort": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why the tier fits"
+                                  },
+                                  "architecture": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                  }
+                                },
+                                "required": [
+                                  "change",
+                                  "problem",
+                                  "cause",
+                                  "seen",
+                                  "origin",
+                                  "fix",
+                                  "how",
+                                  "effort",
+                                  "architecture"
+                                ],
+                                "additionalProperties": false,
+                                "description": "the problem, its cause and what changes, read before the lists"
+                              },
                               "notDoing": {
                                 "maxItems": 10,
                                 "type": "array",
@@ -10217,7 +11647,7 @@
                                 "description": "the risks and choices; empty for none"
                               }
                             },
-                            "required": ["notDoing", "adrLines", "risks"],
+                            "required": ["brief", "notDoing", "adrLines", "risks"],
                             "additionalProperties": false,
                             "description": "what the story leaves out, the decision lines it changes, its risks"
                           },
@@ -10341,6 +11771,19 @@
                       }
                     },
                     "required": ["round"]
+                  },
+                  "fixStart": {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": ["waiting", "started", "merged", "parked", "refused", "cancelled"]
+                      },
+                      "why": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["state"]
                   },
                   "at": {
                     "type": "string",
@@ -11673,6 +13116,84 @@
                           "summary": {
                             "type": "object",
                             "properties": {
+                              "brief": {
+                                "type": "object",
+                                "properties": {
+                                  "change": {
+                                    "type": "string",
+                                    "enum": ["feature", "improvement", "bug"],
+                                    "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                  },
+                                  "problem": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: the problem; for a feature, what is missing"
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                  },
+                                  "seen": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: when and by whom it was seen"
+                                  },
+                                  "origin": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                  },
+                                  "fix": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what gets fixed or built"
+                                  },
+                                  "how": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1500,
+                                    "description": "how it gets done, up to 5 lines"
+                                  },
+                                  "effort": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why the tier fits"
+                                  },
+                                  "architecture": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                  }
+                                },
+                                "required": [
+                                  "change",
+                                  "problem",
+                                  "cause",
+                                  "seen",
+                                  "origin",
+                                  "fix",
+                                  "how",
+                                  "effort",
+                                  "architecture"
+                                ],
+                                "additionalProperties": false,
+                                "description": "the problem, its cause and what changes, read before the lists"
+                              },
                               "notDoing": {
                                 "maxItems": 10,
                                 "type": "array",
@@ -11754,7 +13275,7 @@
                                 "description": "the risks and choices; empty for none"
                               }
                             },
-                            "required": ["notDoing", "adrLines", "risks"],
+                            "required": ["brief", "notDoing", "adrLines", "risks"],
                             "additionalProperties": false,
                             "description": "what the story leaves out, the decision lines it changes, its risks"
                           },
@@ -11930,6 +13451,84 @@
                           "summary": {
                             "type": "object",
                             "properties": {
+                              "brief": {
+                                "type": "object",
+                                "properties": {
+                                  "change": {
+                                    "type": "string",
+                                    "enum": ["feature", "improvement", "bug"],
+                                    "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                  },
+                                  "problem": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: the problem; for a feature, what is missing"
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                  },
+                                  "seen": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: when and by whom it was seen"
+                                  },
+                                  "origin": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                  },
+                                  "fix": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what gets fixed or built"
+                                  },
+                                  "how": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1500,
+                                    "description": "how it gets done, up to 5 lines"
+                                  },
+                                  "effort": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why the tier fits"
+                                  },
+                                  "architecture": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                  }
+                                },
+                                "required": [
+                                  "change",
+                                  "problem",
+                                  "cause",
+                                  "seen",
+                                  "origin",
+                                  "fix",
+                                  "how",
+                                  "effort",
+                                  "architecture"
+                                ],
+                                "additionalProperties": false,
+                                "description": "the problem, its cause and what changes, read before the lists"
+                              },
                               "notDoing": {
                                 "maxItems": 10,
                                 "type": "array",
@@ -12011,7 +13610,7 @@
                                 "description": "the risks and choices; empty for none"
                               }
                             },
-                            "required": ["notDoing", "adrLines", "risks"],
+                            "required": ["brief", "notDoing", "adrLines", "risks"],
                             "additionalProperties": false,
                             "description": "what the story leaves out, the decision lines it changes, its risks"
                           },
@@ -12124,6 +13723,84 @@
                           "summary": {
                             "type": "object",
                             "properties": {
+                              "brief": {
+                                "type": "object",
+                                "properties": {
+                                  "change": {
+                                    "type": "string",
+                                    "enum": ["feature", "improvement", "bug"],
+                                    "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                  },
+                                  "problem": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: the problem; for a feature, what is missing"
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                  },
+                                  "seen": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: when and by whom it was seen"
+                                  },
+                                  "origin": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                  },
+                                  "fix": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what gets fixed or built"
+                                  },
+                                  "how": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1500,
+                                    "description": "how it gets done, up to 5 lines"
+                                  },
+                                  "effort": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why the tier fits"
+                                  },
+                                  "architecture": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                  }
+                                },
+                                "required": [
+                                  "change",
+                                  "problem",
+                                  "cause",
+                                  "seen",
+                                  "origin",
+                                  "fix",
+                                  "how",
+                                  "effort",
+                                  "architecture"
+                                ],
+                                "additionalProperties": false,
+                                "description": "the problem, its cause and what changes, read before the lists"
+                              },
                               "notDoing": {
                                 "maxItems": 10,
                                 "type": "array",
@@ -12205,7 +13882,7 @@
                                 "description": "the risks and choices; empty for none"
                               }
                             },
-                            "required": ["notDoing", "adrLines", "risks"],
+                            "required": ["brief", "notDoing", "adrLines", "risks"],
                             "additionalProperties": false,
                             "description": "the summary of this edit, shown on its card only"
                           },
@@ -12302,6 +13979,84 @@
                               "summary": {
                                 "type": "object",
                                 "properties": {
+                                  "brief": {
+                                    "type": "object",
+                                    "properties": {
+                                      "change": {
+                                        "type": "string",
+                                        "enum": ["feature", "improvement", "bug"],
+                                        "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                      },
+                                      "problem": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: the problem; for a feature, what is missing"
+                                      },
+                                      "cause": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                      },
+                                      "seen": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: when and by whom it was seen"
+                                      },
+                                      "origin": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                      },
+                                      "fix": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: what gets fixed or built"
+                                      },
+                                      "how": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 1500,
+                                        "description": "how it gets done, up to 5 lines"
+                                      },
+                                      "effort": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why the tier fits"
+                                      },
+                                      "architecture": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                      }
+                                    },
+                                    "required": [
+                                      "change",
+                                      "problem",
+                                      "cause",
+                                      "seen",
+                                      "origin",
+                                      "fix",
+                                      "how",
+                                      "effort",
+                                      "architecture"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "the problem, its cause and what changes, read before the lists"
+                                  },
                                   "notDoing": {
                                     "maxItems": 10,
                                     "type": "array",
@@ -12383,7 +14138,7 @@
                                     "description": "the risks and choices; empty for none"
                                   }
                                 },
-                                "required": ["notDoing", "adrLines", "risks"],
+                                "required": ["brief", "notDoing", "adrLines", "risks"],
                                 "additionalProperties": false,
                                 "description": "the summary of this edit, shown on its card only"
                               }
@@ -12542,6 +14297,84 @@
                               "summary": {
                                 "type": "object",
                                 "properties": {
+                                  "brief": {
+                                    "type": "object",
+                                    "properties": {
+                                      "change": {
+                                        "type": "string",
+                                        "enum": ["feature", "improvement", "bug"],
+                                        "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                      },
+                                      "problem": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: the problem; for a feature, what is missing"
+                                      },
+                                      "cause": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                      },
+                                      "seen": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: when and by whom it was seen"
+                                      },
+                                      "origin": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                      },
+                                      "fix": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: what gets fixed or built"
+                                      },
+                                      "how": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 1500,
+                                        "description": "how it gets done, up to 5 lines"
+                                      },
+                                      "effort": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why the tier fits"
+                                      },
+                                      "architecture": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                      }
+                                    },
+                                    "required": [
+                                      "change",
+                                      "problem",
+                                      "cause",
+                                      "seen",
+                                      "origin",
+                                      "fix",
+                                      "how",
+                                      "effort",
+                                      "architecture"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "the problem, its cause and what changes, read before the lists"
+                                  },
                                   "notDoing": {
                                     "maxItems": 10,
                                     "type": "array",
@@ -12623,7 +14456,7 @@
                                     "description": "the risks and choices; empty for none"
                                   }
                                 },
-                                "required": ["notDoing", "adrLines", "risks"],
+                                "required": ["brief", "notDoing", "adrLines", "risks"],
                                 "additionalProperties": false,
                                 "description": "what the story leaves out, the decision lines it changes, its risks"
                               }
@@ -12812,6 +14645,84 @@
                           "summary": {
                             "type": "object",
                             "properties": {
+                              "brief": {
+                                "type": "object",
+                                "properties": {
+                                  "change": {
+                                    "type": "string",
+                                    "enum": ["feature", "improvement", "bug"],
+                                    "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                  },
+                                  "problem": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: the problem; for a feature, what is missing"
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                  },
+                                  "seen": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: when and by whom it was seen"
+                                  },
+                                  "origin": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                  },
+                                  "fix": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what gets fixed or built"
+                                  },
+                                  "how": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1500,
+                                    "description": "how it gets done, up to 5 lines"
+                                  },
+                                  "effort": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why the tier fits"
+                                  },
+                                  "architecture": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                  }
+                                },
+                                "required": [
+                                  "change",
+                                  "problem",
+                                  "cause",
+                                  "seen",
+                                  "origin",
+                                  "fix",
+                                  "how",
+                                  "effort",
+                                  "architecture"
+                                ],
+                                "additionalProperties": false,
+                                "description": "the problem, its cause and what changes, read before the lists"
+                              },
                               "notDoing": {
                                 "maxItems": 10,
                                 "type": "array",
@@ -12893,7 +14804,7 @@
                                 "description": "the risks and choices; empty for none"
                               }
                             },
-                            "required": ["notDoing", "adrLines", "risks"],
+                            "required": ["brief", "notDoing", "adrLines", "risks"],
                             "additionalProperties": false,
                             "description": "what the story leaves out, the decision lines it changes, its risks"
                           },
@@ -13017,6 +14928,19 @@
                       }
                     },
                     "required": ["round"]
+                  },
+                  "fixStart": {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": ["waiting", "started", "merged", "parked", "refused", "cancelled"]
+                      },
+                      "why": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["state"]
                   },
                   "at": {
                     "type": "string",
@@ -14188,6 +16112,84 @@
                           "summary": {
                             "type": "object",
                             "properties": {
+                              "brief": {
+                                "type": "object",
+                                "properties": {
+                                  "change": {
+                                    "type": "string",
+                                    "enum": ["feature", "improvement", "bug"],
+                                    "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                  },
+                                  "problem": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: the problem; for a feature, what is missing"
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                  },
+                                  "seen": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: when and by whom it was seen"
+                                  },
+                                  "origin": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                  },
+                                  "fix": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what gets fixed or built"
+                                  },
+                                  "how": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1500,
+                                    "description": "how it gets done, up to 5 lines"
+                                  },
+                                  "effort": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why the tier fits"
+                                  },
+                                  "architecture": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                  }
+                                },
+                                "required": [
+                                  "change",
+                                  "problem",
+                                  "cause",
+                                  "seen",
+                                  "origin",
+                                  "fix",
+                                  "how",
+                                  "effort",
+                                  "architecture"
+                                ],
+                                "additionalProperties": false,
+                                "description": "the problem, its cause and what changes, read before the lists"
+                              },
                               "notDoing": {
                                 "maxItems": 10,
                                 "type": "array",
@@ -14269,7 +16271,7 @@
                                 "description": "the risks and choices; empty for none"
                               }
                             },
-                            "required": ["notDoing", "adrLines", "risks"],
+                            "required": ["brief", "notDoing", "adrLines", "risks"],
                             "additionalProperties": false,
                             "description": "what the story leaves out, the decision lines it changes, its risks"
                           },
@@ -14445,6 +16447,84 @@
                           "summary": {
                             "type": "object",
                             "properties": {
+                              "brief": {
+                                "type": "object",
+                                "properties": {
+                                  "change": {
+                                    "type": "string",
+                                    "enum": ["feature", "improvement", "bug"],
+                                    "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                  },
+                                  "problem": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: the problem; for a feature, what is missing"
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                  },
+                                  "seen": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: when and by whom it was seen"
+                                  },
+                                  "origin": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                  },
+                                  "fix": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what gets fixed or built"
+                                  },
+                                  "how": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1500,
+                                    "description": "how it gets done, up to 5 lines"
+                                  },
+                                  "effort": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why the tier fits"
+                                  },
+                                  "architecture": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                  }
+                                },
+                                "required": [
+                                  "change",
+                                  "problem",
+                                  "cause",
+                                  "seen",
+                                  "origin",
+                                  "fix",
+                                  "how",
+                                  "effort",
+                                  "architecture"
+                                ],
+                                "additionalProperties": false,
+                                "description": "the problem, its cause and what changes, read before the lists"
+                              },
                               "notDoing": {
                                 "maxItems": 10,
                                 "type": "array",
@@ -14526,7 +16606,7 @@
                                 "description": "the risks and choices; empty for none"
                               }
                             },
-                            "required": ["notDoing", "adrLines", "risks"],
+                            "required": ["brief", "notDoing", "adrLines", "risks"],
                             "additionalProperties": false,
                             "description": "what the story leaves out, the decision lines it changes, its risks"
                           },
@@ -14639,6 +16719,84 @@
                           "summary": {
                             "type": "object",
                             "properties": {
+                              "brief": {
+                                "type": "object",
+                                "properties": {
+                                  "change": {
+                                    "type": "string",
+                                    "enum": ["feature", "improvement", "bug"],
+                                    "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                  },
+                                  "problem": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: the problem; for a feature, what is missing"
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                  },
+                                  "seen": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: when and by whom it was seen"
+                                  },
+                                  "origin": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                  },
+                                  "fix": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what gets fixed or built"
+                                  },
+                                  "how": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1500,
+                                    "description": "how it gets done, up to 5 lines"
+                                  },
+                                  "effort": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why the tier fits"
+                                  },
+                                  "architecture": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                  }
+                                },
+                                "required": [
+                                  "change",
+                                  "problem",
+                                  "cause",
+                                  "seen",
+                                  "origin",
+                                  "fix",
+                                  "how",
+                                  "effort",
+                                  "architecture"
+                                ],
+                                "additionalProperties": false,
+                                "description": "the problem, its cause and what changes, read before the lists"
+                              },
                               "notDoing": {
                                 "maxItems": 10,
                                 "type": "array",
@@ -14720,7 +16878,7 @@
                                 "description": "the risks and choices; empty for none"
                               }
                             },
-                            "required": ["notDoing", "adrLines", "risks"],
+                            "required": ["brief", "notDoing", "adrLines", "risks"],
                             "additionalProperties": false,
                             "description": "the summary of this edit, shown on its card only"
                           },
@@ -14817,6 +16975,84 @@
                               "summary": {
                                 "type": "object",
                                 "properties": {
+                                  "brief": {
+                                    "type": "object",
+                                    "properties": {
+                                      "change": {
+                                        "type": "string",
+                                        "enum": ["feature", "improvement", "bug"],
+                                        "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                      },
+                                      "problem": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: the problem; for a feature, what is missing"
+                                      },
+                                      "cause": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                      },
+                                      "seen": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: when and by whom it was seen"
+                                      },
+                                      "origin": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                      },
+                                      "fix": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: what gets fixed or built"
+                                      },
+                                      "how": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 1500,
+                                        "description": "how it gets done, up to 5 lines"
+                                      },
+                                      "effort": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why the tier fits"
+                                      },
+                                      "architecture": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                      }
+                                    },
+                                    "required": [
+                                      "change",
+                                      "problem",
+                                      "cause",
+                                      "seen",
+                                      "origin",
+                                      "fix",
+                                      "how",
+                                      "effort",
+                                      "architecture"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "the problem, its cause and what changes, read before the lists"
+                                  },
                                   "notDoing": {
                                     "maxItems": 10,
                                     "type": "array",
@@ -14898,7 +17134,7 @@
                                     "description": "the risks and choices; empty for none"
                                   }
                                 },
-                                "required": ["notDoing", "adrLines", "risks"],
+                                "required": ["brief", "notDoing", "adrLines", "risks"],
                                 "additionalProperties": false,
                                 "description": "the summary of this edit, shown on its card only"
                               }
@@ -15057,6 +17293,84 @@
                               "summary": {
                                 "type": "object",
                                 "properties": {
+                                  "brief": {
+                                    "type": "object",
+                                    "properties": {
+                                      "change": {
+                                        "type": "string",
+                                        "enum": ["feature", "improvement", "bug"],
+                                        "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                      },
+                                      "problem": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: the problem; for a feature, what is missing"
+                                      },
+                                      "cause": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                      },
+                                      "seen": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: when and by whom it was seen"
+                                      },
+                                      "origin": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                      },
+                                      "fix": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: what gets fixed or built"
+                                      },
+                                      "how": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 1500,
+                                        "description": "how it gets done, up to 5 lines"
+                                      },
+                                      "effort": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: why the tier fits"
+                                      },
+                                      "architecture": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 300,
+                                        "pattern": "^[^\\r\\n]*$",
+                                        "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                      }
+                                    },
+                                    "required": [
+                                      "change",
+                                      "problem",
+                                      "cause",
+                                      "seen",
+                                      "origin",
+                                      "fix",
+                                      "how",
+                                      "effort",
+                                      "architecture"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "the problem, its cause and what changes, read before the lists"
+                                  },
                                   "notDoing": {
                                     "maxItems": 10,
                                     "type": "array",
@@ -15138,7 +17452,7 @@
                                     "description": "the risks and choices; empty for none"
                                   }
                                 },
-                                "required": ["notDoing", "adrLines", "risks"],
+                                "required": ["brief", "notDoing", "adrLines", "risks"],
                                 "additionalProperties": false,
                                 "description": "what the story leaves out, the decision lines it changes, its risks"
                               }
@@ -15327,6 +17641,84 @@
                           "summary": {
                             "type": "object",
                             "properties": {
+                              "brief": {
+                                "type": "object",
+                                "properties": {
+                                  "change": {
+                                    "type": "string",
+                                    "enum": ["feature", "improvement", "bug"],
+                                    "description": "feature: something that never existed; improvement: code that works, made better, with the same behaviour for the maintainer; bug: behaviour that should already work and does not"
+                                  },
+                                  "problem": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: the problem; for a feature, what is missing"
+                                  },
+                                  "cause": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it occurs, with the file and line; for a feature, why nothing does it today"
+                                  },
+                                  "seen": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: when and by whom it was seen"
+                                  },
+                                  "origin": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why it came to be, with the file, line or ADR that made it so"
+                                  },
+                                  "fix": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what gets fixed or built"
+                                  },
+                                  "how": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1500,
+                                    "description": "how it gets done, up to 5 lines"
+                                  },
+                                  "effort": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: why the tier fits"
+                                  },
+                                  "architecture": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 300,
+                                    "pattern": "^[^\\r\\n]*$",
+                                    "description": "one line: what changes in the structure (a new module, table, event or boundary), or none"
+                                  }
+                                },
+                                "required": [
+                                  "change",
+                                  "problem",
+                                  "cause",
+                                  "seen",
+                                  "origin",
+                                  "fix",
+                                  "how",
+                                  "effort",
+                                  "architecture"
+                                ],
+                                "additionalProperties": false,
+                                "description": "the problem, its cause and what changes, read before the lists"
+                              },
                               "notDoing": {
                                 "maxItems": 10,
                                 "type": "array",
@@ -15408,7 +17800,7 @@
                                 "description": "the risks and choices; empty for none"
                               }
                             },
-                            "required": ["notDoing", "adrLines", "risks"],
+                            "required": ["brief", "notDoing", "adrLines", "risks"],
                             "additionalProperties": false,
                             "description": "what the story leaves out, the decision lines it changes, its risks"
                           },
@@ -15532,6 +17924,19 @@
                       }
                     },
                     "required": ["round"]
+                  },
+                  "fixStart": {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": ["waiting", "started", "merged", "parked", "refused", "cancelled"]
+                      },
+                      "why": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["state"]
                   },
                   "at": {
                     "type": "string",

@@ -333,6 +333,7 @@ describe("retro", () => {
         finding: 0,
         quick: 1,
         aside: 0,
+        fix: 0,
         unknown: 2,
       });
       // DIPO-1 merged first: nothing before it. DIPO-2 shares two of its three files with it.

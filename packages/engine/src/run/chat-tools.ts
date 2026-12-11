@@ -12,8 +12,8 @@
 // then scrubbed (`scrubResultText`). A limit or a failed read is a tool error the model reads.
 //
 // The tools built so far: `story`, `desk`, `queue`, `office`, `history`, `run`, `run_tail`,
-// `background`, `backlog_prs`, `drafts`, `retro`, `why`, `pr`, `ci_log`, `memory` and the four of git, which read git's
-// objects through the object reader (`git/objects.ts`). Each wave of 0025 adds its own here and to the adapter's list.
+// `background`, `backlog_prs`, `drafts`, `retro`, `why`, `pr`, `ci_log`, `memory`, the four of git, which read git's
+// objects through the object reader (`git/objects.ts`), and the two of the code map (`code-map.ts`, 0027). Each wave of 0025 adds its own here and to the adapter's list.
 
 import type {
   BackgroundItem,
@@ -39,6 +39,14 @@ import {
   type Resolved,
   type StoryBranches,
 } from "../git/objects";
+import {
+  type BuiltMap,
+  CARD_EXPORTS_MAX,
+  type Card,
+  cardsOf,
+  CodeMapCache,
+  symbolsOf,
+} from "./code-map";
 import { openQuestions } from "../run-state/questions";
 import { retro, retroLines } from "../records/retro";
 import { storedFeedbackOf } from "../records/open-feedback";
@@ -61,6 +69,7 @@ import { latestRunOf, runRecord } from "../views/run-record";
 import { resolveStoryRef } from "../records/story-keys";
 import { memoryRuleLine, memoryWatchLine } from "../views/memory";
 import { whyOf } from "../views/why";
+import { fixWhyOf } from "../records/fix-waits";
 
 import {
   ageText,
@@ -115,6 +124,8 @@ export interface ReadContext {
    * the read-only connection cannot see it; absent where the engine gives none.
    */
   readonly background?: (now: number) => readonly BackgroundItem[] | undefined;
+  /** The code map of the base commit, built once for each base sha (0027); absent where the office has no git. */
+  readonly codeMap?: () => Promise<BuiltMap | null>;
   /** The chat's memory now: the rules of the base copy and the watch list (0028); absent where the engine gives none. */
   readonly memory?: () => MemoryView | undefined;
   /** The check box (0025): one test file or the verify at a resolved ref; absent where the engine gives none. */
@@ -1238,6 +1249,7 @@ export const WHY_TOOL: ChatTool = {
         : { desk: () => context.desk?.(context.office, context.now) ?? [] }),
       ...(context.summary === undefined ? {} : { summary: context.summary }),
       questions: (run: string) => openQuestions(context.office, run),
+      fixStart: (key: StoryKey) => fixWhyOf(context.office, key),
       ...(context.journal === undefined
         ? {}
         : { journal: (key: StoryKey) => context.journal?.(context.office, key) ?? [] }),
@@ -1305,6 +1317,7 @@ export const MEMORY_TOOL: ChatTool = {
   },
 };
 
+<<<<<<< a91e3c33f2daf2d4bcdf0cb9226cb7399dc7285d
 /** The first line of a check result. */
 const checkFirst = (label: string, context: ReadContext): string => `${label} ${asOf(context.now)}`;
 
@@ -1351,11 +1364,123 @@ export const CHECK_START_TOOL: ChatTool = {
         `state: ${answer.state}${answer.repeat ? " (the same check was already on)" : ""}`,
         `sha: ${at.sha}`,
         "read it with check_result.",
+=======
+// The code map tools (0027, DIPO-592): where something is built, which decision it follows and who
+// imports it, from the map `code-map.ts` builds in memory for the base commit.
+
+/** The pattern of a `package` input: a package's directory name under `packages/`. */
+const PACKAGE_PATTERN = "^[a-z][a-z0-9-]{0,40}$";
+/** The pattern of a `query` word: letters, digits and the characters of a name or a path. */
+const QUERY_PATTERN = "^[A-Za-z0-9_$./-]{1,60}$";
+/** The pattern of a `name` input: an identifier. */
+const NAME_PATTERN = "^[A-Za-z_$][A-Za-z0-9_$]{0,100}$";
+/** The most definitions of one name `code_symbol` lists. */
+const SYMBOLS_MAX = 5;
+/** The most ADRs and exposures a line lists before `+N`. */
+const LINE_LIST_MAX = 3;
+/** Up to this many cards a list shows each card's exports too. */
+const CARDS_WITH_EXPORTS = 10;
+
+const NO_MAP = ["the code map cannot be built now"];
+
+/** Pure: the first line of a map result. */
+const mapFirst = (built: BuiltMap, now: number): string =>
+  `as of ${shortSha(built.map.sha)} (${ageText(now - built.time * 1000)})`;
+
+/** Pure: `a, b, c +N` of the first `max` of `items`. */
+function listMax(items: readonly string[], max: number): string {
+  const rest = items.length - max;
+  return `${items.slice(0, max).join(", ")}${rest > 0 ? ` +${rest}` : ""}`;
+}
+
+/** Pure: a card as one line of a list. */
+function cardLine(card: Card, withExports: boolean): string {
+  const adrs =
+    card.adrs.length === 0
+      ? ""
+      : ` (follows ${listMax(
+          card.adrs.map((adr) => `${adr.number}${adr.title === "" ? "" : ` ${adr.title}`}`),
+          LINE_LIST_MAX,
+        )})`;
+  const names =
+    !withExports || card.exports.length === 0
+      ? ""
+      : ` exports: ${listMax(card.exports, CARD_EXPORTS_MAX)}`;
+  return `- ${card.path}: ${card.purpose === "" ? "no header comment" : card.purpose.replace(/\.$/, "")}${adrs}${names}`;
+}
+
+/** The `code_map` tool (0027): the packages, or the cards of a package, a path or a query. */
+export const CODE_MAP_TOOL: ChatTool = {
+  name: "code_map",
+  description:
+    "dipo's code at the base commit: the packages, or the files of a package, a path prefix or a word, each with its purpose, the ADRs it cites and its exports. Ask first for where and whether.",
+  properties: {
+    package: {
+      type: "string",
+      pattern: PACKAGE_PATTERN,
+      description: "A package's directory name under packages/, such as engine.",
+    },
+    path: { ...PATH_INPUT, description: "A path prefix, such as packages/engine/src/git." },
+    query: {
+      type: "string",
+      pattern: QUERY_PATTERN,
+      description: "A word, matched in a file's path, its exported names and its purpose.",
+    },
+  },
+  required: [],
+  run: async (context, input) => {
+    const built = await context.codeMap?.();
+    if (built === undefined || built === null) {
+      return { first: `code map ${asOf(context.now)}`, lines: NO_MAP };
+    }
+    const first = mapFirst(built, context.now);
+    const { package: pack, path, query } = input;
+    if (path !== undefined && pathProblem(path) !== null)
+      return { first, lines: ["refused: path"] };
+    if (pack === undefined && path === undefined && query === undefined) {
+      return {
+        first,
+        lines: [
+          `packages: ${built.map.packages.length}`,
+          ...fenced(
+            "the packages of the repository",
+            built.map.packages
+              .map(
+                (item) =>
+                  `- ${item.name}: ${item.files} files${item.role === "" ? "" : `, ${item.role}`}`,
+              )
+              .join("\n"),
+          ),
+        ],
+      };
+    }
+    const cards = cardsOf(built.map, {
+      ...(pack === undefined ? {} : { package: pack }),
+      ...(path === undefined ? {} : { path }),
+      ...(query === undefined ? {} : { query }),
+    });
+    const shown = cards.slice(0, CHAT_LIST_MAX);
+    const left = cards.length - shown.length;
+    return {
+      first,
+      lines: [
+        `files: ${cards.length}`,
+        ...(shown.length === 0
+          ? ["no file matches"]
+          : fenced(
+              "file cards from the repository's comments and names",
+              shown.map((card) => cardLine(card, cards.length <= CARDS_WITH_EXPORTS)).join("\n"),
+            )),
+        ...(left > 0
+          ? [`[cut: ${left} more cards]`, `${left} more match: narrow with a package or a path.`]
+          : []),
+>>>>>>> 3180ff0bc62e21451ef6d293977d50101365e721
       ],
     };
   },
 };
 
+<<<<<<< a91e3c33f2daf2d4bcdf0cb9226cb7399dc7285d
 /** The lines of a check's view. */
 function checkViewLines(view: CheckView): string[] {
   const running = view.state === "running" || view.state === "queued";
@@ -1407,6 +1532,80 @@ export const CHECK_RESULT_TOOL: ChatTool = {
         keep: "tail",
       };
     return { first, lines: checkViewLines(view), keep: "tail" };
+=======
+/** The `code_symbol` tool (0027): where a name is exported, its other names and its importers. */
+export const CODE_SYMBOL_TOOL: ChatTool = {
+  name: "code_symbol",
+  description:
+    "Where an exported name is defined, the other names it is exported under, and the files that import it by name (importers, not callers). A name reached through an object or a namespace is not seen.",
+  properties: {
+    name: { type: "string", pattern: NAME_PATTERN, description: "An exported name." },
+    path: {
+      ...PATH_INPUT,
+      description: "A path prefix of the defining file, to tell apart a name defined twice.",
+    },
+  },
+  required: ["name"],
+  run: async (context, input) => {
+    const built = await context.codeMap?.();
+    if (built === undefined || built === null) {
+      return { first: `code map ${asOf(context.now)}`, lines: NO_MAP };
+    }
+    const first = mapFirst(built, context.now);
+    const name = input["name"] ?? "";
+    const path = input["path"];
+    if (path !== undefined && pathProblem(path) !== null)
+      return { first, lines: ["refused: path"] };
+    const found = symbolsOf(built.map, name, path);
+    if (found.length === 0) {
+      return {
+        first,
+        lines: [
+          `no exported name ${name} in the map: Grep for a name that is not exported, or reached through an object or a namespace`,
+        ],
+      };
+    }
+    const cards = new Map(built.map.cards.map((card) => [card.path, card]));
+    const lines: string[] = [];
+    for (const symbol of found.slice(0, SYMBOLS_MAX)) {
+      const card = cards.get(symbol.path);
+      const also = symbol.exposures.map((item) =>
+        item.as === symbol.name
+          ? `${item.path}:${item.line}`
+          : `as ${item.as} in ${item.path}:${item.line}`,
+      );
+      const byAlias = (alias: string): number =>
+        symbol.importers.filter((item) => item.as === alias).length;
+      const aliases = [...new Set(symbol.exposures.map((item) => item.as))].filter(
+        (alias) => alias !== symbol.name,
+      );
+      const shown = symbol.importers.slice(0, CHAT_LIST_MAX);
+      lines.push(
+        ...fenced(
+          `the definition of ${symbol.name} and its importers`,
+          [
+            `${symbol.name}: ${symbol.kind} in ${symbol.path}:${symbol.line}`,
+            ...(card === undefined ? [] : [cardLine(card, false)]),
+            ...(also.length === 0 ? [] : [`also exported: ${listMax(also, 10)}`]),
+            `importers: ${symbol.importers.length}${aliases.map((alias) => `, ${byAlias(alias)} as ${alias}`).join("")}`,
+            ...(shown.length === 0
+              ? ["no named importer found"]
+              : shown.map(
+                  (item) =>
+                    `- ${item.path}:${item.line}${item.as === symbol.name ? "" : ` (as ${item.as})`}`,
+                )),
+          ].join("\n"),
+        ),
+        ...(symbol.importers.length > shown.length
+          ? [`[cut: ${symbol.importers.length - shown.length} more importers]`]
+          : []),
+      );
+    }
+    if (found.length > SYMBOLS_MAX) {
+      lines.push(`[cut: ${found.length - SYMBOLS_MAX} more definitions]`, "narrow with a path.");
+    }
+    return { first, lines };
+>>>>>>> 3180ff0bc62e21451ef6d293977d50101365e721
   },
 };
 
@@ -1431,8 +1630,13 @@ export const CHAT_TOOLS: readonly ChatTool[] = [
   PR_TOOL,
   CI_LOG_TOOL,
   MEMORY_TOOL,
+<<<<<<< a91e3c33f2daf2d4bcdf0cb9226cb7399dc7285d
   CHECK_START_TOOL,
   CHECK_RESULT_TOOL,
+=======
+  CODE_MAP_TOOL,
+  CODE_SYMBOL_TOOL,
+>>>>>>> 3180ff0bc62e21451ef6d293977d50101365e721
 ];
 
 /** Pure: a tool as `tools/list` names it, with its strict schema. */
@@ -1626,6 +1830,7 @@ const toolError = (text: string): McpCallOutcome => ({ kind: "result", text, isE
 function readContext(
   deps: ChatToolsDeps,
   live: GithubLive | undefined,
+  maps: CodeMapCache,
   owner: ProxyOwner,
   office: OfficeHandle,
   extra: { readonly checks: ChatChecks; readonly thread: string; readonly officeId: string },
@@ -1646,7 +1851,7 @@ function readContext(
       : { background: (at: number) => deps.background?.(id, at) }),
     ...(deps.memory === undefined ? {} : { memory: () => deps.memory?.(id, office, now) }),
     ...(deps.summary === undefined ? {} : { summary: () => deps.summary?.(office, id) }),
-    ...(git === undefined ? {} : { git }),
+    ...(git === undefined ? {} : { git, codeMap: () => maps.get(id, git) }),
     ...(check === undefined ? {} : { check }),
     ...extra,
   };
@@ -1657,11 +1862,15 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
   const tools = deps.tools ?? CHAT_TOOLS;
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
   const limits = new ChatCallLimits();
+<<<<<<< a91e3c33f2daf2d4bcdf0cb9226cb7399dc7285d
   const checks = new ChatChecks({
     clock: deps.clock,
     ...(deps.checksRoot === undefined ? {} : { root: deps.checksRoot }),
     ...(deps.warn === undefined ? {} : { warn: deps.warn }),
   });
+=======
+  const maps = new CodeMapCache();
+>>>>>>> 3180ff0bc62e21451ef6d293977d50101365e721
   const live = deps.github === undefined ? undefined : new GithubLive(deps.github, deps.clock);
   const listing = Object.freeze(tools.map(listingOf));
   return {
@@ -1716,11 +1925,15 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
       const refused = limits.admit(owner.run, answerTurn(office, owner.thread), deps.clock.now());
       if (refused !== null) return fail(refused, "refused");
       try {
+<<<<<<< a91e3c33f2daf2d4bcdf0cb9226cb7399dc7285d
         const context = readContext(deps, live, owner, office, {
           checks,
           thread,
           officeId: owner.office,
         });
+=======
+        const context = readContext(deps, live, maps, owner, office);
+>>>>>>> 3180ff0bc62e21451ef6d293977d50101365e721
         const answered = await withinTime(
           Promise.resolve().then(() => tool.run(context, taken)),
           deps.clock,

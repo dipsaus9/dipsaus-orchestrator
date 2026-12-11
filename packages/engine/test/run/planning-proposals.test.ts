@@ -33,7 +33,9 @@ import {
   blocksOf,
   ADR_FILE,
   ADR_QUOTE,
+  BRIEF,
   DECISION_FILES,
+  FIX_PROPOSAL,
   commandContext,
   NO_SUMMARY,
   planningWorld,
@@ -518,6 +520,11 @@ function withLine(line: Partial<PlanningAdrLine>) {
   };
 }
 
+const withoutField = (name: keyof typeof BRIEF) => {
+  const { [name]: _gone, ...rest } = BRIEF;
+  return { ...NO_SUMMARY, brief: rest };
+};
+
 describe("a proposal's summary (DIPO-505)", () => {
   const { kind: _kind, why: _why, ...story } = STORY_PROPOSAL;
   const { summary: _summary, ...bareStory } = story;
@@ -546,6 +553,69 @@ describe("a proposal's summary (DIPO-505)", () => {
     ]) {
       expect(problemsOf(value)).toEqual([]);
     }
+  });
+
+  it("refuses a summary without its brief or with a brief field missing or wrong, and takes a full one (DIPO-615)", () => {
+    const { kind: _k, why: _w, ...fields } = STORY_PROPOSAL;
+    const { brief: _b, ...noBrief } = NO_SUMMARY;
+    const split = { kind: "split", id: "TASK-2", why: "w" };
+    const carrying = (summary: unknown) => [
+      { ...STORY_PROPOSAL, summary },
+      { ...STORY_PROPOSAL, kind: "refine", draft: "DRAFT-1", summary },
+      { ...FIX_PROPOSAL, summary },
+      { kind: "edit", id: "TASK-2", title: "Renamed", why: "w", summary },
+      {
+        ...split,
+        edit: { title: "Narrowed", summary: NO_SUMMARY },
+        story: { ...fields, summary },
+      },
+      { ...split, edit: { title: "Narrowed", summary }, story: { ...fields, summary: NO_SUMMARY } },
+    ];
+    for (const value of carrying(noBrief)) {
+      expect(problemsOf(value).join(" ")).toContain("brief");
+    }
+    for (const name of Object.keys(BRIEF) as (keyof typeof BRIEF)[]) {
+      for (const value of carrying(withoutField(name))) {
+        expect(problemsOf(value).join(" ")).toContain(`brief.${name}`);
+      }
+    }
+    for (const value of carrying({ ...NO_SUMMARY, brief: { ...BRIEF, change: "task" } })) {
+      expect(problemsOf(value).join(" ")).toContain("brief.change");
+    }
+    for (const change of ["feature", "improvement", "bug"] as const) {
+      for (const value of carrying({ ...NO_SUMMARY, brief: { ...BRIEF, change } })) {
+        // A fix's limits need the loaded base, which this test has no use for.
+        expect(problemsOf(value).filter((line) => !line.includes("a fix's limits"))).toEqual([]);
+      }
+    }
+    const tooLong = { ...NO_SUMMARY, brief: { ...BRIEF, how: "a\nb\nc\nd\ne\nf" } };
+    expect(problemsOf({ ...STORY_PROPOSAL, summary: tooLong }).join(" ")).toContain("brief.how");
+    const twoLines = { ...NO_SUMMARY, brief: { ...BRIEF, problem: "a\nb" } };
+    expect(problemsOf({ ...STORY_PROPOSAL, summary: twoLines }).join(" ")).toContain(
+      "brief.problem",
+    );
+  });
+
+  it("writes the brief's sections in order above the three lists (DIPO-615)", () => {
+    const text = summarySections(SUMMARY);
+    const titles = text.split("\n").filter((line) => line.startsWith("## "));
+    expect(titles).toEqual([
+      "## Change",
+      "## Problem",
+      "## Cause",
+      "## Seen",
+      "## Origin",
+      "## Fix",
+      "## How",
+      "## Effort",
+      "## Architecture",
+      "## What it does not do",
+      "## ADR lines that change",
+      "## Risks and choices",
+    ]);
+    expect(text).toContain(`## How\n${BRIEF.how}\n\n## Effort`);
+    const { brief: _b, ...old } = SUMMARY;
+    expect(summarySections(old as typeof SUMMARY).startsWith("## What it does not do")).toBe(true);
   });
 
   it("takes a quote within one line of its decision file and a new line without one", () => {

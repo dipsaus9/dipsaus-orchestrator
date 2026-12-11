@@ -94,6 +94,16 @@ export type EditTarget = z.infer<typeof EditTarget>;
 const PlanningSource = { run: z.string().min(1), proposal: z.int().positive() };
 
 /**
+ * The start a confirmed fix journals with its filing (0026, 0010): once the operation is `merged`
+ * and the story reads Ready on the base, dipo starts it as `dipo run <ID>` would, with this origin.
+ * `thread` is the chat thread that proposed it.
+ */
+export const ChatStart = z
+  .object({ origin: z.literal("chat"), thread: z.string().min(1) })
+  .strict();
+export type ChatStart = z.infer<typeof ChatStart>;
+
+/**
  * The target state of a filing (DIPO-450): a task with this title exists whose description starts
  * with `description` (the Story line and its context), Refined, with the type, milestone, tier
  * and role labels, criteria, references and dependencies, and a field block with its branch, an empty
@@ -112,6 +122,7 @@ export const FileTarget = z
     references: z.array(z.string().min(1)),
     dependencies: z.array(z.string().min(1)),
     testPlan: TestPlan.optional(),
+    start: ChatStart.optional(),
   })
   .strict();
 export type FileTarget = z.infer<typeof FileTarget>;
@@ -312,6 +323,8 @@ export interface PlanningLane {
    * such change.
    */
   filingsOf(run: string, proposal: number): PlannedFiling[];
+  /** The filings journaled with a chat start (0026), oldest first, each with how far it got. */
+  chatFilings(): ChatFiling[];
   /** Gives a journaled change up before anything of it was applied. */
   withdraw(change: PlannedChange): void;
   /**
@@ -345,6 +358,20 @@ export interface PlanningLane {
 export async function writeDone(lane: PlanningLane, story: PlanningStory): Promise<void> {
   const change = await lane.setDone(story);
   if (lane.outcomeOf(change)?.outcome === "waiting") await lane.flush(change);
+}
+
+/** A filing journaled with a start, as the start of a confirmed fix reads it (0026). */
+export interface ChatFiling {
+  readonly opId: number;
+  readonly run: string;
+  readonly proposal: number;
+  readonly thread: string;
+  /** True once the filing's backlog PR merged: the base holds the story. */
+  readonly merged: boolean;
+  /** True when the lane closed the filing without filing the story (dropped, withdrawn, failed). */
+  readonly closed: boolean;
+  /** The Ready gate's answer when the lane applied it: `DIPO-n is Ready: ...` or `is Refined: ...`. */
+  readonly notice: string | null;
 }
 
 /** How far a journaled change got, as `PlanningLane.outcomeOf` says it. */
@@ -393,10 +420,44 @@ function list(items: readonly string[]): string {
 }
 
 /**
- * Pure: the three sections of a planning summary (DIPO-505, 0012 F3), each with its list or `None.`.
+ * Pure: the sections of a planning summary (DIPO-505, 0012 F3): the brief's, one for each field
+ * (DIPO-615), then the three lists, each with its list or `None.`. A summary stored before the
+ * brief has the lists only.
  */
 export function summarySections(summary: PlanningSummary): string {
+  const { brief } = summary;
   return [
+    ...(brief === undefined
+      ? []
+      : [
+          "## Change",
+          brief.change,
+          "",
+          "## Problem",
+          brief.problem,
+          "",
+          "## Cause",
+          brief.cause,
+          "",
+          "## Seen",
+          brief.seen,
+          "",
+          "## Origin",
+          brief.origin,
+          "",
+          "## Fix",
+          brief.fix,
+          "",
+          "## How",
+          brief.how,
+          "",
+          "## Effort",
+          brief.effort,
+          "",
+          "## Architecture",
+          brief.architecture,
+          "",
+        ]),
     "## What it does not do",
     list(summary.notDoing),
     "",

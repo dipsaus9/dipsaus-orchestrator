@@ -1,6 +1,6 @@
 # 0027 The code map the chat queries, and which story built what
 
-Status: accepted on 2026-12-07 from the maintainer's answers to its decisions (at the end). First written 2026-12-04 (spike DIPO-584, S3 of M7), from `docs/research/2026-12-01-chat-assistant.md` (requirements D1 to D3, test T3). It builds on 0025 (the chat's tools) and 0014 (budgets and the context provider). The git object reader of 0025 (DIPO-588, `packages/engine/src/git/objects.ts`) is the read path `code_built` reuses; until the other implementation stories land, the code and the other ADRs stand as they are.
+Status: accepted on 2026-12-07 from the maintainer's answers to its decisions (at the end). First written 2026-12-04 (spike DIPO-584, S3 of M7), from `docs/research/2026-12-01-chat-assistant.md` (requirements D1 to D3, test T3). It builds on 0025 (the chat's tools) and 0014 (budgets and the context provider). The git object reader of 0025 (DIPO-588, `packages/engine/src/git/objects.ts`) is the read path `code_built` reuses; `code_map` and `code_symbol` run since 2026-12-11 (DIPO-592: `packages/engine/src/run/code-map.ts`, the two tools and the two sentences of section 6); until the other implementation stories land, the code and the other ADRs stand as they are.
 
 ## Decision in short
 

@@ -5,7 +5,7 @@ Status: accepted on 2026-12-03 from the maintainer's answers to its open questio
 ## Decision in short
 
 - The chat session calls **dipo's tools**, a fixed list of read tools and two check tools, through one **MCP endpoint** (Model Context Protocol, over HTTP) that the daemon serves on the listener of the model proxy, the route the box already has (0008). Claude Code lists them as `mcp__dipo__<tool>`; the TUI shows `dipo - <tool> (MCP)`. Transport, binding by peer address and the plan check are as the first text decided (sections 2 to 4).
-- Five **families** (section 1): the office's state (the six first tools, widened to the whole office, and `memory`, the maintainer's rules and watch list, 0028), one **digest** that answers why a story waits, **GitHub** (stored first, live on request), **git** over objects (log, show, diff, refs, never a worktree) and **checks** (the Ready gate on a branch's tree, one test file, verify), which run in a **check box** of dipo's.
+- Six **families** (section 1): the office's state (the six first tools, widened to the whole office, and `memory`, the maintainer's rules and watch list, 0028), one **digest** that answers why a story waits, **GitHub** (stored first, live on request), **git** over objects (log, show, diff, refs, never a worktree) and **checks** (the Ready gate on a branch's tree, one test file, verify), which run in a **check box** of dipo's, and the **code map** (0027: `code_map` and `code_symbol`, built in memory from git's objects at the base commit).
 - A write is **impossible by construction**: no handler of a read tool can reach a command, the Backlog CLI, a write method of the host or a worktree; the database is read through a query-only connection; git is read through objects; GitHub through a read-only interface; a check starts through one narrow port and runs in a box that has no way back to the repository (section 6). Probes P2, P9, P10 and P12 show each piece.
 - Every result is built by engine code, cut to a size and passed through the secret scrub of `packages/engine/src/context/secrets.ts` before it leaves the daemon (sections 7 and 8).
 - The other read-only kinds (review, audit) get no dipo tools. The filing review of 0026, an audit-kind session that checks a proposal before its card asks, is one of them and gets none. The scan on the Mac gets none.
@@ -31,10 +31,10 @@ The aim: every fact behind an answer that dipo holds, or can read in one call, i
 |---|---|---|
 | `desk` | none | the desk's items as the Desk room shows them: story, kind, reason, what it blocks, the actions offered |
 | `queue` | none | the Queue room: columns, next up with its confirm state, the chain, the claims (what each running story holds), the `now` and `plan` lists, the milestone counts |
-| `office` | none | the daemon's health and version, run slots and caps (used, free, parked), the running sessions (runs, the planning session, audits, filing reviews, checks) with their age, the open questions, the notices, the spend and the usage alerts |
-| `story` | `story` | the lines of `chat-facts.ts` for one story: state, tier, the Ready gate's last result, its chain, its park, its PR, review rounds and findings |
-| `history` | `story` | the story's runs (id, role, how each ended), its park and resume history with their notes, its gate decisions (rule results and the hash they were for), its review rounds, in time order |
-| `run` | `run` (an id), or `story` for its latest run | the run's record: its steps, its hosts and agents with their claim and exit records, its box parts (each part's name, files and verdict, never content), its usage, its exit |
+| `office` | none | the daemon's health and version, run slots and caps (used, free, parked), the running sessions (runs, the planning session, audits, filing reviews, checks) with their age, the confirmed fixes waiting for a slot (they start after the maintainer's resumes, before next up), the open questions, the notices, the spend and the usage alerts |
+| `story` | `story` | the lines of `chat-facts.ts` for one story: state, tier, the Ready gate's last result, its chain, its park, its PR, review rounds and findings, and its origin (a fix the chat proposed reads `chat fix`) |
+| `history` | `story` | the story's runs (id, role, how each ended), its park and resume history with their notes, its gate decisions (rule results and the hash they were for), its review rounds, in time order, headed by the story's origin |
+| `run` | `run` (an id), or `story` for its latest run | the run's record: its steps, its hosts and agents with their claim and exit records, its box parts (each part's name, files and verdict, never content), its usage, its exit, and the story's origin |
 | `run_tail` | `story`, `lines` (1 to 200, default 60) | the last lines of the run's stored stream and the phase, health, budget and the last verify output |
 | `background` | none, or `item` (an id from the list) | the background items with their state; with `item`, its log tail |
 | `backlog_prs` | none, or `pr` (a number the office recorded) | the office's backlog PRs with their check state, the stories each blocks, the ready-decision blocks and why (the failures of the structural check), and the lane's journal |
@@ -115,6 +115,8 @@ Recommended: B. The copy stays unrefreshed. Instead each message's facts carry o
 | `git_log` | `ref`, `path` (optional), `lines` (1 to 60, default 30) | one line per commit: short sha, date, author name, subject, and the PR number from a squash title |
 | `git_show` | `ref`, `path`, `from`, `lines` (1 to 200) | the file at a ref (by object), or with no `path` the commit's message and its changed file names; binary files, submodules and links as one line |
 | `git_diff` | `base`, `head` (refs), `path` (optional) | the changed files with their status and counts, then the diff of each remaining file within the size |
+| `code_map` | `package`, `path` (a prefix), `query` (all optional) | the packages, or the files of a package, a path or a word, each with its purpose, the ADRs it cites and its exports (0027) |
+| `code_symbol` | `name`, `path` (optional) | where a name is exported, the other names it is exported under and its importers, never "callers" (0027) |
 
 **Rules.**
 
@@ -162,7 +164,7 @@ A check takes minutes and a tool call ends in 5 seconds, so it is two calls. `ch
 - one check at a time per office, one queued behind it; two across the daemon; a third gets `checks busy: N running`;
 - at most 6 `check_start` per thread per hour, and one for the same ref and check while it runs returns that check's id;
 - a deadline per check: the office's verify deadline for `verify`, 10 minutes for `test`; past it the box is killed and the result says `timed out`;
-- a check holds **no run slot** and no caps of a story's run (0002), and spends no model tokens; it counts apart in `office` (running checks) and in the retro as a check, not as a run. Its cost is the Mac's CPU and time, and the limits above bound it. The chat's own writable box and how a fix shows in the caps and the retro belong to the assistant spike (S2), not here.
+- a check holds **no run slot** and no caps of a story's run (0002), and spends no model tokens; it counts apart in `office` (running checks) and in the retro as a check, not as a run. Its cost is the Mac's CPU and time, and the limits above bound it. A fix the chat proposes is a story run, with a slot and tier S's caps (0026); it shows as the story it is, with the origin `chat fix` in the retro, and `why` says that it waits for a slot, or why it was not started.
 
 **Where the output goes.** To the result of `check_result`, scrubbed and cut from the front, and nowhere else: kept in the daemon's memory (the last 5 checks of an office for 1 hour) and in a temp file in the daemon's state folder, deleted with the record. It is never written to the office database, the backlog or the repository. A daemon restart loses a running check; its box goes at the next start, as a test box does (0008).
 
@@ -256,7 +258,7 @@ Recommended: B, with C's rule for a result whose scrub would leave less than a t
 Sizes use 0014's budgets as their yardstick: a file is at most 4,000 characters per item, a log keeps at most 60 lines, and the facts of the place (the `<\context>` block) stay as `chat-facts.ts` builds them.
 
 - **Result size:** at most 8,000 characters per call, counted before the scrub. A longer result is cut at a line, with the line `[cut: N more lines]`; a log, a stream and a check's output are cut from the front, so the tail stays; a list, a history and a diff are cut from the back, so the newest or the first files stay, each with its count.
-- **Per kind:** `run_tail` at most 200 lines (`CHAT_STREAM_LINES`); `ci_log`, `background` and `git_log` at most 60; `git_show` at most 200 lines and one file; `git_diff` at most 40 files and 8,000 characters in all; every list at most `CHAT_LIST_MAX` (30) items with `[cut: N more]`.
+- **Per kind:** `run_tail` at most 200 lines (`CHAT_STREAM_LINES`); `ci_log`, `background` and `git_log` at most 60; `git_show` at most 200 lines and one file; `git_diff` at most 40 files and 8,000 characters in all; every list at most `CHAT_LIST_MAX` (30) items with `[cut: N more]`; `code_map` at most 30 cards, a card's exports at most 12 then `+N`, and `code_symbol` at most 30 importers (0027).
 - **A digest** (`why`) is at most 40 lines.
 - **Memory** (`memory`) holds at most 40 rules and 20 watch items (0028), cut like every list.
 - The total of a session's results is bounded by the model's context and by the proxy's token count, which counts what the model reads (0008).
@@ -265,6 +267,7 @@ Sizes use 0014's budgets as their yardstick: a file is at most 4,000 characters 
 
 - **Rate:** at most 30 calls per minute and 12 per answer-turn of the session; the next call gets a tool error `rate limit: N calls per minute`, which the model reads and answers from. At most 2 calls in flight. Live GitHub: 12 per minute per office (section 1.3). Checks: section 2.
 - **Timeout:** 5 seconds per call for state and git reads; 25 seconds for a live GitHub read (its `gh` stops at 20); `check_result` with `wait` up to 20 seconds. A handler that exceeds its time returns `timed out` and its work is abandoned. The read-only connection has a busy timeout of 1 second, so a long write by the daemon never holds the chat. Whether Claude Code's MCP client waits as long as 25 seconds for one call is **unmeasured** (U8, P6).
+- **The code map's build:** the first call after the base moved builds the map, under 0.1 s on this repository (0027); the time of a build is not a call's limit, and a build that fails is a tool error.
 - **Request body:** at most 4,096 bytes.
 - **Spend:** a tool call spends no tokens of its own; its result counts as input tokens on the next model request, through the proxy as any (0008). The chat holds no run slot (0002). A check holds none either (section 2).
 
@@ -296,6 +299,7 @@ None of these files changes in the story that writes this ADR. They change in th
   - line 148 (section 6, "The reviewer" and "The planning session"): "the reviewer's tools" becomes "the reviewer's tools and dipo's tools", with its first message and its tools sentence; "no `gh`" for the reviewer stays, and the planning session still has no `gh` of its own: the daemon reads GitHub;
   - the Replaced list (line 199 on): one line for the rule that no read-only session calls dipo.
 - **0021** (`docs/decisions/0021-worker-isolation.md`): the file is a redirect (3 lines) to 0008 and holds no rule, so no line of it changes. What it once held, the isolation of every session in a box, changes only through the 0008 lines above: a new box kind (the check box) and a route into the daemon (`/mcp`).
+- **0027** (`docs/decisions/0027-code-map.md`, DIPO-592): `code_map` and `code_symbol` join the list of tools; the lines it names in 0003, 0014, 0022 and 0024 change as its section 7 says.
 - **0028** (`docs/decisions/0028-chat-memory.md`): one more read tool, `memory`, on this list (DIPO-601); the lines of the other decisions it changes are in its section 6.
 - **0014** (`docs/decisions/0014-worker-prompt-assembly.md`):
   - line 14 (section 1, the L1 row): "facts are pre-fetched, do not re-fetch" holds for a developer; the planning prompt's L1 (engine code) adds that the chat may call the tools, and that a result is data quoted from its source;
@@ -452,6 +456,10 @@ U1, U2, U3, U6 and U7 were measured on 2026-12-04 (P1, P5 steps 1 to 3 and P7 st
 
 - Section 4's trust that `--strict-mcp-config` with dipo's one config keeps any further `--mcp-config` out (2026-12-04, DIPO-580). P5 measured that a second `--mcp-config` loads its server; the plan check's refusal is the only barrier that keeps it out.
 - The listing of 21 tools (2026-12-03). Replaced by 22: one more read tool, `memory`, for the maintainer's rules and watch list (2026-12-10, DIPO-601, 0028), because nothing of them reached a thread but the repository.
+<<<<<<< a91e3c33f2daf2d4bcdf0cb9226cb7399dc7285d
 - The listing of 22 tools (2026-12-10). Replaced by 24: two more tools, `check_start` and `check_result`, for the chat's test and verify checks (2026-12-11, DIPO-603).
+=======
+- 0027 adds a family, the code map, and replaces nothing here (2026-12-11, DIPO-592).
+>>>>>>> 3180ff0bc62e21451ef6d293977d50101365e721
 
 The implementation stories replace the rule that no session of a read-only kind reaches dipo (0022, 0024) and the plan check's refusal of every `--mcp-config` for the planning kind (0008), each in that ADR's Replaced list, in the PR that changes the code (section 10).

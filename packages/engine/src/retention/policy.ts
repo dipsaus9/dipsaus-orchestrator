@@ -25,6 +25,9 @@ export const TABLE_RETENTION: Readonly<Record<string, TablePolicy>> = {
   usage_totals: aged("with its agent, ended more than retention.days ago"),
   compactions: aged("with its agent, ended more than retention.days ago"),
   worker_hosts: aged("ended more than retention.days ago"),
+  fix_starts: kept(
+    "one row per confirmed fix whose start was decided; small, kept for its thread's line",
+  ),
   backlog_journal: aged("closed more than retention.days ago; open entries are kept"),
   usage_daily: kept("kept: the daily rollup, for trends"),
   stories: kept("kept: story identity"),

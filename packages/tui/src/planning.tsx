@@ -1477,31 +1477,44 @@ function summariesOf(
   }
 }
 
-/** A card's count line: `2 not doing, 3 ADR lines, 1 risk`. */
-function summaryCounts(proposal: PlanningProposalView["proposal"]): string | null {
-  const all = summariesOf(proposal).map(({ summary }) => summary);
-  if (all.length === 0) return null;
-  const sum = (pick: (summary: PlanningSummary) => number) =>
-    all.reduce((total, summary) => total + pick(summary), 0);
-  const adr = sum((summary) => summary.adrLines.length);
-  const risks = sum((summary) => summary.risks.length);
-  return [
-    `${sum((summary) => summary.notDoing.length)} not doing`,
-    `${adr} ADR ${adr === 1 ? "line" : "lines"}`,
-    `${risks} ${risks === 1 ? "risk" : "risks"}`,
-  ].join(", ");
+/**
+ * A card's kind and problem line, `bug: the probe fails on a short file`, from the first brief the
+ * proposal carries; null for a proposal stored before the brief (DIPO-615).
+ */
+function briefLine(proposal: PlanningProposalView["proposal"]): string | null {
+  const brief = summariesOf(proposal).find(({ summary }) => summary.brief !== undefined)?.summary
+    .brief;
+  return brief === undefined ? null : `${brief.change}: ${brief.problem}`;
 }
 
-/** The rows of a focused card's summary: what it does not do, each ADR line, the risks. */
+/**
+ * The rows of a focused card's summary: the brief, then what it does not do, each ADR line and the
+ * risks. A summary stored before the brief has the lists only.
+ */
 function summaryRows(
   proposal: PlanningProposalView["proposal"],
   width: number,
   ellipsis: string,
+  tier?: string,
 ): Row[] {
   const rows: Row[] = [];
   const add = (text: string, role: Role = "fg") =>
     rows.push({ text: truncate(text, width, ellipsis), role });
   for (const { label, summary } of summariesOf(proposal)) {
+    const { brief } = summary;
+    if (brief !== undefined) {
+      add(`    ${label}change: ${brief.change}`);
+      add(`    ${label}problem: ${brief.problem}`);
+      add(`    ${label}cause: ${brief.cause}`);
+      add(`    ${label}seen: ${brief.seen}`);
+      add(`    ${label}origin: ${brief.origin}`);
+      add(`    ${label}fix: ${brief.fix}`);
+      brief.how
+        .split("\n")
+        .forEach((line, at) => add(`    ${at === 0 ? `${label}how: ` : "  "}${line}`));
+      add(`    ${label}effort${tier === undefined ? "" : ` (tier ${tier})`}: ${brief.effort}`);
+      add(`    ${label}architecture: ${brief.architecture}`);
+    }
     add(`    ${label}does not do:`, "dim");
     if (summary.notDoing.length === 0) add("      none");
     for (const item of summary.notDoing) add(`      - ${item}`);
@@ -1540,6 +1553,49 @@ function filingWords(
 }
 
 /**
+ * Pure: a confirmed fix's line (0026): `fix · filing…`, then `filed DIPO-n · starts when its filing
+ * lands`, or `filed DIPO-n Refined, not started:` with the gate's first message, then where its
+ * story is: started, merged or parked.
+ */
+function fixWords(
+  item: PlanningProposalView,
+  lane: LaneProgress | null,
+  ellipsis: string,
+): { readonly text: string; readonly mark: "pending" | "met" | "failed" } {
+  if (item.state === "filing")
+    return { text: `fix · ${filingWords(item, lane, ellipsis)}`, mark: "pending" };
+  const id = (item.stories ?? []).join(", ");
+  const filed = `filed${id === "" ? "" : ` ${id}`}`;
+  const refined = (item.gate ?? []).find((line) => line.includes(" is Refined: "));
+  if (refined !== undefined) {
+    const why = refined.slice(refined.indexOf(" is Refined: ") + " is Refined: ".length);
+    return { text: `${filed} Refined, not started: ${why}`, mark: "failed" };
+  }
+  const start = item.fixStart;
+  switch (start?.state) {
+    case "started":
+    case "merged":
+    case "parked":
+      return {
+        text: `${filed} · ${start.state}`,
+        mark: start.state === "parked" ? "failed" : "met",
+      };
+    case "refused":
+      return {
+        text: `${filed} · not started: ${start.why ?? "the pickup check refused it"}`,
+        mark: "failed",
+      };
+    case "cancelled":
+      return {
+        text: `${filed} · start cancelled${start.why === undefined ? "" : `: ${start.why}`}`,
+        mark: "failed",
+      };
+    default:
+      return { text: `${filed} · starts when its filing lands`, mark: "met" };
+  }
+}
+
+/**
  * Pure: what the conversation shows of the proposals (DIPO-487): a line for each confirmed one,
  * `filing…` (with the backlog PR it waits on and its CI, from the lane's progress, DIPO-481) and
  * then `filed as DIPO-n`, with what the Ready gate decided. One that still needs a decision asks in
@@ -1551,20 +1607,23 @@ export function filingRows(
   width: number,
   display: Display,
 ): Span[][] {
-  const { ellipsis, met } = glyphs(display.ascii);
+  const glyph = glyphs(display.ascii);
+  const { ellipsis, met } = glyph;
   const rows: Span[][] = [];
   for (const item of view.proposals ?? []) {
     if (item.state !== "filing" && item.state !== "filed") continue;
     const { title } = proposalHead(item.proposal);
     const filed = item.state === "filed";
+    const fix = item.proposal.kind === "fix" ? fixWords(item, lane, ellipsis) : null;
+    const mark = fix === null ? (filed ? met : " ") : glyph[fix.mark];
     rows.push([
       {
         text: truncate(
-          ` ${filed ? met : " "} ${filingWords(item, lane, ellipsis)} · ${title}`,
+          ` ${mark} ${fix === null ? filingWords(item, lane, ellipsis) : fix.text} · ${title}`,
           width,
           ellipsis,
         ),
-        role: filed ? "success" : "subtle",
+        role: fix?.mark === "failed" ? "danger" : filed ? "success" : "subtle",
       },
     ]);
     // What the Ready gate decided as each story was filed: Ready, or Refined and why (DIPO-495).
@@ -1611,16 +1670,20 @@ function reviewWords(item: PlanningProposalView): string[] {
   ];
 }
 
-/** The words of a proposal that asks: its title and tier, why, what it changes and what failed. */
-export function proposalWords(item: PlanningProposalView): string[] {
+/**
+ * The words of a proposal: its title and tier, why, what it changes and what failed. Only the
+ * focused card, the one that asks, shows its summary; any other shows the kind and the problem.
+ */
+export function proposalWords(item: PlanningProposalView, focused = true): string[] {
   const { title, tier } = proposalHead(item.proposal);
   const lines = [`${title}${tier === undefined ? "" : ` · ${tier}`}`, firstLine(item.proposal)];
   if (item.proposal.kind === "fix") lines.push(`cause: ${item.proposal.cause}`);
-  const summary = summaryRows(item.proposal, 10_000, "…");
-  lines.push(...summary.map((row) => row.text.slice(2)));
-  if (summary.length === 0) {
-    const counts = summaryCounts(item.proposal);
-    if (counts !== null) lines.push(counts);
+  if (focused) {
+    const summary = summaryRows(item.proposal, 10_000, "…", tier?.split(" · ")[0]);
+    lines.push(...summary.map((row) => row.text.slice(2)));
+  } else {
+    const line = briefLine(item.proposal);
+    if (line !== null) lines.push(line);
   }
   lines.push(...reviewWords(item));
   if (item.state === "failed") lines.push(`failed: ${item.detail ?? "not filed"}`);

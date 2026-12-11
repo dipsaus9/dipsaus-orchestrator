@@ -22,14 +22,14 @@ A story the maintainer files is judged by these rules:
 - Each acceptance criterion is one checkable fact, and together they check the Story line.
 - A test plan names, for each criterion, a test or a manual check; a spike has none.
 - The references are the files the story will probably touch: each exists at the base, or is a new path in a folder that exists.
-- The description may name a cause only when the code has it: each file and line it names is real.
+- The description may name a cause only when the code has it: each file and line it names is real. The same holds for the brief of the proposal's summary: each file, line and ADR quote its `cause` and `origin` name is real.
 
 ## What you check
 
 Check these five things, and only these:
 
 1. `duplicate`: no open or Done story of the backlog, and no story or proposal of the thread, already covers it.
-2. `cause`: each cause, and each file and line, the proposal names is real in the code at the base.
+2. `cause`: each cause, and each file and line, the proposal names is real in the code at the base; so is each file, line and ADR quote the summary brief's `cause` and `origin` name.
 3. `criteria`: the criteria check the Story line, and the test plan covers the criteria.
 4. `references`: each reference exists, or is a new path in an existing folder.
 5. `fix-size`: only for a proposal whose kind is `fix`: it fits the rule of a small fix. A fix changes one thing you can name with its file and line and proves it with a test in one place. It has at most 5 criteria and 8 references, touches no decision file, no file the code owners file owns and no protected path, names no security barrier, is no spike and has a real test plan. Judge the work, not the words: the fix's real change may be bigger than its text says, for example a cause that spans several modules, a change that needs a new decision, or criteria that hide a second change. Say what you saw, with the file and line, and answer that it is a story.

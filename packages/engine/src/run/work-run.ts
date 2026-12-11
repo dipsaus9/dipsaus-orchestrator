@@ -140,7 +140,7 @@ import {
 } from "./launch";
 import { markPhase } from "../ingest/markers";
 
-import { PICKUP_START, placeTaken, type Places } from "../run-state/places";
+import { PICKUP_START, type PlaceStart, placeTaken, type Places } from "../run-state/places";
 import {
   currentProfileId,
   hasActiveRun,
@@ -297,7 +297,7 @@ interface Startable {
   readonly taskFile: string;
 }
 
-interface Candidate {
+export interface Candidate {
   readonly story: StoryId;
   readonly key: StoryKey;
 }
@@ -688,7 +688,7 @@ export class WorkRun {
    * `work.run`: decides at once from the base as last read (steps 1 to 4) and answers; each
    * started story's claim and launch run after the answer (`#start`).
    */
-  run(ctx: CommandContext, args: Args): CommandOutcome<Result> {
+  run(ctx: CommandContext, args: Args, as: PlaceStart = PICKUP_START): CommandOutcome<Result> {
     const handle = ctx.office;
     const office = handle.officeId;
     const gate = this.#gate(handle, args.stories !== undefined);
@@ -716,7 +716,42 @@ export class WorkRun {
         config,
         configHash,
         oneStory: args.stories === undefined,
+        as,
       }),
+    };
+  }
+
+  /**
+   * The start of a chat's confirmed fix (0026): the precheck of `work.run` for the named story, which
+   * writes nothing, then the same start as `dipo run <ID>`, as the start `as` waits in the places.
+   * `refused` is why the pickup check refuses it (the story stays Ready and is not tried again);
+   * `later` is a refusal that passes by itself, such as a full slot or a base not yet read.
+   */
+  startFix(
+    ctx: CommandContext,
+    candidate: Candidate,
+    as: PlaceStart,
+  ): { readonly started: true } | { readonly refused: string } | { readonly later: string } {
+    const handle = ctx.office;
+    const gate = this.#gate(handle, true);
+    if ("refusal" in gate) {
+      if (gate.refresh) void this.refreshBase(handle.officeId);
+      return { later: gate.refusal.message };
+    }
+    const verdict = this.#verdict(handle, gate, candidate, null, as);
+    if ("skip" in verdict) {
+      const { reason, detail } = verdict.skip;
+      const why = detail?.join("; ") ?? SKIP_WHY[reason] ?? reason;
+      return reason === "capacity"
+        ? { later: why }
+        : { refused: `it was skipped (${reason}): ${why}` };
+    }
+    const result = this.run(ctx, { stories: [candidate.key] }, as).result;
+    if (result.started.some((started) => started.key === candidate.key)) return { started: true };
+    const skipped = result.skipped.find((skip) => skip.key === candidate.key);
+    if (skipped?.reason === "capacity") return { later: "every slot is taken" };
+    return {
+      refused: `work.run skipped it: ${[skipped?.reason ?? "nothing started", ...(skipped?.detail ?? [])].join(": ")}`,
     };
   }
 
@@ -728,7 +763,7 @@ export class WorkRun {
   precheck(handle: OfficeHandle, candidate: Candidate): string | null {
     const gate = this.#gate(handle, true);
     if ("refusal" in gate) return gate.refusal.message;
-    const verdict = this.#verdict(handle, gate, candidate, null);
+    const verdict = this.#verdict(handle, gate, candidate, null, PICKUP_START);
     if ("startable" in verdict) return null;
     const { reason, detail } = verdict.skip;
     return `it would be skipped (${reason}): ${detail?.join("; ") ?? SKIP_WHY[reason] ?? reason}`;
@@ -748,9 +783,10 @@ export class WorkRun {
     },
     candidate: Candidate,
     already: string | null,
+    as: PlaceStart,
   ): { readonly skip: Skip; readonly refine: boolean } | { readonly startable: Startable } {
     const { snapshot, read, config } = base;
-    const full = this.#slotTaken(handle, config) ?? already;
+    const full = this.#slotTaken(handle, config, as) ?? already;
     const checked = this.#precheck(handle, {
       candidate,
       status: read.statuses.get(candidate.story),
@@ -792,9 +828,14 @@ export class WorkRun {
     snapshot: BaseSnapshot,
     read: BaseRead,
     candidates: readonly Candidate[],
-    run: { readonly config: OfficeConfig; readonly configHash: string; readonly oneStory: boolean },
+    run: {
+      readonly config: OfficeConfig;
+      readonly configHash: string;
+      readonly oneStory: boolean;
+      readonly as: PlaceStart;
+    },
   ): { started: Started[]; skipped: Skipped[] } {
-    const { config, configHash, oneStory } = run;
+    const { config, configHash, oneStory, as } = run;
     const handle = ctx.office;
     const office = handle.officeId;
     const started: Started[] = [];
@@ -809,6 +850,7 @@ export class WorkRun {
           { snapshot, read, config },
           candidate,
           oneStory && started.length > 0 ? ONE_STORY : null,
+          as,
         );
         if ("skip" in verdict) {
           skipped.push({ ...candidate, ...verdict.skip });
@@ -1026,10 +1068,14 @@ export class WorkRun {
    * places the office's runs and the starts decided here counted against `caps.parallelRuns`;
    * null when one is free.
    */
-  #slotTaken(handle: OfficeHandle, config: OfficeConfig): string | null {
+  #slotTaken(
+    handle: OfficeHandle,
+    config: OfficeConfig,
+    as: PlaceStart = PICKUP_START,
+  ): string | null {
     const places = this.#deps.places;
-    if (places?.slotTaken !== undefined) return places.slotTaken(handle.officeId, PICKUP_START);
-    return placeTaken(handle, PICKUP_START, {
+    if (places?.slotTaken !== undefined) return places.slotTaken(handle.officeId, as);
+    return placeTaken(handle, as, {
       limit: config.caps.parallelRuns,
       starting: runStarts(handle).map((start) => start.story),
     });

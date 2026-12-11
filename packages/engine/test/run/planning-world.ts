@@ -10,6 +10,7 @@ import {
   type DeskItem,
   OfficeId,
   type PlanningProposal,
+  type PlanningBrief,
   type PlanningSummary,
   RequestId,
   type RunId,
@@ -449,6 +450,19 @@ export const ROSTER_FILES: ReadonlyMap<string, string | undefined> = new Map([
 export const CODEOWNERS_TEXT =
   ".github/ @maintainer\ninstall.sh @maintainer\nrelease-please-config.json @maintainer\n";
 
+/** The brief every proposal's summary carries (DIPO-615). */
+export const BRIEF: PlanningBrief = {
+  change: "bug",
+  problem: "The probe fails on a short file",
+  cause: "src/probe.ts:12 reads one line past the end",
+  seen: "2026-12-11, the maintainer, in the office chat",
+  origin: "DIPO-100 wrote the loop without a bound",
+  fix: "Stop the probe at the last line",
+  how: "Bound the loop by the line count.\nAdd a test for a short file.",
+  effort: "One loop and one test, so tier S fits",
+  architecture: "none",
+};
+
 /** A fix proposal the limits pass (0026): a story's fields without a tier, and its cause. */
 export const FIX_PROPOSAL = {
   kind: "fix",
@@ -461,13 +475,13 @@ export const FIX_PROPOSAL = {
   cause: "src/probe.ts:12 reads one line past the end of the file",
   criteria: ["The probe stops at the last line of a short file"],
   references: ["src/probe.ts"],
-  summary: { notDoing: [], adrLines: [], risks: [] },
+  summary: { brief: BRIEF, notDoing: [], adrLines: [], risks: [] },
   testPlan: { entries: [{ kind: "automated", check: "(unit) a short file ends the probe" }] },
   why: "One line in one place.",
 } as const satisfies PlanningProposal;
 
 /** A summary with the three lists empty: the planner says none on purpose (DIPO-505). */
-export const NO_SUMMARY: PlanningSummary = { notDoing: [], adrLines: [], risks: [] };
+export const NO_SUMMARY: PlanningSummary = { brief: BRIEF, notDoing: [], adrLines: [], risks: [] };
 
 /** A summary whose one ADR line quotes a decision file the world holds on its base. */
 export const ADR_FILE = "docs/decisions/0022-planning-sessions.md";
@@ -476,6 +490,7 @@ export const DECISION_FILES: ReadonlyMap<string, string | undefined> = new Map([
   [ADR_FILE, `# 0022\n\n- ${ADR_QUOTE}, with a proposed tier and one line of why.\n`],
 ]);
 export const SUMMARY: PlanningSummary = {
+  brief: BRIEF,
   notDoing: ["It does not change the box"],
   adrLines: [
     {

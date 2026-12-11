@@ -8,6 +8,7 @@ import type { StoryKey } from "@dipsaus-orchestrator/contract";
 
 import type { OfficeHandle } from "../db/office";
 import { resolveStoryRef } from "../records/story-keys";
+import { originLines } from "./origin";
 
 /** The most events a history lists; the newest stay. */
 export const HISTORY_EVENTS_MAX = 60;
@@ -168,6 +169,7 @@ export function storyHistory(office: OfficeHandle, story: string): StoryHistory 
     story: resolved.story,
     total: events.length,
     lines: [
+      ...originLines(office, resolved.key),
       ...(left > 0 ? [`[cut: ${left} older events]`] : []),
       ...events.slice(Math.max(0, left)).map((event) => event.line),
     ],

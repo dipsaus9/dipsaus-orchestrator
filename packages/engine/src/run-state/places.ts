@@ -76,6 +76,11 @@ export const START_KINDS = {
   fix: "fix",
   /** Worker place: a new pickup by `work.run`; never stored, a pickup is skipped instead. */
   pickup: "pickup",
+  /**
+   * Worker place: a confirmed fix of the chat once its filing landed (0026). It has no run yet, so
+   * it is never stored on one; it waits as a resume does, after the maintainer's resumes.
+   */
+  chatFix: "chat-fix",
   /** Reviewer place: a maintainer resume that starts a fresh review (0020). */
   reviewResume: "review-resume",
   /** Reviewer place: a pending review (0002). */
@@ -87,6 +92,7 @@ export type StartKind = (typeof START_KINDS)[keyof typeof START_KINDS];
 /** Each kind's place and rank in the office's start order; a lower rank starts first. */
 const ORDER: Readonly<Record<StartKind, { readonly place: Place; readonly rank: number }>> = {
   resume: { place: "worker", rank: 0 },
+  "chat-fix": { place: "worker", rank: 0.5 },
   conflict: { place: "worker", rank: 1 },
   fix: { place: "worker", rank: 1 },
   pickup: { place: "worker", rank: 2 },
@@ -118,6 +124,14 @@ export interface PlaceStart {
   readonly runId: RunId | null;
   /** When it began waiting: a reopened run's wait, a pending review's In Review time. */
   readonly since: number;
+  /** The story of a start that has no run yet (a chat fix). */
+  readonly story?: string;
+}
+
+/** True when `a` and `b` are the same start: the same run, or for starts with no run the same story. */
+function sameStart(a: PlaceStart, b: PlaceStart): boolean {
+  if (a.runId !== null || b.runId !== null) return a.runId === b.runId;
+  return a.kind === b.kind && a.story === b.story;
 }
 
 function isStartKind(value: string): value is StartKind {
@@ -250,7 +264,7 @@ function slotsAgainst(
   ];
   const ahead = (use.waiting ?? waitingStarts(office)).filter(
     (other) =>
-      other.runId !== start.runId &&
+      !sameStart(other, start) &&
       (other.runId === null || !held.has(other.runId)) &&
       compareStarts(other, start) < 0,
   );
@@ -282,7 +296,7 @@ export function placeTaken(office: OfficeHandle, start: PlaceStart, use: SlotUse
   if (running.length + ahead.length < use.limit) return null;
   const names = ahead.map((other) => {
     const run = other.runId === null ? null : findRun(office, other.runId);
-    return run?.story ?? other.runId ?? "another story";
+    return run?.story ?? other.story ?? other.runId ?? "another story";
   });
   return slotsFullText(use.limit, running, names);
 }
@@ -360,6 +374,16 @@ export interface PlacesDeps {
   ) => Promise<unknown>;
   /** The session start of each kind; a kind with none waits until one is given. */
   readonly starters: Partial<Record<StartKind, PlaceStarter>>;
+  /**
+   * The chat's confirmed fixes (0026): `sweep` settles the ones a park or drop cancelled, `waiting`
+   * lists the ones whose filing landed and that read Ready, and `start` starts one as `dipo run`
+   * would, in one synchronous step; true when it started. None without it.
+   */
+  readonly chatFixes?: {
+    sweep(office: OfficeHandle): void;
+    waiting(office: OfficeHandle): readonly PlaceStart[];
+    start(office: OfficeHandle, start: PlaceStart): boolean;
+  };
   readonly onChanged?: (office: OfficeId) => void;
   readonly warn?: (message: string, fields: Readonly<Record<string, unknown>>) => void;
 }
@@ -434,7 +458,11 @@ export class Places {
       limit: this.limit(officeId),
       reviewing,
       starting: [...starting].flatMap(([runId, story]) => (runId === start.runId ? [] : [story])),
-      waiting: [...waitingStarts(office), ...pending],
+      waiting: [
+        ...waitingStarts(office),
+        ...pending,
+        ...(this.#deps.chatFixes?.waiting(office) ?? []),
+      ],
     };
   }
 
@@ -538,7 +566,12 @@ export class Places {
       this.#arm(officeId, state);
       return 0;
     }
-    const starts = startOrder([...waitingStarts(office), ...(this.#deps.pending?.(office) ?? [])]);
+    this.#deps.chatFixes?.sweep(office);
+    const starts = startOrder([
+      ...waitingStarts(office),
+      ...(this.#deps.pending?.(office) ?? []),
+      ...(this.#deps.chatFixes?.waiting(office) ?? []),
+    ]);
     const waiting = starts.length > 0;
     const others = new Set<Promise<unknown>>();
     const mine: Promise<unknown>[] = [];
@@ -549,6 +582,10 @@ export class Places {
       );
       if (decided === "paused") break;
       if (decided === null) continue;
+      if (decided.kind === "fixed") {
+        if (decided.started) started += 1;
+        continue;
+      }
       const { run } = decided;
       // Not awaited before the next decision: a start that waits (for the auto-merge queue, a
       // box) never holds the starts after it, and its claim holds its slot meanwhile.
@@ -588,7 +625,9 @@ export class Places {
     | null
     | "paused"
     | { readonly kind: "park"; readonly run: StoredRun; readonly fired: FiredCap }
-    | { readonly kind: "start"; readonly run: StoredRun; readonly claimedAt: number } {
+    | { readonly kind: "start"; readonly run: StoredRun; readonly claimedAt: number }
+    | { readonly kind: "fixed"; readonly started: boolean } {
+    if (first.kind === START_KINDS.chatFix) return this.#decideFix(officeId, office, first);
     const busy = first.runId === null ? undefined : state.launching.get(first.runId);
     if (busy !== undefined) {
       others.add(busy);
@@ -611,6 +650,33 @@ export class Places {
     const claimedAt = this.#deps.clock.now();
     office.immediate(() => claimPlace(office, run.runId, claimedAt));
     return { kind: "start", run, claimedAt };
+  }
+
+  /**
+   * One serialized step for a chat's confirmed fix: it starts now when a slot is free and the
+   * office's starts are not paused. The start is synchronous, as `work.run` decides its starts, so
+   * the slot it takes is held before the next decision.
+   */
+  #decideFix(
+    officeId: OfficeId,
+    office: OfficeHandle,
+    first: PlaceStart,
+  ): null | "paused" | { readonly kind: "fixed"; readonly started: boolean } {
+    const fixes = this.#deps.chatFixes;
+    if (fixes === undefined) return null;
+    if (this.#slotTaken(officeId, office, first) !== null) return null;
+    if (this.#deps.startsPaused?.(officeId) != null) return "paused";
+    let started = false;
+    try {
+      started = fixes.start(office, first);
+    } catch (error) {
+      this.#deps.warn?.("starting a confirmed fix failed", {
+        office: officeId,
+        story: first.story,
+        reason: messageOf(error),
+      });
+    }
+    return { kind: "fixed", started };
   }
 
   /**

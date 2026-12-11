@@ -4,13 +4,17 @@ Status: accepted. First written 2026-11-28 from the maintainer's answers to the 
 
 ## Decision in short
 
+<<<<<<< a91e3c33f2daf2d4bcdf0cb9226cb7399dc7285d
 The chat is dipo's voice in the office: the one place the maintainer talks to dipo about whatever is in front of them. Each office has one standing chat, held in threads. Every message carries the place it is written from, a room and a focused item, and code builds the facts for that place; no kind is chosen. The chat explains and helps the maintainer decide, fix, plan and improve the process. It never acts. It reads the desk, the queue, the office's health, a story, a pull request's checks and a failing job's log on GitHub, and the repository's branches, log, files and diffs through dipo's read tools (0025), and runs a test file or the office's verify in a check box of dipo's with `check_start` and `check_result`, each call shown in the chat as a tool line, and it may offer action cards, and the maintainer's yes sends one of them as the maintainer's own command. It has a memory: the maintainer's standing rules and a short watch list come with a thread's first message and by the `memory` tool, and only a card the maintainer confirms changes them (0028).
+=======
+The chat is dipo's voice in the office: the one place the maintainer talks to dipo about whatever is in front of them. Each office has one standing chat, held in threads. Every message carries the place it is written from, a room and a focused item, and code builds the facts for that place; no kind is chosen. The chat explains and helps the maintainer decide, fix, plan and improve the process. It never acts. It reads the desk, the queue, the office's health, a story, a pull request's checks and a failing job's log on GitHub, and the repository's branches, log, files and diffs through dipo's read tools (0025), each call shown in the chat as a tool line, and it may offer action cards, and the maintainer's yes sends one of them as the maintainer's own command. It has a memory: the maintainer's standing rules and a short watch list come with a thread's first message and by the `memory` tool, and only a card the maintainer confirms changes them (0028). A small fix it proposes is filed and started as a story when the maintainer says yes (0026).
+>>>>>>> 3180ff0bc62e21451ef6d293977d50101365e721
 
 ## 1. Purpose
 
 The chat is for:
 
-- **Explaining.** Why a story waits, why a run loops, why CI is red, what a change does, what something cost. It reads the facts the rooms show, and fetches them again, fresher, with the read tools `desk`, `queue`, `office`, `story`, `history`, `run`, `run_tail`, `background`, `backlog_prs`, `drafts`, `retro`, `why`, `pr`, `ci_log` and `memory`, and `git_refs`, `git_log`, `git_show` and `git_diff` for the repository as it is now (0025), naming the tool it used; it answers with file and line.
+- **Explaining.** Why a story waits, why a run loops, why CI is red, what a change does, what something cost. It reads the facts the rooms show, and fetches them again, fresher, with the read tools `desk`, `queue`, `office`, `story`, `history`, `run`, `run_tail`, `background`, `backlog_prs`, `drafts`, `retro`, `why`, `pr`, `ci_log` and `memory`, and `git_refs`, `git_log`, `git_show` and `git_diff` for the repository as it is now (0025), and `code_map` and `code_symbol` for the code map, where something is built, which decision it follows and who imports it (0027), naming the tool it used; it answers with file and line.
 - **Helping to decide.** On a merge, a question, a park or a proposal it says what the choice means and what it unblocks, and can draft the answer, the note or the top-up.
 - **Helping to fix.** On a failing run or check it reads the stream, verify and CI output and proposes a steer, a resume with a note, a fix (a `fix` proposal, 0026) or a story.
 - **Planning.** It files, splits, refines and edits stories and takes them through the Ready step (0022).
@@ -18,10 +22,14 @@ The chat is for:
 
 What it is not:
 
+<<<<<<< a91e3c33f2daf2d4bcdf0cb9226cb7399dc7285d
 - **Not an actor.** It sends no command by itself. Every action is a card or a proposal (0022) that asks the maintainer in the chat, as the CLI asks before a tool runs. A read through dipo's tools changes nothing and sends no command, so it is no action; a check dipo runs for the chat (`check_start`, `check_result`, 0025) is a read too: it runs in a box with no way back to the repository, within its limits per office and thread, and sends no command. A fix is a proposal: the maintainer's yes files it as a story, and a developer session builds it (0026).
+=======
+- **Not an actor.** It sends no command by itself. Every action is a card or a proposal (0022) that asks the maintainer in the chat, as the CLI asks before a tool runs. A read through dipo's tools changes nothing and sends no command, so it is no action. A fix is a proposal: the maintainer's yes files it as a story and, once its filing lands Ready, dipo starts it as `dipo run <ID>` would, with origin `chat`; a developer session builds it (0026). The thread follows it with one line, `fix · filing…`, then `filed DIPO-n · starts when its filing lands` or `filed DIPO-n Refined, not started:` with the gate's first message, then started, merged or parked.
+>>>>>>> 3180ff0bc62e21451ef6d293977d50101365e721
 - **Not a second dashboard.** State lives in the rooms. The chat explains it and never repeats it as a feed.
 - **Not a replacement for keys.** Every verb keeps its key in its room. The chat adds a way to understand, not a second way to act.
-- **Not a guesser.** It answers from facts code built, from the repository and from what it reads by tool, as of the time each result says. It says when it does not know, and it gives no estimated times.
+- **Not a guesser.** It answers from facts code built, from the repository, from the code map and from what it reads by tool, as of the time each result says. It says when it does not know, and it gives no estimated times.
 
 ## 2. One standing chat, in threads
 

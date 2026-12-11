@@ -882,7 +882,10 @@ describe("the tier and milestone question draws 06-tier-milestone.txt", () => {
   });
 });
 
-/** A story proposal of the planning view, its summary and review as the card shows them. */
+/**
+ * A story proposal of the planning view, its summary and review as the card shows them. Its summary
+ * has no brief: the screens of the design predate it, and a stored proposal shows this way (DIPO-615).
+ */
 const REVIEWED = {
   n: 1,
   proposal: {

@@ -29,6 +29,7 @@ import { planningFailed } from "./migrations/0024-planning-failed";
 import { initRejectedSteps } from "./migrations/0025-init-rejected-steps";
 import { planningDeclined } from "./migrations/0026-planning-declined";
 import { watchingIdeas } from "./migrations/0027-watching-ideas";
+import { fixStarts } from "./migrations/0028-fix-starts";
 
 /**
  * Software-wide tables (0007). Every other table is office-scoped and has `office_id` as the first
@@ -64,4 +65,5 @@ export const MIGRATIONS: readonly Migration[] = [
   initRejectedSteps,
   planningDeclined,
   watchingIdeas,
+  fixStarts,
 ];

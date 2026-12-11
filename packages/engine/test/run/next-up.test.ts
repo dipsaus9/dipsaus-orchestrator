@@ -434,6 +434,39 @@ describe("which story is next up", () => {
     ]);
   });
 
+  it("never offers a chat's confirmed fix: not while it waits for a slot, not after its start was refused (0026)", async () => {
+    story("DIPO-1");
+    story("DIPO-2");
+    expect(await refresh()).toEqual(["DIPO-1"]);
+    // DIPO-1 is a fix the chat proposed: its filing landed and it waits for a slot.
+    const mark = () =>
+      w.office.immediate(() =>
+        w.office.run(
+          "update stories set origin = 'fix' where office_id = $office_id and key = $key",
+          {
+            key: w.keys.get("DIPO-1") as string,
+          },
+        ),
+      );
+    mark();
+    w.nextUp.refreshAll();
+    expect(await refresh()).toEqual(["DIPO-2"]);
+    // Its start was refused: it stays Ready and next up still never offers it.
+    w.office.immediate(() =>
+      w.office.run(
+        `insert into fix_starts (office_id, op_id, story_key, state, why, decided_at)
+         values ($office_id, 1, $key, 'refused', 'the pickup check refused it', 0)`,
+        { key: w.keys.get("DIPO-1") as string },
+      ),
+    );
+    expect(await refresh()).toEqual(["DIPO-2"]);
+    // A fix that started is a story like any: nothing to offer, as it holds its claim.
+    w.office.immediate(() =>
+      w.office.run("update fix_starts set state = 'started' where office_id = $office_id"),
+    );
+    expect(await refresh()).toEqual(["DIPO-1"]);
+  });
+
   it("carries why a story's last start did not go on on its offer (DIPO-488)", async () => {
     story("DIPO-1");
     expect(await refresh()).toEqual(["DIPO-1"]);

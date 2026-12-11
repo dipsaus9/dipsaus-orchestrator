@@ -13,6 +13,18 @@ import { NO_ACTIVITY } from "./chat-activity";
 import { conversationRows, type Planning, proposalWords } from "./planning";
 import { clearKeptRows, wrapped } from "./transcript";
 
+const BRIEF = {
+  change: "bug",
+  problem: "The probe fails on a short file",
+  cause: "src/probe.ts:12 reads one line past the end",
+  seen: "2026-12-11, the maintainer, in the office chat",
+  origin: "DIPO-100 wrote the loop without a bound",
+  fix: "Stop the probe at the last line",
+  how: "Bound the loop by the line count.\nAdd a test for a short file.",
+  effort: "One loop and one test, so tier S fits",
+  architecture: "none",
+};
+
 const mounted: { unmount(): Promise<void> }[] = [];
 const STREAM = `office:${OFFICES.dipsaus}`;
 const RUN = "run_01J9ZK5Q8W3V4X6Y7Z8A9B0P01" as RunId;
@@ -59,6 +71,7 @@ function withSummary(n: number, title: string) {
     proposal: {
       ...card.proposal,
       summary: {
+        brief: BRIEF,
         notDoing: ["It does not export Done stories", "It does not write XML"],
         adrLines: [
           {
@@ -102,7 +115,7 @@ const proposal = (n: number, title: string, tier: "S" | "M") => ({
     criteria: ["The export writes one CSV row per active story"],
     references: ["packages/cli/src/export-command.ts"],
     testPlan: { entries: [{ kind: "automated", check: "(unit) one CSV row per story" }] },
-    summary: { notDoing: [], adrLines: [], risks: [] },
+    summary: { brief: BRIEF, notDoing: [], adrLines: [], risks: [] },
     why: `Why ${title}: the maintainer asked for it.`,
   },
   state: "open",
@@ -380,7 +393,7 @@ describe("the planning view", () => {
     await ui.waitFor("Export as XML · S · developer");
     await ui.press("2");
     const editing = await ui.waitFor("editing proposal 2:");
-    expect(editing).toContain("tier: S");
+    expect(editing).toContain("briefArchitecture: none");
     expect(editing).toContain("⏎ save proposal 2");
     const why = "why: Why Export as XML: the maintainer asked for it.";
     for (let i = 0; i < why.length; i++) await ui.press("backspace");
@@ -505,7 +518,7 @@ describe("the planning view", () => {
         },
       ],
     ]);
-    const { ui } = await open({ columns: 112, rows: 30, snapshots });
+    const { ui } = await open({ columns: 112, rows: 44, snapshots });
     await ui.press("5");
     const closed = await ui.waitFor("Export as XML · S");
     expect(closed).not.toContain("IN THIS PLAN");
@@ -1295,5 +1308,47 @@ describe("the card of a memory proposal (DIPO-599)", () => {
         memoryCard({ kind: "memory", action: "remove", rule: "Old.", why: "Stale." }) as never,
       ),
     ).toEqual(["remove rule: Old.", "Stale."]);
+  });
+});
+
+describe("a proposal's brief (DIPO-615)", () => {
+  it("shows the brief in order and then the lists on the focused card, with the tier at the effort", () => {
+    const words = proposalWords(withSummary(1, "Export as CSV") as never);
+    const at = (text: string) => words.findIndex((line) => line.includes(text));
+    const order = [
+      "change: bug",
+      "problem: The probe fails on a short file",
+      "cause: src/probe.ts:12",
+      "seen: 2026-12-11",
+      "origin: DIPO-100",
+      "fix: Stop the probe",
+      "how: Bound the loop",
+      "Add a test for a short file.",
+      "effort (tier M): One loop",
+      "architecture: none",
+      "does not do:",
+      "ADR lines that change:",
+      "risks:",
+    ].map(at);
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect(order.toSorted((a, b) => a - b)).toEqual(order);
+  });
+
+  it("shows the kind and the problem line, and no count line, on a card that does not ask", () => {
+    const words = proposalWords(withSummary(1, "Export as CSV") as never, false);
+    expect(words).toContain("bug: The probe fails on a short file");
+    expect(words.join("\n")).not.toContain("not doing");
+    expect(words.join("\n")).not.toContain("does not do:");
+  });
+
+  it("shows the card of a proposal stored without a brief with its lists and no error", () => {
+    const card = withSummary(1, "Export as CSV");
+    const { brief: _brief, ...lists } = card.proposal.summary;
+    const old = { ...card, proposal: { ...card.proposal, summary: lists } };
+    const words = proposalWords(old as never);
+    expect(words.join("\n")).toContain("does not do:");
+    expect(words.join("\n")).toContain("- spend: Each session reads one more file");
+    expect(words.join("\n")).not.toContain("problem:");
+    expect(() => proposalWords(old as never, false)).not.toThrow();
   });
 });
