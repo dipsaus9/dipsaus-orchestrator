@@ -3,10 +3,10 @@ id: DIPO-598
 title: >-
   A confirmed fix starts as a story once its filing lands, and the thread and
   the retro follow it
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07 12:37'
-updated_date: '2026-12-11 09:20'
+updated_date: '2026-12-11 09:37'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -145,11 +145,11 @@ Resumed 2026-12-10 16:05 UTC; grants: budget +400,000 tokens, +100 turns, +45 mi
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-12-11 09:04 UTC
+Closed 2026-12-11 09:37 UTC
 - Criteria met: 5 of 5 (as the worker reported them)
 - Loops: 0; CI attempts: 1 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 3, failed 0
-- Budget used: 589,872 of 1,200,000 tokens
+- Review rounds: 4, failed 0
+- Budget used: 624,445 of 1,200,000 tokens
 - Runs: 1; resumes: 1
 - Parks: 1
   - 2026-12-10 15:27 UTC budget-exceeded: turn cap (--max-turns) after 201 turns
