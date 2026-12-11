@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-10 09:14'
-updated_date: '2026-12-10 09:16'
+updated_date: '2026-12-11 09:17'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -26,7 +26,7 @@ ordinal: 565000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Story: As maintainer I want `dipo run --dry-run` to tell me when the story it shows will be refused because its branch already exists, so that the dry run never says a story would start when the real start will refuse it.
+Story: As maintainer I want the dry run of dipo run to tell me when the story it shows will be refused because its branch already exists, so that the dry run never says a story would start when the real start will refuse it.
 
 Why (2026-12-10, maintainer): DIPO-607 sat as next up for 16 hours and never started. The real start skipped it as a claim collision: "DIPO-607 was not claimed: the branch DIPO-607/restart-recovery already exists locally and on origin and dipo did not create it" (`collision` in packages/engine/src/worktree/claim.ts). `dipo run --dry-run DIPO-607` said "none refuse the run" and "would start DIPO-607", with the branch it would create. `work.preview` (packages/engine/src/run/work-run.ts, `preview`) runs the precheck and the pickup gate but never the claim's branch check, so the dry run and the real start disagree.
 
