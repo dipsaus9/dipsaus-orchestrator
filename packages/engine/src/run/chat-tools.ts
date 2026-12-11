@@ -1434,12 +1434,8 @@ function readContextOf(
       : { background: (at: number) => deps.background?.(id, at) }),
     ...(deps.memory === undefined ? {} : { memory: () => deps.memory?.(id, office, now) }),
     ...(deps.summary === undefined ? {} : { summary: () => deps.summary?.(office, id) }),
-<<<<<<< 2ef10fca1d04f08aad6004bbd903c1e68fc38505
     ...(git === undefined ? {} : { git, codeMap: () => maps.get(id, git) }),
-=======
-    ...(git === undefined ? {} : { git }),
     ...(check === undefined ? {} : { check }),
->>>>>>> fc2e0e4c1beaae35e79821545dd186faf8c4b6af
   };
 }
 
