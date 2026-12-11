@@ -616,36 +616,36 @@ describe("a catch-up's guards on real git", () => {
     }));
 });
 
-describe("the catch-up plan of a conflict in a workflow file (DIPO-617)", () => {
-  /**
-   * The base and the second story's branch change `.github/workflows/ci.yml` in the same line,
-   * and the base also changes `src/shared.ts`; the plan of that branch, with `ciChange` as given.
-   */
-  async function workflowConflict(w: World, ciChange: boolean | undefined) {
-    const branch = w.b.run.branch;
-    await w.repo.git("checkout", "--quiet", branch);
-    write(w.repo.dir, { ".github/workflows/ci.yml": "name: story\n" });
-    await w.repo.commitAll("story changes ci");
-    await w.repo.git("checkout", "--quiet", "main");
-    write(w.repo.dir, { ".github/workflows/ci.yml": "name: base\n" });
-    await w.repo.commitAll("base changes ci");
-    await w.repo.git("push", "--quiet", "origin", "main");
-    await w.repo.git("fetch", "--quiet", "origin");
-    return w.git.run(async (session) => {
-      const base = await baseRefOf(w.git, session);
-      return planCatchUp(session, {
-        stories: backlogLayout,
-        branch,
-        startSha: w.startSha,
-        story: w.b.run.story,
-        base: base!.base,
-        baseRef: base!.ref,
-        write: false,
-        ...(ciChange === undefined ? {} : { ciChange }),
-      });
+/**
+ * The base and the second story's branch change `.github/workflows/ci.yml` in the same line; the
+ * catch-up plan of that branch, with `ciChange` as given.
+ */
+async function workflowConflict(w: World, ciChange: boolean | undefined) {
+  const branch = w.b.run.branch;
+  await w.repo.git("checkout", "--quiet", branch);
+  write(w.repo.dir, { ".github/workflows/ci.yml": "name: story\n" });
+  await w.repo.commitAll("story changes ci");
+  await w.repo.git("checkout", "--quiet", "main");
+  write(w.repo.dir, { ".github/workflows/ci.yml": "name: base\n" });
+  await w.repo.commitAll("base changes ci");
+  await w.repo.git("push", "--quiet", "origin", "main");
+  await w.repo.git("fetch", "--quiet", "origin");
+  return w.git.run(async (session) => {
+    const base = await baseRefOf(w.git, session);
+    return planCatchUp(session, {
+      stories: backlogLayout,
+      branch,
+      startSha: w.startSha,
+      story: w.b.run.story,
+      base: base!.base,
+      baseRef: base!.ref,
+      write: false,
+      ...(ciChange === undefined ? {} : { ciChange }),
     });
-  }
+  });
+}
 
+describe("the catch-up plan of a conflict in a workflow file (DIPO-617)", () => {
   it("leaves the conflict to the developer of a ci-change story", () =>
     inWorld(async (w) => {
       const plan = await workflowConflict(w, true);
