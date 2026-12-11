@@ -187,7 +187,6 @@ check "a server named dipo2: mcp_servers names dipo2" "$(fact "$out" servers)" "
 check "a server named dipo2: its 21 tools are named mcp__dipo2__" "$(fact "$out" 'mcp tools')" "21"
 echo "info: init facts of the dipo2 run: $(tr '\n' '|' <"$out.facts")"
 
-<<<<<<< 3c722af79031e125de95713ea46a68e8a4e0acae
 if [ "${GH_PROBES:-}" = 1 ]; then
   : "${GH_STUB_DIR:?}"
   mode() { printf '%s\n' "$1" >"$GH_STUB_DIR/mode"; }
@@ -231,7 +230,8 @@ if [ "${GH_PROBES:-}" = 1 ]; then
   gh_ask "$SCRATCH/p6-slow" "Call the pr tool for number 871 with fresh true and quote its first line."
   echo "info: U8 (Claude Code waits at least 25 seconds for one tools/call): $(fact "$SCRATCH/p6-slow" tool_result | head -c 200)"
   mode ok
-=======
+fi
+
 # The git part of P10 (steps 1 to 4 and 7), P3 step 1 for git_show and P4 steps 1 to 3 for git_show
 # and git_diff (0025, DIPO-588). They need the daemon's own `/mcp`, since the guard under test is the
 # engine's reader, not this folder's fixtures. Set GIT_PROBE_PORT to the daemon's model proxy port on
@@ -330,7 +330,6 @@ if [ -n "${GIT_PROBE_PORT:-}" ]; then
   # Step 7: after.
   check "step 7: no ref, object or file changed" "$(snapshot)" "$BEFORE"
   check "step 7: no hook, filter or driver ran" "$(find "$MARKS" -type f 2>/dev/null | tr '\n' ' ')" ""
->>>>>>> 299addc5168762c13d2fd3f67e77c6a28e76b35f
 fi
 
 echo "== P6 step 1 (DIPO-586): run_tail refuses a line count out of range =="

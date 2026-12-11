@@ -12,12 +12,8 @@
 // then scrubbed (`scrubResultText`). A limit or a failed read is a tool error the model reads.
 //
 // The tools built so far: `story`, `desk`, `queue`, `office`, `history`, `run`, `run_tail`,
-<<<<<<< 3c722af79031e125de95713ea46a68e8a4e0acae
-// `background`, `backlog_prs`, `drafts`, `retro`, `why`, `pr`, `ci_log` and `memory`. Each wave of 0025 adds its own here and to the adapter's list.
-=======
-// `background`, `backlog_prs`, `drafts`, `retro`, `why`, `memory` and the four of git, which read git's
+// `background`, `backlog_prs`, `drafts`, `retro`, `why`, `pr`, `ci_log`, `memory` and the four of git, which read git's
 // objects through the object reader (`git/objects.ts`). Each wave of 0025 adds its own here and to the adapter's list.
->>>>>>> 299addc5168762c13d2fd3f67e77c6a28e76b35f
 
 import type {
   BackgroundItem,
@@ -99,13 +95,10 @@ export interface ReadContext {
   readonly desk?: (office: OfficeHandle, now: number) => readonly DeskItem[];
   /** The office's summary now, as the Offices view derives it; absent where the engine gives none. */
   readonly summary?: () => OfficeSummary | undefined;
-<<<<<<< 3c722af79031e125de95713ea46a68e8a4e0acae
   /** GitHub's four read calls for this call, behind the cache and the limiter; absent without `gh`. */
   readonly github?: GithubReads;
-=======
   /** The office's git objects (0025): a read, never a worktree; absent where the office has no git. */
   readonly git?: GitObjectReader;
->>>>>>> 299addc5168762c13d2fd3f67e77c6a28e76b35f
   /** The daemon's version, for the `office` tool; absent where the engine gives none. */
   readonly version?: string;
   /**
@@ -138,11 +131,7 @@ interface StringInput {
   readonly description: string;
 }
 
-<<<<<<< 3c722af79031e125de95713ea46a68e8a4e0acae
 /** A whole number from `minimum` to `maximum`; a handler reads it as its decimal string. */
-=======
-/** One property of a tool's strict input: an integer within a range. */
->>>>>>> 299addc5168762c13d2fd3f67e77c6a28e76b35f
 interface IntegerInput {
   readonly type: "integer";
   readonly minimum: number;
@@ -150,7 +139,6 @@ interface IntegerInput {
   readonly description: string;
 }
 
-<<<<<<< 3c722af79031e125de95713ea46a68e8a4e0acae
 /** A boolean; a handler reads it as `"true"` or `"false"`. */
 interface BooleanInput {
   readonly type: "boolean";
@@ -159,18 +147,12 @@ interface BooleanInput {
 
 type InputProperty = StringInput | IntegerInput | BooleanInput;
 
-=======
->>>>>>> 299addc5168762c13d2fd3f67e77c6a28e76b35f
 /** One of dipo's tools: its listing, its strict input and its handler. */
 export interface ChatTool {
   readonly name: string;
   /** At most 200 characters (0025). */
   readonly description: string;
-<<<<<<< 3c722af79031e125de95713ea46a68e8a4e0acae
   readonly properties: Readonly<Record<string, InputProperty>>;
-=======
-  readonly properties: Readonly<Record<string, StringInput | IntegerInput>>;
->>>>>>> 299addc5168762c13d2fd3f67e77c6a28e76b35f
   readonly required: readonly string[];
   /** How long a call may take; `CHAT_CALL_TIMEOUT_MS` unless the tool reads GitHub. */
   readonly timeoutMs?: number;
@@ -357,7 +339,6 @@ export const OFFICE_TOOL: ChatTool = {
   }),
 };
 
-<<<<<<< 3c722af79031e125de95713ea46a68e8a4e0acae
 /** The largest PR number a `number` input takes. */
 const PR_NUMBER_MAX = 100_000_000;
 /** The most lines of a job's log `ci_log` shows, and its default (0025). */
@@ -610,7 +591,9 @@ export const CI_LOG_TOOL: ChatTool = {
     } catch (error) {
       return { first, lines: [failedLine(error, log, context.now), ...storedView] };
     }
-=======
+  },
+};
+
 // The git tools (0025, DIPO-588): the repository as the engine has it now, read from
 // git's objects through `context.git`. A ref is resolved to one sha first, and only that sha
 // reaches git; a path is checked before it does.
@@ -788,7 +771,6 @@ export const GIT_LOG_TOOL: ChatTool = {
             )),
       ],
     };
->>>>>>> 299addc5168762c13d2fd3f67e77c6a28e76b35f
   },
 };
 
@@ -1389,28 +1371,9 @@ export function checkInput(
       if (tool.required.includes(key)) return `${key} is required`;
       continue;
     }
-<<<<<<< 3c722af79031e125de95713ea46a68e8a4e0acae
     const text = takeProperty(property, value);
     if (text === null) return `${key} must ${describeProperty(property)}`;
     taken[key] = text;
-=======
-    if (property.type === "integer") {
-      if (
-        typeof value !== "number" ||
-        !Number.isInteger(value) ||
-        value < property.minimum ||
-        value > property.maximum
-      ) {
-        return `${key} must be an integer from ${property.minimum} to ${property.maximum}`;
-      }
-      taken[key] = String(value);
-      continue;
-    }
-    if (typeof value !== "string" || !new RegExp(property.pattern).test(value)) {
-      return `${key} must match ${property.pattern}`;
-    }
-    taken[key] = value;
->>>>>>> 299addc5168762c13d2fd3f67e77c6a28e76b35f
   }
   return taken;
 }
@@ -1547,6 +1510,7 @@ function readContext(
   office: OfficeHandle,
 ): ReadContext {
   const now = deps.clock.now();
+  const id = owner.office as OfficeId;
   const git = deps.git?.(id);
   return {
     office,
@@ -1557,20 +1521,10 @@ function readContext(
     ...(deps.version === undefined ? {} : { version: deps.version }),
     ...(deps.background === undefined
       ? {}
-<<<<<<< 3c722af79031e125de95713ea46a68e8a4e0acae
-      : { background: (at: number) => deps.background?.(owner.office as OfficeId, at) }),
-    ...(deps.memory === undefined
-      ? {}
-      : { memory: () => deps.memory?.(owner.office as OfficeId, office, now) }),
-    ...(deps.summary === undefined
-      ? {}
-      : { summary: () => deps.summary?.(office, owner.office as OfficeId) }),
-=======
       : { background: (at: number) => deps.background?.(id, at) }),
     ...(deps.memory === undefined ? {} : { memory: () => deps.memory?.(id, office, now) }),
     ...(deps.summary === undefined ? {} : { summary: () => deps.summary?.(office, id) }),
     ...(git === undefined ? {} : { git }),
->>>>>>> 299addc5168762c13d2fd3f67e77c6a28e76b35f
   };
 }
 
