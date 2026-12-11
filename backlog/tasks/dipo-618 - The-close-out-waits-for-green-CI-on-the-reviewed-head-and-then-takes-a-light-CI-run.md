@@ -3,10 +3,10 @@ id: DIPO-618
 title: >-
   The close-out waits for green CI on the reviewed head and then takes a light
   CI run
-status: In Review
+status: Parked
 assignee: []
 created_date: '2026-12-11 10:22'
-updated_date: '2026-12-11 13:59'
+updated_date: '2026-12-11 14:00'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -93,6 +93,10 @@ test_plan:
     - kind: "manual"
       check: "After the merge, a rebuilt dipo and a daemon restart, let a small story with no ADR change run through review and merge, and watch its PR's CI runs"
       expect: "The reviewed head runs the full CI once during the review. The close-out commit's run has scope closeout, skips the heavy jobs, and ci-ok turns green within minutes"
+park:
+  reason: "review-blocked"
+  from: "In Review"
+  note: "Review round 3 at c9cfc60 was blocked, the 3 of 3 failed rounds the review allows:\n- blocking correctness at .github/workflows/ci.yml:170: This is unchanged since the previous round. The workflow adds a second skip path, scope `closeout`, for every required heavy job (checks, test-shards, verify, dependency-review, smoke, shellcheck, actionlint) on pull requests, and ci-ok accepts those skips (`IN(\"backlog-only\", \"closeout\")`). The close-out head's merge with the current base is then never fully tested. Under the reviewer contract, this weakens CI whatever the story asks. The worker cites a maintainer acceptance, but this review has no recorded maintainer answer for it, so only the maintainer can clear this finding."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -132,4 +136,13 @@ Parked 2026-12-11 12:56 UTC: worker-failed
 - Last good commit: 488f7323310702204c50f1feeba08334e758ff9d
 
 Resumed 2026-12-11 13:56 UTC; grants: none; note: none
+
+Parked 2026-12-11 14:00 UTC: review-blocked
+- Detail: Review round 3 at c9cfc60 was blocked, the 3 of 3 failed rounds the review allows:
+- Run: run_01M9JFW05S1Z4NV2Q2ECMPFT47
+- Criteria met: 8 of 8 (as the worker reported them)
+- Loops: 1 of 8; CI attempts: 0 of 2
+- Review rounds: 3, failed 3 of 3
+- Budget used: 419,538 of 2,000,000 tokens; 123 of 300 turns; 33 of 180 minutes
+- Last good commit: c9cfc604b34f71ebc050fdf2cb13b854e605e26a
 <!-- SECTION:NOTES:END -->
