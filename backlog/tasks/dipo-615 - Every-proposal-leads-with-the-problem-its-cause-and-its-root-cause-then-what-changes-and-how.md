@@ -3,10 +3,10 @@ id: DIPO-615
 title: >-
   Every proposal leads with the problem, its cause and its root cause, then what
   changes and how
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-11 09:12'
-updated_date: '2026-12-11 09:31'
+updated_date: '2026-12-11 09:43'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -32,6 +32,31 @@ references:
   - packages/tui/src/proposal-form.test.ts
   - docs/decisions/0012-story-standard.md
   - docs/decisions/0022-planning-sessions.md
+modified_files:
+  - docs/decisions/0012-story-standard.md
+  - docs/decisions/0022-planning-sessions.md
+  - packages/contract/schema/commands.schema.json
+  - packages/contract/schema/events.schema.json
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/schema/work.schema.json
+  - packages/contract/src/work.ts
+  - packages/contract/test/fixtures.ts
+  - packages/engine/src/prompts/contract/assistant-box.md
+  - packages/engine/src/prompts/contract/filing-review-box.md
+  - packages/engine/src/story-store/planning.ts
+  - packages/engine/test/prompts/golden/system-assistant-box-assistant.md
+  - >-
+    packages/engine/test/prompts/golden/system-filing-review-box-filing-reviewer.md
+  - packages/engine/test/prompts/planning-contract.test.ts
+  - packages/engine/test/run/planning-filing.test.ts
+  - packages/engine/test/run/planning-proposals.test.ts
+  - packages/engine/test/run/planning-world.ts
+  - packages/tui/src/chat-cli.test.tsx
+  - packages/tui/src/chat.test.tsx
+  - packages/tui/src/planning.test.tsx
+  - packages/tui/src/planning.tsx
+  - packages/tui/src/proposal-form.test.ts
+  - packages/tui/src/proposal-form.ts
 type: enhancement
 ordinal: 570000
 ---
@@ -114,3 +139,18 @@ test_plan:
 - [x] #7 A proposal stored without a brief still shows its card with its lists and no error
 - [x] #8 The TUI proposal form shows and reads back every brief field, so an edited proposal keeps its brief
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-11 09:43 UTC
+- Criteria met: 8 of 8 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 133,216 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
