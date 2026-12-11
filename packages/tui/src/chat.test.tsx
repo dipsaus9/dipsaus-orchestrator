@@ -499,7 +499,7 @@ describe("the keyboard of the chat (DIPO-526)", () => {
     const typed = await ui.waitFor("> y");
     expect(typed).not.toContain("tab to type");
     expect(session.commands.filter((c) => c.name === "gate.approve")).toHaveLength(1);
-    await ui.press("escape");
+    await ui.press("tab");
     const back = await ui.waitFor("tab ask");
     expect(back).toContain("↑↓ move");
     expect(back).toContain("> y");
@@ -543,7 +543,7 @@ describe("the keyboard of the chat (DIPO-526)", () => {
     await first.ui.press("h");
     await first.ui.press("i");
     await first.ui.waitFor("> hi");
-    await first.ui.press("escape");
+    await first.ui.press("tab");
     await first.ui.press("\\");
     await first.ui.waitFor("show chat");
     expect(viewer.load().chat).toBe(false);
@@ -1122,5 +1122,34 @@ describe("Tab gives the chat the keyboard and back, and the backtick is text (DI
     await ui.press("tab");
     await ui.press("`");
     await ui.waitFor("> `_");
+  });
+});
+
+describe("Esc twice clears a typed draft in the dock (DIPO-614)", () => {
+  it("keeps the keyboard on a typed draft, clears on the second Esc and leaves on an empty input", async () => {
+    const { ui } = await docked();
+    for (const key of ["h", "i"]) await ui.press(key);
+    await ui.waitFor("hi_");
+    await ui.press("escape");
+    await ui.waitFor("esc again to clear");
+    expect(ui.frame()).toContain("hi_");
+    await ui.press("escape");
+    await ui.waitFor("? for shortcuts");
+    expect(ui.frame()).not.toContain("hi_");
+    // Empty: Esc gives the keyboard back to the room.
+    await ui.press("escape");
+    await Bun.sleep(100);
+    expect(ui.frame()).not.toContain("_");
+  });
+
+  it("gives the keyboard back on Tab and keeps the draft", async () => {
+    const { ui } = await docked();
+    await ui.press("h");
+    await ui.press("i");
+    await ui.waitFor("hi_");
+    await ui.press("tab");
+    await Bun.sleep(100);
+    expect(ui.frame()).toContain("hi");
+    expect(ui.frame()).not.toContain("hi_");
   });
 });

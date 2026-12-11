@@ -176,6 +176,16 @@ function cost(env: Env): void {
   });
 }
 
+/** `/memory`: the office's rules and watch list as `office.memory` answers; it sends nothing to the model. */
+function memory(env: Env): void {
+  const { actions, state } = env.args;
+  if (state.office === null) return;
+  void actions.readMemory(state.office).then((outcome) => {
+    if (!outcome.ok) return note(env, "/memory", errorText(outcome.error), true);
+    env.setLocal({ kind: "memory", command: "/memory", view: outcome.result });
+  });
+}
+
 /** `/copy [N]`: the Nth answer from the end goes to the clipboard, and the note says how. */
 function copy(env: Env, call: SlashCall): void {
   const answers = answerTexts(env.on.parts);
@@ -220,6 +230,8 @@ function runCall(env: Env, call: SlashCall, typed: string): void {
       return context(env, call);
     case "cost":
       return cost(env);
+    case "memory":
+      return memory(env);
     case "copy":
       return copy(env, call);
     case "help":

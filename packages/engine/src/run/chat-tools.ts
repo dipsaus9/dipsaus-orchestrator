@@ -26,6 +26,7 @@ import type {
 } from "@dipsaus-orchestrator/contract";
 
 import type { LiveJournalEntry } from "../records/backlog-pr-reads";
+import type { CheckPort } from "../box/check-port";
 import type { McpCallOutcome, McpToolListing, McpTools } from "../box/mcp";
 import type { ProxyOwner } from "../box/model-proxy";
 import { isSecretPath, scrubResultText } from "../context/secrets";
@@ -114,6 +115,8 @@ export interface ReadContext {
   readonly background?: (now: number) => readonly BackgroundItem[] | undefined;
   /** The chat's memory now: the rules of the base copy and the watch list (0028); absent where the engine gives none. */
   readonly memory?: () => MemoryView | undefined;
+  /** The check box (0025): one test file or the verify at a resolved ref; absent where the engine gives none. */
+  readonly check?: CheckPort;
 }
 
 /** A handler's answer before `emit`: its first line and its other lines. */
@@ -1494,6 +1497,8 @@ export interface ChatToolsDeps {
   readonly background?: (office: OfficeId, now: number) => readonly BackgroundItem[] | undefined;
   /** The office's memory as `office.memory` answers it, for the `memory` tool (0028). */
   readonly memory?: (office: OfficeId, handle: OfficeHandle, now: number) => MemoryView | undefined;
+  /** The check port of an office, for the check tools; none where it has no box. */
+  readonly check?: (office: OfficeId) => CheckPort | undefined;
   /** Records each call on the run (0025); a failure to record never fails the call. */
   readonly record?: (call: ChatCallRecord) => void;
   /** One line per failed handler, without its input. */
@@ -1512,6 +1517,7 @@ function readContext(
   const now = deps.clock.now();
   const id = owner.office as OfficeId;
   const git = deps.git?.(id);
+  const check = deps.check?.(id);
   return {
     office,
     now,
@@ -1525,6 +1531,7 @@ function readContext(
     ...(deps.memory === undefined ? {} : { memory: () => deps.memory?.(id, office, now) }),
     ...(deps.summary === undefined ? {} : { summary: () => deps.summary?.(office, id) }),
     ...(git === undefined ? {} : { git }),
+    ...(check === undefined ? {} : { check }),
   };
 }
 

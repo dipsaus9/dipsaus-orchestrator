@@ -50,6 +50,11 @@ export const BUILD_BOX_RUN_PREFIX = "build-";
  * maintainer's test, named by its test id (`tst_<ulid>`).
  */
 export const TEST_BOX_RUN_PREFIX = "tst_";
+/**
+ * The run id prefix of a check box (DIPO-590, 0025): the box one chat check (a test file or the
+ * verify at a ref) runs in, named by its check id (`chk_<ulid>`). It answers no connection.
+ */
+export const CHECK_BOX_RUN_PREFIX = "chk_";
 
 /** A run id a box name may carry: what `IdSource` makes (`run_<ulid>`), and test ids. */
 const RUN_ID = /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/;

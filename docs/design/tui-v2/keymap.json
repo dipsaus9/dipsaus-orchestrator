@@ -1262,8 +1262,19 @@
         "chat",
         "dock"
       ],
-      "when": "an answer is in progress: stops it (chat.interrupt) and keeps what came; the messages it held come back to the input. Nothing runs: in the panel and the dock it gives the keyboard back to the room, in full screen it does nothing and Chat stays open",
+      "when": "an answer is in progress: stops it (chat.interrupt) and keeps what came; the messages it held come back to the input. Nothing runs and the input holds a typed draft: the first Esc leaves it and the hint reads esc again to clear (chatClear). Nothing runs and the input is empty: in the panel and the dock it gives the keyboard back to the room, in full screen it does nothing and Chat stays open",
       "priority": 2
+    },
+    {
+      "id": "chatClear",
+      "key": "esc esc",
+      "label": "clear",
+      "views": [
+        "chat",
+        "dock"
+      ],
+      "when": "a draft is typed and nothing runs: a second Esc within 1 s empties the input, every line of it, and a third does not open the rewind picker; any other key ends the double tap. Tab still gives the keyboard back and keeps the draft",
+      "priority": 4
     },
     {
       "id": "chatRewind",

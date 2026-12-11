@@ -8,6 +8,7 @@
 import type { MemoryRuleView, MemoryView, MemoryWatchView } from "@dipsaus-orchestrator/contract";
 
 import type { OfficeHandle } from "../db/office";
+import type { OfficeHandItem } from "../overview/desk";
 import { ideaViews } from "../records/ideas";
 import { MEMORY_FILE, memoryRefPath, parseMemoryFile } from "../roles/memory";
 
@@ -153,4 +154,43 @@ export function memoryWatchLine(item: MemoryWatchView, max?: number): string {
   const head = `- ${item.id.slice(0, 12)} ${item.title} -- ${item.evidence.replace(/\s+/g, " ")}`;
   if (max === undefined || head.length + suffix.length <= max) return `${head}${suffix}`;
   return `${head.slice(0, Math.max(1, max - suffix.length - 1))}…${suffix}`;
+}
+
+/** The kind of a desk item that says a rule or a watch item of the chat's memory needs a look (0028). */
+export const MEMORY_DESK_KIND = "NOTICE";
+
+/**
+ * The Desk's notices for the chat's memory (0028, DIPO-602): a stale watch item, a rule marked
+ * `check` and each malformed line of the memory file, one item each, read only. The view's marks
+ * are the only source; nothing here decides what is stale or malformed.
+ */
+export function memoryDeskItems(view: MemoryView, now: number): OfficeHandItem[] {
+  const items: OfficeHandItem[] = [];
+  for (const rule of view.rules) {
+    if (rule.check === undefined) continue;
+    items.push({
+      kind: MEMORY_DESK_KIND,
+      detail: `rule to check (${MEMORY_FILE}:${rule.line}): ${rule.text} -- ${rule.check}`,
+      since: now,
+      hand: "change or remove the line in .dipo/memory.md through a backlog PR, or leave it",
+    });
+  }
+  for (const problem of view.problems) {
+    items.push({
+      kind: MEMORY_DESK_KIND,
+      detail: `memory file line refused: ${problem}`,
+      since: now,
+      hand: "fix the line in .dipo/memory.md through a backlog PR",
+    });
+  }
+  for (const item of view.watch) {
+    if (item.state !== "stale") continue;
+    items.push({
+      kind: MEMORY_DESK_KIND,
+      detail: `stale watch item ${item.id.slice(0, 12)}: ${item.title} (not seen for ${item.ageDays} days)`,
+      since: now,
+      hand: "keep it with dipo watchlist seen, remove it with dipo watchlist drop, or file it with dipo watchlist file; Retro has keys for each",
+    });
+  }
+  return items;
 }

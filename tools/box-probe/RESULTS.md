@@ -1,4 +1,12 @@
+<<<<<<< 7023f43171c0bf78b44d6a809efbd994702bdd6c
 # Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587, DIPO-596, DIPO-597, DIPO-601, DIPO-604, DIPO-588, DIPO-589)
+=======
+# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587, DIPO-596, DIPO-597, DIPO-601, DIPO-604, DIPO-588, DIPO-590)
+
+## Pending: the check box's escape lines (0025, 0008, DIPO-590)
+
+DIPO-590 is set to test-before-merge. At its gate the maintainer runs, by hand on the Mac, the last section of `tools/box-probe/probe.sh` for a check box: start a `test` check through `CheckPort.start` at a branch whose test file sleeps (the box lives while the lines run), then set `CHECK_BOX` to its box (`container ls`), `HOST_REPO` to a path of the office's repository and `HOST_FILE` to a file in it. Expected: the write to `/work` works only in the box's own copy; no remote; the push fails; `git -C <host path>` fails; the host file is not there; the Mac and the box network host do not answer. After the check ends and again after the daemon stops, `container ls` shows no check box, and the host's refs, objects, files and the office database's rows are equal to those before. Also: a check whose test fails ends red with its output, and one started past its short deadline ends as timed out with its box gone. The builder writes each result in this file, with the Apple `container` version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
+>>>>>>> fc2e0e4c1beaae35e79821545dd186faf8c4b6af
 
 ## Pending: the git probes of wave 3 (0025, DIPO-588)
 

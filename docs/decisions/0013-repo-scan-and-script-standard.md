@@ -14,7 +14,7 @@ The standard is a set of root `package.json` scripts, run with the detected pack
 |---|---|---|
 | `setup` | Optional | Preparation after install: generate data, download browsers, create local files from examples if they are missing. Idempotent. Never overwrites an existing env file |
 | `dev` | Required if there is something to start | Starts the product for testing, in the foreground until SIGTERM. Prints the URL it serves |
-| `test` | Required | The fast suite. Runs once, never in watch mode, with no prompts, and works with `CI=1` |
+| `test` | Required | The fast suite. Runs once, never in watch mode, with no prompts, and works with `CI=1`. The chat's check (0025) runs it with one tracked test file appended as one more argument, so the script passes its arguments on to the runner |
 | `lint` | Recommended | Static checks. Never rewrites files |
 | `typecheck` | Recommended | Type checking without output files |
 | `verify` | Recommended | The full check dipo runs in the box when the worker reports done (0002): typically `lint`, `typecheck` and `test`, stopping at the first failure |

@@ -65,6 +65,8 @@ async function stopServices(core: Core, services: Services): Promise<void> {
   // Every box worker ends inside its box (DIPO-271); the forwarders of open tests stop, and their
   // test boxes keep running for the next daemon (DIPO-309).
   await runs.testBoxes?.stopForwarders();
+  // The chat's check boxes end and are deleted with the daemon (DIPO-590, 0025).
+  await runs.checkBoxes?.close();
   await runs.boxes?.close();
   // A Backlog CLI, gh or git call still running ends with its process group (DIPO-314).
   const ended = await stopEngineCalls();
