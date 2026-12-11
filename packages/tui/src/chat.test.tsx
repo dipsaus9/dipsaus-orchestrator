@@ -820,6 +820,17 @@ describe("scrolling the chat (DIPO-536)", () => {
     expect(ui.frame()).not.toContain("paused");
   });
 
+  it("scrolls the dock by the wheel with a typed draft, which stays as it is (DIPO-619)", async () => {
+    const { ui } = await docked();
+    await ui.press("h");
+    await ui.press("i");
+    const y = rowOf(ui.frame(), "answer line 40");
+    await wheel(ui, 5, y, false);
+    await ui.waitFor("paused · PgDn to follow");
+    expect(ui.frame()).toContain("hi");
+    expect(ui.frame()).not.toContain("what changed?");
+  });
+
   it("scrolls the panel by the wheel while the room has the keyboard", async () => {
     const { ui } = await openDesk({
       planning: planningView({
