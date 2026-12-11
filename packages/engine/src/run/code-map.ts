@@ -58,8 +58,8 @@ export interface CodeSymbol {
   readonly name: string;
   readonly line: number;
   readonly kind: string;
-  readonly exposures: Exposure[];
-  readonly importers: Importer[];
+  readonly exposures: readonly Exposure[];
+  readonly importers: readonly Importer[];
 }
 
 export interface PackageLine {
@@ -234,7 +234,7 @@ export function parseSource(text: string): Parsed {
   }
   return {
     purpose: purposeOf(text),
-    adrs: [...adrs].sort(),
+    adrs: [...adrs].toSorted(),
     defs,
     exported,
     reexports,
@@ -299,23 +299,24 @@ function adrTitles(texts: ReadonlyMap<string, string>): Map<string, string> {
   return titles;
 }
 
-/**
- * Pure: the map of `sources` (path to text) at `sha`, with `decisions` (the decision files by
- * path) for the ADR titles.
- */
-export function buildMap(
-  sha: string,
-  sources: ReadonlyMap<string, string>,
-  decisions: ReadonlyMap<string, string>,
-): CodeMap {
-  const files = new Set(sources.keys());
-  const parsed = new Map<string, Parsed>();
-  for (const [path, text] of sources) parsed.set(path, parseSource(text));
-  const titles = adrTitles(decisions);
+/** The export tables of every file: the names each exports, with their defining file and name. */
+interface Tables {
+  readonly tableOf: (path: string) => ReadonlyMap<string, Origin>;
+  /** Each place that exports a name under its own or another name, by the defining origin. */
+  readonly exposures: readonly { origin: Origin; exposure: Exposure }[];
+}
 
+const keyOf = (origin: Origin): string => `${origin.path}\0${origin.name}`;
+
+/** Follows `export { x } from`, `export * from` and an imported name exported again, once a file. */
+function exportTables(parsed: ReadonlyMap<string, Parsed>, files: ReadonlySet<string>): Tables {
   const tables = new Map<string, Map<string, Origin>>();
   const exposures: { origin: Origin; exposure: Exposure }[] = [];
   const visiting = new Set<string>();
+  const originOf = (path: string, from: string, name: string): Origin | undefined => {
+    const module = resolveModule(path, from, files);
+    return module === null ? undefined : tableOf(module).get(name);
+  };
   const tableOf = (path: string): Map<string, Origin> => {
     const known = tables.get(path);
     if (known !== undefined) return known;
@@ -327,13 +328,8 @@ export function buildMap(
     const imported = new Map(file.imports.map((item) => [item.local, item]));
     for (const item of file.exported) {
       const via = imported.get(item.local);
-      const module = via === undefined ? null : resolveModule(path, via.from, files);
       const origin =
-        via === undefined
-          ? { path, name: item.local }
-          : module === null
-            ? undefined
-            : tableOf(module).get(via.name);
+        via === undefined ? { path, name: item.local } : originOf(path, via.from, via.name);
       if (origin === undefined) continue;
       table.set(item.exported, origin);
       if (item.exported !== origin.name || via !== undefined) {
@@ -341,8 +337,7 @@ export function buildMap(
       }
     }
     for (const item of file.reexports) {
-      const module = resolveModule(path, item.from, files);
-      const origin = module === null ? undefined : tableOf(module).get(item.name);
+      const origin = originOf(path, item.from, item.name);
       if (origin === undefined) continue;
       table.set(item.exported, origin);
       exposures.push({ origin, exposure: { path, as: item.exported, line: item.line } });
@@ -358,76 +353,105 @@ export function buildMap(
     tables.set(path, table);
     return table;
   };
+  for (const path of parsed.keys()) tableOf(path);
+  return { tableOf, exposures };
+}
 
-  // A symbol per definition, found by its own file and name.
-  const symbols = new Map<string, CodeSymbol>();
-  const keyOf = (origin: Origin): string => `${origin.path}\0${origin.name}`;
+const byPathLine = (a: { path: string; line: number }, b: { path: string; line: number }): number =>
+  a.path.localeCompare(b.path) || a.line - b.line;
+
+/** The symbols of every definition, with where each is also exported and who imports it by name. */
+function symbolsFrom(
+  parsed: ReadonlyMap<string, Parsed>,
+  files: ReadonlySet<string>,
+  tables: Tables,
+): Map<string, CodeSymbol> {
+  const defined = new Map<string, Definition & { path: string }>();
   for (const [path, file] of parsed) {
-    for (const def of file.defs) {
-      symbols.set(keyOf({ path, name: def.name }), { path, ...def, exposures: [], importers: [] });
-    }
+    for (const def of file.defs) defined.set(keyOf({ path, name: def.name }), { path, ...def });
     // A name exported under another name from a local definition has its definition here.
     for (const item of file.exported) {
       const key = keyOf({ path, name: item.local });
-      if (!symbols.has(key) && !file.imports.some((i) => i.local === item.local)) {
-        symbols.set(key, {
-          path,
-          name: item.local,
-          line: item.line,
-          kind: "name",
-          exposures: [],
-          importers: [],
-        });
+      if (!defined.has(key) && !file.imports.some((other) => other.local === item.local)) {
+        defined.set(key, { path, name: item.local, line: item.line, kind: "name" });
       }
     }
   }
-  for (const path of parsed.keys()) tableOf(path);
-  for (const { origin, exposure } of exposures) {
-    symbols.get(keyOf(origin))?.exposures.push(exposure);
+  const exposed = new Map<string, Exposure[]>();
+  for (const { origin, exposure } of tables.exposures) {
+    exposed.set(keyOf(origin), [...(exposed.get(keyOf(origin)) ?? []), exposure]);
   }
+  const imported = new Map<string, Importer[]>();
   for (const [path, file] of parsed) {
     for (const item of file.imports) {
       const module = resolveModule(path, item.from, files);
-      const origin = module === null ? undefined : tableOf(module).get(item.name);
-      const symbol = origin === undefined ? undefined : symbols.get(keyOf(origin));
-      if (symbol !== undefined && symbol.path !== path) {
-        symbol.importers.push({ path, line: item.line, as: item.name });
+      const origin = module === null ? undefined : tables.tableOf(module).get(item.name);
+      const key = origin === undefined ? undefined : keyOf(origin);
+      if (key !== undefined && origin?.path !== path) {
+        imported.set(key, [...(imported.get(key) ?? []), { path, line: item.line, as: item.name }]);
       }
     }
   }
+  return new Map(
+    [...defined].map(([key, def]) => [
+      key,
+      {
+        ...def,
+        exposures: (exposed.get(key) ?? []).toSorted(byPathLine),
+        importers: (imported.get(key) ?? []).toSorted(byPathLine),
+      },
+    ]),
+  );
+}
+
+/**
+ * Pure: the map of `sources` (path to text) at `sha`, with `decisions` (the decision files by
+ * path) for the ADR titles.
+ */
+export function buildMap(
+  sha: string,
+  sources: ReadonlyMap<string, string>,
+  decisions: ReadonlyMap<string, string>,
+): CodeMap {
+  const known = new Set(sources.keys());
+  const parsed = new Map([...sources].map(([path, text]) => [path, parseSource(text)] as const));
+  const titles = adrTitles(decisions);
+  const tables = exportTables(parsed, known);
   const byName = new Map<string, CodeSymbol[]>();
   const add = (name: string, symbol: CodeSymbol): void => {
     const list = byName.get(name) ?? [];
     if (!list.includes(symbol)) list.push(symbol);
     byName.set(name, list);
   };
-  for (const symbol of symbols.values()) {
-    symbol.exposures.sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line);
-    symbol.importers.sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line);
+  for (const symbol of symbolsFrom(parsed, known, tables).values()) {
     add(symbol.name, symbol);
     for (const exposure of symbol.exposures) add(exposure.as, symbol);
   }
-  for (const list of byName.values()) list.sort((a, b) => a.path.localeCompare(b.path));
-
+  const named = new Map(
+    [...byName].map(([name, list]) => [
+      name,
+      list.toSorted((a, b) => a.path.localeCompare(b.path)),
+    ]),
+  );
   const cards: Card[] = [...parsed.entries()]
     .map(([path, file]) => ({
       path,
       package: path.split("/")[1] ?? "",
       purpose: file.purpose,
       adrs: file.adrs.map((number) => ({ number, title: titles.get(number) ?? "" })),
-      exports: [...tableOf(path).keys()],
+      exports: [...tables.tableOf(path).keys()],
     }))
-    .sort((a, b) => a.path.localeCompare(b.path));
+    .toSorted((a, b) => a.path.localeCompare(b.path));
   const counts = new Map<string, number>();
   for (const card of cards) counts.set(card.package, (counts.get(card.package) ?? 0) + 1);
   const packages = [...counts.entries()]
-    .map(([name, files]) => ({
+    .map(([name, count]) => ({
       name,
-      files,
+      files: count,
       role: parsed.get(`packages/${name}/src/index.ts`)?.purpose ?? "",
     }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-  return { sha, cards, packages, byName };
+    .toSorted((a, b) => a.name.localeCompare(b.name));
+  return { sha, cards, packages, byName: named };
 }
 
 /** Reads the files of `sha` as git objects and builds its map (0027). */
@@ -501,7 +525,7 @@ export function cardsOf(
   return within
     .map((card) => ({ card, rank: rank(card) }))
     .filter((item) => item.rank < 3)
-    .sort((a, b) => a.rank - b.rank || a.card.path.localeCompare(b.card.path))
+    .toSorted((a, b) => a.rank - b.rank || a.card.path.localeCompare(b.card.path))
     .map((item) => item.card);
 }
 

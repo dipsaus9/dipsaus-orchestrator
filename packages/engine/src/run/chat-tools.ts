@@ -1052,7 +1052,7 @@ const mapFirst = (built: BuiltMap, now: number): string =>
   `as of ${shortSha(built.map.sha)} (${ageText(now - built.time * 1000)})`;
 
 /** Pure: `a, b, c +N` of the first `max` of `items`. */
-function listed(items: readonly string[], max: number): string {
+function listMax(items: readonly string[], max: number): string {
   const rest = items.length - max;
   return `${items.slice(0, max).join(", ")}${rest > 0 ? ` +${rest}` : ""}`;
 }
@@ -1062,14 +1062,14 @@ function cardLine(card: Card, withExports: boolean): string {
   const adrs =
     card.adrs.length === 0
       ? ""
-      : ` (follows ${listed(
+      : ` (follows ${listMax(
           card.adrs.map((adr) => `${adr.number}${adr.title === "" ? "" : ` ${adr.title}`}`),
           LINE_LIST_MAX,
         )})`;
   const names =
     !withExports || card.exports.length === 0
       ? ""
-      : ` exports: ${listed(card.exports, CARD_EXPORTS_MAX)}`;
+      : ` exports: ${listMax(card.exports, CARD_EXPORTS_MAX)}`;
   return `- ${card.path}: ${card.purpose === "" ? "no header comment" : card.purpose.replace(/\.$/, "")}${adrs}${names}`;
 }
 
@@ -1077,7 +1077,7 @@ function cardLine(card: Card, withExports: boolean): string {
 export const CODE_MAP_TOOL: ChatTool = {
   name: "code_map",
   description:
-    "dipo's code at the base commit: the packages, or the files of a package, a path prefix or a word, each with its purpose, the ADRs it cites and its exports. Ask this first for where and whether.",
+    "dipo's code at the base commit: the packages, or the files of a package, a path prefix or a word, each with its purpose, the ADRs it cites and its exports. Ask first for where and whether.",
   properties: {
     package: {
       type: "string",
@@ -1147,7 +1147,7 @@ export const CODE_MAP_TOOL: ChatTool = {
 export const CODE_SYMBOL_TOOL: ChatTool = {
   name: "code_symbol",
   description:
-    "Where an exported name is defined and under which other names it is exported, and the files that import it by name (importers, not callers). A name reached through an object or a namespace is not seen.",
+    "Where an exported name is defined, the other names it is exported under, and the files that import it by name (importers, not callers). A name reached through an object or a namespace is not seen.",
   properties: {
     name: { type: "string", pattern: NAME_PATTERN, description: "An exported name." },
     path: {
@@ -1196,7 +1196,7 @@ export const CODE_SYMBOL_TOOL: ChatTool = {
           [
             `${symbol.name}: ${symbol.kind} in ${symbol.path}:${symbol.line}`,
             ...(card === undefined ? [] : [cardLine(card, false)]),
-            ...(also.length === 0 ? [] : [`also exported: ${listed(also, 10)}`]),
+            ...(also.length === 0 ? [] : [`also exported: ${listMax(also, 10)}`]),
             `importers: ${symbol.importers.length}${aliases.map((alias) => `, ${byAlias(alias)} as ${alias}`).join("")}`,
             ...(shown.length === 0
               ? ["no named importer found"]

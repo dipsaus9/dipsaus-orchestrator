@@ -223,7 +223,7 @@ describe("the code map on this repository's tree (0027)", () => {
     expect(alias[0]?.importers.map((item) => item.path)).toEqual([
       "packages/engine/src/git/hardened.ts",
     ]);
-    const now = Date.now();
+    const now = 1_800_000_000_000;
     const asked = emit(
       await CODE_SYMBOL_TOOL.run(contextOf(map, now / 1000, now), { name: "HARDENED_CONFIG" }),
     );

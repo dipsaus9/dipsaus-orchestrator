@@ -116,7 +116,7 @@ The default provider uses no external tool and no model:
 
 The pack is built again whenever a task message is built. Nothing about it is stored except its size.
 
-The chat gets no pack: the facts of the place the maintainer writes from are given as text in its message (0024), and dipo's tools fetch more (0025). A developer's pack stays as above.
+The chat gets no pack: the facts of the place the maintainer writes from are given as text in its message (0024), and dipo's tools fetch more (0025). A developer's pack stays as above. The chat reaches the code map by tool (0027); a developer's pack does not use it, and the budgets of this section are a worker's.
 
 ## 6. Feedback carries the evidence
 
@@ -143,7 +143,7 @@ Maintainer text is always wrapped in a template and never starts a message, so i
 - The scope contract "you may write only these paths", the no-git and no-`cd` rules, scope requests and lockfile pairing (2026-10-10, 2026-10-16). Replaced by references as a forecast and parts (0008, 2026-10-21).
 - Verify and commit by dipo at In Review, inside `srt` (2026-10-10). Replaced by parts, and by dipo's verify in the box with the required checks last (0002).
 - A `base_verify` section with the base commit's known failures, and a run of new tests against the base commit (2026-10-20). Never fed or never built. Removed (2026-10-24); a run against the base is M2 work if it returns.
-- The optional codegraph backend, the comparison of backends, and stale-index detection (2026-10-10). Moved to Later (0003). The comparison stays in `docs/research/2026-10-comparable-tools.md`.
+- The optional codegraph backend, the comparison of backends, and stale-index detection (2026-10-10). Moved to Later (0003); the map of 0027 is its subject. The comparison stays in `docs/research/2026-10-comparable-tools.md`.
 - Stored context pack records with blob ids, used to rebuild packs after a restart (2026-10-16). Removed (2026-10-24): the default pack is cheap to build again.
 - The four-arm measurement harness against the `dipsaus-ai` baseline: 96 runs, rating rules and decision thresholds (2026-10-10). It was never built. Removed from this ADR (2026-10-24); it gets a story of its own when the maintainer wants the measurement. The design is in git history.
 - `needsPermission` in the report. A box worker has every permission (0008).

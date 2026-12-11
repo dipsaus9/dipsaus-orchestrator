@@ -10,7 +10,7 @@ The chat is dipo's voice in the office: the one place the maintainer talks to di
 
 The chat is for:
 
-- **Explaining.** Why a story waits, why a run loops, why CI is red, what a change does, what something cost. It reads the facts the rooms show, and fetches them again, fresher, with the read tools `desk`, `queue`, `office`, `story`, `history`, `run`, `run_tail`, `background`, `backlog_prs`, `drafts`, `retro`, `why` and `memory`, and `git_refs`, `git_log`, `git_show` and `git_diff` for the repository as it is now (0025), naming the tool it used; it answers with file and line.
+- **Explaining.** Why a story waits, why a run loops, why CI is red, what a change does, what something cost. It reads the facts the rooms show, and fetches them again, fresher, with the read tools `desk`, `queue`, `office`, `story`, `history`, `run`, `run_tail`, `background`, `backlog_prs`, `drafts`, `retro`, `why` and `memory`, and `git_refs`, `git_log`, `git_show` and `git_diff` for the repository as it is now (0025), and `code_map` and `code_symbol` for the code map, where something is built, which decision it follows and who imports it (0027), naming the tool it used; it answers with file and line.
 - **Helping to decide.** On a merge, a question, a park or a proposal it says what the choice means and what it unblocks, and can draft the answer, the note or the top-up.
 - **Helping to fix.** On a failing run or check it reads the stream, verify and CI output and proposes a steer, a resume with a note, a fix (a `fix` proposal, 0026) or a story.
 - **Planning.** It files, splits, refines and edits stories and takes them through the Ready step (0022).
@@ -21,7 +21,7 @@ What it is not:
 - **Not an actor.** It sends no command by itself. Every action is a card or a proposal (0022) that asks the maintainer in the chat, as the CLI asks before a tool runs. A read through dipo's tools changes nothing and sends no command, so it is no action. A fix is a proposal: the maintainer's yes files it as a story, and a developer session builds it (0026).
 - **Not a second dashboard.** State lives in the rooms. The chat explains it and never repeats it as a feed.
 - **Not a replacement for keys.** Every verb keeps its key in its room. The chat adds a way to understand, not a second way to act.
-- **Not a guesser.** It answers from facts code built, from the repository and from what it reads by tool, as of the time each result says. It says when it does not know, and it gives no estimated times.
+- **Not a guesser.** It answers from facts code built, from the repository, from the code map and from what it reads by tool, as of the time each result says. It says when it does not know, and it gives no estimated times.
 
 ## 2. One standing chat, in threads
 
