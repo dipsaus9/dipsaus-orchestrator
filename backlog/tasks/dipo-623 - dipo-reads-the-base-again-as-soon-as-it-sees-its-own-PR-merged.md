@@ -1,10 +1,10 @@
 ---
 id: DIPO-623
 title: dipo's story index follows the base every time a fetch moves it
-status: Done
+status: Parked
 assignee: []
 created_date: '2026-12-11 15:12'
-updated_date: '2026-12-11 16:21'
+updated_date: '2026-12-11 16:34'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -80,6 +80,10 @@ test_plan:
     - kind: "manual"
       check: "in an office, let dipo merge a story PR that another Ready story depends on, then confirm the dependent from NEXT UP within a minute"
       expect: "it starts at once, without waiting for the next poll"
+park:
+  reason: "verify-failing"
+  from: "In Progress"
+  note: "required checks were red on 2 pushed heads (the CI cap is 2). Required check ci-ok failed on the pushed head.\nJob: ci-ok\nFailing steps: none found\nLink: https://github.com/dipsaus9/dipsaus-orchestrator/actions/runs/48824133963/job/150128285474\nLocations:\n- none found\nLast log lines:\nno log: it failed because other jobs of its workflow run failed (verify (2), verify (3)).\nBudget: 127 turns used, 73 left; 28 minutes used, 62 left; 304,745 tokens used, 495,255 left.\n\nRequired check verify (2) failed on the pushed head.\nJob: verify (2)\nFailing steps: bun test on this shard's files\nLink: https://github.com/dipsaus9/dipsaus-orchestrator/actions/runs/48824133963/job/150120974899\nLocations:\n- packages/engine/test/stories/follow-base.test.ts:135:22\n- packages/engine/test/reconcile/helpers.ts:303:15\n- packages/engine/test/stories/follow-base.test.ts:63:43\nLast log lines:\n[dipo: showing the last 38 of 3,663 output lines.]\n(pass) cache-creation parts add up to the total > the database refuses a totals row whose parts do not add up [12.37ms]\n(pass) cache-creation parts add up to the total > success-tools-subagent: in usage_messages, usage_totals and usage_daily after replay [9.59ms]\n(pass) cache-creation parts add up to the total > pause-now: in usage_messages, usage_totals and usage_daily after replay [10.82ms]\n(pass) a changed host event file > a file replaced before its first complete line reports ingest.fileChanged [34.90ms]\n(pass) a changed host event file > a truncated file reports ingest.fileChanged and ingests nothing more for that run [7.43ms]\n(pass) a changed host event file > a file with another identity reports ingest.fileChanged [6.44ms]\n(pass) a changed host event file > a file rewritten in place before the offset reports ingest.fileChanged [15.45ms]\n(pass) init rejection > records the reason on the agent and reports it so the worker is stopped at once [50.36ms]\n(pass) triggers > without an advanced announcement, the 1 s stat poll picks up appended lines [7.78ms]\n(pass) triggers > an advanced announcement from the host socket starts a pass at once [5.83ms]\n\n##[endgroup]\n\n##[group]packages/testkit/src/env.test.ts:\n(pass) cleanEnv > drops ANTHROPIC_*, CLAUDE_* and GH_* and keeps everything else [0.03ms]\n(pass) daemonTestEnv > drops every PATH directory that holds a container CLI unless DIPO_TEST_BOX=1 (DIPO-423) [0.63ms]\n(pass) readDaemonLog > returns no lines and does not throw when the log is missing [0.14ms]\n(pass) readDaemonLog > returns only the complete lines, parsed, and leaves out a last line still being written [0.28ms]\n(pass) withCleanEnv > hides the removed variables from process.env and restores them afterwards [0.44ms]\n\n##[endgroup]\n\n1 tests skipped:\n(skip) system probe > reads the same as /bin/ps on macOS: live, child and zombie\n\n\n2 tests failed:\n(fail) the story index follows the base (DIPO-623) > logs one warning per failing pass and leaves the poll as it is [127.46ms]\n(fail) the story index follows the base (DIPO-623) > runs one pass after a fetch outside the poll moved the base [129.50ms]\n\n --seed=3372208034\n 2667 pass\n 1 skip\n 2 fail\n 19834 expect() calls\nRan 2670 tests across 228 files. [293.58s]\nerror: script \"test\" exited with code 1\n##[error]Process completed with exit code 1.\nBudget: 127 turns used, 73 left; 28 minutes used, 62 left; 304,745 tokens used, 495,255 left.\n\nRequired check verify (3) failed on the pushed head.\nJob: verify (3)\nFailing steps: bun test on this shard's files\nLink: https://github.com/dipsaus9/dipsaus-orchestrator/actions/runs/48824133963/job/150120974621\nLocations:\n- packages/engine/test/stories/follow-next-up.test.ts:155:79\n- packages/engine/test/stories/follow-next-up.test.ts:116:34\nLast log lines:\n[dipo: showing the last 38 of 3,481 output lines.]\n(pass) the fallback through an office > starts only on office.infer, never at load or after a rescan [91.67ms]\n\n##[endgroup]\n\n##[group]packages/cli/src/daemon-commands.test.ts:\n(pass) dipo daemon status build commit (DIPO-198) > carries both fields in --json [0.25ms]\n(pass) dipo daemon status build commit (DIPO-198) > prints the commit and a rebuild line for an office behind [0.13ms]\n(pass) dipo daemon status build commit (DIPO-198) > shows the scan sessions apart from the running stories (DIPO-446) [0.09ms]\n(pass) dipo daemon status build commit (DIPO-198) > prints the running stories summed over the loaded offices (DIPO-125, DIPO-446) [0.08ms]\n(pass) dipo daemon status build commit (DIPO-198) > prints neither line when run from source [0.08ms]\n(pass) dipo daemon log-level and resume-starts > prints a client error's code [0.21ms]\n(pass) dipo daemon log-level and resume-starts > sends daemon.resumeStarts and prints the state [0.27ms]\n(pass) dipo daemon log-level and resume-starts > says when the level did not change [0.17ms]\n(pass) dipo daemon log-level and resume-starts > gives up when no reply arrives within the deadline [0.16ms]\n(pass) dipo daemon log-level and resume-starts > names dipo daemon start and exits non-zero when no daemon is running [0.15ms]\n(pass) dipo daemon log-level and resume-starts > prints an engine error's code and message and exits 1 [0.10ms]\n(pass) dipo daemon log-level and resume-starts > names the restart for a daemon of another version (0005) [0.12ms]\n(pass) dipo daemon log-level and resume-starts > sends daemon.setLogLevel and prints the new level [0.12ms]\n(pass) dipo daemon log-level and resume-starts > rejects a missing or unknown level and extra arguments without connecting [0.16ms]\n\n##[endgroup]\n\n1 tests skipped:\n(skip) dipo daemon lifecycle on the compiled binary > starts, reports, restarts and stops the daemon, and autostarts it for a command\n\n\n2 tests failed:\n(fail) next up follows the base through the index (DIPO-623) > never offers a story the index still lists as waiting on a dependency, after any fetch [128.81ms]\n(fail) next up follows the base through the index (DIPO-623) > offers a story whose dependency a fetch outside the poll made Done, and starts it on its first confirm [114.82ms]\n\n --seed=1810145630\n 2507 pass\n 1 skip\n 2 fail\n 15662 expect() calls\nRan 2510 tests across 218 files. [207.66s]\nerror: script \"test\" exited with code 1\n##[error]Process completed with exit code 1.\nBudget: 127 turns used, 73 left; 28 minutes used, 62 left; 304,745 tokens used, 495,255 left."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -89,6 +93,19 @@ test_plan:
 - [x] #2 Next up and work.run agree after any fetch: a story whose dependency dipo just merged starts on its first confirm, and a planning edit of a story the lane just filed is accepted
 - [x] #3 Failed operations' stories and claimed stories read as before, a confirm waits for a pass under way, and a failing pass logs one warning
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-11 16:34 UTC: verify-failing
+- Detail: required checks were red on 2 pushed heads (the CI cap is 2). Required check ci-ok failed on the pushed head.
+- Run: run_01M9JWNXJ30AEHZNEFWRTQKT75
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0 of 5; CI attempts: 2 of 2
+- Review rounds: 2, failed 1 of 3
+- Budget used: 304,745 of 800,000 tokens; 127 of 200 turns; 29 of 90 minutes
+- Last good commit: d4592b0c59fbe26f749d59598743031d4ae78d68
+<!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
