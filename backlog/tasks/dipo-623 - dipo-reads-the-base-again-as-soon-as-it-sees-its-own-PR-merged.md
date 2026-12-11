@@ -1,10 +1,10 @@
 ---
 id: DIPO-623
 title: dipo's story index follows the base every time a fetch moves it
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-11 15:12'
-updated_date: '2026-12-11 16:20'
+updated_date: '2026-12-11 16:21'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -18,6 +18,21 @@ references:
   - packages/engine/src/run/next-up.ts
   - packages/engine/src/run/work-run.ts
   - packages/engine/src/create/commands.ts
+modified_files:
+  - packages/engine/src/backlog/lane/lane.ts
+  - packages/engine/src/commands/execute.ts
+  - packages/engine/src/commands/registry.ts
+  - packages/engine/src/create/commands.ts
+  - packages/engine/src/git/office.ts
+  - packages/engine/src/run/work-run.ts
+  - packages/engine/src/stories/feature.ts
+  - packages/engine/test/backlog/lane/follow.test.ts
+  - packages/engine/test/backlog/lane/lane.ci.test.ts
+  - packages/engine/test/commands/execute.test.ts
+  - packages/engine/test/reconcile/helpers.ts
+  - packages/engine/test/run/work-run.test.ts
+  - packages/engine/test/stories/follow-base.test.ts
+  - packages/engine/test/stories/follow-next-up.test.ts
 priority: high
 type: bug
 ordinal: 576000
@@ -74,3 +89,18 @@ test_plan:
 - [x] #2 Next up and work.run agree after any fetch: a story whose dependency dipo just merged starts on its first confirm, and a planning edit of a story the lane just filed is accepted
 - [x] #3 Failed operations' stories and claimed stories read as before, a confirm waits for a pass under way, and a failing pass logs one warning
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-11 16:21 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 1 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 1
+- Budget used: 304,745 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
