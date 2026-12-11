@@ -3,10 +3,11 @@
 // `/effort` and `/resume`, and the blocks `/context`, `/cost`, `/help` and `/compact` leave in the
 // conversation. The hook in `planning.tsx` runs the commands; nothing here sends anything.
 
-import type { ChatContextView, PlanningView } from "@dipsaus-orchestrator/contract";
+import type { ChatContextView, MemoryView, PlanningView } from "@dipsaus-orchestrator/contract";
 
 import { wrapSpans } from "./markdown";
 import type { MentionMenu } from "./mentions";
+import { ruleText, watchMarks } from "./memory";
 import { type Span, spansText } from "./spans";
 
 /** One command of the `/` list: its name without the slash and what it does. */
@@ -27,6 +28,7 @@ export const SLASH_COMMANDS: readonly SlashEntry[] = [
   { name: "resume", text: "Open another thread of this office" },
   { name: "compact", text: "Summarise this thread into a fresh session" },
   { name: "cost", text: "Show this thread's spend and duration" },
+  { name: "memory", text: "Show your rules and the watch list with their marks" },
   { name: "copy", text: "Copy the last answer, or /copy N for the Nth from the end" },
   { name: "new", text: "Start a planning thread with a kind and a goal" },
   { name: "end", text: "Close this thread (lists the stories that stayed Refined)" },
@@ -273,6 +275,12 @@ export type LocalOutput =
       };
     }
   | {
+      readonly kind: "memory";
+      readonly command: string;
+      /** What `office.memory` answered: nothing of it goes to the model. */
+      readonly view: MemoryView;
+    }
+  | {
       readonly kind: "note";
       readonly command: string;
       readonly text: string;
@@ -506,6 +514,34 @@ function costRows(
   return rows.map((text, i) => under([{ text }], i === 0, ascii));
 }
 
+/** `/memory`: the rules with their `check` marks, the lines that failed to load and the watch list with its marks. */
+function memoryRows(view: MemoryView, ascii: boolean): Span[][] {
+  const dot = ascii ? "-" : "·";
+  const rows: Span[][] = [];
+  const add = (spans: Span[]) => rows.push(under(spans, rows.length === 0, ascii));
+  add([{ text: `Rules (${view.rules.length})`, bold: true }]);
+  if (view.rules.length === 0) add([{ text: "none in .dipo/memory.md", role: "subtle" }]);
+  for (const rule of view.rules) {
+    add([{ text: `${ruleText(rule)}` }]);
+    if (rule.check !== undefined) add([{ text: `  check: ${rule.check}`, role: "danger" }]);
+  }
+  for (const problem of view.problems)
+    add([{ text: `failed to load: ${problem}`, role: "danger" }]);
+  add([{ text: `Watch list (${view.watch.length})`, bold: true }]);
+  if (view.watch.length === 0) add([{ text: "nothing is being watched", role: "subtle" }]);
+  for (const item of view.watch) {
+    const marks = watchMarks(item).replaceAll(" · ", ` ${dot} `);
+    add([{ text: `${item.id.slice(0, 12)} ${item.title}` }]);
+    add([
+      {
+        text: `  ${marks}`,
+        role: item.state === "stale" ? "danger" : "subtle",
+      },
+    ]);
+  }
+  return rows;
+}
+
 /** `/help`: every command and every shortcut. */
 function helpRows(ascii: boolean): Span[][] {
   const rows: Span[][] = [
@@ -568,6 +604,8 @@ export function localRows(options: {
         return contextRows(view, width, ascii, options.time);
       case "cost":
         return costRows(view, local, now, ascii);
+      case "memory":
+        return memoryRows(local.view, ascii);
       case "help":
         return helpRows(ascii);
       case "compact":

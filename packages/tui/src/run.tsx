@@ -22,6 +22,7 @@ import {
   officeRetro,
   chatHistory,
   chatThreads,
+  officeMemory,
   officeRoles,
   type OfficeId,
   officeOpen,
@@ -468,6 +469,16 @@ async function runTuiScreen(args: readonly string[], deps: TuiDeps, mouse: Mouse
       readThreads: async (office) => {
         try {
           return await connected.read(chatThreads, { office });
+        } catch (error) {
+          return {
+            ok: false,
+            error: { code: "client.failed", message: errorText(error), retryable: false },
+          };
+        }
+      },
+      readMemory: async (office) => {
+        try {
+          return await connected.read(officeMemory, { office });
         } catch (error) {
           return {
             ok: false,

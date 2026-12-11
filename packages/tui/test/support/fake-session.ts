@@ -138,6 +138,8 @@ export class FakeSession implements TuiSession {
   readonly gates = new Map<string, unknown>();
   /** What `office.digest` answers; null answers with no digest read. */
   digest: unknown = null;
+  /** What `office.memory` answers; null answers with an error (DIPO-602). */
+  memory: unknown = null;
   /** What `office.roles` answers; null answers with an error (DIPO-473). */
   roles: unknown = null;
   /** The texts `chat.history` answers, newest first (DIPO-546). */
@@ -275,6 +277,11 @@ export class FakeSession implements TuiSession {
             })),
         },
       };
+    }
+    if (definition.name === "office.memory") {
+      return this.memory === null
+        ? { ok: false, error: { code: "capability.missing", message: "none", retryable: false } }
+        : { ok: true, result: this.memory };
     }
     if (definition.name === "office.roles") {
       return this.roles === null

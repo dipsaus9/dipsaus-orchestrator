@@ -76,6 +76,7 @@ import {
   usePlanning,
 } from "./planning";
 import { type ReadRetro, useRetro } from "./retro";
+import type { ReadMemory } from "./memory";
 import { type ReadRoles, useRoles } from "./roles";
 import { memoryViewerStore, type ViewerRoom, type ViewerStore } from "./viewer";
 import {
@@ -230,6 +231,8 @@ export interface TuiActions {
   readRetro: ReadRetro;
   /** `office.roles` (DIPO-473). */
   readRoles: ReadRoles;
+  /** `office.memory`: the rules, their refused lines and the watch list (DIPO-602). */
+  readMemory: ReadMemory;
   /** `chat.history`: the maintainer's earlier messages, for Up in the chat (DIPO-546). */
   readHistory: ReadHistory;
   /** `chat.threads`: the office's open threads, for `/resume` (DIPO-547). */

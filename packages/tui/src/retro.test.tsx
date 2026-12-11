@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 
 import { StoryId, StoryKey, type Event, type OfficeId } from "@dipsaus-orchestrator/contract";
 
+import { MEMORY } from "../test/support/memory-fixture";
 import { goldenHello, OFFICES } from "../test/support/fake-session";
 import { expectScreen } from "../test/support/mock-screens";
 import { mount } from "../test/support/setup";
@@ -148,6 +149,18 @@ async function open(mock = false) {
     await view.ui.waitFor("$22.80 today");
   }
   view.session.retro = BY_PERIOD;
+  await view.ui.press("4");
+  await view.ui.waitFor("WHY STORIES PARKED");
+  return view;
+}
+
+/** The retro room with `office.memory` answering `memory`. */
+async function openWithMemory(memory: unknown = MEMORY) {
+  const view = await mount({ columns: 113, rows: 30 });
+  mounted.push(view.ui);
+  await view.ui.waitFor("daemon live");
+  view.session.retro = BY_PERIOD;
+  view.session.memory = memory;
   await view.ui.press("4");
   await view.ui.waitFor("WHY STORIES PARKED");
   return view;
@@ -297,5 +310,60 @@ describe("the table key (DIPO-572)", () => {
     await Bun.sleep(50);
     expect(ui.frame()).toContain("BY TIER");
     expect(ui.frame()).not.toContain("BY TYPE");
+  });
+});
+
+describe("the retro room's watch list (DIPO-602)", () => {
+  it("draws the watch list from office.memory with its sightings and marks, and w, s, x and f send the watchlist commands for the focused item", async () => {
+    const { ui, session } = await openWithMemory();
+    const frame = await ui.waitFor("WATCH LIST");
+    expect(frame).toContain("Retro rows never wrap");
+    expect(frame).toContain("seen 3 times");
+    expect(frame).toContain("due");
+    expect(frame).toContain("Old gap");
+    expect(frame).toContain("stale");
+    expect(session.reads.some((read) => read.name === "office.memory")).toBe(true);
+    await ui.press("w");
+    await ui.waitFor("s seen again");
+    await ui.press("s");
+    await ui.waitFor("seen again: Retro rows never wrap");
+    await ui.press("down");
+    await ui.press("f");
+    await ui.waitFor("filed for audit: Old gap");
+    await ui.press("x");
+    await ui.waitFor("dropped: Old gap");
+    const sent = session.commands.filter((command) => command.name.startsWith("watchlist."));
+    expect(sent.map((command) => [command.name, command.args])).toEqual([
+      ["watchlist.seen", { idea: MEMORY.watch[0]!.id }],
+      ["watchlist.file", { idea: MEMORY.watch[1]!.id }],
+      ["watchlist.drop", { idea: MEMORY.watch[1]!.id }],
+    ]);
+    await ui.press("escape");
+    await ui.waitFor("w watch list");
+  });
+
+  it("reads the list again after a drop, so the item is gone", async () => {
+    const { ui, session } = await openWithMemory();
+    await ui.waitFor("Old gap");
+    session.commandReply = (name) => {
+      if (name !== "watchlist.drop") return undefined;
+      session.memory = { ...MEMORY, watch: MEMORY.watch.slice(0, 1) };
+      return { ok: true, result: { idea: "x", dropped: true }, changed: true };
+    };
+    await ui.press("w");
+    await ui.press("down");
+    await ui.press("x");
+    await ui.waitFor("dropped: Old gap");
+    for (let i = 0; i < 20 && ui.frame().includes("71 days old"); i += 1) await Bun.sleep(50);
+    expect(ui.frame()).not.toContain("71 days old");
+  });
+
+  it("shows no watch list and no w key when the watch list is empty", async () => {
+    const { ui, session } = await openWithMemory({ ...MEMORY, watch: [] });
+    await ui.waitFor("WHY STORIES PARKED");
+    await Bun.sleep(50);
+    expect(ui.frame()).not.toContain("WATCH LIST");
+    expect(ui.frame()).not.toContain("w watch list");
+    expect(session.reads.some((read) => read.name === "office.memory")).toBe(true);
   });
 });

@@ -6,7 +6,10 @@
 // which sits on the rooms row, `v` the table, `⏎` lists the stories behind the focused row and
 // `⏎` on one opens the story reader. `d` carries the period's numbers into a planning session (`5`),
 // until the chat takes them (DIPO-526); Esc goes back to home. The view reads again after the
-// events that change a number. Its footer keys come from the key registry (`FOOTER_KEYS`).
+// events that change a number. `w` focuses the watch list of the chat's memory (0028, DIPO-602),
+// read from `office.memory` and drawn with the marks the engine gave it; on its focused item `s`
+// sends `watchlist.seen`, `x` `watchlist.drop` and `f` `watchlist.file` as the maintainer's own
+// commands. Its footer keys come from the key registry (`FOOTER_KEYS`).
 
 import type { OfficeStore, OfficeStoreState } from "@dipsaus-orchestrator/client";
 import {
@@ -26,6 +29,7 @@ import { useEffect, useState } from "react";
 
 import type { TuiActions } from "./app";
 import type { Role } from "./colour";
+import { type MemoryState, useMemory, watchMarks } from "./memory";
 import type { Display } from "./options";
 import { focused, type Span, SpanLine, spansText } from "./spans";
 import { glyphs } from "./views";
@@ -76,6 +80,14 @@ export interface Retro {
   readonly focus: number;
   /** The row whose stories are listed, or null. */
   readonly list: RetroRow | null;
+  /** The chat's memory: the watch list drawn under the origins. */
+  readonly memory: MemoryState;
+  /** True while the watch list has the keys. */
+  readonly watching: boolean;
+  /** The focused watch item's index. */
+  readonly watchAt: number;
+  /** What the last watch key did or why it failed; null for none. */
+  readonly watchNote: { readonly text: string; readonly failed: boolean } | null;
   /** Handles a key of the retro mode. */
   onKey(input: string, key: Key): void;
 }
@@ -145,6 +157,17 @@ export function useRetro(options: {
   const [focus, setFocus] = useState(0);
   const [listed, setListed] = useState<number | null>(null);
   const { result, error } = useRetroNumbers({ ...options, period });
+  const memory = useMemory({
+    store: options.store,
+    actions: options.actions,
+    office: options.state.office,
+    active,
+  });
+  const [watching, setWatching] = useState(false);
+  const [watchAt, setWatchAt] = useState(0);
+  const [watchNote, setWatchNote] = useState<Retro["watchNote"]>(null);
+  const watch = memory.result?.watch ?? [];
+  const watchFocus = Math.max(0, Math.min(watchAt, watch.length - 1));
 
   useEffect(() => {
     if (active) return;
@@ -152,6 +175,9 @@ export function useRetro(options: {
     setFocus(0);
     setPeriod(DEFAULT_PERIOD);
     setTable("tier");
+    setWatching(false);
+    setWatchAt(0);
+    setWatchNote(null);
   }, [active]);
 
   const rows = result === null ? [] : tableOf(result, table);
@@ -177,6 +203,35 @@ export function useRetro(options: {
     else if (key.upArrow || input === "k") move(-1);
   };
 
+  /** The watch list's keys: ↑↓ move, `s` seen, `x` drop, `f` file, Esc back to the table. */
+  const onWatchKey = (input: string, key: Key) => {
+    const item = watch[watchFocus];
+    if (key.escape) setWatching(false);
+    else if (key.downArrow || input === "j") setWatchAt(Math.min(watch.length - 1, watchFocus + 1));
+    else if (key.upArrow || input === "k") setWatchAt(Math.max(0, watchFocus - 1));
+    else if (item !== undefined && item.state !== "filed" && WATCH_VERBS[input] !== undefined) {
+      const verb = WATCH_VERBS[input] as WatchVerb;
+      const office = options.state.office;
+      if (office === null) return;
+      void options.actions
+        .sendCommand({
+          office,
+          command: verb.command,
+          args: { idea: item.id },
+          requestId: options.actions.newRequestId(),
+          confirmed: false,
+        })
+        .then((outcome) => {
+          setWatchNote(
+            outcome.ok
+              ? { text: `${verb.done}: ${item.title}`, failed: false }
+              : { text: `${outcome.error.code}: ${outcome.error.message}`, failed: true },
+          );
+          if (outcome.ok) memory.reload();
+        });
+    }
+  };
+
   const switchPeriod = (delta: number) => {
     const next = RETRO_PERIODS[RETRO_PERIODS.indexOf(period) + delta];
     if (next === undefined) return;
@@ -188,7 +243,9 @@ export function useRetro(options: {
   const onTableKey = (input: string, key: Key) => {
     if (key.escape) leave();
     else if (input === "d") talk();
-    else if (key.leftArrow) switchPeriod(-1);
+    else if (input === "w") {
+      if (watch.length > 0) setWatching(true);
+    } else if (key.leftArrow) switchPeriod(-1);
     else if (key.rightArrow) switchPeriod(1);
     else if (input === "v") {
       setTable(table === "tier" ? "type" : "tier");
@@ -209,9 +266,30 @@ export function useRetro(options: {
     table,
     focus: at,
     list,
-    onKey: (input, key) => (list === null ? onTableKey(input, key) : onListKey(list, input, key)),
+    memory,
+    watching: watching && list === null,
+    watchAt: watchFocus,
+    watchNote,
+    onKey: (input, key) =>
+      list !== null
+        ? onListKey(list, input, key)
+        : watching
+          ? onWatchKey(input, key)
+          : onTableKey(input, key),
   };
 }
+
+/** A key of the watch list: the command it sends and the words of its result. */
+interface WatchVerb {
+  readonly command: "watchlist.seen" | "watchlist.drop" | "watchlist.file";
+  readonly done: string;
+}
+
+const WATCH_VERBS: Readonly<Record<string, WatchVerb>> = {
+  s: { command: "watchlist.seen", done: "seen again" },
+  x: { command: "watchlist.drop", done: "dropped" },
+  f: { command: "watchlist.file", done: "filed for audit" },
+};
 
 function discussText(result: RetroResult): string {
   return ["Let's discuss this retro:", "", ...result.lines].join("\n");
@@ -375,6 +453,46 @@ function originLines(result: RetroResult, display: Display): Span[][] {
   return lines;
 }
 
+/** The most watch items drawn at once; the list scrolls to keep the focused one in view. */
+const WATCH_SHOWN = 4;
+
+/** WATCH LIST: the chat's gaps not yet filed, each with its sightings, age and marks. */
+function watchLines(retro: Retro, display: Display): Span[][] {
+  const { bar, dot } = glyphs(display.ascii);
+  const watch = retro.memory.result?.watch ?? [];
+  const lines: Span[][] = [heading("WATCH LIST")];
+  if (watch.length === 0) return [];
+  const first = Math.max(0, Math.min(retro.watchAt - WATCH_SHOWN + 1, watch.length - WATCH_SHOWN));
+  watch.slice(first, first + WATCH_SHOWN).forEach((item, i) => {
+    const on = retro.watching && first + i === retro.watchAt;
+    const mark: Role | undefined =
+      item.state === "stale" ? "err" : item.due === true ? "acc" : undefined;
+    lines.push(
+      [
+        ...focused(
+          [
+            { text: on ? bar : " ", role: "acc" },
+            { text: ` ${item.title}`, ...(item.state === "filed" ? { role: "dim" as const } : {}) },
+          ],
+          on,
+        ),
+      ],
+      [{ text: `   ${watchMarks(item).replaceAll(" · ", ` ${dot} `)}`, role: mark ?? "dim" }],
+    );
+  });
+  if (watch.length > WATCH_SHOWN) {
+    lines.push([{ text: `${watch.length} items`, role: "dim" }]);
+  }
+  if (retro.watchNote !== null) {
+    lines.push([{ text: retro.watchNote.text, role: retro.watchNote.failed ? "err" : "dim" }]);
+  }
+  return lines;
+}
+
+/** The right pane: the origins, then the watch list when there is one. */
+const withWatch = (origins: Span[][], watch: Span[][]): Span[][] =>
+  watch.length === 0 ? origins : [...origins, [], ...watch];
+
 /** The two panes side by side, `│` between, `rows` rows tall; below `SPLIT_COLUMNS` one above the other. */
 function panes(
   left: readonly Span[][],
@@ -467,7 +585,13 @@ export function RetroMode(props: RetroModeProps) {
     lines = [
       headlineSpans(result.headline, display),
       [],
-      ...panes(left, originLines(result, display), Math.max(0, height - 2), width, display),
+      ...panes(
+        left,
+        withWatch(originLines(result, display), watchLines(retro, display)),
+        Math.max(0, height - 2),
+        width,
+        display,
+      ),
     ];
   }
   return (

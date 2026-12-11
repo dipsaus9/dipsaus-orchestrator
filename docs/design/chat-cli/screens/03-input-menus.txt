@@ -1,4 +1,4 @@
-=== K3 Slash commands: / opens the list under the input · 112 cols × 15 rows ===
+=== K3 Slash commands: / opens the list under the input · 112 cols × 16 rows ===
 [subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
 [subtle]>[/] /_
 [subtle]────────────────────────────────────────────────────────────────────────────────────────────────────────────────[/]
@@ -9,6 +9,7 @@
   /resume                Open another thread of this office
   /compact               Summarise this thread into a fresh session
   /cost                  Show this thread's spend and duration
+  /memory                Show your rules and the watch list with their marks
   /copy                  Copy the last answer, or /copy N for the Nth from the end
   /new                   Start a planning thread with a kind and a goal
   /end                   Close this thread (lists the stories that stayed Refined)
