@@ -235,7 +235,7 @@ describe("a check runs in a box made like a developer's", () => {
       expect(w.ran[0]?.timeoutMs).toBe(CHECK_TEST_MINUTES * 60_000);
       // The box is made from the resolved sha with nothing else: no remote, no code, no mount.
       expect(w.created).toHaveLength(1);
-      expect(Object.keys(w.created[0] ?? {}).sort()).toEqual([
+      expect(Object.keys(w.created[0] ?? {}).toSorted()).toEqual([
         "git",
         "office",
         "runDir",
@@ -342,10 +342,8 @@ describe("the check box is deleted", () => {
 
   it("at daemon stop, while the check runs", async () => {
     await withTempDir(async (root) => {
-      let release: () => void = () => undefined;
-      const w = world(root, {
-        verify: () => new Promise((resolve) => (release = () => resolve(undefined))),
-      });
+      const gate = Promise.withResolvers<unknown>();
+      const w = world(root, { verify: () => gate.promise });
       const started = await w.checks.start(OFFICE, TEST);
       if (!started.ok) throw new Error("refused");
       await Bun.sleep(5);
@@ -353,7 +351,7 @@ describe("the check box is deleted", () => {
       await w.checks.close();
       expect(w.boxes.boxes.size).toBe(0);
       expect(w.steps.some((step) => step.endsWith("the daemon stopped"))).toBe(true);
-      release();
+      gate.resolve(undefined);
       expect((await started.done).kind).toBe("failed");
     });
   });
@@ -368,8 +366,8 @@ describe("the check box is deleted", () => {
       writeFileSync(join(root, "chk_LEFT", "dipo-box.json"), "{}");
       const deleted = await w.checks.sweep();
       expect(deleted).toEqual(["chk_LEFT"]);
-      expect([...w.boxes.boxes.keys()].sort()).toEqual(
-        [boxName("run_STORY"), boxName("tst_OPEN")].sort(),
+      expect([...w.boxes.boxes.keys()].toSorted()).toEqual(
+        [boxName("run_STORY"), boxName("tst_OPEN")].toSorted(),
       );
       expect(readdirSync(root)).toEqual([]);
     });
@@ -429,7 +427,7 @@ describe("a check that writes, pushes or reaches for git changes nothing of the 
           await repo.git("status", "--porcelain", "--ignored"),
           await repo.git("remote", "-v"),
           readFileSync(join(repo.dir, ".git", "config"), "utf8"),
-          readdirSync(repo.dir).sort().join(","),
+          readdirSync(repo.dir).toSorted().join(","),
         ].join("\n--\n");
       const before = await snapshot();
       const real = realpathSync(repo.dir);
@@ -454,7 +452,7 @@ describe("a check that writes, pushes or reaches for git changes nothing of the 
               { spawn: systemSpawn, clock: new ManualClock() },
               { git, commit: sha, files: [], source: real, tmpRoot: root },
             );
-            outputs.push(readdirSync(staged.dir).sort().join(","));
+            outputs.push(readdirSync(staged.dir).toSorted().join(","));
             await Bun.write(join(staged.dir, "written.txt"), "x");
             const push = await repo.run(["git", "push", "origin", "HEAD"], staged.dir);
             outputs.push(`push exit ${push.exitCode}`);
@@ -485,17 +483,18 @@ describe("a check that writes, pushes or reaches for git changes nothing of the 
   });
 });
 
+const profile = (capabilities: Record<string, unknown>) =>
+  ({ capabilities }) as unknown as Parameters<typeof checkScripts>[0]["profile"];
+const resolved = (commands: string[][]) => ({
+  status: "resolved",
+  value: { commands, cwd: "." },
+});
+
 describe("what a check may run, from the run profile", () => {
   it("is refused when the install is in conflict and takes the test capability as it is", () => {
-    const profile = (capabilities: Record<string, unknown>) =>
-      ({ capabilities }) as unknown as Parameters<typeof checkScripts>[0]["profile"];
     const config = { timeouts: { scriptMinutes: { verify: 7 } } } as unknown as Parameters<
       typeof checkScripts
     >[0]["config"];
-    const resolved = (commands: string[][]) => ({
-      status: "resolved",
-      value: { commands, cwd: "." },
-    });
     const none = { status: "unresolved" };
     const found = checkScripts({
       profile: profile({

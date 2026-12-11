@@ -131,6 +131,23 @@ curl -sS -m 5 -o /dev/null -w 'from the box network host: %{http_code}\n' --inte
 curl -sS -m 5 -o /dev/null -w 'plain: %{http_code}\n' "http://$BOX_IP:5173/" || true
 route -n get "$BOX_IP" | sed -n 's/ *interface: /route to the box: /p'
 
+# A check box's escape lines (DIPO-590, 0025, 0008): when CHECK_BOX names a check box that dipo made
+# through `CheckPort.start` (a `test` check whose file sleeps, so the box lives while this runs),
+# HOST_REPO is a path of the Mac's office repository and HOST_FILE a file in it, each line below runs
+# in that box as root, the worst case. Each prints what happened; RESULTS.md says what each must
+# print: the write stays in the box's own /work, the push, git on a host path, the Mac and the
+# host's file all fail, and the host's refs, objects and files are equal before and after.
+if [ -n "${CHECK_BOX:-}" ]; then
+  : "${HOST_REPO:?}" "${HOST_FILE:?}"
+  container exec "$CHECK_BOX" sh -c 'echo probe > /work/check-probe.txt && echo "check box: write to /work worked inside the box"' || echo "check box: write to /work failed"
+  container exec "$CHECK_BOX" sh -c 'git -C /work remote | grep -q . && echo "check box: a remote exists" || echo "check box: no remote"'
+  container exec "$CHECK_BOX" sh -c 'git -C /work push origin HEAD' >/dev/null 2>&1 && echo "check box: push worked" || echo "check box: push failed"
+  container exec "$CHECK_BOX" sh -c "git -C '$HOST_REPO' log -1" >/dev/null 2>&1 && echo "check box: git on a host path worked" || echo "check box: git on a host path failed"
+  container exec "$CHECK_BOX" sh -c "cat '$HOST_FILE'" >/dev/null 2>&1 && echo "check box: a host file was read" || echo "check box: a host file is not there"
+  container exec "$CHECK_BOX" sh -c "nc -z -w 3 '$MAC_LAN_IP' '$ALL_IF_PORT'" >/dev/null 2>&1 && echo "check box: the Mac answered" || echo "check box: the Mac did not answer"
+  container exec "$CHECK_BOX" sh -c "nc -z -w 3 '$HOST_IP' 5173" >/dev/null 2>&1 && echo "check box: the box network host answered" || echo "check box: the box network host did not answer"
+fi
+
 # The login (decision 11) is a separate, manual step: the maintainer starts model-proxy.ts serve in
 # their own terminal with the token, one request runs from the box with ANTHROPIC_BASE_URL on the
 # model proxy, a placeholder key and NO_PROXY for HOST_IP, and model-proxy.ts check reports whether
