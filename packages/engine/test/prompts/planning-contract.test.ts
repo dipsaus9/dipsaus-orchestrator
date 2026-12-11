@@ -81,6 +81,15 @@ describe("the planning L1 with its role (0014, 0025)", () => {
     );
     expect(contract).toContain("A tool reads and never changes anything");
   });
+
+  it("tells the chat to ask the code map first and to read source for how (0027, DIPO-592)", () => {
+    const contract = read("contract/assistant-box.md");
+    expect(contract).toContain(
+      "ask the map first for where something is built, whether a name exists and who uses it, with `code_map`",
+    );
+    expect(contract).toContain("importers, not callers");
+    expect(contract).toContain("Read source (Read, Grep, `git_show`) when the question is how");
+  });
 });
 
 /** The filing review's system file: its contract and the filing reviewer's role. */
