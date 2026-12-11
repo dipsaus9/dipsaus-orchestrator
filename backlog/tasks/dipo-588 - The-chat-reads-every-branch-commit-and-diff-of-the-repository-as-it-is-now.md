@@ -1,10 +1,10 @@
 ---
 id: DIPO-588
 title: 'The chat reads every branch, commit and diff of the repository as it is now'
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-10 16:34'
+updated_date: '2026-12-11 08:35'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -36,7 +36,7 @@ modified_files:
   - packages/engine/src/git/index.ts
   - packages/engine/src/git/objects.ts
   - packages/engine/src/git/office.ts
-  - packages/engine/src/prompts/contract/planning-box.md
+  - packages/engine/src/prompts/contract/assistant-box.md
   - packages/engine/src/run/chat-facts.ts
   - packages/engine/src/run/chat-tools.ts
   - packages/engine/src/run/planning-session.ts
@@ -44,7 +44,7 @@ modified_files:
   - packages/engine/test/box/mcp-endpoint.test.ts
   - packages/engine/test/git/objects.test.ts
   - packages/engine/test/git/scratch.ts
-  - packages/engine/test/prompts/golden/system-planning-box-planner.md
+  - packages/engine/test/prompts/golden/system-assistant-box-assistant.md
   - packages/engine/test/run/chat-tools-git.test.ts
   - packages/engine/test/run/chat-tools-history.test.ts
   - packages/engine/test/run/chat-tools.test.ts
@@ -118,14 +118,16 @@ Resumed 2026-12-10 16:05 UTC; grants: budget +2,400,000 tokens, +600 turns, +270
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Closed 2026-12-08 07:32 UTC
+Closed 2026-12-11 08:35 UTC
 - Criteria met: 5 of 5 (as the worker reported them)
-- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
-- Review rounds: 2, failed 0
-- Budget used: 407,403 of 800,000 tokens
-- Runs: 1; resumes: 0
-- Parks: none
-- Grants: none
+- Loops: 2; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 6, failed 2
+- Budget used: 527,807 of 3,200,000 tokens
+- Runs: 1; resumes: 1
+- Parks: 1
+  - 2026-12-10 16:03 UTC budget-exceeded: time cap reached: 331 of 90 minutes since the worker started
+- Grants: 1
+  - 2026-12-10 16:05 UTC budget +2,400,000 tokens, +600 turns, +270 minutes
 - Web calls: 0 searches, 0 fetches
 - Proposals filed: 1
 <!-- SECTION:FINAL_SUMMARY:END -->
