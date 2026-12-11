@@ -3,10 +3,10 @@ id: DIPO-592
 title: >-
   The chat looks up dipo's code in a map: each file's purpose, its ADRs and who
   imports each name
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-07 12:32'
-updated_date: '2026-12-07 13:04'
+updated_date: '2026-12-11 08:51'
 labels:
   - 'tier:M'
   - 'role:developer'
