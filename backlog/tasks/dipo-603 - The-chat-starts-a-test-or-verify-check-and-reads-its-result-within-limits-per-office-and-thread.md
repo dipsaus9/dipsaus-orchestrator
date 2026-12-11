@@ -3,10 +3,10 @@ id: DIPO-603
 title: >-
   The chat starts a test or verify check and reads its result, within limits per
   office and thread
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-07 12:46'
-updated_date: '2026-12-11 09:50'
+updated_date: '2026-12-11 10:02'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -25,6 +25,19 @@ references:
   - packages/engine/src/box/verify.ts
   - tools/box-probe/mcp-probe.sh
   - tools/box-probe/RESULTS.md
+modified_files:
+  - docs/decisions/0002-review-and-testing.md
+  - docs/decisions/0022-planning-sessions.md
+  - docs/decisions/0024-office-chat.md
+  - docs/decisions/0025-chat-dipo-tools.md
+  - packages/engine/src/create/runs.ts
+  - packages/engine/src/run/chat-checks.ts
+  - packages/engine/src/run/chat-tools.ts
+  - packages/engine/src/workers/claude-cli/tools.ts
+  - packages/engine/test/run/chat-tools-checks.test.ts
+  - packages/engine/test/run/chat-tools-history.test.ts
+  - tools/box-probe/RESULTS.md
+  - tools/box-probe/mcp-probe.sh
 priority: high
 type: feature
 ordinal: 560000
@@ -69,3 +82,18 @@ test_plan:
 - [x] #4 test runs the run profile's test capability with the file appended and no new office key is added
 - [x] #5 0002, 0022 and 0024's lines and 0025's status line describe the check tools, and the story names P10 steps 5 to 7 and P4 for tools/box-probe/RESULTS.md
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-11 10:02 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 0
+- Budget used: 176,628 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
