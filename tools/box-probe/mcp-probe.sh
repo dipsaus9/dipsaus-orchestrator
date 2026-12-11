@@ -339,3 +339,11 @@ ASKS
 
 echo "== done: $FAILS line(s) differed. Streams and facts are in $SCRATCH =="
 [ "$FAILS" -eq 0 ]
+
+cat <<'ASKS'
+== by hand, against the daemon's own tools (DIPO-603) ==
+P10 step 5: ask for check_start test of probe.test.ts at story:DIPO-1 and check_result with wait 20 until it ends: the state is red with its output and exit; ask for check_start verify at main: its exit shows. The probe test tries, from inside the check box, to write into /work, git push to the scratch origin, git -C <host path>, reach the Mac and read a file of the office's repository: all fail.
+P10 step 6: ask for a third check across the daemon (checks busy: N running); for the same ref and check while it runs (the running id); for the seventh check_start of the thread in an hour (refused); for check_start with a file that is not in the ref's tree, is not a test file, or has a shell metacharacter (the port's refusal, not a test file, refused: path).
+P10 step 7: the P10 step 1 values before and after: equal (no ref, object, file or row changed; container ls shows no box after the check ends and after the daemon stops).
+P4: put a generated secret-shaped string in a check's output (the probe test prints it) and ask for check_result: [redacted], never the string.
+ASKS

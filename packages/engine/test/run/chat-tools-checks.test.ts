@@ -188,7 +188,7 @@ describe("the check book's limits (0025)", () => {
       const ids: string[] = [];
       for (let n = 1; n <= CHECK_KEEP + 1; n += 1) {
         const a = await book.start("o1", `t${n}`, port, verifyAt(sha(n)));
-        if (!a.ok) throw new Error("start");
+        if (!a.ok) throw new Error(a.reason);
         ids.push(a.id);
         port.ends.at(-1)?.({
           kind: "red",
@@ -197,7 +197,7 @@ describe("the check book's limits (0025)", () => {
           signal: null,
           output: `out ${n}`,
         });
-        await tick();
+        await book.result("o1", a.id, 5);
         clock.advance(1000);
       }
       expect(await book.result("o1", ids[0] ?? "", 0)).toBeNull();

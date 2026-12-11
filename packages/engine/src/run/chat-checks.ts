@@ -220,6 +220,11 @@ export class ChatChecks {
   }
 
   async #end(record: Record_, outcome: CheckOutcome): Promise<void> {
+    // The state changes only once the output is kept, so a reader that sees it ended sees the file.
+    if (outcome.kind === "red") {
+      record.output = keptOutput(outcome.output);
+      await this.#store(record);
+    }
     record.endedAt = this.#deps.clock.now();
     switch (outcome.kind) {
       case "green":
@@ -232,7 +237,6 @@ export class ChatChecks {
         record.exit =
           outcome.exitCode !== null ? String(outcome.exitCode) : `signal ${outcome.signal ?? "?"}`;
         record.detail = outcome.command;
-        record.output = keptOutput(outcome.output);
         break;
       case "timed out":
         record.state = "timed out";
@@ -243,7 +247,6 @@ export class ChatChecks {
         record.detail = outcome.reason;
         break;
     }
-    await this.#store(record);
     record.settle();
     this.#pump();
   }
