@@ -12,7 +12,7 @@ const RULE = "eslint(no-restricted-imports)";
 const TOOLS = "packages/engine/src/run/chat-tools.ts";
 
 /** The imports of `chat-tools-write-imports.ts`, each one write path. */
-const WRITE_IMPORTS = 9;
+const WRITE_IMPORTS = 11;
 
 const ofRule = (diagnostics: readonly Diagnostic[], filename: string) =>
   diagnostics.filter((d) => d.code === RULE && d.filename === filename);
@@ -46,7 +46,13 @@ describe("the chat's tool module imports no write path (0025)", () => {
       const found = ofRule(result.diagnostics, TOOLS);
       expect(found).toHaveLength(WRITE_IMPORTS);
       expect(found.some((d) => helpOf(d).includes("send no command (0025)"))).toBe(true);
-      for (const part of ["Backlog CLI", "start no process", "code host", "git writer"]) {
+      for (const part of [
+        "Backlog CLI",
+        "start no process",
+        "code host",
+        "git writer",
+        "object reader",
+      ]) {
         expect(found.some((d) => helpOf(d).includes(part))).toBe(true);
       }
       expect(ofRule(result.diagnostics, "packages/engine/src/run/other.ts")).toEqual([]);

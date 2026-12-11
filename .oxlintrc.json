@@ -804,10 +804,12 @@
                   "**/git",
                   "**/git/write",
                   "**/git/runner",
+                  "**/git/hardened",
+                  "**/git/office",
                   "**/worktree",
                   "**/worktree/**"
                 ],
-                "message": "The chat's tool handlers never reach the git writer or a worktree (0025)."
+                "message": "The chat's tool handlers never reach the git writer, the runner, the office git or a worktree (0025): git is read only through the object reader of `git/objects`."
               }
             ]
           }

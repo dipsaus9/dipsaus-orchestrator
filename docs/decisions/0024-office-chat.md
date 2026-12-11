@@ -4,13 +4,21 @@ Status: accepted. First written 2026-11-28 from the maintainer's answers to the 
 
 ## Decision in short
 
+<<<<<<< 3c722af79031e125de95713ea46a68e8a4e0acae
 The chat is dipo's voice in the office: the one place the maintainer talks to dipo about whatever is in front of them. Each office has one standing chat, held in threads. Every message carries the place it is written from, a room and a focused item, and code builds the facts for that place; no kind is chosen. The chat explains and helps the maintainer decide, fix, plan and improve the process. It never acts. It reads the desk, the queue, the office's health, a story, and a pull request's checks and a failing job's log on GitHub through dipo's read tools (0025), each call shown in the chat as a tool line, and it may offer action cards, and the maintainer's yes sends one of them as the maintainer's own command. It has a memory: the maintainer's standing rules and a short watch list come with a thread's first message and by the `memory` tool, and only a card the maintainer confirms changes them (0028).
+=======
+The chat is dipo's voice in the office: the one place the maintainer talks to dipo about whatever is in front of them. Each office has one standing chat, held in threads. Every message carries the place it is written from, a room and a focused item, and code builds the facts for that place; no kind is chosen. The chat explains and helps the maintainer decide, fix, plan and improve the process. It never acts. It reads the desk, the queue, the office's health, a story and the repository's branches, log, files and diffs through dipo's read tools (0025), each call shown in the chat as a tool line, and it may offer action cards, and the maintainer's yes sends one of them as the maintainer's own command. It has a memory: the maintainer's standing rules and a short watch list come with a thread's first message and by the `memory` tool, and only a card the maintainer confirms changes them (0028).
+>>>>>>> 299addc5168762c13d2fd3f67e77c6a28e76b35f
 
 ## 1. Purpose
 
 The chat is for:
 
+<<<<<<< 3c722af79031e125de95713ea46a68e8a4e0acae
 - **Explaining.** Why a story waits, why a run loops, why CI is red, what a change does, what something cost. It reads the facts the rooms show, and fetches them again, fresher, with the read tools `desk`, `queue`, `office`, `story`, `history`, `run`, `run_tail`, `background`, `backlog_prs`, `drafts`, `retro`, `why`, `pr`, `ci_log` and `memory` (0025), naming the tool it used; it answers with file and line.
+=======
+- **Explaining.** Why a story waits, why a run loops, why CI is red, what a change does, what something cost. It reads the facts the rooms show, and fetches them again, fresher, with the read tools `desk`, `queue`, `office`, `story`, `history`, `run`, `run_tail`, `background`, `backlog_prs`, `drafts`, `retro`, `why` and `memory`, and `git_refs`, `git_log`, `git_show` and `git_diff` for the repository as it is now (0025), naming the tool it used; it answers with file and line.
+>>>>>>> 299addc5168762c13d2fd3f67e77c6a28e76b35f
 - **Helping to decide.** On a merge, a question, a park or a proposal it says what the choice means and what it unblocks, and can draft the answer, the note or the top-up.
 - **Helping to fix.** On a failing run or check it reads the stream, verify and CI output and proposes a steer, a resume with a note, a fix (a `fix` proposal, 0026) or a story.
 - **Planning.** It files, splits, refines and edits stories and takes them through the Ready step (0022).
@@ -47,7 +55,13 @@ The box, the model, the interviewing standard, the decision record and the one-C
   | Roles | the roster, the role files that fail to load, recent runs per role (0022) |
   | Background | the item and its log tail |
 
+<<<<<<< 3c722af79031e125de95713ea46a68e8a4e0acae
   The session may fetch the same facts again, fresher, with the tools `desk`, `queue`, `office`, `story`, `history`, `run`, `run_tail`, `background`, `backlog_prs`, `drafts`, `retro`, `why`, `pr` and `ci_log` (0025): each result is built by the same views, cut, scrubbed and headed by what it is and as of when. A call shows in the chat as a tool line `dipo - <tool> (MCP)` with its input and the size of its result, or its error; the result's text stays in the stored thread, and the run records each call without text (`chat.call`). `why` answers why a story waits in one digest in the Desk's order, its verdict the Desk's own reason. `pr` and `ci_log` give what dipo stored of a pull request and its CI log with the age of each, and read GitHub live when the call says `fresh`, through a read-only interface and not through dipo's own PR calls. Other facts of the office follow in later tools of 0025.
+=======
+  Each message's facts also carry one line built by code about the session's copy of the base branch, which is made once and never refreshed (0022): `base is <short sha> (<age>), your copy is <short sha>`, so the chat reads the base with `git_show` instead of Read when they differ.
+
+  The session may fetch the same facts again, fresher, with the tools `desk`, `queue`, `office`, `story`, `history`, `run`, `run_tail`, `background`, `backlog_prs`, `drafts`, `retro` and `why`, and read any branch, commit, file and diff of the repository with `git_refs`, `git_log`, `git_show` and `git_diff`, as of the engine's last fetch (0025): each result is built by the same views, cut, scrubbed and headed by what it is and as of when. A call shows in the chat as a tool line `dipo - <tool> (MCP)` with its input and the size of its result, or its error; the result's text stays in the stored thread, and the run records each call without text (`chat.call`). `why` answers why a story waits in one digest in the Desk's order, its verdict the Desk's own reason. Other facts of the office follow in later tools of 0025.
+>>>>>>> 299addc5168762c13d2fd3f67e77c6a28e76b35f
 
 - **The first message holds the chat's memory** (0028), in a `memory` section before the facts of the place: the maintainer's standing rules from `.dipo/memory.md` on the base, in full up to 4,000 characters or the newest with a marker that names the tool, and the 10 newest watch items with their sightings and age, about 6,000 characters in all. Code marks a rule `check` and a watch item `stale` or `due`; the chat names a rule when it decides an answer, and a rule that conflicts with the code or an ADR is a finding, not an order. The `memory` tool reads the rest.
 - **The record keeps the kind** of each thread as a value, as it did before, so old threads read the same. A new message has no kind; its context is its place.

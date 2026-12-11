@@ -182,6 +182,7 @@ describe("a planning session's box calls dipo's tools on /mcp (0025)", () => {
           additionalProperties: false,
         });
       }
+<<<<<<< 3c722af79031e125de95713ea46a68e8a4e0acae
       // pr and ci_log take whole numbers and booleans, and no repository, URL or command.
       expect(shown.find((tool) => tool.name === "pr")?.inputSchema).toEqual({
         type: "object",
@@ -197,6 +198,11 @@ describe("a planning session's box calls dipo's tools on /mcp (0025)", () => {
           (shown.find((tool) => tool.name === "ci_log")?.inputSchema["properties"] as object) ?? {},
         ),
       ).toEqual(["number", "story", "check", "lines", "fresh"]);
+=======
+      for (const tool of shown.slice(4)) {
+        expect(tool.inputSchema["additionalProperties"]).toBe(false);
+      }
+>>>>>>> 299addc5168762c13d2fd3f67e77c6a28e76b35f
       // Nothing of it reached the model upstream.
       expect(w.upstream).toEqual([]);
     }));
