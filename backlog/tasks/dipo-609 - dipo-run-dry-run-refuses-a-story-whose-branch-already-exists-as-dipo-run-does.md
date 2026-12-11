@@ -3,10 +3,10 @@ id: DIPO-609
 title: >-
   dipo run --dry-run refuses a story whose branch already exists, as dipo run
   does
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-10 09:14'
-updated_date: '2026-12-11 10:37'
+updated_date: '2026-12-11 10:38'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -18,6 +18,14 @@ references:
   - packages/engine/src/run/work-run.ts
   - packages/contract/src/work.ts
   - packages/cli/src/run-command.ts
+modified_files:
+  - packages/engine/src/run/work-run.ts
+  - packages/engine/src/worktree/claim.ts
+  - packages/engine/src/worktree/feature.ts
+  - packages/engine/src/worktree/index.ts
+  - packages/engine/test/run/start.test.ts
+  - packages/engine/test/run/work-run.test.ts
+  - packages/engine/test/worktree/claim-branch-check.test.ts
 priority: medium
 type: bug
 ordinal: 565000
@@ -71,3 +79,18 @@ test_plan:
 - [x] #3 A failed git ls-remote leaves the dry run answering, with a problem that says the branch could not be checked
 - [x] #4 The claim and the dry run use one branch check; the dry run fetches, stores and creates nothing
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-11 10:38 UTC
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 63,499 of 500,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
