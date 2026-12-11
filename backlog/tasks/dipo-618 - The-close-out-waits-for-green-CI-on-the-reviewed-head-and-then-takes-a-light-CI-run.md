@@ -3,10 +3,10 @@ id: DIPO-618
 title: >-
   The close-out waits for green CI on the reviewed head and then takes a light
   CI run
-status: Ready
+status: Parked
 assignee: []
 created_date: '2026-12-11 10:22'
-updated_date: '2026-12-11 11:46'
+updated_date: '2026-12-11 14:20'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -72,7 +72,10 @@ Change (ci.yml is named here only: R31 refuses a .github/ reference until this s
 
 ```dipo
 branch: "DIPO-618/close-out-waits-green-ci-reviewed-head"
-unknowns: []
+unknowns:
+  - q: "Do you accept the new closeout skip path in ci.yml? On a closeout run, the heavy required jobs (checks, test-shards, verify, shellcheck, actionlint, dependency-review, smoke) skip and ci-ok passes. Criteria #1 to #3 of this story ask for exactly that. The reviewer blocked it because it treats any new skip path for required jobs as weakening CI unless you accept it explicitly. If you accept, the delivered change stands as it is."
+    status: "resolved"
+    answer: "Yes accept"
 test_plan:
   entries:
     - kind: "automated"
@@ -90,17 +93,67 @@ test_plan:
     - kind: "manual"
       check: "After the merge, a rebuilt dipo and a daemon restart, let a small story with no ADR change run through review and merge, and watch its PR's CI runs"
       expect: "The reviewed head runs the full CI once during the review. The close-out commit's run has scope closeout, skips the heavy jobs, and ci-ok turns green within minutes"
+park:
+  reason: "ambiguous-spec"
+  from: "In Progress"
+  note: "The reviewer has now blocked four rounds on .github/workflows/ci.yml:170. The finding is that the closeout scope skips the heavy jobs, and that ci-ok accepts those skips, so the close-out head's merge with the current main is never fully tested. That is exactly what criteria #1 and #3 ask for. The story also records it twice as your choice from 2026-12-11: the light run applies even when main moved, and the guard-loosened risk line says only main's own CI after the merge catches a clash. The reviewer says only you can clear the finding, because the review has no recorded answer from you. Do you confirm that the close-out head may merge on the closeout scope's skipped heavy jobs, even when main moved since the reviewed head's run? If you want the light run limited to close-outs whose base has not moved since the parent's run, say so and I will add that condition."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The changes job gives scope closeout for a pull request whose head has one parent, whose head commit changes only regular .md files under backlog/tasks/ with no mode change, and whose parent has a successful pull_request run of the ci workflow
-- [ ] #2 The changes job gives full when the head is a merge commit, changes any other path or a file mode, the parent has no ci run, its run failed, was cancelled or is still running, or the read of the runs fails
-- [ ] #3 On a closeout run, checks, test-shards, verify, shellcheck, actionlint, dependency-review and smoke skip, ready-gate runs the Ready gate without the structural backlog-PR step, and ci-ok passes; a job skipped on a full run still fails ci-ok
-- [ ] #4 A push to main and a pull request with any code change still run every job
-- [ ] #5 A merge gate decided by rule is still decided and recorded at once, but no close-out is committed and auto-merge stays off while the reviewed head's checks are pending, stuck or not yet watched
-- [ ] #6 Once the reviewed head's required checks are green, or no CI ran for a box run's head, the next round commits the close-out, pushes it and turns auto-merge on for the close-out head, for gates by rule and gates the maintainer approved alike
-- [ ] #7 Red checks on the reviewed head still hold the gate and go to the CI path's fix round, as before
-- [ ] #8 ADR 0002 and ADR 0016 describe the held close-out and the closeout scope, as the ADR lines of this story say
+- [x] #1 The changes job gives scope closeout for a pull request whose head has one parent, whose head commit changes only regular .md files under backlog/tasks/ with no mode change, and whose parent has a successful pull_request run of the ci workflow
+- [x] #2 The changes job gives full when the head is a merge commit, changes any other path or a file mode, the parent has no ci run, its run failed, was cancelled or is still running, or the read of the runs fails
+- [x] #3 On a closeout run, checks, test-shards, verify, shellcheck, actionlint, dependency-review and smoke skip, ready-gate runs the Ready gate without the structural backlog-PR step, and ci-ok passes; a job skipped on a full run still fails ci-ok
+- [x] #4 A push to main and a pull request with any code change still run every job
+- [x] #5 A merge gate decided by rule is still decided and recorded at once, but no close-out is committed and auto-merge stays off while the reviewed head's checks are pending, stuck or not yet watched
+- [x] #6 Once the reviewed head's required checks are green, or no CI ran for a box run's head, the next round commits the close-out, pushes it and turns auto-merge on for the close-out head, for gates by rule and gates the maintainer approved alike
+- [x] #7 Red checks on the reviewed head still hold the gate and go to the CI path's fix round, as before
+- [x] #8 ADR 0002 and ADR 0016 describe the held close-out and the closeout scope, as the ADR lines of this story say
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-11 12:25 UTC: ambiguous-spec
+- Detail: Do you accept the new closeout skip path in ci.yml? On a closeout run, the heavy required jobs (checks, test-shards, verify, shellcheck, actionlint, dependency-review, smoke) skip and ci-ok passes. C…
+- Run: run_01M9JFW05S1Z4NV2Q2ECMPFT47
+- Criteria met: 8 of 8 (as the worker reported them)
+- Loops: 0 of 8; CI attempts: 0 of 2
+- Review rounds: 1, failed 1 of 3
+- Budget used: 225,752 of 2,000,000 tokens; 85 of 300 turns; 10 of 180 minutes
+- Last good commit: bb6931dff72b56822d9baba977a9def55d0f5e1e
+
+Resumed 2026-12-11 12:25 UTC; grants: none; note: Yes accept
+
+Parked 2026-12-11 12:56 UTC: worker-failed
+- Detail: plan limit (no reset time given)
+- Run: run_01M9JFW05S1Z4NV2Q2ECMPFT47
+- Criteria met: 8 of 8 (as the worker reported them)
+- Loops: 1 of 8; CI attempts: 0 of 2
+- Review rounds: 2, failed 2 of 3
+- Budget used: 351,611 of 2,000,000 tokens; 110 of 300 turns; 29 of 180 minutes
+- Last good commit: 488f7323310702204c50f1feeba08334e758ff9d
+
+Resumed 2026-12-11 13:56 UTC; grants: none; note: none
+
+Parked 2026-12-11 14:00 UTC: review-blocked
+- Detail: Review round 3 at c9cfc60 was blocked, the 3 of 3 failed rounds the review allows:
+- Run: run_01M9JFW05S1Z4NV2Q2ECMPFT47
+- Criteria met: 8 of 8 (as the worker reported them)
+- Loops: 1 of 8; CI attempts: 0 of 2
+- Review rounds: 3, failed 3 of 3
+- Budget used: 419,538 of 2,000,000 tokens; 123 of 300 turns; 33 of 180 minutes
+- Last good commit: c9cfc604b34f71ebc050fdf2cb13b854e605e26a
+
+Resumed 2026-12-11 14:17 UTC; grants: +1 review round; note: Tokens are here again
+
+Parked 2026-12-11 14:20 UTC: ambiguous-spec
+- Detail: The reviewer has now blocked four rounds on .github/workflows/ci.yml:170. The finding is that the closeout scope skips the heavy jobs, and that ci-ok accepts those skips, so the close-out head's merg…
+- Run: run_01M9JFW05S1Z4NV2Q2ECMPFT47
+- Criteria met: 8 of 8 (as the worker reported them)
+- Loops: 1 of 8; CI attempts: 0 of 2
+- Review rounds: 3, failed 3 of 4
+- Budget used: 450,852 of 2,000,000 tokens; 126 of 300 turns; 34 of 180 minutes
+- Last good commit: 1f64dd45bf2679b9c731ad3851a3574eb689995b
+<!-- SECTION:NOTES:END -->

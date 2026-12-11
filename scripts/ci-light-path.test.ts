@@ -1,8 +1,9 @@
-// The light CI path of backlog-only PRs (0016, DIPO-341), read from ci.yml as it is in the
-// repository. The `changes` step and the `ci-ok` step run here as written, with bash and jq: the
-// changes job finds a PR that changes only regular Backlog and role files from GitHub's merge commit, and
-// ci-ok passes that PR with its heavy jobs skipped, and fails a job that failed, or was skipped for
-// any other reason.
+// The light CI paths of backlog-only PRs (0016, DIPO-341) and of a story's close-out (DIPO-618),
+// read from ci.yml as it is in the repository. The `changes` step and the `ci-ok` step run here as
+// written, with bash and jq: the changes job finds a PR that changes only regular Backlog and role
+// files from GitHub's merge commit, or a close-out head on a parent whose ci run passed, read
+// through a stub gh on PATH, and ci-ok passes that PR with its heavy jobs skipped, and fails a job
+// that failed, or was skipped for any other reason.
 
 import { describe, expect, it } from "bun:test";
 import { chmodSync, readFileSync, symlinkSync } from "node:fs";
@@ -84,13 +85,13 @@ const HEAVY = [
 ];
 
 describe("ci.yml light path: the jobs", () => {
-  it("skips every heavy job when the changes job finds a backlog-only PR", () => {
+  it("skips every heavy job when the changes job finds a backlog-only PR or a close-out", () => {
     for (const id of HEAVY) {
       expect(needs(id)).toContain("changes");
-      expect(job(id).if ?? "").toContain("needs.changes.outputs.scope != 'backlog-only'");
+      expect(job(id).if ?? "").toContain("needs.changes.outputs.scope == 'full'");
     }
     expect(job("dependency-review").if).toBe(
-      "github.event_name == 'pull_request' && needs.changes.outputs.scope != 'backlog-only'",
+      "github.event_name == 'pull_request' && needs.changes.outputs.scope == 'full'",
     );
   });
 
@@ -103,7 +104,7 @@ describe("ci.yml light path: the jobs", () => {
     expect(needs("ci-ok")).toEqual(expect.arrayContaining(["changes", "ready-gate", ...HEAVY]));
   });
 
-  it("runs the Ready gate always and the structural check only on a backlog-only PR", () => {
+  it("runs the Ready gate always and the structural check only on a backlog-only PR, never on a close-out", () => {
     const steps = job("ready-gate").steps ?? [];
     const gate = steps.find((step) => step.run === "bun scripts/check-ready-gate.ts");
     expect(gate?.if).toBeUndefined();
@@ -117,8 +118,8 @@ describe("ci.yml light path: the jobs", () => {
     expect(job("ready-gate").permissions).toEqual({ contents: "read", "pull-requests": "read" });
   });
 
-  it("checks out the base and the PR head next to the merge commit, and the whole history for the structural check", () => {
-    expect(checkout("changes")?.with).toEqual({ "persist-credentials": false, "fetch-depth": 2 });
+  it("checks out the base and the PR head with its parents next to the merge commit, and the whole history for the structural check", () => {
+    expect(checkout("changes")?.with).toEqual({ "persist-credentials": false, "fetch-depth": 3 });
     // The last commit on the base that touched a task file may be far back (DIPO-468).
     expect(checkout("ready-gate")?.with).toEqual({
       "persist-credentials": false,
@@ -197,11 +198,47 @@ async function mergeCheckout(
   return head;
 }
 
-async function scope(repo: TempRepo, env: Record<string, string>) {
+/**
+ * A stub gh first on PATH (DIPO-618): it logs its arguments to `gh.log` and prints `body`, or fails
+ * as a read that cannot reach GitHub when `body` is null.
+ */
+async function stubGh(repo: TempRepo, body: string | null): Promise<Record<string, string>> {
+  const bin = join(repo.root, "bin");
+  const log = join(repo.root, "gh.log");
+  const bodyFile = join(repo.root, "gh-body.json");
+  await Bun.write(
+    join(bin, "gh"),
+    [
+      "#!/bin/bash",
+      'printf "%s\\n" "$*" >> "$GH_STUB_LOG"',
+      'if [ -z "$GH_STUB_BODY" ]; then echo "gh: cannot reach GitHub" >&2; exit 1; fi',
+      'cat "$GH_STUB_BODY"',
+      "",
+    ].join("\n"),
+  );
+  chmodSync(join(bin, "gh"), 0o755);
+  await Bun.write(log, "");
+  if (body !== null) await Bun.write(bodyFile, body);
+  return {
+    PATH: `${bin}:${process.env["PATH"] ?? "/usr/bin:/bin"}`,
+    GH_STUB_LOG: log,
+    GH_STUB_BODY: body === null ? "" : bodyFile,
+  };
+}
+
+async function scope(repo: TempRepo, env: Record<string, string>, gh: string | null = null) {
   const output = join(repo.root, "github-output");
   await Bun.write(output, "");
-  const result = bash(CHANGES, { GITHUB_OUTPUT: output, RUNNER_TEMP: repo.root, ...env }, repo.dir);
-  return { ...result, output: readFileSync(output, "utf8") };
+  const stub = await stubGh(repo, gh);
+  const result = bash(
+    CHANGES,
+    { GITHUB_OUTPUT: output, RUNNER_TEMP: repo.root, REPO: "o/r", ...stub, ...env },
+    repo.dir,
+  );
+  const calls = readFileSync(stub["GH_STUB_LOG"] as string, "utf8")
+    .split("\n")
+    .filter(Boolean);
+  return { ...result, output: readFileSync(output, "utf8"), gh: calls };
 }
 
 async function prScope(change: (repo: TempRepo) => Promise<unknown>): Promise<string> {
@@ -315,6 +352,187 @@ describe("ci.yml light path: the changes job", () => {
   });
 });
 
+/**
+ * GitHub's merge commit of a story PR after `main` moved on: the branch changes code in one commit,
+ * the reviewed head, and `change` in the next, the PR head. With `mergeHead` the PR head is instead
+ * a merge of `main`, whose diff to its first parent is only a task file. Returns the PR head and
+ * its first parent.
+ */
+async function closeoutCheckout(
+  repo: TempRepo,
+  change: (repo: TempRepo) => Promise<unknown>,
+  mergeHead = false,
+): Promise<{ head: string; parent: string }> {
+  await put(repo, "backlog/tasks/x.md", "x\n");
+  await put(repo, "backlog/tasks/task-2 - With spaces.md", "y\n");
+  await put(repo, "README.md", "base\n");
+  await repo.git("commit", "--quiet", "-m", "base");
+  await repo.git("switch", "--quiet", "-c", "pr");
+  await put(repo, "packages/engine/src/x.ts", "export const x = 1;\n");
+  await repo.git("commit", "--quiet", "-m", "reviewed head");
+  const parent = (await repo.git("rev-parse", "HEAD")).trim();
+  await repo.git("switch", "--quiet", "main");
+  await put(repo, mergeHead ? "backlog/tasks/x.md" : "README.md", "main moved on\n");
+  await repo.git("commit", "--quiet", "-m", "main moves");
+  await repo.git("switch", "--quiet", "pr");
+  if (mergeHead) {
+    await repo.git("merge", "--quiet", "--no-ff", "-m", "merge main", "main");
+  } else {
+    await change(repo);
+    await repo.git("commit", "--quiet", "--allow-empty", "-m", "close-out");
+  }
+  const head = (await repo.git("rev-parse", "HEAD")).trim();
+  await repo.git("switch", "--quiet", "main");
+  await repo.git("merge", "--quiet", "--no-ff", "-m", "merge", "pr");
+  return { head, parent };
+}
+
+type Run = { status: string; conclusion: string | null; sha?: string; event?: string };
+
+/** The body of GitHub's workflow runs list of the ci workflow on `sha`, oldest first. */
+function runsBody(sha: string, runs: Run[]): string {
+  return JSON.stringify({
+    total_count: runs.length,
+    workflow_runs: runs.map((run, i) => ({
+      id: 9000 + i,
+      run_number: 40 + i,
+      head_sha: run.sha ?? sha,
+      event: run.event ?? "pull_request",
+      status: run.status,
+      conclusion: run.conclusion,
+    })),
+  });
+}
+
+const SUCCESS: Run = { status: "completed", conclusion: "success" };
+
+async function closeoutScope(
+  change: (repo: TempRepo) => Promise<unknown>,
+  runs: Run[] | null,
+  options: { mergeHead?: boolean; event?: string } = {},
+): Promise<{ output: string; gh: string[]; parent: string }> {
+  return withTempRepo(async (repo) => {
+    const { head, parent } = await closeoutCheckout(repo, change, options.mergeHead === true);
+    const result = await scope(
+      repo,
+      { EVENT: options.event ?? "pull_request", PR_HEAD: head },
+      runs === null ? null : runsBody(parent, runs),
+    );
+    expect(result.code).toBe(0);
+    return { output: result.output, gh: result.gh, parent };
+  });
+}
+
+const closeOutCommit = (repo: TempRepo) => put(repo, "backlog/tasks/x.md", "status: Done\n");
+
+describe("ci.yml closeout path: the changes job (DIPO-618)", () => {
+  it("finds a close-out: one parent, only task files changed, and a successful ci run on the parent", async () => {
+    const found = await closeoutScope(closeOutCommit, [SUCCESS]);
+    expect(found.output).toBe("scope=closeout\n");
+    expect(found.gh).toEqual([
+      `api repos/o/r/actions/workflows/ci.yml/runs?head_sha=${found.parent}&event=pull_request&per_page=100`,
+    ]);
+  });
+
+  it("finds a close-out that changes two task files, after an older failed run of the parent", async () => {
+    const found = await closeoutScope(
+      async (repo) => {
+        await closeOutCommit(repo);
+        await put(repo, "backlog/tasks/task-2 - With spaces.md", "status: Done\n");
+      },
+      [{ status: "completed", conclusion: "failure" }, SUCCESS],
+    );
+    expect(found.output).toBe("scope=closeout\n");
+  });
+
+  it("runs everything for a merge-commit head, without asking GitHub", async () => {
+    const found = await closeoutScope(async () => {}, [SUCCESS], { mergeHead: true });
+    expect(found.output).toBe("scope=full\n");
+    expect(found.gh).toEqual([]);
+  });
+
+  it("runs everything for a head that changes any other path, a file mode, or nothing", async () => {
+    const changes: ((repo: TempRepo) => Promise<unknown>)[] = [
+      async (repo) => {
+        await closeOutCommit(repo);
+        await put(repo, "packages/engine/src/x.ts", "export const x = 2;\n");
+      },
+      (repo) => put(repo, "backlog/config.yml", "project_name: y\n"),
+      (repo) => put(repo, "backlog/docs/x.md"),
+      (repo) => put(repo, "backlog/tasks/new.md"),
+      (repo) => repo.git("rm", "--quiet", "backlog/tasks/x.md"),
+      async (repo) => {
+        chmodSync(join(repo.dir, "backlog/tasks/x.md"), 0o755);
+        await repo.git("add", "--", "backlog/tasks/x.md");
+      },
+      async (repo) => {
+        await repo.git("rm", "--quiet", "backlog/tasks/x.md");
+        symlinkSync("../../README.md", join(repo.dir, "backlog/tasks/x.md"));
+        await repo.git("add", "--", "backlog/tasks/x.md");
+      },
+      async () => {},
+    ];
+    for (const change of changes) {
+      const found = await closeoutScope(change, [SUCCESS]);
+      expect(found.output).toBe("scope=full\n");
+      expect(found.gh).toEqual([]);
+    }
+  });
+
+  it("runs everything when the parent's ci run failed, was cancelled, is still going, or is not there", async () => {
+    const cases: Run[][] = [
+      [{ status: "completed", conclusion: "failure" }],
+      [{ status: "completed", conclusion: "cancelled" }],
+      [{ status: "completed", conclusion: "timed_out" }],
+      [{ status: "in_progress", conclusion: null }],
+      [{ status: "queued", conclusion: null }],
+      // The newest run counts: a success before a failed or a running re-run is not enough.
+      [SUCCESS, { status: "completed", conclusion: "failure" }],
+      [SUCCESS, { status: "in_progress", conclusion: null }],
+      [],
+      // A success of another commit or of a push is no run of the parent's pull request.
+      [{ ...SUCCESS, sha: "0".repeat(40) }],
+      [{ ...SUCCESS, event: "push" }],
+    ];
+    for (const runs of cases) {
+      const found = await closeoutScope(closeOutCommit, runs);
+      expect(found.output).toBe("scope=full\n");
+      expect(found.gh).toHaveLength(1);
+    }
+  });
+
+  it("runs everything when the read of the runs fails or gives no run list", async () => {
+    const failed = await closeoutScope(closeOutCommit, null);
+    expect(failed.output).toBe("scope=full\n");
+    expect(failed.gh).toHaveLength(1);
+    await withTempRepo(async (repo) => {
+      const { head } = await closeoutCheckout(repo, closeOutCommit);
+      for (const body of ["not json", "{}", '{"workflow_runs": null}', ""]) {
+        const result = await scope(repo, { EVENT: "pull_request", PR_HEAD: head }, body);
+        expect(result.code).toBe(0);
+        expect(result.output).toBe("scope=full\n");
+      }
+    });
+  });
+
+  it("runs everything on a push to main, without asking GitHub", async () => {
+    const found = await closeoutScope(closeOutCommit, [SUCCESS], { event: "push" });
+    expect(found.output).toBe("scope=full\n");
+    expect(found.gh).toEqual([]);
+  });
+
+  it("asks GitHub with the job's read token and nothing more", () => {
+    expect(job("changes").permissions).toEqual({ contents: "read", actions: "read" });
+    const step = job("changes").steps?.find((s) => s.id === "scope");
+    expect(step?.env).toEqual({
+      EVENT: "${{ github.event_name }}",
+      PR_HEAD: "${{ github.event.pull_request.head.sha }}",
+      REPO: "${{ github.repository }}",
+      GH_TOKEN: "${{ github.token }}",
+    });
+  });
+});
+
 const CI_OK = script("ci-ok", (step) => step.run?.includes("Not green") === true);
 
 type Result = "success" | "failure" | "skipped" | "cancelled";
@@ -346,6 +564,25 @@ function ciOk(event: string, jobs: Record<string, Result>, scopeOut?: string): n
 describe("ci.yml light path: ci-ok", () => {
   it("passes a backlog-only PR whose heavy jobs were skipped by the changes job", () => {
     expect(ciOk("pull_request", results("skipped"), "backlog-only")).toBe(0);
+  });
+
+  it("passes a close-out PR whose heavy jobs were skipped by the changes job (DIPO-618)", () => {
+    expect(ciOk("pull_request", results("skipped"), "closeout")).toBe(0);
+  });
+
+  it("fails a close-out PR whose heavy job failed or was cancelled, or whose ready-gate or changes job did not succeed (DIPO-618)", () => {
+    for (const id of HEAVY) {
+      expect(ciOk("pull_request", results("skipped", { [id]: "failure" }), "closeout")).toBe(1);
+      expect(ciOk("pull_request", results("skipped", { [id]: "cancelled" }), "closeout")).toBe(1);
+    }
+    for (const result of ["failure", "skipped", "cancelled"] as const) {
+      expect(ciOk("pull_request", results("skipped", { "ready-gate": result }), "closeout")).toBe(
+        1,
+      );
+      expect(ciOk("pull_request", results("skipped", { changes: result }), "closeout")).toBe(1);
+    }
+    // A push never skips a heavy job, whatever the scope says.
+    expect(ciOk("push", results("skipped"), "closeout")).toBe(1);
   });
 
   it("passes a full PR and a push to main, with dependency-review skipped on the push", () => {

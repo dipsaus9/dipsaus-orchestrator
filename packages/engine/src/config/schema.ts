@@ -85,7 +85,7 @@ const Merge = z
     autoMerge: z
       .boolean()
       .describe(
-        "Whether dipo commits the close-out and turns GitHub's auto-merge on for a story PR as soon as its review approves it, without the maintainer's approval. GitHub merges it once its required checks pass on the close-out head.",
+        "Whether dipo commits the close-out and turns GitHub's auto-merge on for a story PR once its review approves it and its required checks are green on the reviewed head, without the maintainer's approval. GitHub merges it once its required checks pass on the close-out head.",
       ),
     waitLabels: z
       .array(text())

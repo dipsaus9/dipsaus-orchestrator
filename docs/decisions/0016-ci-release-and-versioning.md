@@ -19,7 +19,7 @@ It runs on `pull_request` and on `push` to `main`, with `concurrency` per ref.
 
 | Job | Runner | Does |
 |---|---|---|
-| `changes` | `ubuntu-24.04` | Decides whether the PR changes only `backlog/` and role files `.dipo/roles/<name>.md`; the heavy jobs below skip when it does |
+| `changes` | `ubuntu-24.04` | Decides whether the PR changes only `backlog/` and role files `.dipo/roles/<name>.md`, or is a story's close-out on a parent whose CI passed; the heavy jobs below skip when it does |
 | `ready-gate` | `ubuntu-24.04` | The Ready gate and the structural check of 0010 on every story the PR changes |
 | `checks` | `ubuntu-24.04` | `bun run check`: format, lint and typecheck, once |
 | `test-shards` | `ubuntu-24.04` | The coverage check: every test file is in exactly one shard of `verify` |
@@ -37,6 +37,8 @@ Runner labels are explicit, never `-latest`.
 **Test shards.** Together `checks` and the shards run what `bun run verify` runs locally in one go. A failed or cancelled shard makes its matrix job failed or cancelled, so `ci-ok` fails. A test file with no recorded time goes to the shard with the least time. `bun scripts/test-timings.ts <run id>` refreshes the times from the logs of a green run.
 
 **Backlog-only PRs take the light path.** When `changes` finds that a PR changes only `backlog/` and role files `.dipo/roles/<name>.md`, the `checks`, `test-shards`, `verify`, smoke, shellcheck, actionlint and dependency-review jobs skip by design, and only `ready-gate` and `pr-title` run. `ci-ok` stays required and passes on that path. Setting stories Ready, in bulk if needed, then takes minutes and changes no code. A story PR whose only change is its own task file, from its frozen branch, is such a PR too (0010): its `ready-gate` run decides, from the PR's head ref and head repository, whether its lifecycle changes are the story's own.
+
+**A story's close-out takes the closeout path.** A PR head with one parent that changes only .md files under backlog/tasks/, on a parent whose ci run passed, skips the heavy jobs; ready-gate runs and ci-ok passes. Anything unproven is full.
 
 **The PR title check** (`.github/workflows/pr-title.yml`, job `pr-title`) runs `scripts/check-pr-title.ts` on `opened`, `edited`, `synchronize` and `reopened`. It is the second required check. Accepted titles:
 
@@ -122,6 +124,7 @@ gh attestation verify <file> --repo dipsaus9/dipsaus-orchestrator \
 
 ## Replaced
 
+- The full CI on a story's close-out commit, which changes only its task file (2026-10-24). Replaced by the closeout path on a parent whose CI passed (2026-12-11).
 - The light path as a path for planning-lane backlog PRs only (2026-10-28). Replaced by one that also admits a story PR's own task-only changes (2026-12-02, DIPO-570, 0010).
 - The light path only for a PR that changes nothing but `backlog/` (2026-10-28, DIPO-341). Replaced by `backlog/` and role files `.dipo/roles/<name>.md`, which a planning session's backlog PR writes (2026-11-26, DIPO-514).
 - "There is no self-update." (2026-10-24). Replaced by an update from the base commit of an office whose repository is dipo's source, when idle, on the maintainer's confirm (2026-11-10, DIPO-485, 0005); a release install still updates with the install script.

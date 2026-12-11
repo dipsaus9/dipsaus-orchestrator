@@ -8,9 +8,10 @@
 // - a release-path PR and a PR labelled `autorelease: pending` never get auto-merge, also when the
 //   label or the release path comes after auto-merge went on;
 // - the merge gate opens and is decided by rule or waits for the maintainer;
-// - by rule (DIPO-382) the gate opens on the approved verdict without waiting for the head's checks:
-//   verdict, close-out, auto-merge, one wait for the close-out head's checks, merge; red checks
-//   there turn auto-merge off, and the next close-out replaces the final summary;
+// - by rule (DIPO-382) the gate opens on the approved verdict without waiting for the head's checks,
+//   but its close-out waits for them (DIPO-618): verdict, gate, green on the reviewed head,
+//   close-out, auto-merge, the close-out head's light run, merge; red checks there turn auto-merge
+//   off, and the next close-out replaces the final summary;
 // - every path that waits for the maintainer keeps green checks, then the maintainer, then the
 //   close-out, so no task file reads Done on a PR that waits.
 //
@@ -201,8 +202,12 @@ describe("an approved merge gate", () => {
     expect(s.host.armedAt).toEqual([]);
     expect(noticeTexts(s.w.office, STORY_MERGE_NOTICES.autoMergeFailed)).toHaveLength(1);
     s.host.enableError = null;
-    // The PR is at C1 now, whose checks run: the gate decided by rule holds for it (DIPO-382).
+    // The PR is at C1 now, whose light run is still running: nothing goes on before it is green
+    // (DIPO-618); then the gate decided by rule holds for it (DIPO-382).
     s.ci.set(s.run, { kind: "pending", head: C1 });
+    await s.tick();
+    expect(s.host.armedAt).toEqual([]);
+    s.ci.set(s.run, { kind: "green", head: C1 });
     await s.tick();
     expect(s.host.armedAt).toEqual([{ number: PR, head: C1 }]);
     expect(s.git.heads.get(BRANCH)).toBe(C1);
@@ -747,17 +752,19 @@ describe("the merge gate", () => {
     expect(s.git.calls).toEqual([]);
   });
 
-  // DIPO-382: a gate decided by rule does not wait for the reviewed head's checks.
+  // DIPO-382: a gate decided by rule does not wait for the reviewed head's checks; DIPO-618: its
+  // close-out does, so nothing reaches the branch and auto-merge stays off meanwhile.
   for (const [name, state] of [
     ["pending on the head", { kind: "pending", head: H1 }],
     ["stuck on the head", { kind: "stuck", head: H1 }],
     ["green on another head", { kind: "green", head: "0".repeat(40) }],
     ["not watched yet", null],
   ] as const) {
-    it(`opens a gate decided by rule on the approved verdict with checks ${name}`, async () => {
+    it(`records a gate decided by rule on the approved verdict with checks ${name}, but commits no close-out and arms nothing`, async () => {
       s = await storyWorld();
       if (state === null) s.ci.delete(s.run);
       else s.ci.set(s.run, state);
+      await s.tick();
       await s.tick();
       expect(gates()).toEqual([
         expect.objectContaining({
@@ -767,9 +774,14 @@ describe("the merge gate", () => {
         }),
       ]);
       expect(gates()[0]?.summary).toContain(
+        "once its required checks are green on that head, dipo commits the close-out",
+      );
+      expect(gates()[0]?.summary).toContain(
         "GitHub merges it once its required checks pass on the close-out head",
       );
-      expect(s.host.armedAt).toEqual([{ number: PR, head: C1 }]);
+      expect(s.git.calls).toEqual([]);
+      expect(s.git.task.status).toBe("In Review");
+      expect(s.host.armedAt).toEqual([]);
     });
   }
 
@@ -777,9 +789,11 @@ describe("the merge gate", () => {
     s = await storyWorld();
     s.ci.set(s.run, { kind: "red", head: H1, items: [] });
     await s.tick();
+    await s.tick();
     expect(gates()).toEqual([]);
     expect(s.git.calls).toEqual([]);
     expect(s.git.task.status).toBe("In Review");
+    expect(s.host.armedAt).toEqual([]);
   });
 
   it("opens a new gate for a new head and closes the open one of the old head as superseded", async () => {
@@ -1185,10 +1199,11 @@ describe("the release path read again before auto-merge goes on", () => {
 /** A short name of the heads these tests push, for an order log. */
 const nameOf = (sha: string): string => ({ [H1]: "H1", [C1]: "C1" })[sha] ?? sha.slice(0, 12);
 
-// DIPO-382 (0002): a gate decided by rule opens on the approved verdict, and CI runs once, on the
-// close-out head, while GitHub's auto-merge waits for it.
+// DIPO-382 (0002): a gate decided by rule opens on the approved verdict. DIPO-618: its close-out
+// waits for green checks on the reviewed head, so the full CI runs once, there, and the close-out
+// head takes the light closeout run while GitHub's auto-merge waits for it.
 describe("the by-rule path", () => {
-  it("goes verdict, close-out commit, auto-merge, one wait for checks, merge", async () => {
+  it("goes verdict, gate, green checks on the reviewed head, close-out commit, auto-merge, light run, merge", async () => {
     s = await storyWorld();
     // storyWorld recorded the approved verdict on H1.
     const order: string[] = [`verdict ${nameOf(s.verdict.commit)}`];
@@ -1208,10 +1223,15 @@ describe("the by-rule path", () => {
     };
     // The verdict came minutes after the In Review push: H1's checks still run.
     s.ci.set(s.run, { kind: "pending", head: H1 });
-    await s.tick();
-    // The close-out push cancelled H1's run; the PR poll watches C1, whose checks run once.
-    s.ci.set(s.run, { kind: "pending", head: C1 });
     for (let i = 0; i < 3; i++) await s.tick();
+    expect(gates()).toHaveLength(1);
+    order.push(`gate ${gates()[0]?.decision?.by}`);
+    s.ci.set(s.run, { kind: "green", head: H1 });
+    order.push("checks green on H1");
+    await s.tick();
+    // The PR poll watches C1, whose light run waits only for ready-gate.
+    s.ci.set(s.run, { kind: "pending", head: C1 });
+    await s.tick();
     expect(s.host.prs.get(PR)?.state).toBe("open");
     s.ci.set(s.run, { kind: "green", head: C1 });
     order.push("checks green on C1");
@@ -1222,7 +1242,9 @@ describe("the by-rule path", () => {
     await s.tick();
     expect(order).toEqual([
       "verdict H1",
-      "close-out C1, checks pending on H1",
+      "gate rule",
+      "checks green on H1",
+      "close-out C1, checks green on H1",
       "auto-merge C1",
       "checks green on C1",
       "merged at C1",
@@ -1235,9 +1257,51 @@ describe("the by-rule path", () => {
     expect(s.git.task.finalSummary).toStartWith("Closed ");
   });
 
+  // DIPO-618: the next round after green commits the close-out and arms the close-out head, for a
+  // gate decided by rule and for one the maintainer approved alike.
+  for (const [name, setup] of [
+    ["decided by rule", () => undefined],
+    [
+      "approved by the maintainer",
+      () => {
+        s.config = { ...OFFICE_DEFAULTS, merge: { ...OFFICE_DEFAULTS.merge, autoMerge: false } };
+      },
+    ],
+  ] as const) {
+    it(`closes out and arms the close-out head the round after the reviewed head turns green, on a gate ${name}`, async () => {
+      s = await storyWorld();
+      setup();
+      s.ci.set(s.run, { kind: "pending", head: H1 });
+      await s.tick();
+      await s.tick();
+      expect(s.git.calls).toEqual([]);
+      expect(s.host.armedAt).toEqual([]);
+      s.ci.set(s.run, { kind: "green", head: H1 });
+      await s.tick();
+      const gate = gates()[0]!;
+      if (gate.decision === null) {
+        expect(s.git.calls).toEqual([]);
+        approve(gate.gate);
+        await s.tick();
+      }
+      expect(gates()[0]?.decision?.by).toBe(name === "decided by rule" ? "rule" : "maintainer");
+      expect(s.git.calls.slice(0, 3)).toEqual(["fetch", `closeOut ${BRANCH}`, `push ${BRANCH}`]);
+      expect(s.git.task.status).toBe("Done");
+      expect(s.host.armedAt).toEqual([{ number: PR, head: C1 }]);
+    });
+  }
+
+  it("closes out a box run's head on which no CI ran", async () => {
+    s = await storyWorld();
+    s.ci.set(s.run, { kind: "none", head: H1 });
+    await s.tick();
+    expect(s.git.task.status).toBe("Done");
+    expect(s.host.armedAt).toEqual([{ number: PR, head: C1 }]);
+  });
+
   it("turns auto-merge off on red checks of the close-out head; after the fix round the next close-out replaces the final summary", async () => {
     s = await storyWorld();
-    s.ci.set(s.run, { kind: "pending", head: H1 });
+    // storyWorld watches H1 green: the close-out goes on at the first round.
     await toArmed();
     const first = s.git.task.finalSummary;
     expect(first).toContain(
@@ -1294,6 +1358,10 @@ describe("the by-rule path", () => {
     reviewedAt(s.w.office, s.run, s.w.t.clock.now());
     s.host.prs.set(PR, hostPr(H2));
     s.ci.set(s.run, { kind: "pending", head: H2 });
+    await s.tick();
+    // H2's checks still run: the close-out waits for them (DIPO-618).
+    expect(s.host.armedAt).toHaveLength(1);
+    s.ci.set(s.run, { kind: "green", head: H2 });
     await s.tick();
     expect(s.host.armedAt).toEqual([
       { number: PR, head: C1 },
@@ -1417,7 +1485,6 @@ describe("the by-rule path's holds", () => {
   it("a wait label after the close-out, while its checks run, turns auto-merge off and waits for the maintainer and green", async () => {
     s = await storyWorld();
     s.config = { ...OFFICE_DEFAULTS, merge: HOLD };
-    s.ci.set(s.run, { kind: "pending", head: H1 });
     await toArmed();
     s.ci.set(s.run, { kind: "pending", head: C1 });
     s.host.prLabelsOf.set(PR, ["hold"]);
@@ -1443,8 +1510,8 @@ describe("the by-rule path's holds", () => {
   });
 
   it("reads the release path on the fetched base before the close-out: a PR that became release-path gets no Done", async () => {
+    // storyWorld watches H1 green, so the round goes on to the close-out.
     s = await storyWorld();
-    s.ci.set(s.run, { kind: "pending", head: H1 });
     // The base's CODEOWNERS grew since the last fetch: the gate's read still sees none.
     const fetch = s.git.fetch.bind(s.git);
     s.git.fetch = async () => {
@@ -1455,10 +1522,7 @@ describe("the by-rule path's holds", () => {
     expect(s.git.calls).toEqual(["fetch"]);
     expect(s.git.task.status).toBe("In Review");
     expect(s.host.armedAt).toEqual([]);
-    // It now waits for green checks, then for the maintainer's merge by hand.
-    await s.tick();
-    expect(gates()).toHaveLength(1);
-    s.ci.set(s.run, { kind: "green", head: H1 });
+    // It now waits for the maintainer's merge by hand.
     await s.tick();
     expect(gates().at(-1)).toMatchObject({ handMerge: "release-path", decision: null });
     expect(s.git.calls).not.toContain(`closeOut ${BRANCH}`);
