@@ -85,6 +85,7 @@ export type { GitVersion } from "./version";
 export { createObjectReader, objectGit, OBJECT_SUBCOMMANDS } from "./objects";
 export type {
   BranchTip,
+  CommitFiles,
   CommitLine,
   FileChange,
   GitObjectReader,

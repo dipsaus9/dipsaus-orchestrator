@@ -1611,6 +1611,130 @@ export const CODE_SYMBOL_TOOL: ChatTool = {
   },
 };
 
+/** The most commits `code_built` shows, and how many it reads to count what it cuts (0027). */
+export const CODE_BUILT_COMMITS = 30;
+const CODE_BUILT_READ = 101;
+
+/** Pure: the story a squash subject names in its scope, `feat(DIPO-571): ...`, or "". */
+const storyOfSubject = (subject: string): string =>
+  /^[a-z]+\(([A-Za-z][A-Za-z0-9]*-[0-9]+(?:\.[0-9]+)*)\)!?:/.exec(subject)?.[1] ?? "";
+
+/** Pure: a commit as one line: `abc12345 #901 DIPO-571 subject`, with no story where none is named. */
+function builtLine(commit: { sha: string; subject: string }): string {
+  const pr = prOf(commit.subject);
+  const story = storyOfSubject(commit.subject);
+  return `${shortSha(commit.sha)}${pr === "" ? "" : ` #${pr}`}${story === "" ? "" : ` ${story}`} ${commit.subject}`;
+}
+
+/** Pure: why a `code_built` input is refused, or null. */
+function builtInputProblem(story?: string, path?: string, name?: string): string | null {
+  if (name !== undefined && path === undefined) return "refused: a name needs a path";
+  if (story === undefined && path === undefined)
+    return "give a story, a path, or a name with a path";
+  if (story !== undefined && path !== undefined) {
+    return "give a story, or a path, or a name with a path: not both";
+  }
+  return path !== undefined && pathProblem(path) !== null ? "refused: path" : null;
+}
+
+/** The `[cut: N more commits]` line, when `shown` is fewer than `found`. */
+const builtCut = (found: number, shown: number): string[] =>
+  found > shown ? [`[cut: ${found - shown} more commits]`] : [];
+
+/** The lines of `code_built` by story: its commits with the files each changed. */
+async function builtByStory(
+  git: GitObjectReader,
+  base: { readonly sha: string; readonly name: string },
+  story: string,
+): Promise<string[]> {
+  const found = await git.byStory(base.sha, story, CODE_BUILT_READ);
+  const shown = found.slice(0, CODE_BUILT_COMMITS);
+  return [
+    `commits naming (${story}): ${found.length}`,
+    ...(shown.length === 0
+      ? [`no commit on ${base.name} names (${story}) in its subject`]
+      : fenced(
+          `the subjects and changed files of the commits of ${story}`,
+          shown
+            .map((commit) =>
+              [
+                builtLine(commit.line),
+                ...commit.files.map(
+                  (file) =>
+                    `  ${file.status} ${file.path}${isSecretPath(file.path) ? " (secret path: content not shown)" : ""}`,
+                ),
+              ].join("\n"),
+            )
+            .join("\n"),
+        )),
+    ...builtCut(found.length, shown.length),
+  ];
+}
+
+/** The lines of `code_built` by path, or by name in a path: the commits and their stories. */
+async function builtByPath(
+  git: GitObjectReader,
+  sha: string,
+  path: string,
+  name: string | undefined,
+): Promise<string[]> {
+  if (name !== undefined && isSecretPath(path)) return ["secret path: not searched"];
+  const found =
+    name === undefined
+      ? await git.log(sha, path, CODE_BUILT_READ)
+      : await git.byName(sha, name, path, CODE_BUILT_READ);
+  const shown = found.slice(0, CODE_BUILT_COMMITS);
+  return [
+    name === undefined
+      ? `commits that touched ${path}: ${found.length}`
+      : `commits that added or removed ${name} in ${path}: ${found.length}`,
+    ...(shown.length === 0
+      ? ["no commit"]
+      : fenced(
+          `the subjects of the commits of ${path}`,
+          shown.map((commit) => builtLine(commit)).join("\n"),
+        )),
+    ...builtCut(found.length, shown.length),
+  ];
+}
+
+/** The `code_built` tool (0027): which story built a file or a name, or what a story changed. */
+export const CODE_BUILT_TOOL: ChatTool = {
+  name: "code_built",
+  description:
+    "Which story built something, read from git's history on main: by story, its commits and changed files; by path, its commits with their story; by name with a path, the commits that added or removed it.",
+  properties: {
+    story: { type: "string", pattern: STORY_PATTERN, description: "A story id, such as DIPO-12." },
+    path: { ...PATH_INPUT, description: "A path in the repository; required with a name." },
+    name: { type: "string", pattern: NAME_PATTERN, description: "An identifier; needs a path." },
+  },
+  required: [],
+  run: async (context, input) => {
+    const git = context.git;
+    const { story, path, name } = input;
+    const base = git === undefined ? null : await git.base();
+    const tip =
+      base === null || git === undefined ? undefined : (await git.log(base.sha, undefined, 1))[0];
+    const first =
+      base === null || tip === undefined
+        ? `code_built ${asOf(context.now)}`
+        : `as of ${shortSha(base.sha)} (${ageText(context.now - tip.time * 1000)})`;
+    if (git === undefined || base === null) return { first, lines: NO_GIT };
+    const problem = builtInputProblem(story, path, name);
+    if (problem !== null) return { first, lines: [problem] };
+    if (story !== undefined) {
+      return {
+        first,
+        lines:
+          storyFactsOf(context.office, story) === null
+            ? ["no such story in this office"]
+            : await builtByStory(git, base, story),
+      };
+    }
+    return { first, lines: await builtByPath(git, base.sha, path ?? "", name) };
+  },
+};
+
 /** The tools built so far (0025), in the order `tools/list` names them. */
 export const CHAT_TOOLS: readonly ChatTool[] = [
   STORY_TOOL,
@@ -1636,6 +1760,7 @@ export const CHAT_TOOLS: readonly ChatTool[] = [
   CHECK_RESULT_TOOL,
   CODE_MAP_TOOL,
   CODE_SYMBOL_TOOL,
+  CODE_BUILT_TOOL,
 ];
 
 /** Pure: a tool as `tools/list` names it, with its strict schema. */

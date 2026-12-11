@@ -37,6 +37,12 @@ const FLAGS: Readonly<Record<string, readonly RegExp[]>> = {
     /^--no-ext-diff$/,
     /^--no-color$/,
     /^--no-show-signature$/,
+    // `code_built` (0027): a story's commits with their files, and the commits that changed a name.
+    /^--name-status$/,
+    /^--no-renames$/,
+    /^--fixed-strings$/,
+    /^--grep=\([A-Za-z][A-Za-z0-9]*-[0-9]+(\.[0-9]+)*\)$/,
+    /^-S[A-Za-z_$][A-Za-z0-9_$]{0,100}$/,
   ],
   diff: [
     /^--name-status$/,
@@ -112,6 +118,12 @@ export interface CommitLine {
   readonly subject: string;
 }
 
+/** A commit with the files it changed, for `code_built` (0027). */
+export interface CommitFiles {
+  readonly line: CommitLine;
+  readonly files: readonly { readonly status: string; readonly path: string }[];
+}
+
 export interface TreeEntry {
   readonly mode: string;
   readonly type: string;
@@ -151,6 +163,13 @@ export interface GitObjectReader {
   /** The commits `from..to` count, up to `limit`. */
   count(from: string, to: string, limit: number): Promise<number>;
   log(sha: string, path: string | undefined, lines: number): Promise<readonly CommitLine[]>;
+  /**
+   * The commits of `sha`'s history whose subject holds `(story)`, newest first, with their changed
+   * files, at most `limit` (0027).
+   */
+  byStory(sha: string, story: string, limit: number): Promise<readonly CommitFiles[]>;
+  /** The commits of `sha`'s history that added or removed `name` in `path`, newest first (0027). */
+  byName(sha: string, name: string, path: string, limit: number): Promise<readonly CommitLine[]>;
   /** The message and changed files of one commit. */
   commit(sha: string): Promise<{
     readonly line: CommitLine;
@@ -284,6 +303,22 @@ function parseBatch(out: string, paths: readonly string[]): Map<string, string> 
     at = end + 1 + size + 1;
   }
   return found;
+}
+
+/** Pure: the commits of a `%H%x00%ct%x00%an%x00%s` log, one a line. */
+function parseCommitLines(out: string): CommitLine[] {
+  const commits: CommitLine[] = [];
+  for (const line of out.split("\n")) {
+    const [hash, time, author, ...subject] = line.split("\0");
+    if (hash === undefined || !HEX40.test(hash)) continue;
+    commits.push({
+      sha: hash,
+      time: Number(time) || 0,
+      author: author ?? "",
+      subject: subject.join("\0"),
+    });
+  }
+  return commits;
 }
 
 const refused = (reason: string): Resolved => ({ ok: false, reason });
@@ -432,18 +467,63 @@ class ObjectReader implements GitObjectReader {
       "--",
       ...(path === undefined ? [] : [path]),
     ]);
-    const commits: CommitLine[] = [];
-    for (const line of (out ?? "").split("\n")) {
-      const [hash, time, author, ...subject] = line.split("\0");
-      if (hash === undefined || !HEX40.test(hash)) continue;
-      commits.push({
-        sha: hash,
-        time: Number(time) || 0,
-        author: author ?? "",
-        subject: subject.join("\0"),
-      });
+    return parseCommitLines(out ?? "");
+  }
+
+  async byStory(sha: string, story: string, limit: number): Promise<readonly CommitFiles[]> {
+    const out = await this.#ok("log", [
+      "--format=%x01%H%x00%ct%x00%an%x00%s",
+      "--name-status",
+      "--no-renames",
+      "--fixed-strings",
+      `--grep=(${story})`,
+      "-n",
+      String(limit),
+      "--no-show-signature",
+      "--no-textconv",
+      "--no-ext-diff",
+      "--no-color",
+      sha,
+      "--",
+    ]);
+    const found: CommitFiles[] = [];
+    for (const block of (out ?? "").split("\x01")) {
+      const [head = "", ...rest] = block.split("\n");
+      const [commit] = parseCommitLines(head);
+      // `--grep` reads the whole message; only a subject that names the story counts.
+      if (commit === undefined || !commit.subject.includes(`(${story})`)) continue;
+      const files: { status: string; path: string }[] = [];
+      for (const row of rest) {
+        const [status, ...path] = row.split("\t");
+        if (status !== undefined && status !== "" && path.length > 0) {
+          files.push({ status, path: path.join("\t") });
+        }
+      }
+      found.push({ line: commit, files });
     }
-    return commits;
+    return found;
+  }
+
+  async byName(
+    sha: string,
+    name: string,
+    path: string,
+    limit: number,
+  ): Promise<readonly CommitLine[]> {
+    const out = await this.#ok("log", [
+      "--format=%H%x00%ct%x00%an%x00%s",
+      `-S${name}`,
+      "-n",
+      String(limit),
+      "--no-show-signature",
+      "--no-textconv",
+      "--no-ext-diff",
+      "--no-color",
+      sha,
+      "--",
+      path,
+    ]);
+    return parseCommitLines(out ?? "");
   }
 
   async commit(sha: string): Promise<{
