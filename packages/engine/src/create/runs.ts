@@ -104,6 +104,7 @@ import { RunOutcomes } from "../run/outcomes";
 import { gitParkWriter, gitUnparkWriter, type UnparkWriter, type ParkWriter } from "../run/park";
 import type { MergeReentry } from "../run/park-resume";
 import type { Places } from "../run-state/places";
+import type { FixStarts } from "../run/fix-starts";
 import { RunReattacher } from "../run/reattach";
 import { sendFeedback } from "../run/feedback";
 import {
@@ -273,6 +274,8 @@ export interface EngineRuns {
    * one frees; its feature starts what waited across a restart at load.
    */
   readonly places: Places;
+  /** The chat's confirmed fixes (0026); null without run control. `work.run` binds its start. */
+  readonly fixStarts: FixStarts | null;
   /**
    * The run temp directories (DIPO-102): swept after each worker exit here, and at daemon start
    * by a recovery step after re-attach (`sweep("recovery")`).
@@ -1465,6 +1468,7 @@ function engineRunsOf(
     reattacher: composed.reattacher,
     startsPaused: composed.startsPaused,
     places: composed.places,
+    fixStarts: composed.fixStarts,
     tempDirs: built.tempDirs,
     boxes: built.boxed?.workers ?? null,
     isBoxRun: built.isBoxRun,

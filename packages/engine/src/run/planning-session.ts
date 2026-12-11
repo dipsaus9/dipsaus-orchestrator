@@ -206,6 +206,7 @@ import {
   openBlocks,
   outputEndOf,
   pendingDeclines,
+  pendingFixStartLines,
   declineLine,
   planningRecordText,
   liveEntries,
@@ -268,6 +269,7 @@ import {
   reviseTargetOf,
   storyFieldsOf,
 } from "./planning-proposals";
+import { fixStartOf } from "./fix-starts";
 import { memorySectionText } from "./planning-memory-section";
 import { openStoriesOfRole } from "../records/role-stories";
 import { claimHost, connectWhenBound, unclaimedSessionWhy } from "./hosts";
@@ -928,6 +930,8 @@ export class PlanningSessions {
   readonly #general = new Set<OfficeId>();
   /** The `#pump` running for each office, and the offices it goes round again for. */
   readonly #pumps = new Map<OfficeId, Promise<void>>();
+  /** The fix lines each thread last showed (`refreshFixes`), by thread. */
+  readonly #fixSeen = new Map<string, string>();
   /** The filing reviews of each office, one after the other (0026). */
   readonly #reviews = new Map<OfficeId, Promise<void>>();
   readonly #pumpAgain = new Set<OfficeId>();
@@ -2023,9 +2027,8 @@ export class PlanningSessions {
     if (open.ending !== null || open.settled) throw notOpen(`${open.run} is ending`);
     const notes = open.notes;
     const filing = await this.#filingNote(open);
-    const declines = pendingDeclines(
-      open.handle.deferred(() => readPlanningRecord(open.handle, open.session)),
-    ).map(declineLine);
+    const record = open.handle.deferred(() => readPlanningRecord(open.handle, open.session));
+    const declines = [...pendingDeclines(record).map(declineLine), ...pendingFixStartLines(record)];
     // The facts of the place go once per change of place (DIPO-524).
     const placed = contexts.findLast((context) => context !== undefined);
     if (placed !== undefined) open.copy.line = await this.#baseLine(open);
@@ -2421,7 +2424,9 @@ export class PlanningSessions {
         }
         const story = fixStoryOf(proposal);
         this.#checkNewStory(open, item, story.title, story.dependencies ?? []);
-        return [await lane.fileStory(fileTargetOf(run, item.n, story))];
+        // The filing carries the start (0026): dipo starts the story once its filing lands Ready.
+        const start = { origin: "chat", thread: open.session } as const;
+        return [await lane.fileStory({ ...fileTargetOf(run, item.n, story), start })];
       }
       case "edit": {
         const identity = this.#revisable(handle, proposal.id);
@@ -3155,6 +3160,18 @@ export class PlanningSessions {
       }
     }
     const review = reviewView(item.round, item.findings, item.notDone);
+    const filed = item.changes.map((change) =>
+      this.#deps.lane?.(open.office)?.outcomeOf(change),
+    )[0];
+    const fixStart =
+      item.proposal.kind === "fix" && item.state === "confirmed"
+        ? handle.deferred(() =>
+            fixStartOf(handle, open.session, item.n, {
+              closed: filed?.outcome === "closed",
+              notice: filed?.notice ?? null,
+            }),
+          )
+        : undefined;
     const stories = handle
       .deferred(() => readPlanningRecord(handle, open.session))
       .filter((entry) => entry.kind === "story" && entry.proposal === item.n)
@@ -3168,6 +3185,7 @@ export class PlanningSessions {
       ...(gate.length === 0 ? {} : { gate }),
       ...(detail === undefined ? {} : { detail }),
       ...(review === null ? {} : { review }),
+      ...(fixStart === undefined ? {} : { fixStart }),
       at: iso(item.at),
     };
   }
@@ -3973,6 +3991,28 @@ export class PlanningSessions {
       return entries.length;
     });
     if (appended > 0) this.#deps.onChanged?.(open.office);
+  }
+
+  /**
+   * The threads of `office` that hold a confirmed fix show it again (0026): its start settled
+   * (started, refused or cancelled), so the line under the conversation follows it.
+   */
+  refreshFixes(office: OfficeId): void {
+    for (const open of this.#open.values()) {
+      if (open.office !== office) continue;
+      if (
+        !open.proposals.some((item) => item.proposal.kind === "fix" && item.state === "confirmed")
+      ) {
+        continue;
+      }
+      // Only when a fix's line changed: the refresh itself is a change that comes back here.
+      const seen = JSON.stringify(
+        open.proposals.map((item) => this.#proposalView(open, item).fixStart ?? null),
+      );
+      if (this.#fixSeen.get(open.session) === seen) continue;
+      this.#fixSeen.set(open.session, seen);
+      this.#append(open, () => [this.#updated(open)]);
+    }
   }
 
   /** `planning.updated` with the view now; inside the caller's transaction. */

@@ -18,6 +18,8 @@ import type { Span } from "./spans";
 export interface Chain {
   readonly rows: readonly ChainRow[];
   readonly nodes: readonly ChainNode[];
+  /** The chat's confirmed fixes waiting for a slot (0026); UP NEXT names them first. */
+  readonly fixes?: readonly StoryId[] | undefined;
 }
 
 export type ChainOutcome =
@@ -175,7 +177,10 @@ function level(ids: readonly StoryId[]): string {
  */
 export function upNextSpans(chain: Chain, arrow: string): Span[] | null {
   const [first, ...others] = chain.rows;
-  if (first === undefined) return null;
+  const fixes = (chain.fixes ?? []).map((id) => `fix ${id} starts when a slot frees`);
+  const fixed: Span[] =
+    fixes.length === 0 ? [] : [{ text: fixes.join("; "), role: "acc" as const }];
+  if (first === undefined) return fixes.length === 0 ? null : fixed;
   const chainText = (levels: readonly (readonly StoryId[])[]) =>
     levels.map(level).join(` ${arrow} `);
   const spans: Span[] = [];
@@ -201,7 +206,7 @@ export function upNextSpans(chain: Chain, arrow: string): Span[] | null {
   if (refined.length > 0) {
     spans.push({ text: `${spans.length > 0 ? "; " : ""}${refined.join("; ")}`, role: "acc" });
   }
-  return spans;
+  return fixed.length === 0 ? spans : [...fixed, { text: "; " }, ...spans];
 }
 
 /** One row of the CHAIN picture as spans: `447✗ → 448 · 449 → 450 → 451`. */

@@ -60,7 +60,7 @@ Run detail and dipo's own state, grouped by subject. The groups below hold the m
 | Review and merge | Gates and their decisions, reviewer verdicts keyed on the code tree, story PRs, feedback items with their signatures, and the maintainer's tests (`acceptance_tests`) with their result per head (0002) |
 | Parks and questions | Park detail and history, questions and answers. The current park state is Backlog.md's (section 6) |
 | Claims | One live claim per story and per branch, enforced by unique indexes, plus released branches |
-| Backlog lane | The journal of planning operations and backlog PRs (0010) |
+| Backlog lane | The journal of planning operations and backlog PRs (0010); a `file` operation may carry a `start` of origin `chat` and its thread, and `fix_starts` keeps what became of it (started, refused or cancelled) |
 | Run profile | Scans, profiles, capabilities, confirmations and proposals (0013) |
 | Prompts | Prompt part sizes and, when stored, prompt texts, plus worker notes for the handoff (0014) |
 | Config | Snapshots of the effective office configuration, keyed by hash (0017) |

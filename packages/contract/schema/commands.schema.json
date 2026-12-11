@@ -4239,6 +4239,19 @@
                     },
                     "required": ["round"]
                   },
+                  "fixStart": {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": ["waiting", "started", "merged", "parked", "refused", "cancelled"]
+                      },
+                      "why": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["state"]
+                  },
                   "at": {
                     "type": "string",
                     "format": "date-time",
@@ -7226,6 +7239,19 @@
                       }
                     },
                     "required": ["round"]
+                  },
+                  "fixStart": {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": ["waiting", "started", "merged", "parked", "refused", "cancelled"]
+                      },
+                      "why": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["state"]
                   },
                   "at": {
                     "type": "string",

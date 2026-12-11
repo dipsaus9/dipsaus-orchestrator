@@ -31,10 +31,10 @@ The aim: every fact behind an answer that dipo holds, or can read in one call, i
 |---|---|---|
 | `desk` | none | the desk's items as the Desk room shows them: story, kind, reason, what it blocks, the actions offered |
 | `queue` | none | the Queue room: columns, next up with its confirm state, the chain, the claims (what each running story holds), the `now` and `plan` lists, the milestone counts |
-| `office` | none | the daemon's health and version, run slots and caps (used, free, parked), the running sessions (runs, the planning session, audits, filing reviews, checks) with their age, the open questions, the notices, the spend and the usage alerts |
-| `story` | `story` | the lines of `chat-facts.ts` for one story: state, tier, the Ready gate's last result, its chain, its park, its PR, review rounds and findings |
-| `history` | `story` | the story's runs (id, role, how each ended), its park and resume history with their notes, its gate decisions (rule results and the hash they were for), its review rounds, in time order |
-| `run` | `run` (an id), or `story` for its latest run | the run's record: its steps, its hosts and agents with their claim and exit records, its box parts (each part's name, files and verdict, never content), its usage, its exit |
+| `office` | none | the daemon's health and version, run slots and caps (used, free, parked), the running sessions (runs, the planning session, audits, filing reviews, checks) with their age, the confirmed fixes waiting for a slot (they start after the maintainer's resumes, before next up), the open questions, the notices, the spend and the usage alerts |
+| `story` | `story` | the lines of `chat-facts.ts` for one story: state, tier, the Ready gate's last result, its chain, its park, its PR, review rounds and findings, and its origin (a fix the chat proposed reads `chat fix`) |
+| `history` | `story` | the story's runs (id, role, how each ended), its park and resume history with their notes, its gate decisions (rule results and the hash they were for), its review rounds, in time order, headed by the story's origin |
+| `run` | `run` (an id), or `story` for its latest run | the run's record: its steps, its hosts and agents with their claim and exit records, its box parts (each part's name, files and verdict, never content), its usage, its exit, and the story's origin |
 | `run_tail` | `story`, `lines` (1 to 200, default 60) | the last lines of the run's stored stream and the phase, health, budget and the last verify output |
 | `background` | none, or `item` (an id from the list) | the background items with their state; with `item`, its log tail |
 | `backlog_prs` | none, or `pr` (a number the office recorded) | the office's backlog PRs with their check state, the stories each blocks, the ready-decision blocks and why (the failures of the structural check), and the lane's journal |
@@ -164,7 +164,7 @@ A check takes minutes and a tool call ends in 5 seconds, so it is two calls. `ch
 - one check at a time per office, one queued behind it; two across the daemon; a third gets `checks busy: N running`;
 - at most 6 `check_start` per thread per hour, and one for the same ref and check while it runs returns that check's id;
 - a deadline per check: the office's verify deadline for `verify`, 10 minutes for `test`; past it the box is killed and the result says `timed out`;
-- a check holds **no run slot** and no caps of a story's run (0002), and spends no model tokens; it counts apart in `office` (running checks) and in the retro as a check, not as a run. Its cost is the Mac's CPU and time, and the limits above bound it. The chat's own writable box and how a fix shows in the caps and the retro belong to the assistant spike (S2), not here.
+- a check holds **no run slot** and no caps of a story's run (0002), and spends no model tokens; it counts apart in `office` (running checks) and in the retro as a check, not as a run. Its cost is the Mac's CPU and time, and the limits above bound it. A fix the chat proposes is a story run, with a slot and tier S's caps (0026); it shows as the story it is, with the origin `chat fix` in the retro, and `why` says that it waits for a slot, or why it was not started.
 
 **Where the output goes.** To the result of `check_result`, scrubbed and cut from the front, and nowhere else: kept in the daemon's memory (the last 5 checks of an office for 1 hour) and in a temp file in the daemon's state folder, deleted with the record. It is never written to the office database, the backlog or the repository. A daemon restart loses a running check; its box goes at the next start, as a test box does (0008).
 

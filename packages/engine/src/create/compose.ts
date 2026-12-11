@@ -5,7 +5,13 @@
 // the engine's run tests both build them here, so a test exercises the wiring the daemon runs.
 // What differs between them is only which ports are injected.
 
-import type { Clock, IdSource, OfficeId, RunId } from "@dipsaus-orchestrator/contract";
+import {
+  type Clock,
+  type IdSource,
+  type OfficeId,
+  RequestId,
+  type RunId,
+} from "@dipsaus-orchestrator/contract";
 
 import type { BoxWorkers } from "../box/workers";
 
@@ -25,6 +31,8 @@ import {
 import { RunLauncher, type HostStarter, type RunIngest, type RunLauncherDeps } from "../run/launch";
 import type { RunOutcomes, RunOutcomesDeps, RunOutcomesPort } from "../run/outcomes";
 import { Places, type PlacesDeps } from "../run-state/places";
+import { FixStarts } from "../run/fix-starts";
+import { createUlid } from "../platform/ids";
 import { RunReattacher, type RunReattacherDeps } from "../run/reattach";
 import type { SignalProcess } from "../platform/process";
 import { baseStoryFacts, RunResumer, type RunResumerDeps } from "../run/resume";
@@ -189,6 +197,8 @@ export interface ComposedRuns {
   readonly startsPaused: StartsPaused | null;
   /** The run slots with their start order (DIPO-142); needs `outcomes`. */
   readonly places: Places | null;
+  /** The chat's confirmed fixes (0026); `work.run` binds its start once built. */
+  readonly fixStarts: FixStarts | null;
   /** The review rounds (DIPO-219): pending reviews, their starter and the reviewer's outcomes. */
   readonly reviews: Reviews | null;
   /**
@@ -339,6 +349,8 @@ interface Outcomes {
   readonly resumption: Resumption;
   readonly startsPaused: StartsPaused | null;
   readonly places: Places;
+  /** The chat's confirmed fixes (0026), started through the places once `work.run` is bound. */
+  readonly fixStarts: FixStarts;
   readonly reviews: Reviews;
   readonly fixRounds: FixRounds;
   readonly inReviewConflict: ((office: OfficeId, runId: RunId) => Promise<void>) | null;
@@ -466,8 +478,18 @@ function buildOutcomes(
   const reviews = buildReviews(ports, control, ingest, startsPaused, fixRounds);
   // The places wait while the office's starts are paused, start a queued resume through the
   // resumption and a pending review through the review rounds, up to the office's limit (0002).
+  const nextRequestId = createUlid(ports.clock);
+  const fixStarts = new FixStarts({
+    clock: ports.clock,
+    ids: ports.ids,
+    requestId: () => RequestId.parse(nextRequestId()),
+    lane: (office) => ports.planningLane?.(office),
+    ...given("onChanged", ports.onChanged),
+    ...given("warn", ports.warn),
+  });
   const places = new Places({
     ...ports.places,
+    chatFixes: fixStarts,
     clock: ports.clock,
     offices: ports.offices,
     pending: ports.places?.pending ?? ((office) => reviews.pending(office)),
@@ -504,6 +526,7 @@ function buildOutcomes(
     resumption,
     startsPaused,
     places,
+    fixStarts,
     reviews,
     fixRounds,
     inReviewConflict,
@@ -873,6 +896,7 @@ export function composeRuns(input: RunPorts): ComposedRuns {
     resumer: built?.resumer ?? null,
     startsPaused: built?.startsPaused ?? null,
     places: built?.places ?? null,
+    fixStarts: built?.fixStarts ?? null,
     reviews: built?.reviews ?? null,
     fixRounds: built?.fixRounds ?? null,
     inReviewConflict: built?.inReviewConflict ?? null,

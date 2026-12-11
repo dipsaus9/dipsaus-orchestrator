@@ -3606,6 +3606,19 @@
                     },
                     "required": ["round"]
                   },
+                  "fixStart": {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": ["waiting", "started", "merged", "parked", "refused", "cancelled"]
+                      },
+                      "why": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["state"]
+                  },
                   "at": {
                     "type": "string",
                     "format": "date-time",
@@ -5638,6 +5651,13 @@
               }
             },
             "required": ["story", "key", "state", "unblocks"]
+          }
+        },
+        "fixes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9]*-[0-9]+(\\.[0-9]+)*$"
           }
         }
       },

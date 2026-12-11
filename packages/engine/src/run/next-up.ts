@@ -68,6 +68,8 @@ import type { StoryStore } from "../story-store/store";
 import type { PlainTask } from "../story-store/story";
 import { liveClaimOf, liveClaims } from "../worktree/records";
 
+import { unstartedFixKeys } from "../records/fix-waits";
+
 import type { RunBase } from "./work-run";
 
 /** The error of a confirm or decline of a story the desk does not offer now. */
@@ -553,6 +555,7 @@ export class NextUp {
       declines?.digest ?? "",
       held,
       mergedStoryKeys(office),
+      [...unstartedFixKeys(office)].toSorted(),
       tips,
     ]);
   }
@@ -794,12 +797,14 @@ export class NextUp {
     const read = await this.#deps.base.read(officeId, null);
     const merged = new Set(mergedStoryKeys(office));
     const starting = this.#starting(officeId);
+    // A confirmed fix of the chat waits for its slot or stays Ready after a refusal: never offered (0026).
+    const fixes = unstartedFixKeys(office);
     const startable = read.views.filter((view) => {
       const status = read.statuses.get(view.id);
       if (status === undefined || statusSkip(status) !== null) return false;
       if (openDependencies(view).length > 0) return false;
       const resolved = resolveStoryRef(office, view.id);
-      if (!resolved.ok || starting.has(resolved.key)) return false;
+      if (!resolved.ok || starting.has(resolved.key) || fixes.has(resolved.key)) return false;
       if (liveClaimOf(office, resolved.key) !== null || merged.has(resolved.key)) return false;
       if (this.#deps.base.planningHold(office, resolved.key) !== null) return false;
       return !declined(office, resolved.key, storyHash(view));

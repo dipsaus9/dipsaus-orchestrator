@@ -6,6 +6,7 @@
 
 import type { RunId, StoryKey } from "@dipsaus-orchestrator/contract";
 
+import { originLines } from "./origin";
 import type { OfficeHandle } from "../db/office";
 import { runSteps, type StoredRunStep } from "../records/run-records";
 import { resolveStoryRef } from "../records/story-keys";
@@ -237,6 +238,7 @@ export function runRecord(office: OfficeHandle, runId: string): RunRecord | null
     story: run.story_id,
     lines: [
       ...headLines(run),
+      ...originLines(office, run.key),
       ...stepLines(steps),
       ...agentLines(agents, hosts),
       ...partLines(

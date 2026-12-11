@@ -364,10 +364,10 @@ describe("the base schema", () => {
         const db = state.connection;
         expect(MIGRATIONS.map((step) => step.version)).toEqual([
           1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
-          26, 27,
+          26, 27, 28,
         ]);
         expect(db.get<{ user_version: number }>("pragma user_version")).toEqual({
-          user_version: 27,
+          user_version: 28,
         });
         const tables = db
           .all<{ name: string; strict: number }>(
@@ -393,6 +393,7 @@ describe("the base schema", () => {
           "done_elsewhere",
           "done_reports",
           "feedback_items",
+          "fix_starts",
           "gate_decisions",
           "gates",
           "ideas",

@@ -63,6 +63,7 @@ import { SoftwareStream } from "../../src/software-stream";
 import { addStory } from "../../src/records/story-keys";
 import { insertStoryPr } from "../../src/records/story-prs";
 import { AdapterPauses } from "../../src/run/starts-paused";
+import type { PlaceStart } from "../../src/run-state/places";
 import { ONE_STORY } from "../../src/run/work-run";
 import { encode } from "../../src/workers/claude-cli/encode";
 import type { ClaimOutcome, ClaimRequest } from "../../src/worktree/claim";
@@ -1840,5 +1841,57 @@ describe("the precheck a run card and work.run share (DIPO-595, 0026)", () => {
     world.configErrors = [];
     expect(world.claims).toEqual([]);
     expect(await precheck("TASK-1")).toBeNull();
+  });
+});
+
+/** `WorkRun.startFix` of the named story, in a request of dipo's own with origin chat (0026). */
+async function startFix(id: string, as?: PlaceStart) {
+  await world.workRun.refreshBase(world.officeId);
+  const key = world.keys.get(id) as StoryKey;
+  const candidate = { story: StoryId.parse(id), key };
+  const result = world.office.immediate(() =>
+    world.workRun.startFix(
+      {
+        office: world.office,
+        clock: world.t.clock,
+        ids: world.t.ids,
+        requestId: RequestId.parse("01J9ZK5Q8W3V4X6Y7Z00000099"),
+        origin: "chat",
+        now: world.t.clock.now(),
+        stories: new Map([[key, candidate]]),
+        emit: () => {},
+      },
+      candidate,
+      as ?? { kind: START_KINDS.chatFix, runId: null, since: 0, story: id },
+    ),
+  );
+  await world.workRun.settled();
+  return result;
+}
+
+describe("the start of a chat's confirmed fix (DIPO-598, 0026)", () => {
+  it("starts a Ready story as dipo run would, even when its own wait is the only one ahead", async () => {
+    story("TASK-1", "Ready");
+    limitTo(1);
+    expect(await startFix("TASK-1")).toEqual({ started: true });
+    expect(world.claims).toHaveLength(1);
+    expect(world.claims[0]?.story).toBe("TASK-1");
+  });
+
+  it("refuses by the pickup check without moving the story to Refined: it stays Ready", async () => {
+    story("TASK-1", "Refined");
+    const refusal = await startFix("TASK-1");
+    expect(refusal).toMatchObject({ refused: expect.stringContaining("notReady") });
+    expect(world.claims).toEqual([]);
+    expect(world.lane.journaled).toEqual([]);
+  });
+
+  it("waits, and refuses nothing, when every slot is taken", async () => {
+    story("TASK-1", "Ready");
+    story("TASK-2", "Ready");
+    limitTo(1);
+    expect(resultOf(await run({ stories: ["TASK-1"] })).started).toHaveLength(1);
+    expect(await startFix("TASK-2")).toMatchObject({ later: expect.stringContaining("at most 1") });
+    expect(world.claims).toHaveLength(1);
   });
 });

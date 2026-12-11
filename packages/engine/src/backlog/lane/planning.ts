@@ -32,6 +32,7 @@ import {
   ROLE_EDIT_KIND,
   ROLE_REMOVE_KIND,
   type PlannedChange,
+  type ChatFiling,
   type PlannedFiling,
   type PlannedOutcome,
   type PlanningLane,
@@ -245,6 +246,27 @@ function filingsOf(office: OfficeHandle, run: string, proposal: number): Planned
   return filings;
 }
 
+/** The filings of the office journaled with a chat start (0026), oldest first. */
+function chatFilingsOf(office: OfficeHandle): ChatFiling[] {
+  return allEntries(office).flatMap((entry): ChatFiling[] => {
+    if (entry.kind !== FILE_KIND) return [];
+    const target = FileTarget.safeParse(entry.target);
+    if (!target.success || target.data.start === undefined) return [];
+    const { run, proposal, start } = target.data;
+    return [
+      {
+        opId: entry.opId,
+        run,
+        proposal,
+        thread: start.thread,
+        merged: entry.state === "merged",
+        closed: outcomeOfEntry(entry).outcome === "closed",
+        notice: entry.notice,
+      },
+    ];
+  });
+}
+
 /** Withdraws a journaled change, and the lane's progress says so (DIPO-481). */
 function withdrawEntry(lane: OfficeLane, opId: number): void {
   const { office, clock } = lane;
@@ -315,6 +337,7 @@ export function planningLane(lane: OfficeLane): PlanningLane {
       return entry === null ? undefined : outcomeOfEntry(entry);
     },
     filingsOf: (run, proposal) => filingsOf(lane.office, run, proposal),
+    chatFilings: () => chatFilingsOf(lane.office),
     failedHold(key) {
       const failed = failedHold(lane.office, key);
       if (failed === null) return undefined;
