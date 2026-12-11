@@ -533,13 +533,13 @@ function checkPnpmLock(text: string): void {
   }
 }
 
-/** The workspace file dipo writes for pnpm: `packages` only, after its checks. */
+/** The workspace file dipo writes for pnpm: `packages`, `catalog` and `catalogs`, after its checks. */
 function pnpmWorkspace(text: string): ProjectFile {
   const workspace = parseYaml(PNPM_WORKSPACE, text);
   for (const key of Object.keys(workspace)) {
-    if (key !== "packages") {
+    if (key !== "packages" && key !== "catalog" && key !== "catalogs") {
       refuse(
-        `${PNPM_WORKSPACE} sets ${key}; dipo fills a cache only for a workspace file with packages alone.`,
+        `${PNPM_WORKSPACE} sets ${key}; dipo fills a cache only for a workspace file with packages, catalog and catalogs.`,
         {
           key,
         },
@@ -547,7 +547,13 @@ function pnpmWorkspace(text: string): ProjectFile {
     }
   }
   const packages = checkGlobs(PNPM_WORKSPACE, workspace["packages"]);
-  return { path: PNPM_WORKSPACE, text: stringifyYamlDocument({ packages: [...packages] }) };
+  const written: Record<string, unknown> = { packages: [...packages] };
+  for (const key of ["catalog", "catalogs"] as const) {
+    if (workspace[key] === undefined) continue;
+    checkOverrides(`${PNPM_WORKSPACE} ${key}`, workspace[key]);
+    written[key] = workspace[key];
+  }
+  return { path: PNPM_WORKSPACE, text: stringifyYamlDocument(written) };
 }
 
 /**
