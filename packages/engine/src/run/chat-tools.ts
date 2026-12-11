@@ -163,11 +163,7 @@ export interface ChatTool {
   readonly description: string;
   readonly properties: Readonly<Record<string, InputProperty>>;
   readonly required: readonly string[];
-<<<<<<< 9bd2ef07c43e05f3df0b06a4b5ddc7d00dbff9da
-  /** How long one call may take; `CHAT_CALL_TIMEOUT_MS` when absent. */
-=======
   /** How long a call may take; `CHAT_CALL_TIMEOUT_MS` unless the tool reads GitHub. */
->>>>>>> 583dc2d2f33f8b051976df56c257c563e47b915b
   readonly timeoutMs?: number;
   readonly run: (
     context: ReadContext,
@@ -1361,7 +1357,7 @@ export const CHECK_START_TOOL: ChatTool = {
 };
 
 /** The lines of a check's view. */
-function checkLines(view: CheckView): string[] {
+function checkViewLines(view: CheckView): string[] {
   const running = view.state === "running" || view.state === "queued";
   return [
     `check: ${view.id} (${view.check}${view.file === undefined ? "" : ` ${view.file}`})`,
@@ -1410,7 +1406,7 @@ export const CHECK_RESULT_TOOL: ChatTool = {
         lines: ["no such check in this office (it may have been dropped)"],
         keep: "tail",
       };
-    return { first, lines: checkLines(view), keep: "tail" };
+    return { first, lines: checkViewLines(view), keep: "tail" };
   },
 };
 
@@ -1555,11 +1551,7 @@ export function answerTurn(office: OfficeHandle, thread: string | undefined): nu
   );
 }
 
-<<<<<<< 9bd2ef07c43e05f3df0b06a4b5ddc7d00dbff9da
-/** The result of `work`, or `timed out` once `CHAT_CALL_TIMEOUT_MS` passed; its work is dropped. */
-=======
 /** The result of `work`, or `timed out` once `ms` passed; its work is dropped. */
->>>>>>> 583dc2d2f33f8b051976df56c257c563e47b915b
 function withinTime<T>(work: Promise<T>, clock: Clock, ms: number): Promise<T | "timed out"> {
   return new Promise((resolve, reject) => {
     const timer = clock.setTimeout(() => resolve("timed out"), ms);
@@ -1628,14 +1620,6 @@ export interface ChatToolsDeps {
   readonly warn?: (message: string, fields: Readonly<Record<string, unknown>>) => void;
 }
 
-<<<<<<< 9bd2ef07c43e05f3df0b06a4b5ddc7d00dbff9da
-/** The context a handler of `office` reads through, as of the call. */
-function readContextOf(
-  deps: ChatToolsDeps,
-  id: OfficeId,
-  office: OfficeHandle,
-  extra: { readonly checks: ChatChecks; readonly thread: string; readonly officeId: string },
-=======
 const toolError = (text: string): McpCallOutcome => ({ kind: "result", text, isError: true });
 
 /** What one call's handler reads through: nothing that writes (0025). */
@@ -1644,7 +1628,7 @@ function readContext(
   live: GithubLive | undefined,
   owner: ProxyOwner,
   office: OfficeHandle,
->>>>>>> 583dc2d2f33f8b051976df56c257c563e47b915b
+  extra: { readonly checks: ChatChecks; readonly thread: string; readonly officeId: string },
 ): ReadContext {
   const now = deps.clock.now();
   const id = owner.office as OfficeId;
@@ -1673,15 +1657,12 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
   const tools = deps.tools ?? CHAT_TOOLS;
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
   const limits = new ChatCallLimits();
-<<<<<<< 9bd2ef07c43e05f3df0b06a4b5ddc7d00dbff9da
   const checks = new ChatChecks({
     clock: deps.clock,
     ...(deps.checksRoot === undefined ? {} : { root: deps.checksRoot }),
     ...(deps.warn === undefined ? {} : { warn: deps.warn }),
   });
-=======
   const live = deps.github === undefined ? undefined : new GithubLive(deps.github, deps.clock);
->>>>>>> 583dc2d2f33f8b051976df56c257c563e47b915b
   const listing = Object.freeze(tools.map(listingOf));
   return {
     list: () => listing,
@@ -1735,15 +1716,11 @@ export function createChatTools(deps: ChatToolsDeps): McpTools {
       const refused = limits.admit(owner.run, answerTurn(office, owner.thread), deps.clock.now());
       if (refused !== null) return fail(refused, "refused");
       try {
-<<<<<<< 9bd2ef07c43e05f3df0b06a4b5ddc7d00dbff9da
-        const context = readContextOf(deps, owner.office as OfficeId, office, {
+        const context = readContext(deps, live, owner, office, {
           checks,
           thread,
           officeId: owner.office,
         });
-=======
-        const context = readContext(deps, live, owner, office);
->>>>>>> 583dc2d2f33f8b051976df56c257c563e47b915b
         const answered = await withinTime(
           Promise.resolve().then(() => tool.run(context, taken)),
           deps.clock,
