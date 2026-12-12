@@ -1,7 +1,7 @@
 // The proposals of a planning session (DIPO-450): the blocks of an answer are read against the
 // contract's schema and the Story line check; a valid one is shown in the planning view with its
 // number, tier and why; an invalid one is refused with its problems, shown in the view and sent to
-// the session as its next message, at most `AUTO_REFUSALS_MAX` answers in a row. A confirmed
+// the session as its next message, at most `AUTO_TURNS_MAX` answers in a row. A confirmed
 // proposal becomes lane targets to the story standard.
 // A proposal that claims a status is refused by the schema in every kind and part, and nothing
 // reaches the lane or the gate before the maintainer confirms (DIPO-495).
@@ -18,7 +18,7 @@ import { withTempDir } from "@dipsaus-orchestrator/testkit";
 import { revisedDescription, storyDescription } from "../../src/backlog/lane";
 import { CommandError } from "../../src/commands/errors";
 import {
-  AUTO_REFUSALS_MAX,
+  AUTO_TURNS_MAX,
   fileTargetOf,
   proposalBlocks,
   readProposals,
@@ -301,13 +301,13 @@ describe("proposals in a planning session (DIPO-450)", () => {
       w.answerText = () => blocksOf(invalid);
       await w.sessions.start(commandContext(w), { kind: "plan", goal: "Export" });
       // Each refusal is the session's next message, and its answer is refused again, up to the cap.
-      for (let i = 1; i <= AUTO_REFUSALS_MAX; i++) {
+      for (let i = 1; i <= AUTO_TURNS_MAX; i++) {
         await until(() => messagesOf(w).length === i);
         w.t.clock.advance(1_000);
         await until(() => viewOf(w)?.turns === i + 1 && viewOf(w)?.state === "waiting");
       }
       const sent = messagesOf(w);
-      expect(sent).toHaveLength(AUTO_REFUSALS_MAX);
+      expect(sent).toHaveLength(AUTO_TURNS_MAX);
       expect(sent[0]).toContain("[dipo] dipo refused a proposal block of your last answer");
       expect(sent[0]).toContain("tier: Invalid option");
       const view = PlanningView.parse(viewOf(w));

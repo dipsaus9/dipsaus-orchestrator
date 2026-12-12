@@ -62,6 +62,21 @@ export function workingSpans(options: {
   ];
 }
 
+/**
+ * What the session waits for before it goes on (DIPO-622), under the conversation while its model
+ * session waits: the maintainer's decision or message, or a filing that has not landed.
+ */
+export function waitsSpans(waitsFor: string, ascii: boolean): Span[] {
+  const dot = ascii ? "-" : "·";
+  const words =
+    waitsFor === "maintainer"
+      ? "waiting for you"
+      : waitsFor === "filing"
+        ? "waiting for filing"
+        : `waiting for ${waitsFor}`;
+  return [{ text: `${dot} ${words}`, role: "subtle" }];
+}
+
 /** What a card asks, as its title, the text it holds, the engine's line on it and the question. */
 interface AskText {
   readonly title: string;

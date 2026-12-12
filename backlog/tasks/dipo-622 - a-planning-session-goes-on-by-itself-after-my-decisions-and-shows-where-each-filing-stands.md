@@ -3,10 +3,10 @@ id: DIPO-622
 title: >-
   a planning session goes on by itself once my decisions have landed and shows
   when its stories merged
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-11 15:06'
-updated_date: '2026-12-11 15:42'
+updated_date: '2026-12-12 11:27'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -21,6 +21,27 @@ references:
   - packages/tui/src/planning.tsx
   - packages/tui/src/chat-talk.ts
   - docs/decisions/0022-planning-sessions.md
+modified_files:
+  - docs/decisions/0022-planning-sessions.md
+  - packages/contract/schema/commands.schema.json
+  - packages/contract/schema/events.schema.json
+  - packages/contract/schema/reads.schema.json
+  - packages/contract/schema/work.schema.json
+  - packages/contract/src/work.ts
+  - packages/engine/src/create/commands.ts
+  - packages/engine/src/prompts/contract/assistant-box.md
+  - packages/engine/src/run/planning-proposals.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/engine/test/prompts/golden/system-assistant-box-assistant.md
+  - packages/engine/test/prompts/planning-contract.test.ts
+  - packages/engine/test/run/chat-cards.test.ts
+  - packages/engine/test/run/planning-auto-turn.test.ts
+  - packages/engine/test/run/planning-filing-review.test.ts
+  - packages/engine/test/run/planning-proposals.test.ts
+  - packages/engine/test/run/planning-questions.test.ts
+  - packages/tui/src/chat-talk.ts
+  - packages/tui/src/planning.test.tsx
+  - packages/tui/src/planning.tsx
 priority: high
 type: feature
 ordinal: 576000
@@ -80,7 +101,22 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Once every proposal and question of a turn is decided and its filings landed (on the base, failed, or no story to wait for), the session gets its next turn by itself as a notes-only item; a turn that showed a card waits for the maintainer
-- [ ] #2 One counter of automatic turns in a row, reset by any maintainer input (message, answer, confirm, decline, edit, card No) and not by a delivery, stops dipo-only chains at a cap; an automatic turn (and the filing review's findings) records no maintainer message and starts no model session; the chat says what the planner waits for
-- [ ] #3 The chat shows a filed story as on the base once its backlog PR merged, and the planning prompt and ADR 0022 describe the automatic turn
+- [x] #1 Once every proposal and question of a turn is decided and its filings landed (on the base, failed, or no story to wait for), the session gets its next turn by itself as a notes-only item; a turn that showed a card waits for the maintainer
+- [x] #2 One counter of automatic turns in a row, reset by any maintainer input (message, answer, confirm, decline, edit, card No) and not by a delivery, stops dipo-only chains at a cap; an automatic turn (and the filing review's findings) records no maintainer message and starts no model session; the chat says what the planner waits for
+- [x] #3 The chat shows a filed story as on the base once its backlog PR merged, and the planning prompt and ADR 0022 describe the automatic turn
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-12 11:27 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 3, failed 2
+- Budget used: 339,039 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->

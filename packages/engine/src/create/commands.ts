@@ -446,7 +446,10 @@ function nextUpOf(core: Core, story: StoryServices, runs: EngineRuns, workRun: W
 function listenForIdeas(core: Core, runs: EngineRuns): void {
   core.changes.listen((office) => runs.audits.poke(office));
   // A confirmed fix's line in its thread follows the story to started, merged or parked (0026).
-  core.changes.listen((office) => runs.planning.refreshFixes(office));
+  core.changes.listen((office) => {
+    runs.planning.refreshFixes(office);
+    runs.planning.refreshFilings(office);
+  });
   core.lifecycle.onTransition((change) => {
     if (change.to === "running") runs.audits.retryAll(core.offices.loadedOffices());
   });
