@@ -1,10 +1,10 @@
 ---
 id: DIPO-639
 title: a pnpm 12 office installs from the package cache it filled
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-13 17:50'
-updated_date: '2026-12-13 18:01'
+updated_date: '2026-12-13 18:13'
 labels:
   - 'tier:M'
   - 'role:developer'
