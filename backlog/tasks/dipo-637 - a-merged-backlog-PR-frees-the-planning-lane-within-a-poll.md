@@ -1,10 +1,10 @@
 ---
 id: DIPO-637
 title: a merged backlog PR frees the planning lane within a poll
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-13 15:12'
-updated_date: '2026-12-13 18:02'
+updated_date: '2026-12-13 19:02'
 labels:
   - 'tier:M'
   - 'role:developer'
