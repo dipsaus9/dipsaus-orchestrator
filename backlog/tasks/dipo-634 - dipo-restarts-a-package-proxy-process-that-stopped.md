@@ -4,7 +4,7 @@ title: dipo restarts a package proxy process that stopped
 status: Refined
 assignee: []
 created_date: '2026-12-13 10:22'
-updated_date: '2026-12-13 10:22'
+updated_date: '2026-12-13 10:24'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -15,6 +15,7 @@ references:
   - packages/engine/src/box/safe-chain-box.ts
   - packages/engine/src/box/safe-chain.ts
   - packages/engine/src/box/workers.ts
+  - packages/engine/src/box/web-proxy.ts
 priority: high
 type: bug
 ordinal: 587000
@@ -25,14 +26,15 @@ ordinal: 587000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Story: As maintainer I want dipo to notice when its package proxy stops and start it again, so that a story's install never hangs for fifteen minutes on a proxy that is gone.
 
-Why (2026-12-13, maintainer, field test of a new office): from 09:36 to 10:20 UTC every start in the presentations office hung in `pnpm install` until the 15-minute install timeout (TALK-7, 8 and 9, twice, and TALK-7 again). The Safe-Chain box `dipo-safe-chain-8c27d45229ee4ea1` still ran its pypi process and the socat forward of the npm port, but its npm Safe-Chain process had ended at 09:36:21 (its log's last line: `Log ended, command: bun install`), two minutes after the box started. pnpm retried against the dead port with no output. The dipo office did not notice because its boxes install from the package cache. A `dipo daemon restart` made a new Safe-Chain box and the next start went through.
+Why (2026-12-13, maintainer, field test of a new office): from 09:36 to 10:20 UTC every start in the presentations office hung in `pnpm install` until the 15-minute install timeout (TALK-7, 8 and 9, twice, and TALK-7 again). The Safe-Chain box `dipo-safe-chain-8c27d45229ee4ea1` still ran its pypi process and the socat forward of the npm port, but its npm Safe-Chain process had ended at 09:36:21 (its log's last line: `Log ended, command: bun install`), about a minute after the box started. pnpm retried against the dead port with no output. The dipo office did not notice because its boxes install from the package cache. A `dipo daemon restart` made a new Safe-Chain box and the next start went through.
 
-In the code: packages/engine/src/box/safe-chain-restart.ts (DIPO-625) replaces Safe-Chain's processes on a timer before their leaf certificates expire, but nothing checks that each process is still alive between restarts. packages/engine/src/box/safe-chain-box.ts keeps the route open while the box runs; the holder (packages/engine/src/box/safe-chain.ts `holderScript`, `bun install` for npm) is the process that ended.
+In the code: the route watches only the exec of the start script (DIPO-625 `#watch` in packages/engine/src/box/safe-chain-restart.ts), and that script ends in `wait`, so it ends only once every Safe-Chain process and forwarder has ended; one process that ends is never noticed. DIPO-625's restarts did not cause it: the first is due about 50 minutes after start, and a restart's retire would also have stopped the pypi process. The holder only ends on a signal, so Safe-Chain's npm process itself ended; why is not known. With npm gone, socat still accepts, so the registry tunnel's connect succeeds and the forwarder then closes without a byte; pnpm retries quietly.
 
 Change:
 
-- dipo checks each Safe-Chain process of the route on a short interval (and before a box's install starts); a process that has ended is started again the way a DIPO-625 restart starts one, with one warn log line and one notice naming the ecosystem and the last lines of its log.
-- A box install whose registry tunnel gets no answer from the proxy fails within a minute with `the package proxy does not answer`, instead of hanging until the install timeout.
+- dipo checks each Safe-Chain process of the route on a short interval (and before a box's install starts); when one has ended, dipo starts a new generation through the DIPO-625 restart, with one warn log line and one notice naming the ecosystem and the last lines of its log.
+- A registry tunnel that Safe-Chain's forwarder closes before sending any byte is answered 502 with `the Safe-Chain box did not answer` and starts the process check at once; a box install checks the route's processes first and waits for the restart, or fails at once with the restart's reason.
+- A new generation serves no tunnel before the DIPO-625 checks pass (same CA, malware list loaded); a failed restart ends the route as today.
 
 Not in this story: why the holder ended (logged, followed up when it recurs), and Safe-Chain versions.
 
@@ -44,7 +46,7 @@ test_plan:
     - kind: "automated"
       check: "(unit) with a fake route whose npm process has ended, the check starts it again, writes one warn line and one notice with its log tail; fails on main"
     - kind: "automated"
-      check: "(unit) an install whose proxy port refuses or does not answer fails within a minute with the package proxy does not answer"
+      check: "(unit) a registry tunnel whose forwarder closes before any byte is answered 502 with the Safe-Chain box did not answer and starts the process check"
     - kind: "automated"
       check: "(box) kill the npm Safe-Chain process in a real Safe-Chain box; within the check interval it runs again and an install through it passes"
     - kind: "manual"
@@ -55,7 +57,8 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A Safe-Chain process of the route that has ended is noticed and started again, with one warn line and one notice that names it and its log tail
-- [ ] #2 An install whose package proxy does not answer fails within a minute with that reason instead of hanging until the install timeout
+- [ ] #1 A Safe-Chain process of the route that has ended is noticed and a new generation starts through the DIPO-625 restart, with one warn line and one notice that names it and its log tail
+- [ ] #2 A registry tunnel that the forwarder closes before any byte is answered 502 with the Safe-Chain box did not answer and starts the check; a box install checks the processes first and waits for the restart or fails at once with its reason
 - [ ] #3 A box test kills the npm process in a real Safe-Chain box and an install through it passes afterwards
+- [ ] #4 A new generation serves no tunnel before the DIPO-625 checks pass; a failed restart ends the route as today, with a test against the real restart script
 <!-- AC:END -->
