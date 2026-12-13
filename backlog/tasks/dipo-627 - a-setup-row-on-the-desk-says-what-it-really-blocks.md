@@ -1,10 +1,10 @@
 ---
 id: DIPO-627
 title: a setup row on the desk says what it really blocks
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-13 09:22'
-updated_date: '2026-12-13 09:24'
+updated_date: '2026-12-13 10:50'
 labels:
   - 'tier:S'
   - 'role:developer'
