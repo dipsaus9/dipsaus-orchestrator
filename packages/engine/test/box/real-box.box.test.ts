@@ -68,7 +68,10 @@ import { cleanEnv, withTempDir } from "@dipsaus-orchestrator/testkit";
 
 import { statsArgs } from "../../src/box/apple-args";
 import {
+  BOX_PNPM_STORE,
+  boxCacheEnv,
   boxCacheInstall,
+  boxCachePrepare,
   createBoxWithPackageCache,
   ensurePackageCache,
 } from "../../src/box/cache";
@@ -76,7 +79,13 @@ import { ensureBoxImage } from "../../src/box/build-box";
 import { packFolder } from "../../src/box/code";
 import { describeBox } from "../../src/box/image";
 import { AppleContainerBoxes } from "../../src/box/apple-container";
-import { BoxError, type BoxExecOptions, boxName, isBoxTimedOut } from "../../src/box/port";
+import {
+  BOX_PACKAGE_CACHE_PATH,
+  BoxError,
+  type BoxExecOptions,
+  boxName,
+  isBoxTimedOut,
+} from "../../src/box/port";
 import {
   BoxWebRoute,
   type RunningBoxWebRoute,
@@ -848,6 +857,205 @@ if (registers) {
             // The fill only fetches: no package was built, so the store holds no side effects.
             expect(files.some((file) => file.includes("side-effects"))).toBe(false);
           } finally {
+            await route.close();
+          }
+        });
+      },
+      BUILD_TIMEOUT_MS,
+    );
+
+    it(
+      "installs a pnpm 12 project from the cache it filled, and no box can change the cache (DIPO-639)",
+      async () => {
+        const env = cleanEnv();
+        const cliEnv = {
+          PATH: env["PATH"] ?? "/usr/bin:/bin:/usr/local/bin",
+          HOME: env["HOME"] ?? "/",
+        };
+        await withTempDir(async (dir) => {
+          const root = join(dir, "package-cache");
+          const toolsRoot = join(dir, "box-net-tools");
+          const boxes = new AppleContainerBoxes({
+            stateLabel: cleanup.stateLabel,
+            spawn: systemSpawn,
+            clock: systemClock,
+            env: cliEnv,
+            packageCacheRoot: root,
+            netToolsRoot: toolsRoot,
+          });
+          expect(await boxes.check()).toMatchObject({ ok: true });
+          const network = await boxes.network();
+          const route = new BoxWebRoute<RunningBoxWebRoute>(async () => {
+            const started = await startBoxWebRoute(
+              network,
+              {
+                info: () => undefined,
+                boxes,
+                clock: systemClock,
+                scratchRoot: join(dir, "scratch"),
+                toolsRoot,
+                caFile: join(dir, "safe-chain", "ca.pem"),
+              },
+              { clock: systemClock },
+            );
+            if (!started.ok) throw new Error(started.reason);
+            return started.route;
+          });
+          const { image } = describeBox(
+            { packages: [] },
+            { pnpm: { version: "12.29.0", evidence: "packageManager" } },
+          );
+          const built = await ensureBoxImage(
+            {
+              info: () => undefined,
+              boxes,
+              route,
+              scratchRoot: join(dir, "scratch"),
+              toolsRoot,
+              clock: systemClock,
+            },
+            image,
+          );
+          // `packageManager` makes pnpm 12 write a lockfile of two documents: the environment
+          // document (the `@pnpm/exe` packages) first, then the project's.
+          const manifest =
+            '{ "name": "pnpm12-probe", "packageManager": "pnpm@12.29.0", "dependencies": { "is-number": "7.0.0" } }\n';
+          const helperRun = `test-${crypto.randomUUID().slice(0, 8)}`;
+          const helper = boxName(helperRun);
+          let lock = "";
+          try {
+            await boxes.create({
+              runId: helperRun,
+              image: built.tag,
+              network,
+              netTools: built.netTools,
+            });
+            await boxes.start(helper);
+            const helperRoute = await route.acquire(helper);
+            await boxes.copyIn(helper, helperRoute.caFile, "/ca.pem");
+            await boxes.exec(helper, ["mkdir", "-p", "/work"]);
+            writeFileSync(join(dir, "package.json"), manifest);
+            await boxes.copyIn(helper, join(dir, "package.json"), "/work/package.json");
+            const locked = await boxes.exec(
+              helper,
+              ["pnpm", "install", "--lockfile-only", "--ignore-scripts"],
+              {
+                cwd: "/work",
+                env: {
+                  https_proxy: helperRoute.url,
+                  HTTPS_PROXY: helperRoute.url,
+                  NODE_EXTRA_CA_CERTS: "/ca.pem",
+                },
+                timeoutMs: PULL_TIMEOUT_MS,
+              },
+            );
+            expect(locked.code).toBe(0);
+            await boxes.copyOut(helper, "/work/pnpm-lock.yaml", join(dir, "pnpm-lock.yaml"));
+            lock = readFileSync(join(dir, "pnpm-lock.yaml"), "utf8");
+          } finally {
+            await route.release(helper);
+            await boxes.delete(helper).catch(() => {});
+          }
+          expect(lock.split("\n").filter((line) => line === "---").length).toBeGreaterThanOrEqual(
+            1,
+          );
+          const names = [
+            `test-${crypto.randomUUID().slice(0, 8)}`,
+            `test-${crypto.randomUUID().slice(0, 8)}`,
+          ];
+          try {
+            const filled = await ensurePackageCache({
+              root,
+              info: () => undefined,
+              image: { tag: built.tag, toolchain: image.toolchain, netTools: built.netTools },
+              route,
+              source: {
+                commit: "test",
+                lockfile: { name: "pnpm-lock.yaml", manager: "pnpm" as const, text: lock },
+                files: [{ path: "package.json", text: manifest }],
+              },
+              boxes,
+            });
+            const hostFiles = listFiles(filled.path);
+            const prepare = boxCachePrepare("pnpm");
+            expect(prepare).not.toBeNull();
+            const cache = `${BOX_PACKAGE_CACHE_PATH}/pnpm`;
+            const sh = (box: string, script: string) =>
+              boxes.exec(box, ["sh", "-c", script], { cwd: "/work" });
+
+            // A box starts, takes its own writable view of the index, and installs offline.
+            const started: string[] = [];
+            for (const run of names) {
+              const box = boxName(run);
+              await boxes.create({
+                runId: run,
+                image: built.tag,
+                network,
+                netTools: built.netTools,
+                packageCache: filled.path,
+              });
+              await boxes.start(box);
+              started.push(box);
+              await boxes.exec(box, ["mkdir", "-p", "/work"]);
+              await boxes.copyIn(box, join(dir, "package.json"), "/work/package.json");
+              await boxes.copyIn(box, join(dir, "pnpm-lock.yaml"), "/work/pnpm-lock.yaml");
+            }
+            const [first, second] = started as [string, string];
+            expect((await boxes.exec(first, prepare!, { cwd: "/work" })).code).toBe(0);
+            const install = await boxes.exec(
+              first,
+              ["pnpm", "install", "--frozen-lockfile", "--offline"],
+              { cwd: "/work", env: boxCacheEnv("pnpm"), timeoutMs: PULL_TIMEOUT_MS },
+            );
+            fact(`pnpm 12 offline install from the cache: ${JSON.stringify(install)}`);
+            expect(install.code).toBe(0);
+            expect(
+              (await boxes.exec(first, ["test", "-f", "/work/node_modules/is-number/package.json"]))
+                .code,
+            ).toBe(0);
+            expect(listFiles(filled.path)).toEqual(hostFiles);
+
+            // Every write to the mount fails, through the store's own folder too: a write, a
+            // delete, a rename over a store file, a symlink and a hard link into the store.
+            const version = (await sh(first, `ls ${cache} | grep '^v' | head -1`)).stdout.trim();
+            const store = `${BOX_PNPM_STORE}/${version}`;
+            const file = (
+              await sh(first, `find ${cache}/${version}/files -type f | head -1`)
+            ).stdout.trim();
+            for (const write of [
+              `touch ${cache}/${version}/x`,
+              `echo changed > ${file}`,
+              `echo changed > ${cache}/${version}/index.db`,
+              `rm -f ${file}`,
+              `rm -rf ${cache}/${version}/files`,
+              `echo x > /tmp/other && mv /tmp/other ${file}`,
+              `echo x > /tmp/other && mv /tmp/other ${cache}/${version}/index.db`,
+              `ln -sf /tmp/other ${file}`,
+              `ln /tmp/other ${cache}/${version}/hard`,
+              // Through the writable view: the package files are the mount's own.
+              `echo changed > ${store}/files/$(basename $(dirname ${file}))/$(basename ${file})`,
+              `touch ${store}/files/x`,
+              `rm -f ${store}/files/$(basename $(dirname ${file}))/$(basename ${file})`,
+              `ln /tmp/other ${store}/files/hard`,
+              `ln -sf /tmp/other ${store}/files/link`,
+            ]) {
+              const tried = await sh(first, write);
+              expect(tried.code).not.toBe(0);
+            }
+            expect(listFiles(filled.path)).toEqual(hostFiles);
+
+            // A box ruins its own copy of the index; another box's install is unchanged.
+            await sh(first, `echo garbage > ${store}/index.db`);
+            expect((await boxes.exec(second, prepare!, { cwd: "/work" })).code).toBe(0);
+            const other = await boxes.exec(
+              second,
+              ["pnpm", "install", "--frozen-lockfile", "--offline"],
+              { cwd: "/work", env: boxCacheEnv("pnpm"), timeoutMs: PULL_TIMEOUT_MS },
+            );
+            expect(other.code).toBe(0);
+            expect(listFiles(filled.path)).toEqual(hostFiles);
+          } finally {
+            for (const run of names) await boxes.delete(boxName(run)).catch(() => {});
             await route.close();
           }
         });

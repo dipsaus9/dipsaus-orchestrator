@@ -103,6 +103,7 @@ import { ensureBoxImage } from "./build-box";
 import {
   type BaseLockfile,
   boxCacheEnv,
+  boxCachePrepare,
   type CacheManager,
   cacheSkipReason,
   ensurePackageCache,
@@ -202,6 +203,8 @@ export const BOX_FINISH_WAIT_MS = 15 * 60_000;
  * refused (`BOX_REST_WAIT_CODE`) as a box that could not be made ready.
  */
 export const BOX_SESSION_REST_WAIT_MS = BOX_FINISH_WAIT_MS;
+/** The deadline of the box's preparing its writable view of the package cache (DIPO-639). */
+export const BOX_CACHE_PREPARE_MS = 60_000;
 
 /** The `BoxError` code of a session that waited past `BOX_SESSION_REST_WAIT_MS` for a rest. */
 export const BOX_REST_WAIT_CODE = "box.restPending";
@@ -351,6 +354,8 @@ export type BoxWorkerInstall = BoxInstallResult & {
    * that install's reason.
    */
   readonly cacheFallback?: string;
+  /** The output of that failed install (untrusted box text), for the notice's fenced block. */
+  readonly cacheFallbackOutput?: string;
 };
 
 export interface BoxWorkersDeps {
@@ -1660,7 +1665,22 @@ export class BoxWorkers {
         },
       );
     const manager = this.#cached.get(input.runId);
-    let result: BoxWorkerInstall = await run(manager === undefined ? {} : boxCacheEnv(manager));
+    // The box's own writable view of the store's index (DIPO-639); the package files stay read-only.
+    const prepare = manager === undefined ? null : boxCachePrepare(manager);
+    let prepared: BoxInstallResult = { ok: true };
+    if (prepare !== null) {
+      prepared = await runBoxInstall(
+        {
+          boxes: this.#deps.boxes,
+          clock: this.#deps.code.clock,
+          ...(this.#deps.warn === undefined ? {} : { warn: this.#deps.warn }),
+        },
+        { box, commands: [prepare], env: BOX_IMAGE_ENV, timeoutMs: BOX_CACHE_PREPARE_MS },
+      );
+    }
+    let result: BoxWorkerInstall = prepared.ok
+      ? await run(manager === undefined ? {} : boxCacheEnv(manager))
+      : { ...prepared, reason: "the package cache's writable index could not be made in the box" };
     // A second try only helps in a box that still runs and was not ended at the deadline.
     if (
       manager !== undefined &&
@@ -1674,7 +1694,11 @@ export class BoxWorkers {
         reason: result.reason,
         output: result.output,
       });
-      result = { ...(await run({})), cacheFallback: result.reason };
+      result = {
+        ...(await run({})),
+        cacheFallback: result.reason,
+        cacheFallbackOutput: result.output,
+      };
     }
     if (result.ok) {
       this.#deps.info?.("the install in the box passed", {

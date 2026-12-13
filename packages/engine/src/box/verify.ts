@@ -341,7 +341,7 @@ async function boundedExec(
 // the box's web route (`BoxWorkers.install`). The reason of a failure names the command, the exit
 // and the deadline, never the box's output. The cleaned tail of the output is kept apart. Box
 // output is untrusted text (0008), so it appears in two places only: the daemon's log, in a
-// debug-only field, and the claim's setup-failed notice, where `boxOutputBlock` puts its last
+// debug-only field, the claim's setup-failed notice and the package cache fallback's notice (DIPO-639), where `boxOutputBlock` puts its last
 // `BOX_OUTPUT_NOTICE_LINES` lines after the reason, secret-redacted, cleaned by `cleanText` and
 // inside a fenced block that says whose text it is, so it cannot pass as dipo's own.
 

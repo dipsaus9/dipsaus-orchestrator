@@ -79,7 +79,9 @@ export type {
   BoxState,
 } from "./port";
 export {
+  BOX_PNPM_STORE,
   boxCacheEnv,
+  boxCachePrepare,
   boxCacheInstall,
   CACHE_LOCKFILES,
   cacheSkipReason,

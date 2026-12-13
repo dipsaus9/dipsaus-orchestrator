@@ -898,6 +898,27 @@ describe("the package cache of a box run (DIPO-295)", () => {
       ),
     ]);
   });
+
+  it("shows the last 20 lines of the failed cached install, fenced and redacted, in the fallback notice", async () => {
+    story("TASK-1", "Ready");
+    world.boxCache = { kind: "mounted", path: "/cache/key", manager: "pnpm", filled: true };
+    const token = `ghp_${"a".repeat(36)}`;
+    const lines = Array.from({ length: 30 }, (_, i) => `pnpm line ${i + 1}`);
+    world.boxInstall = {
+      ok: true,
+      cacheFallback: "the install (pnpm install --frozen-lockfile) exited 1 in the box",
+      cacheFallbackOutput: [...lines, `token ${token}`].join("\n"),
+    };
+    const boxed = resultOf<RunResult>(await run({ stories: ["TASK-1"], box: true }));
+    expect(boxed.started).toHaveLength(1);
+    const text = String(cacheNotices()[0]?.delta["text"]);
+    expect(text).toContain("text from the box, not from dipo");
+    expect(text).toContain("```text\npnpm line 12\n");
+    expect(text).not.toContain("pnpm line 11\n");
+    expect(text).toContain("token [redacted]");
+    expect(text).not.toContain(token);
+    expect(text.split("\n").filter((l) => l.startsWith("pnpm line "))).toHaveLength(19);
+  });
 });
 
 /**

@@ -42,6 +42,8 @@
 //   through `boxCacheEnv`: the variables that point its manager at the read-only cache, offline
 //   first, for that install only. Each office's root is `PACKAGE_CACHE_DIR/<office>` in dipo's
 //   state folder (`officePackageCacheRoot`).
+//   pnpm 11 and later also needs a writable index, so the box first makes its own store folder
+//   from the mount (`boxCachePrepare`, DIPO-639): the index copied, the package files linked.
 
 import { createHash, randomUUID } from "node:crypto";
 import {
@@ -885,8 +887,8 @@ export function boxCacheEnv(manager: CacheManager): Readonly<Record<string, stri
       };
     case "pnpm":
       return {
-        npm_config_store_dir: cache,
-        pnpm_config_store_dir: cache,
+        npm_config_store_dir: BOX_PNPM_STORE,
+        pnpm_config_store_dir: BOX_PNPM_STORE,
         npm_config_prefer_offline: "true",
         pnpm_config_prefer_offline: "true",
         npm_config_package_import_method: "copy",
@@ -895,6 +897,42 @@ export function boxCacheEnv(manager: CacheManager): Readonly<Record<string, stri
         pnpm_config_side_effects_cache_readonly: "true",
       };
   }
+}
+
+/** Where the box's own writable view of the pnpm store lies, in the box's own filesystem. */
+export const BOX_PNPM_STORE = "/tmp/dipo-pnpm-store";
+
+/**
+ * What the box runs before the office's install from the cache (DIPO-639), or null when the
+ * manager needs nothing. pnpm 11 and later keeps a SQLite index (`index.db`) in the store and opens
+ * it for writing, and registers the project in the store's `projects` folder; on the read-only
+ * mount that finds no package, so the install fails. The box gets its own store folder
+ * (`BOX_PNPM_STORE`, in the box's filesystem, gone with the box) that holds a copy of each store
+ * version's regular files (the index) and a symbolic link to each of its folders but `projects`,
+ * so the package files stay the read-only mount's: a write through a link fails, and no box
+ * changes what another reads.
+ */
+export function boxCachePrepare(manager: CacheManager): [string, ...string[]] | null {
+  if (manager !== "pnpm") return null;
+  const cache = posix.join(BOX_PACKAGE_CACHE_PATH, manager);
+  return [
+    "/bin/sh",
+    "-c",
+    [
+      "set -e",
+      `rm -rf '${BOX_PNPM_STORE}'`,
+      `mkdir -p '${BOX_PNPM_STORE}'`,
+      `for v in '${cache}'/*/; do`,
+      `  n=$(basename "$v"); mkdir -p '${BOX_PNPM_STORE}'/"$n"/projects`,
+      `  for f in "$v"*; do`,
+      `    b=$(basename "$f")`,
+      `    if [ "$b" = projects ]; then continue; fi`,
+      `    if [ -d "$f" ]; then ln -s "$f" '${BOX_PNPM_STORE}'/"$n"/"$b"`,
+      `    else cp "$f" '${BOX_PNPM_STORE}'/"$n"/"$b" && chmod u+w '${BOX_PNPM_STORE}'/"$n"/"$b"; fi`,
+      "  done",
+      "done",
+    ].join("\n"),
+  ];
 }
 
 /** The most characters of a message a skip reason carries. */
