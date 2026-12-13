@@ -983,8 +983,10 @@ if (registers) {
             const sh = (box: string, script: string) =>
               boxes.exec(box, ["sh", "-c", script], { cwd: "/work" });
 
-            // A box starts, takes its own writable view of the index, and installs offline.
+            // A box starts, takes its own writable view of the index, and installs.
             const started: string[] = [];
+            const routeEnv = new Map<string, Record<string, string>>();
+            const installEnv = (box: string) => ({ ...boxCacheEnv("pnpm"), ...routeEnv.get(box) });
             for (const run of names) {
               const box = boxName(run);
               await boxes.create({
@@ -999,15 +1001,24 @@ if (registers) {
               await boxes.exec(box, ["mkdir", "-p", "/work"]);
               await boxes.copyIn(box, join(dir, "package.json"), "/work/package.json");
               await boxes.copyIn(box, join(dir, "pnpm-lock.yaml"), "/work/pnpm-lock.yaml");
+              // As a story box installs: through its web route, so pnpm 12 can fetch the package
+              // metadata its supply-chain check needs, which `pnpm fetch` leaves out of the store.
+              const boxRoute = await route.acquire(box);
+              await boxes.copyIn(box, boxRoute.caFile, "/ca.pem");
+              routeEnv.set(box, {
+                https_proxy: boxRoute.url,
+                HTTPS_PROXY: boxRoute.url,
+                NODE_EXTRA_CA_CERTS: "/ca.pem",
+              });
             }
             const [first, second] = started as [string, string];
             expect((await boxes.exec(first, prepare!, { cwd: "/work" })).code).toBe(0);
-            const install = await boxes.exec(
-              first,
-              ["pnpm", "install", "--frozen-lockfile", "--offline"],
-              { cwd: "/work", env: boxCacheEnv("pnpm"), timeoutMs: PULL_TIMEOUT_MS },
-            );
-            fact(`pnpm 12 offline install from the cache: ${JSON.stringify(install)}`);
+            const install = await boxes.exec(first, ["pnpm", "install", "--frozen-lockfile"], {
+              cwd: "/work",
+              env: installEnv(first),
+              timeoutMs: PULL_TIMEOUT_MS,
+            });
+            fact(`pnpm 12 install from the cache: ${JSON.stringify(install)}`);
             expect(install.code).toBe(0);
             expect(
               (await boxes.exec(first, ["test", "-f", "/work/node_modules/is-number/package.json"]))
@@ -1047,11 +1058,11 @@ if (registers) {
             // A box ruins its own copy of the index; another box's install is unchanged.
             await sh(first, `echo garbage > ${store}/index.db`);
             expect((await boxes.exec(second, prepare!, { cwd: "/work" })).code).toBe(0);
-            const other = await boxes.exec(
-              second,
-              ["pnpm", "install", "--frozen-lockfile", "--offline"],
-              { cwd: "/work", env: boxCacheEnv("pnpm"), timeoutMs: PULL_TIMEOUT_MS },
-            );
+            const other = await boxes.exec(second, ["pnpm", "install", "--frozen-lockfile"], {
+              cwd: "/work",
+              env: installEnv(second),
+              timeoutMs: PULL_TIMEOUT_MS,
+            });
             expect(other.code).toBe(0);
             expect(listFiles(filled.path)).toEqual(hostFiles);
           } finally {
