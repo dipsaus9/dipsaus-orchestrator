@@ -9,6 +9,9 @@
 // (`restartMarginMs`), where dipo's own is 10 minutes of the leaf's hour.
 // - A restart in the same box: the same CA, a fresh leaf for registry.npmjs.org, an install through
 //   the route passes, the log holds the lines from before it, and the old generation is stopped.
+// - A Safe-Chain process that ended (DIPO-634): the npm process is killed in the real box; within the
+//   check interval it runs again in a new generation, its end is logged with the log's tail, and an
+//   install through the route passes; a registry tunnel in between is answered 502 or waits.
 // - A session that spans a restart reads back the refusal it asked for after it.
 // - A tunnel opened before the restart finishes on the old process; tunnels opened all through the
 //   restart, switch included, all pass (those during the switch wait for the new forwarder); one
@@ -279,6 +282,34 @@ if (registers) {
     );
 
     it(
+      "starts the npm process again when it ended, and an install through the route passes (DIPO-634)",
+      async () => {
+        const { route, logs, box, ended } = await start({
+          restartMarginMs: SAFE_CHAIN_RESTART_MARGIN_MS,
+          checkIntervalMs: 2_000,
+        });
+        try {
+          const ca = await Bun.file(route.caFile).text();
+          expect(await exchange(route, ca, SAFE_CHAIN_CHECK_ALLOWED_URL)).toBe(200);
+          expect(await route.ready?.()).toBeNull();
+          // Its process ends, as the one of the field test did; its forwarder stays.
+          expect(await works(box, `kill -9 "$(cat ${SAFE_CHAIN_RUN_DIR}/pid/npm.0)"`)).toBe(true);
+          await waitFor(() => restarted(logs, 1), "the process was started again", 120_000);
+          const warned = logs.filter((entry) => entry.message.includes("ended in its box"));
+          fact(`ended: ${JSON.stringify(warned.map((entry) => entry.fields))}`);
+          expect(warned).toHaveLength(1);
+          expect(ended).toContain("safeChainProcessEnded");
+          expect(await exchange(route, ca, SAFE_CHAIN_CHECK_ALLOWED_URL)).toBe(200);
+          expect(await exchange(route, ca, SAFE_CHAIN_CHECK_BLOCKED_URL)).toBe(403);
+          expect(await route.ready?.()).toBeNull();
+        } finally {
+          await route.stop();
+        }
+      },
+      TIMEOUT_MS,
+    );
+
+    it(
       "reads back a refusal asked for by a session that spans a restart",
       async () => {
         const { route, logs, box } = await start();
@@ -378,9 +409,9 @@ if (registers) {
         expect(
           await exchange(route, ca, SAFE_CHAIN_CHECK_ALLOWED_URL).catch((e: Error) => e.message),
         ).toContain("503");
-        expect(events.filter((e) => e.kind === "direct" && e.host.endsWith("npmjs.org"))).toEqual(
-          [],
-        );
+        expect(
+          events.filter((e) => e.kind === "direct" && !e.upstream && e.host.endsWith("npmjs.org")),
+        ).toEqual([]);
         await route.stop();
       },
       TIMEOUT_MS,
@@ -406,9 +437,9 @@ if (registers) {
         await waitFor(() => ended.length === 1, "the route ended", 300_000);
         fact(`ended after a restart that could not load its list: ${ended.join(", ")}`);
         expect(ended).toEqual(["safeChainEnded"]);
-        expect(events.filter((e) => e.kind === "direct" && e.host.endsWith("npmjs.org"))).toEqual(
-          [],
-        );
+        expect(
+          events.filter((e) => e.kind === "direct" && !e.upstream && e.host.endsWith("npmjs.org")),
+        ).toEqual([]);
         await route.stop();
       },
       TIMEOUT_MS,
@@ -438,6 +469,7 @@ if (registers) {
             events.filter(
               (e) =>
                 e.kind === "direct" &&
+                !e.upstream &&
                 (e.host.endsWith("npmjs.org") || e.host.endsWith("pypi.org")),
             ),
           ).toEqual([]);

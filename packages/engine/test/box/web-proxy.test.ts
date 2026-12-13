@@ -1370,6 +1370,7 @@ describe.skipIf(!TCP_RUNS)("the Safe-Chain upstream listener", () => {
       host: "malware-list.aikido.dev",
       port: 443,
       address: "203.0.113.7",
+      upstream: true,
     });
     done.socket.destroy();
   });
