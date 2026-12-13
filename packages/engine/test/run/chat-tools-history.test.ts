@@ -206,6 +206,7 @@ describe("the history, run, run_tail and background tools (0025)", () => {
       "git_show",
       "git_diff",
       "history",
+      "settings",
       "run",
       "run_tail",
       "background",

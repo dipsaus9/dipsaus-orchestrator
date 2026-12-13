@@ -615,6 +615,7 @@ function engineBoxWorkers(
               summarySettings(options.offices.config(office)),
             ),
           version: options.version,
+          config: (office) => options.offices.config(office),
           journal: liveEntries,
           checksRoot: join(options.stateDir, CHAT_CHECKS_DIR),
           checksChanged: (office, checks) => showChecks(options, office, checks),

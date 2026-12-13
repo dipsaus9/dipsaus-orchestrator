@@ -11,7 +11,7 @@
 // story or a review fenced as data with its source, cut to `CHAT_RESULT_MAX_CHARS` at a line and
 // then scrubbed (`scrubResultText`). A limit or a failed read is a tool error the model reads.
 //
-// The tools built so far: `story`, `gate`, `desk`, `queue`, `office`, `history`, `run`, `run_tail`,
+// The tools built so far: `story`, `gate`, `desk`, `queue`, `office`, `history`, `settings`, `run`, `run_tail`,
 // `background`, `backlog_prs`, `drafts`, `retro`, `why`, `pr`, `ci_log`, `memory`, the four of git, which read git's
 // objects through the object reader (`git/objects.ts`), and the two of the code map (`code-map.ts`, 0027). Each wave of 0025 adds its own here and to the adapter's list.
 
@@ -37,6 +37,8 @@ import {
 } from "./chat-checks";
 import type { McpCallOutcome, McpToolListing, McpTools } from "../box/mcp";
 import type { ProxyOwner } from "../box/model-proxy";
+import type { OfficeConfig } from "../config/schema";
+import { officeSettings, type Setting } from "../config/settings";
 import { isSecretPath, scrubResultText } from "../context/secrets";
 import type { OfficeHandle } from "../db/office";
 import {
@@ -141,6 +143,8 @@ export interface ReadContext {
   readonly checks?: ChatChecks;
   /** The Ready gate at a ref, evaluated and never stored (0025); absent where the office has no git or configuration. */
   readonly gate?: GatePort;
+  /** The office's effective configuration now (0025), for the `settings` tool; absent where it has none. */
+  readonly config?: () => OfficeConfig | undefined;
   readonly officeId?: string;
   readonly thread?: string;
 }
@@ -810,7 +814,7 @@ export const GIT_LOG_TOOL: ChatTool = {
 export const HISTORY_TOOL: ChatTool = {
   name: "history",
   description:
-    "One story's history in time order: its runs and how each ended, parks and resumes with notes, Ready gate decisions with rule results and hash, and review rounds.",
+    "One story's history in time order: runs and how each ended, setup stops and runs without the package cache with the reason, parks and resumes with notes, Ready gate decisions, review rounds.",
   properties: {
     story: { type: "string", pattern: STORY_PATTERN, description: "A story id, such as DIPO-12." },
   },
@@ -830,6 +834,69 @@ export const HISTORY_TOOL: ChatTool = {
               `the history of ${history.story}, with notes and details from workers and the maintainer`,
               history.lines.join("\n"),
             )),
+      ],
+    };
+  },
+};
+
+/** The most characters of one setting's value in the list. */
+const SETTING_VALUE_MAX = 200;
+/** The most characters of one setting's description in the list of every setting. */
+const SETTING_BRIEF_MAX = 90;
+
+/** Pure: `text` cut at its first sentence, and at `max` characters. */
+function brief(text: string, max: number): string {
+  const sentence = text.split(/(?<=\.)\s/)[0] ?? text;
+  return sentence.length > max ? `${sentence.slice(0, max - 3)}...` : sentence;
+}
+
+/** Pure: one setting as a line of the list. */
+function settingLine(setting: Setting, full: boolean): string {
+  const raw = JSON.stringify(setting.value) ?? "unset";
+  const value = raw.length > SETTING_VALUE_MAX ? `${raw.slice(0, SETTING_VALUE_MAX - 3)}...` : raw;
+  const described = setting.description === "" ? "no description" : setting.description;
+  const why = full ? described : brief(described, SETTING_BRIEF_MAX);
+  return `${setting.key} = ${value} | ${why} | changed in: ${setting.changedIn}`;
+}
+
+/**
+ * The `settings` tool (0025, DIPO-631): the office's settings, built from the configuration
+ * schemas. It only reads; a setting is changed by the maintainer where each line says, and a
+ * change of `.dipo/office.yaml` goes through a story.
+ */
+export const SETTINGS_TOOL: ChatTool = {
+  name: "settings",
+  description:
+    "The office's settings: each key with its value, what it is for and where it is changed (palette entry, office.local.yaml, or office.yaml by a story). key narrows to a key or section.",
+  properties: {
+    key: {
+      type: "string",
+      pattern: "^[A-Za-z][A-Za-z0-9_.]{0,59}$",
+      description:
+        "A key or a section, such as privacy or caps.parallelRuns; with it each description is whole.",
+    },
+  },
+  required: [],
+  run: (context, input) => {
+    const key = input["key"];
+    const first = `settings${key === undefined ? "" : ` of ${key}`} ${asOf(context.now)}`;
+    const config = context.config?.();
+    if (config === undefined) return { first, lines: ["the office has no valid configuration"] };
+    const all = officeSettings(config);
+    const shown =
+      key === undefined
+        ? all
+        : all.filter((setting) => setting.key === key || setting.key.startsWith(`${key}.`));
+    if (shown.length === 0) return { first, lines: [`no setting named ${key}`] };
+    return {
+      first,
+      lines: [
+        `settings: ${shown.length} of ${all.length}`,
+        "The chat never changes a setting: name where it is changed, and for .dipo/office.yaml propose a story.",
+        ...fenced(
+          "the office's settings; values from .dipo/office.yaml and .dipo/office.local.yaml",
+          shown.map((setting) => settingLine(setting, key !== undefined)).join("\n"),
+        ),
       ],
     };
   },
@@ -1806,6 +1873,7 @@ export const CHAT_TOOLS: readonly ChatTool[] = [
   GIT_SHOW_TOOL,
   GIT_DIFF_TOOL,
   HISTORY_TOOL,
+  SETTINGS_TOOL,
   RUN_TOOL,
   RUN_TAIL_TOOL,
   BACKGROUND_TOOL,
@@ -2001,6 +2069,8 @@ export interface ChatToolsDeps {
   readonly memory?: (office: OfficeId, handle: OfficeHandle, now: number) => MemoryView | undefined;
   /** The check port of an office, for the check tools; none where it has no box. */
   readonly check?: (office: OfficeId) => CheckPort | undefined;
+  /** The effective configuration of an office, for the `settings` tool. */
+  readonly config?: (office: OfficeId) => OfficeConfig | undefined;
   /** The gate port of an office, for the `gate` tool; none where it has no git or configuration. */
   readonly gate?: (office: OfficeId) => GatePort | undefined;
   /** Called with an office's kept checks whenever they change, for its background items. */
@@ -2065,6 +2135,7 @@ function readContext(
     ...(git === undefined ? {} : { git, codeMap: () => maps.get(id, git) }),
     ...(check === undefined ? {} : { check }),
     ...(gate === undefined ? {} : { gate }),
+    ...(deps.config === undefined ? {} : { config: () => deps.config?.(id) }),
     ...rest,
   };
 }

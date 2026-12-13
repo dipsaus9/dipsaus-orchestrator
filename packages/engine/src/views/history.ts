@@ -1,5 +1,6 @@
 // The history of one story as the chat's `history` tool reads it (0025, DIPO-586): its runs and how
-// each ended, its parks and resumes with their notes, its Ready gate decisions with their rule
+// each ended, the starts that stopped in setup and the runs without the package cache with their
+// reasons (DIPO-631), its parks and resumes with their notes, its Ready gate decisions with their rule
 // results and the hash they were for, and its review rounds, in time order. Derived from the
 // office's rows whenever it is read; it selects only the fields it lists, and no table that holds a
 // credential.
@@ -63,6 +64,37 @@ function runEvents(office: OfficeHandle, key: StoryKey): Event[] {
           },
         ]),
   ]);
+}
+
+/** The `engine.notice` codes the history shows: a start that stopped in setup, a run without the cache. */
+const SETUP_NOTICES: Readonly<Record<string, string>> = {
+  "setup.failed": "start stopped in setup",
+  "run.packageCacheSkipped": "run without the package cache",
+};
+/** The most characters of one setup notice, which holds the install's last output lines. */
+const NOTICE_MAX = 1500;
+
+/** Pure: `text` cut at `NOTICE_MAX`, its lines kept and indented under the event. */
+const noticeText = (text: string): string => {
+  const trimmed = text.trim();
+  const cut = trimmed.length > NOTICE_MAX ? `${trimmed.slice(0, NOTICE_MAX)}...` : trimmed;
+  return cut.replace(/\n/g, "\n    ");
+};
+
+/** The notices of `key` that say why a start stopped or ran without the package cache. */
+function setupEvents(office: OfficeHandle, key: StoryKey): Event[] {
+  const rows = office.all<{ at: number; delta: string }>(
+    `select at, delta from change_log
+      where office_id = $office_id and key = $key and type = 'engine.notice'
+        and json_extract(delta, '$.code') in ('setup.failed', 'run.packageCacheSkipped')`,
+    { key },
+  );
+  return rows.flatMap((row) => {
+    const delta = JSON.parse(row.delta) as { code?: string; text?: string };
+    const what = SETUP_NOTICES[delta.code ?? ""];
+    if (what === undefined) return [];
+    return [{ at: row.at, line: `${iso(row.at)} ${what}: ${noticeText(delta.text ?? "")}` }];
+  });
 }
 
 function parkEvents(office: OfficeHandle, key: StoryKey): Event[] {
@@ -161,6 +193,7 @@ export function storyHistory(office: OfficeHandle, story: string): StoryHistory 
   const events = [
     ...runEvents(office, resolved.key),
     ...parkEvents(office, resolved.key),
+    ...setupEvents(office, resolved.key),
     ...gateEvents(office, resolved.key),
     ...reviewEvents(office, resolved.key),
   ].toSorted((a, b) => a.at - b.at || a.line.localeCompare(b.line));
