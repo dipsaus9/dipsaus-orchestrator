@@ -17,7 +17,8 @@ import { storyView } from "../views/story";
 import { ideaPrecheck, notePrecheck } from "./idea-answers";
 import type { NextUp } from "./next-up";
 import { steerHeld, steerPrecheck } from "./intervene";
-import { parkPrecheck, readyPrecheck, type StoryPlanningDeps } from "./planning";
+import { discardPrecheck } from "./discard";
+import { dropPrecheck, parkPrecheck, readyPrecheck, type StoryPlanningDeps } from "./planning";
 import { openPark } from "./park";
 
 import type { CardCheck, CardPrechecks } from "./chat-cards";
@@ -57,7 +58,10 @@ function verdict(
 function stateChecks(
   office: OfficeHandle,
   sources: CardPrecheckSources,
-): Omit<CardPrechecks, "resume" | "run" | "approve" | "reject" | "update" | "resumeStarts"> {
+): Omit<
+  CardPrechecks,
+  "resume" | "run" | "drop" | "discard" | "approve" | "reject" | "update" | "resumeStarts"
+> {
   /** A story the office does not know is refused as the executor refuses the command. */
   const known = (
     story: string,
@@ -135,6 +139,53 @@ function stateChecks(
   };
 }
 
+/** The prechecks of the drop and discard cards: state only, the prompt asks for the typed id. */
+function dropChecks(
+  office: OfficeHandle,
+  sources: CardPrecheckSources,
+): Pick<CardPrechecks, "drop" | "discard"> {
+  /** A story the office does not know is refused as the executor refuses the command. */
+  const withStory = (
+    story: string,
+    check: (found: { key: StoryKey; story: StoryId }) => CardCheck,
+  ): CardCheck => {
+    const found = resolveStoryRef(office, story);
+    return found.ok
+      ? check({ key: found.key, story: found.story })
+      : { ok: false, refusal: found.error.message };
+  };
+  return {
+    drop: (story): CardCheck =>
+      withStory(story, (found) => {
+        const refused = dropPrecheck(office, sources.lane(office.officeId), found);
+        if (refused === "removed" || refused === "written") {
+          return {
+            ok: false,
+            refusal:
+              refused === "removed"
+                ? `${found.story} is dropped already`
+                : `${found.story} is being dropped already`,
+          };
+        }
+        return verdict(refused, {
+          target: found.story,
+          consequence: "drops it, after the typed id",
+        });
+      }),
+    discard: (story): CardCheck =>
+      withStory(story, (found) => {
+        const refused = discardPrecheck(office, found, true);
+        if (refused === "nothing") {
+          return { ok: false, refusal: `${found.story} has no claim and no leftovers to discard` };
+        }
+        return verdict(refused, {
+          target: found.story,
+          consequence: "discards its work, after the typed id",
+        });
+      }),
+  };
+}
+
 /** The prechecks of `office`, each as one read of its state. */
 export function cardPrechecks(office: OfficeHandle, sources: CardPrecheckSources): CardPrechecks {
   const identity = (story: string) => {
@@ -164,6 +215,7 @@ export function cardPrechecks(office: OfficeHandle, sources: CardPrecheckSources
   };
   return {
     ...stateChecks(office, sources),
+    ...dropChecks(office, sources),
     resume: (story, args): CardCheck => {
       const resumption = sources.resumption();
       if (resumption === undefined) throw new Error("this office has no resume");

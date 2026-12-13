@@ -62,6 +62,10 @@ export interface CardPrechecks {
   answer(question: string): CardCheck;
   /** `story.park` of the named story. */
   park(story: string): CardCheck;
+  /** `story.drop` of the named story: it is not Removed, being dropped, Done or active, and has no dependents. */
+  drop(story: string): CardCheck;
+  /** `work.discard` of the named story: its PR has not merged, and it has work or leftovers to discard. */
+  discard(story: string): CardCheck;
   /** `story.ready` of one story: Refined, filed on the base, with no edit open. */
   ready(story: string): CardCheck;
   /** `nextUp.confirm` or `nextUp.decline` of the named story: a NEXT UP item is offered for it. */
@@ -450,6 +454,33 @@ function resumeCardProblems(card: Extract<ChatCard, { kind: "resume" }>, facts: 
   return { target: story.id, consequence: "resumes it" };
 }
 
+/** The story a `dipo drop` or `dipo discard` line names, as the TUI's prompt reads it. */
+function dropOrDiscard(line: string): { action: "drop" | "discard"; story: string } | null {
+  const match = /^dipo (drop|discard) ([A-Za-z][A-Za-z0-9]*-[0-9]+)(?: |$)/.exec(line);
+  return match === null
+    ? null
+    : { action: match[1] as "drop" | "discard", story: (match[2] as string).toUpperCase() };
+}
+
+/** A drop or discard card held to its command's precheck; a precheck that throws refuses it too. */
+function dropChecked(
+  prechecks: CardPrechecks,
+  asked: { action: "drop" | "discard"; story: string },
+): { readonly problems: string[] } | { readonly consequence?: string } {
+  let checked: CardCheck;
+  try {
+    checked =
+      asked.action === "drop" ? prechecks.drop(asked.story) : prechecks.discard(asked.story);
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error);
+    return {
+      problems: [`line: dipo could not check it first (${cleanText(why)}), so it is not offered`],
+    };
+  }
+  if (!checked.ok) return { problems: [`line: ${cleanText(checked.refusal)}`] };
+  return checked.consequence === undefined ? {} : { consequence: checked.consequence };
+}
+
 /** A command card: one plain line, resolved by the table, held to its command's precheck. */
 function commandCardProblems(
   card: Extract<ChatCard, { kind: "command" }>,
@@ -457,6 +488,13 @@ function commandCardProblems(
 ): CardChecked {
   const problems = commandLineProblems(card.line);
   if (problems.length > 0) return { problems };
+  const asked = dropOrDiscard(card.line);
+  if (asked !== null && facts.prechecks !== undefined) {
+    // No `run`: the maintainer's Yes opens the typed-id prompt, never the command (DIPO-625).
+    const checked = dropChecked(facts.prechecks, asked);
+    if ("problems" in checked) return checked;
+    return { target: card.line, consequence: checked.consequence ?? "" };
+  }
   const resolved = resolveLine(card.line, facts);
   if (resolved !== null && "problems" in resolved) return resolved;
   const checked = resolved === null ? {} : prechecked(facts, resolved.run);

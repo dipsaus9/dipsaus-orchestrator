@@ -200,6 +200,54 @@ export function parkPrecheck(
   return null;
 }
 
+/** True when `story.drop` journaled the story's drop and left no claim, PR or park behind. */
+function dropWritten(office: OfficeHandle, lane: PlanningLane | undefined, key: StoryKey): boolean {
+  const journaled = lane?.isOpen(key, DROP_KIND) ?? false;
+  if (!journaled || liveClaimOf(office, key) !== null || openParkIds(office, key).length > 0) {
+    return false;
+  }
+  return latestStoryPr(office, key)?.state !== "open";
+}
+
+/**
+ * The precheck of `story.drop` (0026): the state-only refusals of the command. `removed` is a
+ * story archived already and `written` one whose drop is written but not archived yet: the command
+ * answers both `changed: false` (the target state, 0005), a chat card refuses them. Null lets the
+ * command go on to its git steps. The command and a chat card call it.
+ */
+export function dropPrecheck(
+  office: OfficeHandle,
+  lane: PlanningLane | undefined,
+  identity: StoryIdentity,
+): CommandError | "removed" | "written" | null {
+  const { key, story } = identity;
+  const lifecycle = storyView(office, key)?.lifecycle ?? "Removed";
+  if (lifecycle === "Removed") return "removed";
+  if (dropWritten(office, lane, key)) return "written";
+  const running = activeRuns(office).some((run) => run.kind === "story" && run.key === key);
+  if (running || lifecycle === "In Progress" || lifecycle === "In Review") {
+    return new CommandError(
+      STORY_ACTIVE,
+      `${story} is ${lifecycle}; park it with \`dipo park ${story} --note <why>\` first, then drop it.`,
+      { story, lifecycle },
+    );
+  }
+  if (lifecycle === "Done") {
+    return new CommandError(NOT_DROPPABLE, `${story} is Done; there is nothing to drop.`, {
+      story,
+    });
+  }
+  const dependents = activeDependents(office, identity, lane?.dropping() ?? new Set<StoryKey>());
+  if (dependents.length > 0) {
+    return new CommandError(
+      HAS_DEPENDENTS,
+      `${dependents.join(", ")} ${dependents.length === 1 ? "depends" : "depend"} on ${story}; drop ${dependents.length === 1 ? "it" : "them"} or remove the dependency first.`,
+      { story, dependents },
+    );
+  }
+  return null;
+}
+
 /** What `story.ready` makes of one story it names, before any gate runs. */
 export type ReadyGuard =
   | { readonly kind: "error"; readonly error: CommandError }
@@ -645,35 +693,15 @@ export class StoryPlanning {
     const result = { story, key };
     const view = storyView(office, key);
     const lifecycle = view?.lifecycle ?? "Removed";
+    const guard = dropPrecheck(office, this.#deps.lane(office.officeId), identity);
+    if (guard instanceof CommandError) throw guard;
     // Archived already: the target state, so a re-run answers the same.
-    if (lifecycle === "Removed") return { result, changed: false };
+    if (guard === "removed") return { result, changed: false };
     // A re-run after the drop's facts were written: its journal entry is open, and nothing is left
     // to release or close. The lane may still owe the flush.
-    if (this.#dropWritten(office, key)) {
+    if (guard === "written") {
       await this.#laneOf(office).flush();
       return { result, changed: false };
-    }
-    const running = activeRuns(office).some((run) => run.kind === "story" && run.key === key);
-    if (running || lifecycle === "In Progress" || lifecycle === "In Review") {
-      throw new CommandError(
-        STORY_ACTIVE,
-        `${story} is ${lifecycle}; park it with \`dipo park ${story} --note <why>\` first, then drop it.`,
-        { story, lifecycle },
-      );
-    }
-    if (lifecycle === "Done") {
-      throw new CommandError(NOT_DROPPABLE, `${story} is Done; there is nothing to drop.`, {
-        story,
-      });
-    }
-    const dropping = this.#deps.lane(office.officeId)?.dropping() ?? new Set<StoryKey>();
-    const dependents = activeDependents(office, identity, dropping);
-    if (dependents.length > 0) {
-      throw new CommandError(
-        HAS_DEPENDENTS,
-        `${dependents.join(", ")} ${dependents.length === 1 ? "depends" : "depend"} on ${story}; drop ${dependents.length === 1 ? "it" : "them"} or remove the dependency first.`,
-        { story, dependents },
-      );
     }
     const claim = liveClaimOf(office, key);
     // Without a live claim, `deleteBranch` deletes the branches the story's releases kept (DIPO-228).
@@ -739,15 +767,6 @@ export class StoryPlanning {
     });
     await lane.flush();
     return { result, changed: true };
-  }
-
-  /** True when `story.drop` journaled the story's drop and left no claim, PR or park behind. */
-  #dropWritten(office: OfficeHandle, key: StoryKey): boolean {
-    const journaled = this.#deps.lane(office.officeId)?.isOpen(key, DROP_KIND) ?? false;
-    if (!journaled || liveClaimOf(office, key) !== null || openParkIds(office, key).length > 0) {
-      return false;
-    }
-    return latestStoryPr(office, key)?.state !== "open";
   }
 
   /** Closes the story's open PR with a comment naming the drop; returns its number, or null. */
