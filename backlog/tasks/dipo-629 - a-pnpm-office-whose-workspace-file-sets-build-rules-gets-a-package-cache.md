@@ -1,10 +1,10 @@
 ---
 id: DIPO-629
 title: a pnpm office whose workspace file sets build rules gets a package cache
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-13 09:42'
-updated_date: '2026-12-13 10:12'
+updated_date: '2026-12-13 10:15'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -61,8 +61,8 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A pnpm workspace file with build-rule keys gets a package cache, and the fill box gets a workspace file without them
-- [ ] #2 Every other workspace key is still refused, with tests for nested, differently cased and multi-document forms
+- [x] #1 A pnpm workspace file with build-rule keys gets a package cache, and the fill box gets a workspace file without them
+- [x] #2 Every other workspace key is still refused, with tests for nested, differently cased and multi-document forms
 - [ ] #3 A fail-closed test against the real fill shows no build script runs while the cache fills
 <!-- AC:END -->
 
