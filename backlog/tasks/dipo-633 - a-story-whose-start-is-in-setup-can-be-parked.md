@@ -1,10 +1,10 @@
 ---
 id: DIPO-633
 title: a story whose start is in setup can be parked
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-13 10:04'
-updated_date: '2026-12-13 10:10'
+updated_date: '2026-12-13 10:17'
 labels:
   - 'tier:M'
   - 'role:developer'
