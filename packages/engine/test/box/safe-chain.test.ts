@@ -36,6 +36,7 @@ import {
   SAFE_CHAIN_DEADLINE_LINE,
   SAFE_CHAIN_FAIL_FUNCTION,
   SAFE_CHAIN_LOAD_SECONDS_ENV,
+  SAFE_CHAIN_LEAF_URLS,
   SAFE_CHAIN_LOAD_URLS,
   safeChainLoadLines,
   isCertificateBundle,
@@ -263,7 +264,16 @@ describe("the start script's load of the malware lists (DIPO-383)", () => {
       expect(result.stdout).toBe("loaded\n");
       const npm = `-fsS -m 15 -o /dev/null --proxy http://127.0.0.1:41000 --cacert ${tmp}/sc/tmp/ca.pem ${SAFE_CHAIN_LOAD_URLS.npm}`;
       const pypi = `-fsS -m 15 -o /dev/null --proxy http://127.0.0.1:42000 --cacert ${tmp}/sc/tmp/ca.pem ${SAFE_CHAIN_LOAD_URLS.pypi}`;
-      expect(result.args).toEqual([npm, npm, npm, pypi]);
+      const reach = (port: number, url: string) =>
+        `-sS -m 15 -o /dev/null --proxy http://127.0.0.1:${port} --cacert ${tmp}/sc/tmp/ca.pem ${url}`;
+      expect(result.args).toEqual([
+        npm,
+        npm,
+        npm,
+        pypi,
+        reach(41000, SAFE_CHAIN_LEAF_URLS.npm),
+        reach(42000, SAFE_CHAIN_LEAF_URLS.pypi),
+      ]);
     }));
 
   it("prints no ready line but why, when a list does not load before the deadline", () =>
@@ -904,6 +914,18 @@ describe("the Safe-Chain box's restart script (DIPO-625)", () => {
   it("loads each malware list through its own proxy before it is prepared", () => {
     expect(restart).toContain('proxy=$(sed -n 1p "$dir/out/$1.$gen")');
     expect(restart).toContain(`load pypi ${SAFE_CHAIN_LOAD_URLS.pypi}`);
+  });
+
+  it("asks for each other registry host before it is ready, so its leaf is valid for the box (DIPO-635)", () => {
+    for (const text of [safeChainStartScript(), restart]) {
+      const readyAt = text.indexOf(`reach pypi ${SAFE_CHAIN_LEAF_URLS.pypi}`);
+      expect(readyAt).toBeGreaterThan(text.indexOf(`load pypi ${SAFE_CHAIN_LOAD_URLS.pypi}`));
+      expect(text).toContain(`reach npm ${SAFE_CHAIN_LEAF_URLS.npm}`);
+    }
+    const start = safeChainStartScript();
+    expect(start.indexOf(`reach pypi ${SAFE_CHAIN_LEAF_URLS.pypi}`)).toBeLessThan(
+      start.indexOf('printf \'{"ready":true'),
+    );
   });
 
   it("is installed in the image and part of its tag", () => {
