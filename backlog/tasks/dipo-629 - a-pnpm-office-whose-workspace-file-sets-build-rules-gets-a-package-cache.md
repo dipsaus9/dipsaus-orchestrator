@@ -4,7 +4,7 @@ title: a pnpm office whose workspace file sets build rules gets a package cache
 status: Refined
 assignee: []
 created_date: '2026-12-13 09:42'
-updated_date: '2026-12-13 09:42'
+updated_date: '2026-12-13 09:44'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -13,6 +13,7 @@ dependencies: []
 references:
   - packages/engine/src/box/cache-input.ts
   - packages/engine/src/box/cache.ts
+  - packages/engine/src/box/workers.ts
 priority: high
 type: feature
 ordinal: 582000
@@ -30,7 +31,7 @@ In the code: packages/engine/src/box/cache-input.ts `pnpmWorkspace` refuses ever
 Change:
 
 - `pnpmWorkspace` accepts the build-rule keys (`allowBuilds`, `onlyBuiltDependencies`, `ignoredBuiltDependencies`, `neverBuiltDependencies`) and leaves them out of the file it writes for the fill, as it leaves out everything but packages and catalogs. Every other key is still refused.
-- The story box's own install still reads the repository's real workspace file, so the build rules apply there as before.
+- The story box's own install still reads the repository's real workspace file (`BoxWorkers.install` in packages/engine/src/box/workers.ts runs in the box's work folder at the start commit), so the build rules apply there as before.
 
 What the old barrier caught, and still catches: any workspace key that could change what resolves or where packages come from (for example `overrides`, `patchedDependencies`, `packageExtensions`, a registry setting). Only the four build-rule keys are newly accepted, and none of them reaches the fill.
 
@@ -48,7 +49,7 @@ test_plan:
     - kind: "automated"
       check: "(unit) still refused: overrides, patchedDependencies, packageExtensions, a registry key, a build-rule key nested inside another key, a key differing only in case (AllowBuilds), and a second YAML document carrying a refused key"
     - kind: "automated"
-      check: "(ci) fail closed against the real fill: a workspace file with allowBuilds that names a package with an install script fills the cache, and the fill box runs no script (a marker file the script would write does not exist)"
+      check: "(box) fail closed against the real fill: a workspace file with allowBuilds that names a package with an install script fills the cache, and the fill box runs no script (a marker file the script would write does not exist)"
     - kind: "manual"
       check: "start a story in the presentations office"
       expect: "no run.packageCacheSkipped notice; the install passes with packageCache=true in the log"
