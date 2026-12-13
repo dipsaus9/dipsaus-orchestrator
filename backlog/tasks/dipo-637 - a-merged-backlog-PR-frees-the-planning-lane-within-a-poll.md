@@ -1,10 +1,10 @@
 ---
 id: DIPO-637
 title: a merged backlog PR frees the planning lane within a poll
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-13 15:12'
-updated_date: '2026-12-13 19:02'
+updated_date: '2026-12-13 19:08'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -52,7 +52,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A merged backlog PR frees the lane within two poll intervals even when another part of the poll round never settles, with a test that fails on main
-- [ ] #2 A part still running at the next poll is logged once with its name and skipped; it never runs twice at once
-- [ ] #3 Two merge parts never run at once for one office, with a test
+- [x] #1 A merged backlog PR frees the lane within two poll intervals even when another part of the poll round never settles, with a test that fails on main
+- [x] #2 A part still running at the next poll is logged once with its name and skipped; it never runs twice at once
+- [x] #3 Two merge parts never run at once for one office, with a test
 <!-- AC:END -->
