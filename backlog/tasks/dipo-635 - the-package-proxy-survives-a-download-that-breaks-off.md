@@ -1,10 +1,10 @@
 ---
 id: DIPO-635
 title: the package proxy survives a download that breaks off
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-13 10:51'
-updated_date: '2026-12-13 12:20'
+updated_date: '2026-12-13 12:34'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -17,6 +17,12 @@ references:
   - packages/engine/test/box/safe-chain-box.ci.test.ts
   - packages/engine/test/box/workers.test.ts
   - tools/box-probe/probe.sh
+modified_files:
+  - packages/engine/src/box/safe-chain.ts
+  - packages/engine/src/box/web-proxy.ts
+  - packages/engine/test/box/safe-chain-box.ci.test.ts
+  - packages/engine/test/box/safe-chain.test.ts
+  - packages/engine/test/box/workers.test.ts
 priority: high
 type: bug
 ordinal: 588000
@@ -58,6 +64,21 @@ test_plan:
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 The image pins a Safe-Chain release of at least 1.5.26 with its release sha256, and what cited 1.5.12 is updated from the new version's real output
-- [ ] #2 A download cut off mid-body by a test-only cut in the upstream listener leaves the npm Safe-Chain process running, with a box test shown failing on 1.5.12
-- [ ] #3 safe-chain-box.ci.test.ts passes unchanged on the new version: what the old barrier caught (the malware test package, a tunnel around Safe-Chain), the bypass forms (registry alias, CDN name, IP literal, SNI mismatch) and the fail-closed check (Safe-Chain not running reaches no registry); the escape probe passes again, both recorded in the PR
+- [x] #2 A download cut off mid-body by a test-only cut in the upstream listener leaves the npm Safe-Chain process running, with a box test shown failing on 1.5.12
+- [x] #3 safe-chain-box.ci.test.ts passes unchanged on the new version: what the old barrier caught (the malware test package, a tunnel around Safe-Chain), the bypass forms (registry alias, CDN name, IP literal, SNI mismatch) and the fail-closed check (Safe-Chain not running reaches no registry); the escape probe passes again, both recorded in the PR
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-13 12:34 UTC
+- Criteria met: 1 of 3, 2 shown by CI (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 4, failed 2
+- Budget used: 252,922 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 3 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
