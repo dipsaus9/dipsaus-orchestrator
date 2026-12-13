@@ -1,10 +1,10 @@
 ---
 id: DIPO-633
 title: a story whose start is in setup can be parked
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-13 10:04'
-updated_date: '2026-12-13 10:24'
+updated_date: '2026-12-13 10:32'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -16,6 +16,13 @@ references:
   - packages/engine/src/worktree/claim.ts
   - packages/engine/src/run/work-run.ts
   - packages/engine/src/run/control-endings.ts
+modified_files:
+  - packages/engine/src/create/stories.ts
+  - packages/engine/src/run/planning.ts
+  - packages/engine/src/worktree/claim.ts
+  - packages/engine/test/box/workers.test.ts
+  - packages/engine/test/run/planning.test.ts
+  - packages/engine/test/worktree/claim.test.ts
 priority: high
 type: bug
 ordinal: 586000
@@ -57,3 +64,18 @@ test_plan:
 - [x] #1 A story whose start is in setup can be parked: its setup stops, its box is discarded, its claim released and it is Parked with the note
 - [x] #2 The send-again refusal is only given for a real race, and the park sent again succeeds
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-13 10:32 UTC
+- Criteria met: 2 of 2 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 154,166 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
