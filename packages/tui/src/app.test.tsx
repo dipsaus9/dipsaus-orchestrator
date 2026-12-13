@@ -41,6 +41,38 @@ function daemonState(to: string, seq: number): Event {
 }
 
 describe("office switcher", () => {
+  it("switching offices after the first open reaches the frame (DIPO-632)", async () => {
+    const { ui } = await open({ openByApp: true });
+    await ui.waitFor("dipo / dipsaus-orchestrator");
+    await ui.press("O");
+    await ui.waitFor("slaydoku");
+    await ui.press("down");
+    await ui.press("down");
+    await ui.press("enter");
+    const opened = await ui.waitFor("dipo / slaydoku");
+    expect(opened).not.toContain("starting…");
+  });
+
+  it("the loading step names the office being opened, not the start office (DIPO-632)", async () => {
+    const { ui, session } = await open({ openByApp: true });
+    await ui.waitFor("dipo / dipsaus-orchestrator");
+    await ui.press("O");
+    await ui.waitFor("slaydoku");
+    await ui.press("down");
+    await ui.press("down");
+    await ui.press("enter");
+    await ui.waitFor("dipo / slaydoku");
+    // A restart after the switch: the step names the office open now, not the start office.
+    session.setState("reconnecting");
+    await ui.waitFor("lost the daemon, reconnecting…");
+    session.setState("open");
+    session.active("software")?.options.onEvent(daemonState("recovering", 50));
+    await ui.waitFor("the daemon is recovering its offices…");
+    session.active("software")?.options.onEvent(daemonState("running", 51));
+    const step = await ui.waitFor("opening ");
+    expect(step).toContain(`opening ${OFFICES.slaydoku}…`);
+  });
+
   it("/ narrows the offices, n N step between the matches and esc clears it (DIPO-530)", async () => {
     const { ui } = await open();
     await ui.waitFor("dipo / dipsaus-orchestrator");
