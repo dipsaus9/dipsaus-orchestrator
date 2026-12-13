@@ -1,10 +1,10 @@
 ---
 id: DIPO-627
 title: a setup row on the desk says what it really blocks
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-12-13 09:22'
-updated_date: '2026-12-13 14:35'
+updated_date: '2026-12-13 15:28'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -47,6 +47,10 @@ test_plan:
     - kind: "manual"
       check: "in an office with a confirmed verify, change package.json scripts so the confirmation goes stale, open the desk"
       expect: "the SETUP row says the confirmation keeps working; a story still starts"
+park:
+  reason: "budget-exceeded"
+  from: "In Progress"
+  note: "time cap reached: 52 of 45 minutes since the worker started"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -56,3 +60,16 @@ test_plan:
 - [ ] #2 The desk's second row of a SETUP item shows that text, and says the item keeps working when it stops nothing
 - [ ] #3 No SETUP row claims to block every story unless dipo run refuses stories because of it
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-13 15:28 UTC: budget-exceeded
+- Detail: time cap reached: 52 of 45 minutes since the worker started
+- Run: run_01M9QWT8JEKEC82P5P6YBAFGZZ
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0 of 3; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 86,961 of 500,000 tokens; 18 of 90 turns; 52 of 45 minutes
+- Last good commit: 0436a7dd211b993835a22a5fdb54064dcb915c6e
+<!-- SECTION:NOTES:END -->
