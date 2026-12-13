@@ -332,7 +332,11 @@ function sendCommand(
  * keyed by the session, so a fresh model session adds to it; it starts over for another session or
  * office.
  */
-function useTranscript(args: PlanningArgs, pending: readonly OutgoingPart[]): TranscriptPart[] {
+function useTranscript(
+  args: PlanningArgs,
+  pending: readonly OutgoingPart[],
+  endNote: string | null,
+): TranscriptPart[] {
   const { store, actions, state } = args;
   const view = state.planning;
   const session = view === null ? null : (view.session ?? view.run);
@@ -414,10 +418,31 @@ function useTranscript(args: PlanningArgs, pending: readonly OutgoingPart[]): Tr
   }, [runKey, session, office, state.snapshots]);
 
   const cache = useRef(new ConversationCache());
-  return useMemo(
-    () => conversationParts(view, outputs, pending, cache.current),
-    [view, outputs, pending],
-  );
+  return useMemo(() => {
+    const parts = conversationParts(view, outputs, pending, cache.current);
+    return endNote === null ? parts : [...parts, { kind: "note", text: endNote }];
+  }, [view, outputs, pending, endNote]);
+}
+
+/**
+ * The one line for a thread that did not start or whose model session exited (DIPO-626), from the
+ * ending the store keeps; null for any other ending, while a view is open, or when a failed message
+ * already shows the same reason.
+ */
+export function endLine(
+  state: Pick<OfficeStoreState, "planning" | "planningEnd">,
+  parts: readonly OutgoingPart[],
+): string | null {
+  const end = state.planningEnd;
+  if (end === null || state.planning !== null) return null;
+  if (end.reason !== "start-failed" && end.reason !== "exited") return null;
+  const why = end.detail ?? end.reason;
+  if (parts.some((part) => part.pending?.state === "failed" && part.pending.reason === why)) {
+    return null;
+  }
+  return end.reason === "start-failed"
+    ? `the session did not start: ${why}`
+    : `the session ended: ${why}`;
 }
 
 /** Sends one command of the planning view; `done` gets its result. */
@@ -866,6 +891,27 @@ export type OutgoingPart = {
   readonly pending?: PendingMessage;
 };
 
+/** The store's failed messages the outbox does not hold and the maintainer did not clear (DIPO-626). */
+function recovered(
+  state: Pick<OfficeStoreState, "office" | "chatFailed">,
+  held: readonly Outgoing[],
+  dismissed: ReadonlySet<string>,
+  nextKey: () => number,
+): Outgoing[] {
+  const { office } = state;
+  if (office === null) return [];
+  const known = new Set(held.map((item) => item.id));
+  return Object.entries(state.chatFailed)
+    .filter(([id]) => !known.has(id) && !dismissed.has(id))
+    .map(([id, message]) => ({
+      key: nextKey(),
+      office,
+      text: message.text,
+      id,
+      thread: message.thread,
+    }));
+}
+
 /** The messages on their way, and how a new one is sent. */
 interface Outbox {
   /** The messages not delivered yet, as parts the transcript draws. */
@@ -892,22 +938,27 @@ function useOutbox(args: PlanningArgs): Outbox {
   const tail = useRef<Promise<void>>(Promise.resolve());
   const patch = (key: number, change: Partial<Outgoing>) =>
     setItems((list) => list.map((item) => (item.key === key ? { ...item, ...change } : item)));
+  /** Failed messages the maintainer sent again or cleared: not rebuilt from the store (DIPO-626). */
+  const dismissed = useRef(new Set<string>());
   const failure = (item: Outgoing): string | undefined =>
-    item.error ?? (item.id === undefined ? undefined : state.chatFailed[item.id]);
+    item.error ?? (item.id === undefined ? undefined : state.chatFailed[item.id]?.reason);
   const listed = (item: Outgoing): boolean =>
     item.id !== undefined && view?.messages?.some((message) => message.id === item.id) === true;
   const opened = (item: Outgoing): boolean =>
     item.opens === true && item.thread !== undefined && view?.session === item.thread;
   // What the view lists leaves the outbox; a message that opened a thread stays while it is shown.
+  // A failed message stays whether or not it landed and whether or not its view exists, and the
+  // store's failed messages come back into the outbox after a remount (DIPO-626).
   useEffect(() => {
-    const next = items
+    const next: Outgoing[] = items
       .filter((item) => failure(item) !== undefined || !listed(item))
-      .filter((item) => !(item.landed === true && !opened(item)))
+      .filter((item) => !(item.landed === true && !opened(item) && failure(item) === undefined))
       .map((item) =>
         opened(item) && failure(item) === undefined && item.landed !== true
           ? { ...item, landed: true }
           : item,
       );
+    next.push(...recovered(state, next, dismissed.current, () => (seq.current += 1)));
     if (next.length !== items.length || next.some((item, i) => item !== items[i])) setItems(next);
   });
   const here = items.filter((item) => item.office === state.office);
@@ -938,6 +989,11 @@ function useOutbox(args: PlanningArgs): Outbox {
       if (office === null) return;
       const key = (seq.current += 1);
       // A failed message sent again is the same message: the old one goes.
+      const again = items.filter((item) => item.text === text && failure(item) !== undefined);
+      for (const item of again) if (item.id !== undefined) dismissed.current.add(item.id);
+      for (const [id, message] of Object.entries(state.chatFailed)) {
+        if (message.text === text) dismissed.current.add(id);
+      }
       setItems((list) => [
         ...list.filter((item) => !(item.text === text && failure(item) !== undefined)),
         { key, office, text },
@@ -1303,7 +1359,7 @@ export function usePlanning(args: PlanningArgs): Planning {
   const [rail, setRail] = useState(false);
   const [ending, setEnding] = useState<EndStep | null>(null);
   const outbox = useOutbox(args);
-  const transcript = useTranscript(args, outbox.parts);
+  const transcript = useTranscript(args, outbox.parts, endLine(args.state, outbox.parts));
   const activity = useActivity(args, session);
   const linked = useLinks(transcript, session, office, args.openLink);
   const scrolled = useScroll(session, office);

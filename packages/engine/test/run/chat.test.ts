@@ -23,6 +23,7 @@ import { openTestState } from "../commands/helpers";
 import { entriesAfter } from "../stories/helpers";
 import {
   commandContext,
+  initLine,
   planningRun,
   planningWorld,
   type PlanningWorld,
@@ -318,6 +319,27 @@ describe("a message is held first and answered after (DIPO-558)", () => {
       expect(text).toContain("Try again");
       expect(text).not.toContain("Back to the first");
       expect(viewOf(w)?.messages?.map((message) => message.text)).toEqual(["Try again"]);
+    }));
+
+  it("marks the opening message failed when the session's system/init is refused (DIPO-626)", () =>
+    withWorld(async (w) => {
+      const line = JSON.parse(initLine) as { data: string };
+      const message = JSON.parse(line.data) as Record<string, unknown>;
+      const extra = { ...message, tools: [...(message["tools"] as string[]), "mcp__dipo__extra"] };
+      w.startLines = `${JSON.stringify({ ...line, data: JSON.stringify(extra) })}\n`;
+      const opened = await chat(w, "A long goal");
+      await until(() => {
+        w.t.clock.advance(1_000);
+        return updates(w).some((view) => view.queued?.[0]?.failed !== undefined);
+      });
+      const marked = updates(w).find((view) => view.queued?.[0]?.failed !== undefined);
+      expect(marked?.queued?.[0]).toMatchObject({ id: opened.result.message });
+      expect(marked?.queued?.[0]?.failed).toContain("mcp__dipo__extra");
+      expect(
+        readPlanningRecord(w.office, opened.result.thread as RunId).some(
+          (entry) => entry.kind === "failed",
+        ),
+      ).toBe(true);
     }));
 
   it("gives a continued thread's new session the held message in its first message", () =>

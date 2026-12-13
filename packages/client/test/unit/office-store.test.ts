@@ -350,6 +350,52 @@ describe("OfficeStore", () => {
     expect(store.state.planningContinuing).toBe(false);
   });
 
+  it("keeps a failed message's text, thread and reason, and the ending, after the view is dropped (DIPO-626)", async () => {
+    const { client, store } = await setup();
+    const stream = `office:${A}`;
+    const PLAN_RUN = "run_01J9ZK5Q8W3V4X6Y7Z8A9B0P01";
+    const view = {
+      run: PLAN_RUN,
+      kind: "plan",
+      goal: "Plan it",
+      model: "m",
+      state: "ended",
+      ended: "start-failed",
+      detail: "no box",
+      turns: 0,
+      usage: {
+        inputTokens: 0,
+        outputTokens: 0,
+        cacheCreateTokens: 0,
+        cacheReadTokens: 0,
+        turns: 0,
+        elapsedMs: 0,
+      },
+      startedAt: AT,
+      queued: [{ id: "msg_1", text: "A long goal", at: AT, failed: "no box" }],
+    };
+    client.emit(
+      stream,
+      event(stream, 6, "planning.started", { run: PLAN_RUN, view: { ...view, state: "starting" } }),
+    );
+    client.emit(
+      stream,
+      event(stream, 7, "planning.ended", { run: PLAN_RUN, reason: "start-failed", view }),
+    );
+    expect(store.state.planning).toBeNull();
+    expect(store.state.chatFailed["msg_1"]).toEqual({
+      text: "A long goal",
+      thread: PLAN_RUN,
+      at: AT,
+      reason: "no box",
+    });
+    expect(store.state.planningEnd).toEqual({
+      thread: PLAN_RUN,
+      reason: "start-failed",
+      detail: "no box",
+    });
+  });
+
   it("keeps the planning lane's progress from the snapshot and the lane.progress event (DIPO-481)", async () => {
     const { client, store, snapshots } = await setup();
     const stream = `office:${A}`;

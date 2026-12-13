@@ -10,7 +10,7 @@ import type { Event, LaneProgress, PlanningView, RunId } from "@dipsaus-orchestr
 import { goldenSnapshots, OFFICES } from "../test/support/fake-session";
 import { mount } from "../test/support/setup";
 import { NO_ACTIVITY } from "./chat-activity";
-import { conversationRows, type Planning, proposalWords } from "./planning";
+import { conversationRows, endLine, type Planning, proposalWords } from "./planning";
 import { clearKeptRows, wrapped } from "./transcript";
 
 const BRIEF = {
@@ -1318,6 +1318,105 @@ describe("a message on its way (DIPO-558)", () => {
     expect(count(failed, "Alpha message")).toBe(1);
     await ui.press("up");
     await waitUntil(() => count(ui.frame(), "Alpha message") === 2);
+  });
+});
+
+const failedView = (extra: Partial<PlanningView> = {}) =>
+  planningView({
+    state: "ended",
+    ended: "start-failed",
+    detail: "its box could not be made",
+    queued: [
+      { id: "msg_1", text: "Long goal", at: AT_MESSAGE, failed: "its box could not be made" },
+    ],
+    ...extra,
+  });
+
+const ended = (reason: string, detail?: string) => ({
+  planning: null,
+  planningEnd: { thread: RUN, reason, ...(detail === undefined ? {} : { detail }) },
+});
+
+const failedPart = (reason: string) => [
+  { text: "x", pending: { state: "failed" as const, reason } },
+];
+
+async function failedOpening() {
+  const view = await open();
+  const { ui, session } = view;
+  await ui.press("5");
+  await ui.waitFor("no thread yet");
+  session.commandReply = (name) =>
+    name === "chat.message"
+      ? { ok: true, result: { thread: RUN, message: "msg_1", outcome: "opened" }, changed: true }
+      : undefined;
+  await ui.press("Long goal");
+  await ui.press("enter");
+  await waitUntil(() => session.commands.some((c) => c.name === "chat.message"));
+  const stream = session.active(STREAM);
+  stream?.options.onEvent(
+    officeEvent(8, "planning.updated", {
+      run: RUN,
+      view: planningView({ state: "starting", queued: failedView().queued ?? [] }),
+    }),
+  );
+  stream?.options.onEvent(
+    officeEvent(9, "planning.ended", {
+      run: RUN,
+      reason: "start-failed",
+      view: failedView(),
+    }),
+  );
+  return view;
+}
+
+describe("a message whose session did not start (DIPO-626)", () => {
+  it("keeps the opening message failed after its view ended, and Up recalls it, also after a remount", async () => {
+    const { ui } = await failedOpening();
+    const frame = await ui.waitFor("failed: its box could not be made");
+    expect(count(frame, "Long goal")).toBe(1);
+    // The same reason is on the failed message: no second line for the ending.
+    expect(frame).not.toContain("the session did not start");
+    await ui.press("up");
+    await waitUntil(() => count(ui.frame(), "Long goal") === 2);
+    await ui.press("escape");
+    // Another room and back: the outbox is rebuilt from the store.
+    await ui.press("2");
+    await ui.waitFor("RUNNING");
+    await ui.press("5");
+    const again = await ui.waitFor("failed: its box could not be made");
+    expect(count(again, "Long goal")).toBe(1);
+    await ui.press("up");
+    await waitUntil(() => count(ui.frame(), "Long goal") === 2);
+  });
+});
+
+describe("the line for an ended thread (DIPO-626)", () => {
+  it("shows start-failed and exited with their detail", () => {
+    expect(endLine(ended("start-failed", "no box"), [])).toBe("the session did not start: no box");
+    expect(endLine(ended("exited", "it crashed"), [])).toBe("the session ended: it crashed");
+  });
+
+  it("leaves it out when a failed message shows the same reason", () => {
+    expect(endLine(ended("start-failed", "no box"), failedPart("no box"))).toBeNull();
+    expect(endLine(ended("start-failed", "no box"), failedPart("other"))).not.toBeNull();
+  });
+
+  it("shows none for the normal endings, a null ending or an open view", () => {
+    for (const reason of [
+      "switched",
+      "rewound",
+      "compacted",
+      "settings",
+      "interrupted",
+      "maintainer",
+    ]) {
+      expect(endLine(ended(reason), [])).toBeNull();
+    }
+    expect(endLine({ planning: null, planningEnd: null }, [])).toBeNull();
+    expect(
+      endLine({ planning: planningView(), planningEnd: ended("exited").planningEnd }, []),
+    ).toBeNull();
   });
 });
 
