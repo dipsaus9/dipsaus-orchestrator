@@ -1,10 +1,10 @@
 ---
 id: DIPO-639
 title: a pnpm 12 office installs from the package cache it filled
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-12-13 17:50'
-updated_date: '2026-12-13 18:21'
+updated_date: '2026-12-13 18:23'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -51,6 +51,10 @@ test_plan:
     - kind: "manual"
       check: "start a story in the presentations office"
       expect: "the install passes with packageCache=true in seconds"
+park:
+  reason: "ambiguous-spec"
+  from: "In Progress"
+  note: "Entries #2 and #3 cannot be done in this box. Both are one box test in packages/engine/test/box/real-box.box.test.ts. It is written, and it typechecks and formats. It needs Apple container on macOS, and this box is Linux with no `container` command, so I cannot run it. The maintainer said they will run it on the Mac at hand-in. The gate does not accept `manual` for these automated entries, so I report blocked rather than claim a run that did not happen. The code fix and entry #1 are done, and `bun run verify` passes. To finish, the maintainer runs `DIPO_TEST_BOX=1 DIPO_TEST_BOX_BUILD=1 bun test packages/engine/test/box/real-box.box.test.ts` on the Mac and accepts that run as the evidence for #2 and #3."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -75,4 +79,13 @@ Parked 2026-12-13 18:18 UTC: ambiguous-spec
 - Last good commit: e9ddcf5ae43268e00c3c35efc7a44a8bc7905642
 
 Resumed 2026-12-13 18:21 UTC; grants: none; note: Yes: I run your box tests on the Mac when you hand in. But your branch has no code yet, so first write the fix. I reproduced the cause on the Mac with the presentations repo and pnpm 12.28.0: (1) pnp…
+
+Parked 2026-12-13 18:23 UTC: ambiguous-spec
+- Detail: Entries #2 and #3 cannot be done in this box. Both are one box test in packages/engine/test/box/real-box.box.test.ts. It is written, and it typechecks and formats. It needs Apple container on macOS,…
+- Run: run_01M9R9QAVN2KMYPB5X91320QMR
+- Criteria met: 1 of 4 (as the worker reported them)
+- Loops: 3 of 5; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 139,367 of 800,000 tokens; 73 of 200 turns; 8 of 90 minutes
+- Last good commit: e2393fbdc09d01fd3bf3b5ac9b90a498f866d866
 <!-- SECTION:NOTES:END -->
