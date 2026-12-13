@@ -9,6 +9,7 @@ import {
   chmodSync,
   cpSync,
   linkSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -29,7 +30,9 @@ import { BOX_NETWORK_NAME } from "../../src/box/apple-args";
 import { AppleContainerBoxes } from "../../src/box/apple-container";
 import {
   type BaseLockfile,
+  BOX_PNPM_STORE,
   boxCacheEnv,
+  boxCachePrepare,
   boxCacheInstall,
   cacheSkipReason,
   checkCopiedTree,
@@ -807,6 +810,76 @@ describe("the start install in the box", () => {
   });
 });
 
+describe("the box's writable view of the pnpm store (DIPO-639)", () => {
+  it("needs nothing for bun and npm", () => {
+    expect(boxCachePrepare("bun")).toBeNull();
+    expect(boxCachePrepare("npm")).toBeNull();
+  });
+
+  it("copies the index, links the package files and leaves what the cache holds unchanged", () =>
+    withTempDir(async (dir) => {
+      const cache = join(dir, "cache");
+      const store = join(dir, "box-store");
+      mkdirSync(join(cache, "v11", "files", "ab"), { recursive: true });
+      mkdirSync(join(cache, "v11", "projects"));
+      writeFileSync(join(cache, "v11", "files", "ab", "pkg"), "package\n");
+      writeFileSync(join(cache, "v11", "index.db"), "index\n");
+      writeFileSync(join(cache, "v11", "projects", "registered"), "x\n");
+      // The read-only mount: nothing in it is writable.
+      for (const path of [
+        join(cache, "v11", "index.db"),
+        join(cache, "v11", "files", "ab", "pkg"),
+      ]) {
+        chmodSync(path, 0o444);
+      }
+      for (const path of [
+        join(cache, "v11", "files", "ab"),
+        join(cache, "v11", "files"),
+        join(cache, "v11", "projects"),
+        join(cache, "v11"),
+        cache,
+      ]) {
+        chmodSync(path, 0o555);
+      }
+      try {
+        const script = (boxCachePrepare("pnpm")?.[2] ?? "")
+          .replaceAll(`${BOX_PACKAGE_CACHE_PATH}/pnpm`, cache)
+          .replaceAll(BOX_PNPM_STORE, store);
+        const ran = spawnSync("/bin/sh", ["-c", script], { encoding: "utf8" });
+        expect(ran.status).toBe(0);
+        // The index is the box's own writable copy; the files are a link to the cache; the
+        // projects folder is the box's own.
+        expect(lstatSync(join(store, "v11", "index.db")).isFile()).toBe(true);
+        expect(lstatSync(join(store, "v11", "files")).isSymbolicLink()).toBe(true);
+        expect(lstatSync(join(store, "v11", "projects")).isDirectory()).toBe(true);
+        expect(readdirSync(join(store, "v11", "projects"))).toEqual([]);
+        writeFileSync(join(store, "v11", "index.db"), "changed\n");
+        writeFileSync(join(store, "v11", "projects", "mine"), "x\n");
+        expect(readFileSync(join(cache, "v11", "index.db"), "utf8")).toBe("index\n");
+        expect(readdirSync(join(cache, "v11", "projects"))).toEqual(["registered"]);
+        // A second box's copy is made from the cache, not from the first's.
+        const second = join(dir, "second-store");
+        const again = spawnSync("/bin/sh", ["-c", script.replaceAll(store, second)], {
+          encoding: "utf8",
+        });
+        expect(again.status).toBe(0);
+        expect(readFileSync(join(second, "v11", "index.db"), "utf8")).toBe("index\n");
+        // The script runs again over its own folder, as a retry does.
+        expect(spawnSync("/bin/sh", ["-c", script], { encoding: "utf8" }).status).toBe(0);
+      } finally {
+        for (const path of [
+          cache,
+          join(cache, "v11"),
+          join(cache, "v11", "files"),
+          join(cache, "v11", "files", "ab"),
+          join(cache, "v11", "projects"),
+        ]) {
+          chmodSync(path, 0o755);
+        }
+      }
+    }));
+});
+
 function officeGit(dir: string, env: Record<string, string>): OfficeGit {
   const real = realpathSync(dir);
   return new OfficeGit({
@@ -951,8 +1024,8 @@ describe("a box run without the package cache (DIPO-295)", () => {
       npm_config_prefer_offline: "true",
     });
     expect(boxCacheEnv("pnpm")).toMatchObject({
-      npm_config_store_dir: `${BOX_PACKAGE_CACHE_PATH}/pnpm`,
-      pnpm_config_store_dir: `${BOX_PACKAGE_CACHE_PATH}/pnpm`,
+      npm_config_store_dir: BOX_PNPM_STORE,
+      pnpm_config_store_dir: BOX_PNPM_STORE,
       pnpm_config_package_import_method: "copy",
     });
   });

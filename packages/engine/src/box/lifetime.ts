@@ -250,7 +250,7 @@ export interface BoxLifetimeDeps {
 }
 
 /** Called with why a box got no package cache, and whether an install fell back without it. */
-export type CacheSkipped = (reason: string, fallback: boolean) => void;
+export type CacheSkipped = (reason: string, fallback: boolean, output?: string) => void;
 
 export type BoxMadeOutcome =
   | { readonly ok: true; readonly made: BoxMade }
@@ -424,7 +424,9 @@ export class BoxLifetime {
     if (install !== null && "refused" in install) return install.refused;
     if (install !== null) {
       const installed = await boxes.install({ runId: request.runId, ...install });
-      if (installed.cacheFallback !== undefined) cacheSkipped(installed.cacheFallback, true);
+      if (installed.cacheFallback !== undefined) {
+        cacheSkipped(installed.cacheFallback, true, installed.cacheFallbackOutput);
+      }
       if (!installed.ok) return { reason: installed.reason, output: installed.output };
     }
     const tree = await boxes.changedSinceStart({

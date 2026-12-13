@@ -1664,13 +1664,17 @@ function fillScripts(
       if (box.startsWith("dipo-fill-") && command[0] === "cat") {
         return { bytes: new Uint8Array(readFileSync(at(box, command[1]!))) };
       }
-      return { code: storyInstall(envOf?.() ?? {}) };
+      const code = storyInstall(envOf?.() ?? {});
+      return code === 0 ? { code } : { code, stdout: STORY_INSTALL_OUTPUT };
     },
     bindEnv: (read) => {
       envOf = read;
     },
   };
 }
+
+/** What a failed install in the story's box prints. */
+const STORY_INSTALL_OUTPUT = "ERR_PNPM_NO_OFFLINE_TARBALL: snapshot not present in local store\n";
 
 /** A world whose box workers fill the office's package cache under `<tmp>/state`. */
 async function cacheWorld(
@@ -1920,6 +1924,7 @@ describe("the package cache of a box run (DIPO-295)", () => {
       expect(result).toEqual({
         ok: true,
         cacheFallback: "the install (bun install --frozen-lockfile) exited 1 in the box",
+        cacheFallbackOutput: STORY_INSTALL_OUTPUT,
       });
       const envs = w.boxes.liveExecs.filter((exec) => exec.box === BOX).map((exec) => exec.env);
       expect(envs).toHaveLength(2);

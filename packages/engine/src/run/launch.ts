@@ -107,13 +107,20 @@ export {
  * The notice of a box run without the package cache (DIPO-295): the run goes on, and the install
  * in the box downloads its packages through Safe-Chain.
  */
-export function packageCacheSkippedText(story: string, reason: string, fallback: boolean): string {
+export function packageCacheSkippedText(
+  story: string,
+  reason: string,
+  fallback: boolean,
+  output?: string,
+): string {
   // Trailing dots are cut by a loop, not a regular expression that backtracks on many dots.
   let end = reason.length;
   while (end > 0 && reason[end - 1] === ".") end -= 1;
   const why = reason.slice(0, end);
+  // The failed cached install's last lines, as DIPO-630 shows a failed install.
+  const block = output === undefined ? "" : boxOutputBlock(output);
   return fallback
-    ? `${story}'s install from the package cache failed (${why}); dipo ran it again without the cache, through Safe-Chain.`
+    ? `${story}'s install from the package cache failed (${why}); dipo ran it again without the cache, through Safe-Chain.${block === "" ? "" : `\n${block}`}`
     : `${story} runs without the package cache: ${why}. The install in the box downloads its packages through Safe-Chain instead.`;
 }
 
@@ -499,7 +506,7 @@ export class RunLauncher {
       return fail(`the prompts could not be rendered: ${messageOf(error)}`);
     }
     if (lifetime !== null) {
-      const cacheSkipped = (reason: string, fallback: boolean): void =>
+      const cacheSkipped = (reason: string, fallback: boolean, output?: string): void =>
         notify({
           type: "engine.notice",
           key: claim.key,
@@ -507,7 +514,7 @@ export class RunLauncher {
           delta: {
             level: "warn",
             code: LAUNCH_NOTICES.packageCacheSkipped,
-            text: packageCacheSkippedText(claim.story, reason, fallback),
+            text: packageCacheSkippedText(claim.story, reason, fallback, output),
           },
         });
       const made = await lifetime.make(
