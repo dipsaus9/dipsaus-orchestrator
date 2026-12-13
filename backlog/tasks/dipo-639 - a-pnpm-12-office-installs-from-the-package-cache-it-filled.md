@@ -1,10 +1,10 @@
 ---
 id: DIPO-639
 title: a pnpm 12 office installs from the package cache it filled
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-12-13 17:50'
-updated_date: '2026-12-13 18:23'
+updated_date: '2026-12-13 18:30'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -40,6 +40,9 @@ unknowns:
   - q: "Test-plan entries #2 and #3 are box tests that need a real Apple container on macOS, and this Linux box has none. Both are written in packages/engine/test/box/real-box.box.test.ts but never run. Will you run them on the Mac (`DIPO_TEST_BOX=1 DIPO_TEST_BOX_BUILD=1 bun test packages/engine/test/box/real-box.box.test.ts`), or accept them as not run for this story?"
     status: "resolved"
     answer: "Yes: I run your box tests on the Mac when you hand in. But your branch has no code yet, so first write the fix. I reproduced the cause on the Mac with the presentations repo and pnpm 12.28.0: (1) pnpm fetch --store-dir=S, then everything in S read-only, then pnpm install --frozen-lockfile with pnpm_config_store_dir=S, prefer_offline, package_import_method=copy: 'resolved 693, reused 0, downloaded 688', then exit 1 'Failed to write cafs ... store/v11/files/streamNNN: Permission denied'. So pnpm 12 cannot read its sqlite index (store/v11/index.db) on a read-only store and treats the store as empty. (2) The same store with everything writable: 'reused 693, downloaded 0', exit 0. (3) store/v11/files read-only, but store/v11 itself and index.db writable (a private copy): 'reused 693, downloaded 0', exit 0. So the fix: keep the package files (store/v11/files) on the read-only mount and give each box its own writable copy of the rest of store/v11 (index.db and its -wal/-shm, projects, dir-clone-cache), e.g. a writable store dir in the box whose files entry links to the read-only mount, or a copy made at box start. Keep criterion #4 (no box can change the shared files)."
+  - q: "Entries #2 and #3 cannot be done in this box. Both are one box test in packages/engine/test/box/real-box.box.test.ts. It is written, and it typechecks and formats. It needs Apple container on macOS, and this box is Linux with no `container` command, so I cannot run it. The maintainer said they will run it on the Mac at hand-in. The gate does not accept `manual` for these automated entries, so I report blocked rather than claim a run that did not happen. The code fix and entry #1 are done, and `bun run verify` passes. To finish, the maintainer runs `DIPO_TEST_BOX=1 DIPO_TEST_BOX_BUILD=1 bun test packages/engine/test/box/real-box.box.test.ts` on the Mac and accepts that run as the evidence for #2 and #3."
+    status: "resolved"
+    answer: "I ran real-box.box.test.ts on the Mac at e2393fbdc: 7 pass, 1 fail, your new test. Its pnpm 12 install from the cache exits 1: stdout 'Lockfile failed supply-chain policy check (0/1 entry)', stderr 'ERR_PNPM_NO_OFFLINE_META: Failed to resolve is-number in package mirror /home/dipo/.cache/pnpm/v12/metadata-full/https%3A+registry.npmjs.org/is-number.jsonl'. pnpm 12's supply-chain check needs package metadata, which pnpm fetch does not put in the store (it lives in the cache dir, ~/.cache/pnpm/v12/metadata-full). Your test installs fully offline, while a real story box uses boxCacheEnv (prefer_offline) with its web route, which can fetch that metadata. Pick one and say which in the PR: either make the test install the way a story box does (boxCacheEnv, through the route), or, better, have the fill also keep pnpm's metadata cache (set pnpm's cache dir under the cache root in the fill, and point the box's cache dir at a writable copy of it like the index) so the install is truly offline. I will run the box test again when you hand in."
 test_plan:
   entries:
     - kind: "automated"
@@ -51,10 +54,6 @@ test_plan:
     - kind: "manual"
       check: "start a story in the presentations office"
       expect: "the install passes with packageCache=true in seconds"
-park:
-  reason: "ambiguous-spec"
-  from: "In Progress"
-  note: "Entries #2 and #3 cannot be done in this box. Both are one box test in packages/engine/test/box/real-box.box.test.ts. It is written, and it typechecks and formats. It needs Apple container on macOS, and this box is Linux with no `container` command, so I cannot run it. The maintainer said they will run it on the Mac at hand-in. The gate does not accept `manual` for these automated entries, so I report blocked rather than claim a run that did not happen. The code fix and entry #1 are done, and `bun run verify` passes. To finish, the maintainer runs `DIPO_TEST_BOX=1 DIPO_TEST_BOX_BUILD=1 bun test packages/engine/test/box/real-box.box.test.ts` on the Mac and accepts that run as the evidence for #2 and #3."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -88,4 +87,6 @@ Parked 2026-12-13 18:23 UTC: ambiguous-spec
 - Review rounds: 0, failed 0 of 3
 - Budget used: 139,367 of 800,000 tokens; 73 of 200 turns; 8 of 90 minutes
 - Last good commit: e2393fbdc09d01fd3bf3b5ac9b90a498f866d866
+
+Resumed 2026-12-13 18:30 UTC; grants: none; note: I ran real-box.box.test.ts on the Mac at e2393fbdc: 7 pass, 1 fail, your new test. Its pnpm 12 install from the cache exits 1: stdout 'Lockfile failed supply-chain policy check (0/1 entry)', stderr '…
 <!-- SECTION:NOTES:END -->
