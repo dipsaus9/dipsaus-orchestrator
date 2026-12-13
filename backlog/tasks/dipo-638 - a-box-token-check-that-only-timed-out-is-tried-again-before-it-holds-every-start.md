@@ -3,10 +3,10 @@ id: DIPO-638
 title: >-
   a box token check that only timed out is tried again before it holds every
   start
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-13 16:04'
-updated_date: '2026-12-13 19:43'
+updated_date: '2026-12-13 19:46'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -63,10 +63,10 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A token found, or a check failure that is not a timeout, holds at once and stays sticky as today, each with a test
-- [ ] #2 The hold's notice names the tries and why each failed
-- [ ] #3 A token check that timed out is tried again, up to three times with a longer deadline, before the sticky hold applies. While it tries, the adapter is held with a non-sticky box-token pause that a passing try lifts. A daemon restart during the tries leaves the hold sticky (fail closed)
-- [ ] #4 A token found in the box environment holds at once, sticky, even when the file export timed out in the same check, with a test
+- [x] #1 A token found, or a check failure that is not a timeout, holds at once and stays sticky as today, each with a test
+- [x] #2 The hold's notice names the tries and why each failed
+- [x] #3 A token check that timed out is tried again, up to three times with a longer deadline, before the sticky hold applies. While it tries, the adapter is held with a non-sticky box-token pause that a passing try lifts. A daemon restart during the tries leaves the hold sticky (fail closed)
+- [x] #4 A token found in the box environment holds at once, sticky, even when the file export timed out in the same check, with a test
 <!-- AC:END -->
 
 ## Implementation Notes
