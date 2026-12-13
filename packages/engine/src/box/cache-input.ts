@@ -480,8 +480,61 @@ const PNPM_LOCK_KEYS = [
  * package resolved by its integrity alone (pnpm then fetches it from the default registry, as no
  * `.npmrc` reaches the fill) or by a registry tarball on an npm registry Safe-Chain checks.
  */
-function checkPnpmLock(text: string): void {
-  const lock = parseYaml("pnpm-lock.yaml", text);
+function checkPnpmLock(text: string, pnpmVersion: string | null): void {
+  const documents = text.split(/^---[ \t]*$/m).filter((part) => part.trim() !== "");
+  if (documents.length > 2) refuse("pnpm-lock.yaml holds more than two YAML documents.");
+  const locks = documents.map((part) => parseYaml("pnpm-lock.yaml", part));
+  if (locks.length === 0) locks.push(parseYaml("pnpm-lock.yaml", text));
+  if (locks.length === 2) checkPnpmEnvironment(locks[0] ?? {}, pnpmVersion);
+  for (const lock of locks) checkPnpmDocument(lock);
+}
+
+const PNPM_ENVIRONMENT_KEYS = ["lockfileVersion", "settings", "importers", "packages", "snapshots"];
+const ENV_IMPORTER_KEYS = ["configDependencies", "packageManagerDependencies"];
+
+/**
+ * The first document of a pnpm 12 lockfile: the package manager's own environment. Only the
+ * importer `.` with an empty `configDependencies` and `packageManagerDependencies` naming the
+ * image's pnpm, and `pnpm`, `@pnpm/exe` and `@pnpm/exe.<platform>` at that version, each by
+ * integrity alone. Anything else would have `pnpm fetch` in the fill box download another pnpm.
+ */
+function checkPnpmEnvironment(
+  lock: Readonly<Record<string, unknown>>,
+  pnpmVersion: string | null,
+): void {
+  const where = "pnpm-lock.yaml environment document";
+  if (pnpmVersion === null) refuse(`${where} needs the pnpm of the office image.`);
+  checkKeys(where, lock, PNPM_ENVIRONMENT_KEYS);
+  for (const [importer, value] of Object.entries(record(lock["importers"]))) {
+    const body = record(value);
+    if (importer !== "." || Object.keys(body).some((key) => !ENV_IMPORTER_KEYS.includes(key))) {
+      refuse(`${where} holds more than the importer . with its package manager.`, { importer });
+    }
+    if (Object.keys(record(body["configDependencies"])).length > 0) {
+      refuse(`${where} sets configDependencies.`);
+    }
+    for (const [name, entry] of Object.entries(record(body["packageManagerDependencies"]))) {
+      if (name !== "pnpm" || record(entry)["version"] !== pnpmVersion) {
+        refuse(`${where} names ${name}, not pnpm ${pnpmVersion}.`, { name });
+      }
+    }
+  }
+  const escaped = pnpmVersion.replace(/[^\w]/g, "\\$&");
+  const allowed = new RegExp(`^(?:pnpm|@pnpm/exe|@pnpm/exe\\.[A-Za-z0-9._-]+)@${escaped}$`);
+  for (const section of ["packages", "snapshots"]) {
+    for (const [key, value] of Object.entries(record(lock[section]))) {
+      if (!allowed.test(key)) refuse(`${where} lists ${key}, not pnpm ${pnpmVersion}.`, { key });
+      if (section === "packages") {
+        const fields = Object.keys(record(record(value)["resolution"]));
+        if (fields.length !== 1 || fields[0] !== "integrity") {
+          refuse(`${where} must resolve ${key} by integrity alone.`, { key });
+        }
+      }
+    }
+  }
+}
+
+function checkPnpmDocument(lock: Readonly<Record<string, unknown>>): void {
   const version = lock["lockfileVersion"];
   if (String(version).split(".")[0] !== "9") {
     refuse("pnpm-lock.yaml must be lockfileVersion 9.", { lockfileVersion: version });
@@ -577,7 +630,10 @@ function pnpmWorkspace(text: string): ProjectFile {
  * manifests, and for pnpm the workspace file dipo wrote from `packages`. Refuses with
  * `box.cacheUnsupported` anything the module comment lists.
  */
-export function checkFillInput(source: BaseLockfile): readonly ProjectFile[] {
+export function checkFillInput(
+  source: BaseLockfile,
+  pnpmVersion: string | null = null,
+): readonly ProjectFile[] {
   const { lockfile } = source;
   if (lockfile === null) return [];
   const files: ProjectFile[] = [{ path: lockfile.name, text: lockfile.text }];
@@ -595,6 +651,6 @@ export function checkFillInput(source: BaseLockfile): readonly ProjectFile[] {
   }
   if (lockfile.manager === "bun") checkBunLock(lockfile.text);
   else if (lockfile.manager === "npm") checkNpmLock(lockfile.text);
-  else checkPnpmLock(lockfile.text);
+  else checkPnpmLock(lockfile.text, pnpmVersion);
   return files;
 }

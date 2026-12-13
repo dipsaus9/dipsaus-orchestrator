@@ -704,7 +704,7 @@ export function ensurePackageCache(request: PackageCacheRequest): Promise<Packag
   let files: readonly ProjectFile[];
   let version: string | null = null;
   try {
-    files = checkFillInput(request.source);
+    files = checkFillInput(request.source, request.image.toolchain.pnpm ?? null);
     if (lockfile !== null) {
       version = managerVersion(lockfile.manager, request.image.toolchain);
       if (version === null) {
