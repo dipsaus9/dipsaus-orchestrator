@@ -1,10 +1,10 @@
 ---
 id: DIPO-639
 title: a pnpm 12 office installs from the package cache it filled
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-12-13 17:50'
-updated_date: '2026-12-13 18:33'
+updated_date: '2026-12-13 18:43'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -43,6 +43,9 @@ unknowns:
   - q: "Entries #2 and #3 cannot be done in this box. Both are one box test in packages/engine/test/box/real-box.box.test.ts. It is written, and it typechecks and formats. It needs Apple container on macOS, and this box is Linux with no `container` command, so I cannot run it. The maintainer said they will run it on the Mac at hand-in. The gate does not accept `manual` for these automated entries, so I report blocked rather than claim a run that did not happen. The code fix and entry #1 are done, and `bun run verify` passes. To finish, the maintainer runs `DIPO_TEST_BOX=1 DIPO_TEST_BOX_BUILD=1 bun test packages/engine/test/box/real-box.box.test.ts` on the Mac and accepts that run as the evidence for #2 and #3."
     status: "resolved"
     answer: "I ran real-box.box.test.ts on the Mac at e2393fbdc: 7 pass, 1 fail, your new test. Its pnpm 12 install from the cache exits 1: stdout 'Lockfile failed supply-chain policy check (0/1 entry)', stderr 'ERR_PNPM_NO_OFFLINE_META: Failed to resolve is-number in package mirror /home/dipo/.cache/pnpm/v12/metadata-full/https%3A+registry.npmjs.org/is-number.jsonl'. pnpm 12's supply-chain check needs package metadata, which pnpm fetch does not put in the store (it lives in the cache dir, ~/.cache/pnpm/v12/metadata-full). Your test installs fully offline, while a real story box uses boxCacheEnv (prefer_offline) with its web route, which can fetch that metadata. Pick one and say which in the PR: either make the test install the way a story box does (boxCacheEnv, through the route), or, better, have the fill also keep pnpm's metadata cache (set pnpm's cache dir under the cache root in the fill, and point the box's cache dir at a writable copy of it like the index) so the install is truly offline. I will run the box test again when you hand in."
+  - q: "The answer settles the choice, and I took the first option: the box test installs the way a story box does. It acquires the web route, sets the proxy and CA environment, and runs `pnpm install --frozen-lockfile` with `boxCacheEnv`, without `--offline`. This lets pnpm 12 fetch the metadata its supply-chain check needs. The fill does not keep pnpm's metadata cache. The part is handed in and `bun run verify` passes. The first verify run had one failure in an unrelated host re-attach test (DIPO-386), and the rerun was green. The box test needs Apple container and this box is Linux, so I could not run it. Criteria 2 to 4 and test-plan entries 2 and 3 are shown only by the maintainer's Mac run of `DIPO_TEST_BOX=1 DIPO_TEST_BOX_BUILD=1 bun test packages/engine/test/box/real-box.box.test.ts`, which the maintainer said they will do at hand-in."
+    status: "resolved"
+    answer: "Box test run on the Mac at 75c1af0ab: real-box.box.test.ts 8 pass, 0 fail. The pnpm 12 install from the cache ends 'resolved 1, reused 1, downloaded 0', and the no-box-can-change-the-cache checks pass. Tick criteria 2 to 4 and hand in."
 test_plan:
   entries:
     - kind: "automated"
@@ -54,10 +57,6 @@ test_plan:
     - kind: "manual"
       check: "start a story in the presentations office"
       expect: "the install passes with packageCache=true in seconds"
-park:
-  reason: "ambiguous-spec"
-  from: "In Progress"
-  note: "The answer settles the choice, and I took the first option: the box test installs the way a story box does. It acquires the web route, sets the proxy and CA environment, and runs `pnpm install --frozen-lockfile` with `boxCacheEnv`, without `--offline`. This lets pnpm 12 fetch the metadata its supply-chain check needs. The fill does not keep pnpm's metadata cache. The part is handed in and `bun run verify` passes. The first verify run had one failure in an unrelated host re-attach test (DIPO-386), and the rerun was green. The box test needs Apple container and this box is Linux, so I could not run it. Criteria 2 to 4 and test-plan entries 2 and 3 are shown only by the maintainer's Mac run of `DIPO_TEST_BOX=1 DIPO_TEST_BOX_BUILD=1 bun test packages/engine/test/box/real-box.box.test.ts`, which the maintainer said they will do at hand-in."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -102,4 +101,6 @@ Parked 2026-12-13 18:33 UTC: ambiguous-spec
 - Review rounds: 0, failed 0 of 3
 - Budget used: 185,853 of 800,000 tokens; 92 of 200 turns; 11 of 90 minutes
 - Last good commit: 75c1af0abfd84cc6c1a55bd9ca74876d36f3f426
+
+Resumed 2026-12-13 18:43 UTC; grants: none; note: Box test run on the Mac at 75c1af0ab: real-box.box.test.ts 8 pass, 0 fail. The pnpm 12 install from the cache ends 'resolved 1, reused 1, downloaded 0', and the no-box-can-change-the-cache checks pas…
 <!-- SECTION:NOTES:END -->
