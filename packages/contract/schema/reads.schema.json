@@ -6644,6 +6644,13 @@
               }
             ]
           },
+          "stops": {
+            "type": "string"
+          },
+          "stale": {
+            "type": "boolean",
+            "const": true
+          },
           "autoStart": {
             "type": "string",
             "const": "no-overlap"

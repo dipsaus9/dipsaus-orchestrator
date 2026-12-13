@@ -928,6 +928,8 @@ class DeskBuilder {
         kind: item.kind,
         detail: deskText(item.detail),
         since: iso(item.since),
+        ...(item.stops === undefined ? {} : { stops: item.stops }),
+        ...(item.stale === undefined ? {} : { stale: true as const }),
         blocks: [],
         actions: item.actions.flatMap((action) => this.#action(action.command, action.cli)),
       });

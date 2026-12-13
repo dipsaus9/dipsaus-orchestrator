@@ -1687,3 +1687,26 @@ describe("the chat memory's notices on the Desk (DIPO-602)", () => {
     expect(frame).toContain("memory file line refused");
   });
 });
+
+const second = (extra: object) =>
+  rowFacts(
+    DeskItem.parse({
+      kind: "PROFILE",
+      detail: "verify",
+      since: "2026-11-10T10:00:00.000Z",
+      blocks: [],
+      actions: [],
+      ...extra,
+    }),
+    null,
+    "·",
+  ).second;
+
+describe("a SETUP row says what it stops (DIPO-627)", () => {
+  it("shows the engine's text, and that a stale confirmation keeps working", () => {
+    expect(second({ stops: "dipo run refuses stories" })).toBe("dipo run refuses stories");
+    expect(second({ stale: true })).toBe("keeps working; confirm when convenient");
+    expect(second({})).toBe("blocks no story");
+    expect(second({ stale: true })).not.toContain("blocks every story");
+  });
+});
