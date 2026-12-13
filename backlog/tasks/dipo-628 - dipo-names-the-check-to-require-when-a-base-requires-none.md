@@ -1,10 +1,10 @@
 ---
 id: DIPO-628
 title: dipo names the check to require when a base requires none
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-13 09:22'
-updated_date: '2026-12-13 11:15'
+updated_date: '2026-12-13 20:21'
 labels:
   - 'tier:S'
   - 'role:developer'
