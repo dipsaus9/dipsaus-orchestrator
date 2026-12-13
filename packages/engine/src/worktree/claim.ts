@@ -97,6 +97,8 @@ export interface ClaimSetupFailed {
   /** One line for the notice. */
   readonly reason: string;
   readonly log: string;
+  /** Untrusted text from the box, already fenced, shown after the notice's one line. */
+  readonly detail?: string;
 }
 
 export interface Claimed<S extends ClaimSetupDone = ClaimSetupDone> {
@@ -217,7 +219,7 @@ export async function claimStory<S extends ClaimSetupDone = ClaimSetupDone>(
         request,
         "pickupCheckFailed",
         CLAIM_NOTICES.setupFailed,
-        `${request.story} was not started: setup failed (${failure.reason}). The claim was rolled back and the story stays Ready.`,
+        `${request.story} was not started: setup failed (${failure.reason}). The claim was rolled back and the story stays Ready.${failure.detail === undefined ? "" : `\n${failure.detail}`}`,
         failure.log,
       );
     }

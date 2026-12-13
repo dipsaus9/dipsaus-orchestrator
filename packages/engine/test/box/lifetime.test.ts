@@ -548,7 +548,11 @@ describe("the delivered code a lost box is rebuilt from", () => {
 /** The box lifetime over scripted box workers, recording what it asked. */
 function scripted(
   presence: "ready" | "gone",
-  options: { readonly installFails?: boolean; readonly holds?: BoxHeld | Error } = {},
+  options: {
+    readonly installFails?: boolean;
+    readonly installOutput?: string;
+    readonly holds?: BoxHeld | Error;
+  } = {},
 ): { readonly boxes: RunBoxes; readonly calls: string[] } {
   const calls: string[] = [];
   const boxes: RunBoxes = {
@@ -567,7 +571,12 @@ function scripted(
     install: async () => {
       calls.push("install");
       return options.installFails === true
-        ? { ok: false, reason: "the install exited 1 in the box", ended: null, output: "" }
+        ? {
+            ok: false,
+            reason: "the install exited 1 in the box",
+            ended: null,
+            output: options.installOutput ?? "",
+          }
         : { ok: true };
     },
     changedSinceStart: async (input) => {
@@ -659,6 +668,21 @@ describe("a lost box (BoxLifetime.ensure)", () => {
         reason: "the install exited 1 in the box",
       });
       expect(calls.at(-1)).toBe(`discard ${RUN}`);
+    }));
+
+  it("carries the failed install's output out of a new box's make, and never into a passing one", () =>
+    inBoxes(async (repo, tmp) => {
+      const w = await world(repo, tmp);
+      const lifetime = (boxes: RunBoxes) =>
+        new BoxLifetime({ stories: backlogLayout, boxes, profile: () => PROFILE, tmpRoot: tmp });
+      const failing = scripted("ready", { installFails: true, installOutput: "ERR_PNPM boom" });
+      expect(await lifetime(failing.boxes).make(request(w), () => {})).toEqual({
+        ok: false,
+        reason: "the install exited 1 in the box",
+        output: "ERR_PNPM boom",
+      });
+      const passing = scripted("ready");
+      expect((await lifetime(passing.boxes).make(request(w), () => {})).ok).toBe(true);
     }));
 
   it("fails, making nothing, when the story branch cannot be read", () =>

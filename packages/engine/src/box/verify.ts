@@ -20,8 +20,14 @@
 // - The pid file is written in the box, which the worker controls; dipo never reads it on the Mac.
 //   A wrong pid ends at most a process of the worker's own box.
 
-import type { ChildExit, Clock, TimerHandle } from "@dipsaus-orchestrator/contract";
+import {
+  type ChildExit,
+  cleanText,
+  type Clock,
+  type TimerHandle,
+} from "@dipsaus-orchestrator/contract";
 
+import { redactSecretText } from "../context/secrets";
 import { BOX_DIPO_DIR, BOX_WORKDIR } from "./code";
 import { cleanDoorText } from "./door";
 import type { BoxPort } from "./port";
@@ -333,8 +339,28 @@ async function boundedExec(
 // commit, each command list through `runBoxCommand` in `/work` (the wrapper, dipo's
 // deadline, the end in the box), with the environment the caller gives: the run environment and
 // the box's web route (`BoxWorkers.install`). The reason of a failure names the command, the exit
-// and the deadline, never the box's output; the cleaned tail of the output is kept apart, for the
-// daemon's log.
+// and the deadline, never the box's output. The cleaned tail of the output is kept apart. Box
+// output is untrusted text (0008), so it appears in two places only: the daemon's log, in a
+// debug-only field, and the claim's setup-failed notice, where `boxOutputBlock` puts its last
+// `BOX_OUTPUT_NOTICE_LINES` lines after the reason, secret-redacted, cleaned by `cleanText` and
+// inside a fenced block that says whose text it is, so it cannot pass as dipo's own.
+
+/** How many of the last output lines of a failed install the setup-failed notice shows. */
+export const BOX_OUTPUT_NOTICE_LINES = 20;
+
+/**
+ * The last lines of `output` for a notice, as a fenced block marked as the box's untrusted output;
+ * an empty string when the output holds no text. The fence is longer than any backtick run inside,
+ * so the output cannot close it.
+ */
+export function boxOutputBlock(output: string): string {
+  const lines = redactSecretText(cleanText(output)).trimEnd().split("\n");
+  const last = lines.slice(-BOX_OUTPUT_NOTICE_LINES).join("\n");
+  if (last.trim() === "") return "";
+  const longest = Math.max(0, ...(last.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = "`".repeat(Math.max(3, longest + 1));
+  return `The last lines of the box's output (text from the box, not from dipo):\n${fence}text\n${last}\n${fence}`;
+}
 
 /** The most characters of a failed install's output kept for the daemon's log. */
 export const BOX_INSTALL_OUTPUT_TAIL = 2000;
