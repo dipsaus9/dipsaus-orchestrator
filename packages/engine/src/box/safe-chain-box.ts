@@ -27,6 +27,10 @@
 // a switch. Near the CA's expiry the route restarts nothing and refuses new registry tunnels until
 // the last box releases it (`BoxWebRoute`), when it is started anew with a new CA.
 //
+// A Safe-Chain process that ended while its box lives (DIPO-634, `SafeChainRestarts.check`) is
+// started again through the same restart; a registry tunnel its forwarder closes with no byte is
+// answered 502 and starts the check, and a box's install checks first (`RunningBoxWebRoute.ready`).
+//
 // A start that fails once the start script ran says, in its reason, what the Safe-Chain box
 // printed and what the upstream listener did (`safeChainFailureDetail`, DIPO-383).
 //
@@ -178,6 +182,8 @@ export interface SafeChainRouteDeps {
   readonly warn?: BoxLog;
   /** Tests only: overrides `SAFE_CHAIN_RESTART_MARGIN_MS`, how long before a leaf expires its processes restart. */
   readonly restartMarginMs?: number;
+  /** Tests only: overrides `SAFE_CHAIN_CHECK_INTERVAL_MS`, how often the processes are checked. */
+  readonly checkIntervalMs?: number;
   /** Tests only: overrides the margin of CA time a restart needs beyond one hour. */
   readonly caMarginMs?: number;
   /**
@@ -194,6 +200,16 @@ export type SafeChainRouteEvent =
    * route sends no tunnel to it, so every registry install fails (fail-closed).
    */
   | { readonly kind: "safeChainEnded"; readonly box: string; readonly code: number | null }
+  /**
+   * A Safe-Chain process of the route ended while the box lived and dipo starts it again (DIPO-634);
+   * `logTail` is the last of its log.
+   */
+  | {
+      readonly kind: "safeChainProcessEnded";
+      readonly box: string;
+      readonly ecosystem: SafeChainEcosystem;
+      readonly logTail: string;
+    }
   /** The Safe-Chain box could not be deleted when the route stopped or failed to start. */
   | { readonly kind: "safeChainDeleteFailed"; readonly box: string; readonly reason: string };
 
@@ -673,6 +689,14 @@ function newRestarts(
     loadSeconds: safeChainLoadSeconds(readyTimeoutMs),
     ...(deps.restartMarginMs === undefined ? {} : { restartMarginMs: deps.restartMarginMs }),
     ...(deps.caMarginMs === undefined ? {} : { caMarginMs: deps.caMarginMs }),
+    ...(deps.checkIntervalMs === undefined ? {} : { checkIntervalMs: deps.checkIntervalMs }),
+    onProcessEnded: ({ ecosystem, logTail }) =>
+      deps.onRoute?.({
+        kind: "safeChainProcessEnded",
+        box: started.box ?? "",
+        ecosystem,
+        logTail,
+      }),
     info: deps.info,
     warn: deps.warn ?? deps.info,
     keep: (text) => (started.output = (started.output + text).slice(-OUTPUT_KEPT)),
@@ -743,6 +767,7 @@ export async function startBoxWebRoute(
                 generation: restarts.generation,
                 switching: restarts.switching,
                 refusal: restarts.refusal,
+                unanswered: () => void restarts?.check(),
               },
         admissions,
         tunnels,
@@ -797,7 +822,7 @@ export async function startBoxWebRoute(
     const reason = `the box web route did not start: ${messageOf(error)}`;
     return { ok: false, reason: detail === "" ? reason : `${reason}\n${detail}` };
   }
-  return { ok: true, route: running(deps, started, admissions, tunnels) };
+  return { ok: true, route: running(deps, started, admissions, tunnels, restarts) };
 }
 
 /** The started route as the boxes use it; `stop` ends all of it, the Safe-Chain box included. */
@@ -806,6 +831,7 @@ function running(
   started: Started,
   admissions: BoxAdmissions,
   tunnels: RegistryTunnels,
+  restarts: SafeChainRestarts,
 ): RunningBoxWebRoute {
   const proxy = started.proxy as RunningBoxWebProxy;
   let stopping: Promise<void> | null = null;
@@ -816,6 +842,7 @@ function running(
     caFile: deps.caFile,
     admit: (box, ports) => admittedUrl(proxy.url, admissions.admit(box, ports)),
     tunnels,
+    ready: () => restarts.check(),
     stop() {
       stopping ??= stopStarted(deps, started);
       return stopping;

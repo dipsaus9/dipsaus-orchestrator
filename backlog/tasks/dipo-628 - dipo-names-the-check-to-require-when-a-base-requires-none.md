@@ -1,10 +1,10 @@
 ---
 id: DIPO-628
 title: dipo names the check to require when a base requires none
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-13 09:22'
-updated_date: '2026-12-13 09:24'
+updated_date: '2026-12-13 11:15'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -23,7 +23,7 @@ ordinal: 581000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Story: As maintainer of a new office I want dipo to tell me which CI check to make required, as soon as one exists, so that dipo's merges stop waiting for me without my looking it up.
+Story: As maintainer I want dipo to tell me which CI check to make required in a new office, as soon as one exists, so that dipo's merges stop waiting for me without my looking it up.
 
 Why (2026-12-12, maintainer, field test of a new office): TALK-6 passed review and CI and then waited at a merge gate because "the base branch requires no checks on GitHub". The first story had added CI, but nothing had told me to make its job required; the gate was the first place it showed up, and neither the gate nor the office notice says which check to pick.
 

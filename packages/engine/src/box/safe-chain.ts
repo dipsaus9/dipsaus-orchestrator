@@ -182,6 +182,8 @@ export const SAFE_CHAIN_RESTART_MARGIN_MS = 10 * 60_000;
 export const SAFE_CHAIN_SWITCH_TIMEOUT_MS = 30_000;
 /** The most a registry tunnel waits for a switch of the forwarders before it fails closed. */
 export const SAFE_CHAIN_SWITCH_WAIT_MS = 5_000;
+/** How often dipo checks that each Safe-Chain process of the route still runs (DIPO-634). */
+export const SAFE_CHAIN_CHECK_INTERVAL_MS = 10_000;
 
 /** Pure: how long a leaf is valid, in ms; null for one that is not valid for any time. */
 export function leafLifetimeMs(leaf: LeafValidity): number | null {
@@ -445,6 +447,15 @@ export function safeChainRestartScript(): string {
 export const SAFE_CHAIN_STOP_GENERATION = [
   `dir="${SAFE_CHAIN_RUN_DIR}"`,
   'for eco in npm pypi; do holder=$(sed -n 3p "$dir/out/$eco.$1" 2>/dev/null || true); pid=$(cat "$dir/pid/$eco.$1" 2>/dev/null || true); for p in "$holder" "$pid"; do case "$p" in ""|*[!0-9]*) ;; *) kill "$p" 2>/dev/null || true ;; esac; done; done',
+].join("; ");
+
+/**
+ * Prints the ecosystems whose Safe-Chain process of generation `$1` is not running (DIPO-634): its
+ * pid file names no live process (a zombie is not live). The argument is dipo's own number.
+ */
+export const SAFE_CHAIN_DEAD_PROCESSES = [
+  `dir="${SAFE_CHAIN_RUN_DIR}"`,
+  `for eco in ${SAFE_CHAIN_ECOSYSTEMS.join(" ")}; do pid=$(cat "$dir/pid/$eco.$1" 2>/dev/null || true); case "$pid" in ""|*[!0-9]*) echo "$eco"; continue ;; esac; state=$(sed -n 's/^.*) \\(.\\) .*$/\\1/p' "/proc/$pid/stat" 2>/dev/null || true); case "$state" in ""|Z|X) echo "$eco" ;; esac; done`,
 ].join("; ");
 
 /** The files of the Safe-Chain image's build folder, besides the three build scripts. */

@@ -1637,6 +1637,13 @@ export class BoxWorkers {
       ports: [portOf(web.url)],
     });
     await this.#copyDipoFiles(box, null, web.caFile);
+    // A Safe-Chain process that ended is started again first, or the install fails at once (DIPO-634).
+    const unready = (await web.ready?.()) ?? null;
+    if (unready !== null) {
+      const reason = `Safe-Chain cannot check the install's packages: ${unready}`;
+      this.#deps.warn?.("the install in the box failed", { run: input.runId, box, reason });
+      return { ok: false, reason, output: "", ended: null };
+    }
     const proxy = this.#admit(web, box, this.#localPorts(this.#runDirOf(input.runId)));
     const run = (cacheEnv: Readonly<Record<string, string>>): Promise<BoxInstallResult> =>
       runBoxInstall(

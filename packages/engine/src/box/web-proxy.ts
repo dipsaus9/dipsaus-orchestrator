@@ -889,6 +889,8 @@ export type WebProxyEvent =
       readonly host: string;
       readonly port: number;
       readonly address: string;
+      /** Set on a tunnel of Safe-Chain's own traffic through the upstream listener. */
+      readonly upstream?: true;
     }
   /** A tunnel to a listed local port of the Mac (DIPO-282). */
   | { readonly kind: "local"; readonly port: number }
@@ -910,6 +912,11 @@ export interface SafeChainTarget {
    * refused with this reason, and nothing reaches a registry some other way.
    */
   readonly refusal?: string | null;
+  /**
+   * Called when a registry tunnel was closed by Safe-Chain's forwarder before it sent a byte
+   * (DIPO-634): its process may have ended, so the route checks them at once.
+   */
+  readonly unanswered?: () => void;
 }
 
 export interface BoxWebProxyOptions {
@@ -1479,6 +1486,20 @@ async function startWebProxy(
           }
           // Only once the Safe-Chain box took it: a registry tunnel never goes anywhere else.
           emit({ kind: "registry", host, port });
+          // A forwarder with no process behind it accepts and closes without a byte (DIPO-634).
+          let heard = false;
+          const silent = () => {
+            if (heard || client.destroyed) return;
+            heard = true;
+            emit({ kind: "refused", target, reason: "the Safe-Chain box did not answer" });
+            box.unanswered?.();
+            client.end(answer(502));
+          };
+          upstream.once("data", () => {
+            heard = true;
+          });
+          upstream.once("end", silent);
+          upstream.once("close", silent);
           if (tunnels !== null) {
             const clientBox = admissions?.boxOf(proxyPassword(headText)) ?? null;
             client.once("close", tunnels.opened(clientBox, ecosystem, opened, generation));
@@ -1570,7 +1591,13 @@ async function startWebProxy(
             client.end(answer(502));
             return;
           }
-          emit({ kind: "direct", host, port, address });
+          emit({
+            kind: "direct",
+            host,
+            port,
+            address,
+            ...(upstreamSource !== null ? { upstream: true as const } : {}),
+          });
           client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
           const cut = upstreamSource !== null ? deps.cut : undefined;
           const cutThis = cut !== undefined && cut.host === host && cut.remaining > 0;
@@ -1742,6 +1769,11 @@ export interface RunningBoxWebRoute extends RunningBoxWebProxy {
   admit(box: string, ports: readonly number[]): string;
   /** The registry tunnels it sent to Safe-Chain, each with its client box (DIPO-396). */
   readonly tunnels: RegistryTunnels;
+  /**
+   * Checks that Safe-Chain's processes run, before a box's install (DIPO-634): starts a new
+   * generation when one ended and settles once it did. Null when Safe-Chain can serve, else why not.
+   */
+  readonly ready?: () => Promise<string | null>;
 }
 
 export type BoxWebRouteStart =
