@@ -114,6 +114,18 @@ describe("the Safe-Chain image", () => {
     );
   });
 
+  it("pins Safe-Chain 1.5.30 with its release sha256, never below 1.5.26", () => {
+    // Written out on purpose: a change of the pin must change this test too (DIPO-635).
+    expect(SAFE_CHAIN_RELEASE.version).toBe("1.5.30");
+    expect(SAFE_CHAIN_RELEASE.arm64Sha256).toBe(
+      "2f42b9a2841ad52ed928b5331fda8ceb44dc9e781b601aca61e3774d8a1b01a4",
+    );
+    const [major, minor, patch] = SAFE_CHAIN_RELEASE.version.split(".").map(Number);
+    expect(major).toBe(1);
+    expect(minor).toBe(5);
+    expect(patch).toBeGreaterThanOrEqual(26);
+  });
+
   it("holds the official linux-arm64 release binary, checked against its pinned sha256", () => {
     expect(SAFE_CHAIN_RELEASE.arm64Sha256).toMatch(/^[0-9a-f]{64}$/);
     expect(system).toContain(
