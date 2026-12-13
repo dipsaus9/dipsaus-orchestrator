@@ -958,6 +958,19 @@ export interface BoxWebProxyDeps {
   readonly onEvent?: (event: WebProxyEvent) => void;
   /** Tests only: see `AddressContext.publicStandIns`. */
   readonly publicStandIns?: readonly string[];
+  /** Tests only: see `TunnelCut`. Only the upstream listener cuts; dipo never passes it. */
+  readonly cut?: TunnelCut;
+}
+
+/**
+ * Tests only: ends the next `remaining` tunnels of Safe-Chain's own listener to `host` once
+ * `afterBytes` bytes came back through them, as a registry download that breaks off (DIPO-635).
+ * `remaining` counts down as tunnels are cut.
+ */
+export interface TunnelCut {
+  readonly host: string;
+  readonly afterBytes: number;
+  remaining: number;
 }
 
 export interface RunningBoxWebProxy {
@@ -1017,10 +1030,10 @@ function pipeSockets(
   client: Socket,
   upstream: Socket,
   first: Buffer,
-  timing: { readonly clock: Clock; readonly idleMs: number },
+  timing: { readonly clock: Clock; readonly idleMs: number; readonly cutAfterBytes?: number },
   reading?: TunnelReading,
 ): void {
-  const { clock, idleMs } = timing;
+  const { clock, idleMs, cutAfterBytes } = timing;
   upstream.pipe(client);
   let last = clock.now();
   const touch = () => {
@@ -1080,6 +1093,14 @@ function pipeSockets(
   }
   client.on("data", touch);
   upstream.on("data", touch);
+  if (cutAfterBytes !== undefined) {
+    // Tests only (`TunnelCut`): the download breaks off, as a registry's does mid-body.
+    let seen = 0;
+    upstream.on("data", (chunk: Buffer) => {
+      seen += chunk.length;
+      if (seen >= cutAfterBytes) close();
+    });
+  }
   arm(idleMs);
   client.on("error", close);
   upstream.on("error", close);
@@ -1541,11 +1562,18 @@ async function startWebProxy(
           }
           emit({ kind: "direct", host, port, address });
           client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+          const cut = upstreamSource !== null ? deps.cut : undefined;
+          const cutThis = cut !== undefined && cut.host === host && cut.remaining > 0;
+          if (cutThis) cut.remaining -= 1;
           pipeSockets(
             client,
             upstream,
             rest,
-            { clock: deps.clock, idleMs: limits.idleTimeoutMs },
+            {
+              clock: deps.clock,
+              idleMs: limits.idleTimeoutMs,
+              ...(cutThis ? { cutAfterBytes: cut.afterBytes } : {}),
+            },
             boxListener || upstreamSource !== null
               ? {
                   inspector: new TunnelInspector(host),

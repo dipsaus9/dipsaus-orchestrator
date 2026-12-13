@@ -39,7 +39,12 @@ import {
   type SafeChainRouteEvent,
   startBoxWebRoute,
 } from "../../src/box/safe-chain-box";
-import { BoxWebRoute, type RunningBoxWebRoute, type WebProxyEvent } from "../../src/box/web-proxy";
+import {
+  BoxWebRoute,
+  type RunningBoxWebRoute,
+  type TunnelCut,
+  type WebProxyEvent,
+} from "../../src/box/web-proxy";
 import { systemClock } from "../../src/platform/clock";
 import { systemSpawn } from "../../src/platform/process";
 import { cleanUpRealBoxes } from "./real-box-cleanup";
@@ -129,6 +134,8 @@ if (registers) {
   const events: WebProxyEvent[] = [];
   let safeChain: SafeChainBoxInfo | null = null;
   const routeEvents: SafeChainRouteEvent[] = [];
+  /** The test-only cut of the upstream listener (DIPO-635); it cuts nothing until a test arms it. */
+  const cut: TunnelCut = { host: "registry.npmjs.org", afterBytes: 50_000, remaining: 0 };
   let network: BoxNetwork | null = null;
   const route = new BoxWebRoute<RunningBoxWebRoute>(async () => {
     const started = await startBoxWebRoute(
@@ -146,7 +153,7 @@ if (registers) {
         onRoute: (event) => routeEvents.push(event),
         onEvent: (event) => fact(`Safe-Chain image build cleanup: ${JSON.stringify(event)}`),
       },
-      { clock: systemClock, onEvent: (event) => events.push(event) },
+      { clock: systemClock, onEvent: (event) => events.push(event), cut },
     );
     if (!started.ok) throw new Error(started.reason);
     return started.route;
@@ -291,8 +298,6 @@ if (registers) {
           });
 
           // PyPI through the box's PyPI port (8102): a real pip download is checked by Safe-Chain.
-          // Safe-Chain 1.5.12 has no PyPI test package (later releases add safe-chain-pi-test), so
-          // no blocked PyPI package is tried.
           const pip = await sh(
             name,
             "pip download --no-deps --no-cache-dir --disable-pip-version-check -d /tmp/pip six==1.16.0 2>&1",
@@ -302,6 +307,15 @@ if (registers) {
             `pip download of six==1.16.0: exit ${pip.code} ${pip.out.trim().split("\n").at(-1)}`,
           );
           expect(pip.code).toBe(0);
+          // Safe-Chain's PyPI test package is refused (it exists since 1.5.x after 1.5.12).
+          const pipBlocked = await sh(
+            name,
+            "pip download --no-deps --no-cache-dir --disable-pip-version-check -d /tmp/pip2 safe-chain-pi-test 2>&1",
+            { HTTPS_PROXY: proxy, HTTP_PROXY: proxy, PIP_CERT: BOX_CA },
+          );
+          fact(`pip download of safe-chain-pi-test: exit ${pipBlocked.code}`);
+          expect(pipBlocked.code).not.toBe(0);
+          expect(pipBlocked.out).toMatch(/403|blocked by safe-chain/i);
           expect(events).toContainEqual({ kind: "registry", host: "pypi.org", port: 443 });
           expect(events).toContainEqual({
             kind: "registry",
@@ -378,6 +392,19 @@ if (registers) {
                 event.reason === "the TLS handshake asks for registry.npmjs.org, not example.com",
             ),
           ).toBe(true);
+
+          // DIPO-635: a download that breaks off (the upstream listener cuts the next registry
+          // tunnel after its first bytes) must not end the npm Safe-Chain process, and the next
+          // install passes. Safe-Chain 1.5.12 ended on it (`safeChainEnded`).
+          cut.remaining = 1;
+          const cutInstall = await sh(name, npm("@vue/compiler-sfc@3.5.47", "g"), through);
+          fact(`install with a download cut off: exit ${cutInstall.code}`);
+          expect(cut.remaining).toBe(0);
+          expect(routeEvents).toEqual([]);
+          const next = await sh(name, npm("is-number@7.0.0", "h"), through);
+          fact(`install after the cut: exit ${next.code}`);
+          expect(next.code).toBe(0);
+          expect(routeEvents).toEqual([]);
 
           // Criterion 4: fail-closed with the Safe-Chain box stopped.
           await boxes.stop(info.name);

@@ -301,7 +301,7 @@ const marked = (clock: { low: number; high: number } | null, markedAt: number | 
   markedAt,
 });
 
-/** One line of Safe-Chain 1.5.12's log file, as it wrote them in a box (DIPO-376). */
+/** One line of Safe-Chain 1.5.30's log file, as it writes them in a box (DIPO-376). */
 function logLine(message: string, level = "verbose", timestamp: unknown = LOGGED_AT): string {
   return JSON.stringify({ timestamp, level, message });
 }
@@ -311,7 +311,7 @@ const refusalsIn = (ecosystem: "npm" | "pypi", log: string) =>
   safeChainRefusalsOf(ecosystem, log).map((logged) => logged.refusal);
 
 describe("Safe-Chain's refusals in its log (DIPO-376)", () => {
-  it("reads a malware refusal from the two lines Safe-Chain 1.5.12 writes for it", () => {
+  it("reads a malware refusal from the two lines Safe-Chain 1.5.30 writes for it", () => {
     // The npm log as measured in a box: the route's check and an install of safe-chain-test.
     const log = [
       logLine("Log started, command: bun install", "info"),

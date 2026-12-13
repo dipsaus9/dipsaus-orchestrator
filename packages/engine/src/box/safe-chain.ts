@@ -4,7 +4,7 @@
 // started and checked in `safe-chain-box.ts`; dipo's web proxy sends each registry tunnel to it
 // (`web-proxy.ts`).
 //
-// Why it looks like this (measured in DIPO-84 with Safe-Chain 1.5.12, and in DIPO-343):
+// Why it looks like this (measured in DIPO-84 with Safe-Chain 1.5.12, and in DIPO-343 and DIPO-635 with 1.5.30):
 // - Safe-Chain has no proxy mode. `safe-chain <manager> <args>` starts its checking proxy on the
 //   box's loopback and runs the manager with `HTTPS_PROXY` pointing at it. dipo runs it with a
 //   holder script in place of the manager: the holder reports `HTTPS_PROXY` and the CA bundle path,
@@ -98,11 +98,12 @@ export const SAFE_CHAIN_BOX_RUN_PREFIX = "safe-chain-";
 /**
  * The Safe-Chain release in the image: the official `safe-chain-linux-arm64` binary of the GitHub
  * release, checked against its sha256 (the release's own digest), as Node.js is
- * (`NODE_TARBALL_SHA256`). 1.5.12 is the version DIPO-84 measured.
+ * (`NODE_TARBALL_SHA256`). 1.5.30 (DIPO-635): 1.5.12, the version DIPO-84 measured, crashed on a download
+ * that broke off; 1.5.26 and later forward such a response unmodified.
  */
 export const SAFE_CHAIN_RELEASE = {
-  version: "1.5.12",
-  arm64Sha256: "27a9fb9290dfd27ca8724888d9b3c7ad28d0bbd3fc087db51eb6d363ac7bbc73",
+  version: "1.5.30",
+  arm64Sha256: "2f42b9a2841ad52ed928b5331fda8ceb44dc9e781b601aca61e3774d8a1b01a4",
 } as const;
 
 /** Where the image holds Safe-Chain: the binary, the holders and the start script, root's. */
@@ -248,7 +249,7 @@ export const SAFE_CHAIN_START_SECONDS = 150;
 export const SAFE_CHAIN_LOAD_SECONDS_ENV = "DIPO_SAFE_CHAIN_LOAD_SECONDS";
 /**
  * A request per ecosystem whose check makes that Safe-Chain process load its malware list, which
- * it does on the first package it checks and not before (measured with 1.5.12, DIPO-383): a
+ * it does on the first package it checks and not before (measured with 1.5.12, DIPO-383; unchanged in 1.5.30): a
  * tarball for npm (a package document or a ping does not), a simple index page for PyPI.
  */
 export const SAFE_CHAIN_LOAD_URLS: Readonly<Record<SafeChainEcosystem, string>> = {
@@ -538,7 +539,7 @@ export function safeChainImageTag(plan: SafeChainBuildPlan = safeChainBuildPlan(
 }
 
 /**
- * The two lines Safe-Chain 1.5.12 writes to its log file for a refusal, as measured in a box
+ * The two lines Safe-Chain 1.5.30 writes to its log file for a refusal, as measured in a box
  * (DIPO-376), one JSON object per line with the line in `message`:
  *
  *   Safe-chain: Package safe-chain-test@0.0.1-security is marked as malware: MALWARE
@@ -635,7 +636,7 @@ function malwareReason(status: string): string {
   return `Aikido's malware list marks it ${status}`;
 }
 
-/** The reason of a refusal with no malware line: in 1.5.12 the minimum package age check. */
+/** The reason of a refusal with no malware line: in 1.5.30 the minimum package age check. */
 export const MINIMUM_AGE_REASON =
   "the version is newer than Safe-Chain's minimum package age, so it was released too recently";
 
