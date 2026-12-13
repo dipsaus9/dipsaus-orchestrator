@@ -3,10 +3,10 @@ id: DIPO-626
 title: >-
   a message whose planning session could not start stays in the chat as failed
   and can be sent again
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-11 15:29'
-updated_date: '2026-12-13 20:03'
+updated_date: '2026-12-13 20:09'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -67,6 +67,6 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A failed message, the opening one included, stays in the chat marked failed with its reason after its session ended, and Up recalls it, also after a remount
-- [ ] #2 Every start-failed path marks its held messages failed, and only start-failed and exited endings show a line in the chat
+- [x] #1 A failed message, the opening one included, stays in the chat marked failed with its reason after its session ended, and Up recalls it, also after a remount
+- [x] #2 Every start-failed path marks its held messages failed, and only start-failed and exited endings show a line in the chat
 <!-- AC:END -->
