@@ -2557,7 +2557,7 @@ describe("the planning session's box (DIPO-447)", () => {
     }));
 });
 
-/** One line of Safe-Chain's log file, as 1.5.12 writes it, at `at` (now by default). */
+/** One line of Safe-Chain's log file, as 1.5.30 writes it, at `at` (now by default). */
 const logLine = (message: string, at: number = systemClock.now()): string =>
   `${JSON.stringify({ timestamp: new Date(at).toISOString(), level: "verbose", message })}\n`;
 const refusalOf = (pkg: string, url: string, at?: number): string =>

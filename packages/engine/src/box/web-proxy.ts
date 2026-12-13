@@ -965,6 +965,21 @@ export interface BoxWebProxyDeps {
   readonly onEvent?: (event: WebProxyEvent) => void;
   /** Tests only: see `AddressContext.publicStandIns`. */
   readonly publicStandIns?: readonly string[];
+  /** Tests only: see `TunnelCut`. Only the upstream listener cuts; dipo never passes it. */
+  readonly cut?: TunnelCut;
+}
+
+/**
+ * Tests only: ends the next `remaining` tunnels of Safe-Chain's own listener to `host` once
+ * `afterBytes` bytes came back through them, as a registry download that breaks off (DIPO-635).
+ * `remaining` counts down as tunnels are cut.
+ */
+export interface TunnelCut {
+  readonly host: string;
+  readonly afterBytes: number;
+  remaining: number;
+  /** How many tunnels the cut closed, so a test sees a cut happened, not only that one was chosen. */
+  done: number;
 }
 
 export interface RunningBoxWebProxy {
@@ -1024,10 +1039,14 @@ function pipeSockets(
   client: Socket,
   upstream: Socket,
   first: Buffer,
-  timing: { readonly clock: Clock; readonly idleMs: number },
+  timing: {
+    readonly clock: Clock;
+    readonly idleMs: number;
+    readonly cut?: { readonly afterBytes: number; readonly onCut: () => void };
+  },
   reading?: TunnelReading,
 ): void {
-  const { clock, idleMs } = timing;
+  const { clock, idleMs, cut } = timing;
   upstream.pipe(client);
   let last = clock.now();
   const touch = () => {
@@ -1087,6 +1106,18 @@ function pipeSockets(
   }
   client.on("data", touch);
   upstream.on("data", touch);
+  if (cut !== undefined) {
+    // Tests only (`TunnelCut`): the download breaks off, as a registry's does mid-body.
+    let seen = 0;
+    let cutDone = false;
+    upstream.on("data", (chunk: Buffer) => {
+      seen += chunk.length;
+      if (seen < cut.afterBytes || cutDone) return;
+      cutDone = true;
+      cut.onCut();
+      close();
+    });
+  }
   arm(idleMs);
   client.on("error", close);
   upstream.on("error", close);
@@ -1568,11 +1599,20 @@ async function startWebProxy(
             ...(upstreamSource !== null ? { upstream: true as const } : {}),
           });
           client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+          const cut = upstreamSource !== null ? deps.cut : undefined;
+          const cutThis = cut !== undefined && cut.host === host && cut.remaining > 0;
+          if (cutThis) cut.remaining -= 1;
           pipeSockets(
             client,
             upstream,
             rest,
-            { clock: deps.clock, idleMs: limits.idleTimeoutMs },
+            {
+              clock: deps.clock,
+              idleMs: limits.idleTimeoutMs,
+              ...(cutThis
+                ? { cut: { afterBytes: cut.afterBytes, onCut: () => (cut.done += 1) } }
+                : {}),
+            },
             boxListener || upstreamSource !== null
               ? {
                   inspector: new TunnelInspector(host),

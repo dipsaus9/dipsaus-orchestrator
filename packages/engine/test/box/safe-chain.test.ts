@@ -36,6 +36,7 @@ import {
   SAFE_CHAIN_DEADLINE_LINE,
   SAFE_CHAIN_FAIL_FUNCTION,
   SAFE_CHAIN_LOAD_SECONDS_ENV,
+  SAFE_CHAIN_LEAF_URLS,
   SAFE_CHAIN_LOAD_URLS,
   safeChainLoadLines,
   isCertificateBundle,
@@ -111,6 +112,18 @@ describe("the Safe-Chain image", () => {
         SAFE_CHAIN_BUILD_FILES.holder,
       ].toSorted(),
     );
+  });
+
+  it("pins Safe-Chain 1.5.30 with its release sha256, never below 1.5.26", () => {
+    // Written out on purpose: a change of the pin must change this test too (DIPO-635).
+    expect(SAFE_CHAIN_RELEASE.version).toBe("1.5.30");
+    expect(SAFE_CHAIN_RELEASE.arm64Sha256).toBe(
+      "2f42b9a2841ad52ed928b5331fda8ceb44dc9e781b601aca61e3774d8a1b01a4",
+    );
+    const [major, minor, patch] = SAFE_CHAIN_RELEASE.version.split(".").map(Number);
+    expect(major).toBe(1);
+    expect(minor).toBe(5);
+    expect(patch).toBeGreaterThanOrEqual(26);
   });
 
   it("holds the official linux-arm64 release binary, checked against its pinned sha256", () => {
@@ -263,7 +276,16 @@ describe("the start script's load of the malware lists (DIPO-383)", () => {
       expect(result.stdout).toBe("loaded\n");
       const npm = `-fsS -m 15 -o /dev/null --proxy http://127.0.0.1:41000 --cacert ${tmp}/sc/tmp/ca.pem ${SAFE_CHAIN_LOAD_URLS.npm}`;
       const pypi = `-fsS -m 15 -o /dev/null --proxy http://127.0.0.1:42000 --cacert ${tmp}/sc/tmp/ca.pem ${SAFE_CHAIN_LOAD_URLS.pypi}`;
-      expect(result.args).toEqual([npm, npm, npm, pypi]);
+      const reach = (port: number, url: string) =>
+        `-sS -m 15 -o /dev/null --proxy http://127.0.0.1:${port} --cacert ${tmp}/sc/tmp/ca.pem ${url}`;
+      expect(result.args).toEqual([
+        npm,
+        npm,
+        npm,
+        pypi,
+        reach(41000, SAFE_CHAIN_LEAF_URLS.npm),
+        reach(42000, SAFE_CHAIN_LEAF_URLS.pypi),
+      ]);
     }));
 
   it("prints no ready line but why, when a list does not load before the deadline", () =>
@@ -301,7 +323,7 @@ const marked = (clock: { low: number; high: number } | null, markedAt: number | 
   markedAt,
 });
 
-/** One line of Safe-Chain 1.5.12's log file, as it wrote them in a box (DIPO-376). */
+/** One line of Safe-Chain's log file, as the 1.5.30 release binary writes them (DIPO-635). */
 function logLine(message: string, level = "verbose", timestamp: unknown = LOGGED_AT): string {
   return JSON.stringify({ timestamp, level, message });
 }
@@ -311,8 +333,8 @@ const refusalsIn = (ecosystem: "npm" | "pypi", log: string) =>
   safeChainRefusalsOf(ecosystem, log).map((logged) => logged.refusal);
 
 describe("Safe-Chain's refusals in its log (DIPO-376)", () => {
-  it("reads a malware refusal from the two lines Safe-Chain 1.5.12 writes for it", () => {
-    // The npm log as measured in a box: the route's check and an install of safe-chain-test.
+  it("reads a malware refusal from the two lines Safe-Chain 1.5.30 writes for it", () => {
+    // The npm log of the 1.5.30 release binary (DIPO-635): an install of is-number, then of safe-chain-test.
     const log = [
       logLine("Log started, command: bun install", "info"),
       logLine("Safe-chain: Set up MITM tunnel for registry.npmjs.org:443"),
@@ -904,6 +926,18 @@ describe("the Safe-Chain box's restart script (DIPO-625)", () => {
   it("loads each malware list through its own proxy before it is prepared", () => {
     expect(restart).toContain('proxy=$(sed -n 1p "$dir/out/$1.$gen")');
     expect(restart).toContain(`load pypi ${SAFE_CHAIN_LOAD_URLS.pypi}`);
+  });
+
+  it("asks for each other registry host before it is ready, so its leaf is valid for the box (DIPO-635)", () => {
+    for (const text of [safeChainStartScript(), restart]) {
+      const readyAt = text.indexOf(`reach pypi ${SAFE_CHAIN_LEAF_URLS.pypi}`);
+      expect(readyAt).toBeGreaterThan(text.indexOf(`load pypi ${SAFE_CHAIN_LOAD_URLS.pypi}`));
+      expect(text).toContain(`reach npm ${SAFE_CHAIN_LEAF_URLS.npm}`);
+    }
+    const start = safeChainStartScript();
+    expect(start.indexOf(`reach pypi ${SAFE_CHAIN_LEAF_URLS.pypi}`)).toBeLessThan(
+      start.indexOf('printf \'{"ready":true'),
+    );
   });
 
   it("is installed in the image and part of its tag", () => {

@@ -4,7 +4,8 @@
 // started and checked in `safe-chain-box.ts`; dipo's web proxy sends each registry tunnel to it
 // (`web-proxy.ts`).
 //
-// Why it looks like this (measured in DIPO-84 with Safe-Chain 1.5.12, and in DIPO-343):
+// Why it looks like this (measured in DIPO-84 with Safe-Chain 1.5.12, in DIPO-343 and in DIPO-635, where the
+// log lines were read from the pinned 1.5.30 binary, run on Linux arm64 outside a box):
 // - Safe-Chain has no proxy mode. `safe-chain <manager> <args>` starts its checking proxy on the
 //   box's loopback and runs the manager with `HTTPS_PROXY` pointing at it. dipo runs it with a
 //   holder script in place of the manager: the holder reports `HTTPS_PROXY` and the CA bundle path,
@@ -21,6 +22,10 @@
 // - The packaged binary takes its install directory from its own path, so a copy at
 //   `<dir>/bin/safe-chain` keeps its CA, certificates and caches in `<dir>`: a fresh CA in each
 //   box, which lives as long as dipo's web route.
+// - Safe-Chain 1.5.26 and 1.5.30 alike make a host's leaf certificate at the first request for it,
+//   valid from that second (measured in DIPO-635). A box whose clock is a
+//   fraction of a second behind rejects it, so the start script asks for every registry host
+//   (`SAFE_CHAIN_LEAF_URLS`) before the ready line, trying again until the box accepts the leaf.
 // - Safe-Chain prints what it refused only when the manager it wraps exits, which the holder never
 //   does, so its own output names no refusal while the box lives. Its log file
 //   (`SAFE_CHAIN_LOG_FILE`) is written at once: dipo reads each session's refusals from it
@@ -98,11 +103,12 @@ export const SAFE_CHAIN_BOX_RUN_PREFIX = "safe-chain-";
 /**
  * The Safe-Chain release in the image: the official `safe-chain-linux-arm64` binary of the GitHub
  * release, checked against its sha256 (the release's own digest), as Node.js is
- * (`NODE_TARBALL_SHA256`). 1.5.12 is the version DIPO-84 measured.
+ * (`NODE_TARBALL_SHA256`). 1.5.30 (DIPO-635): 1.5.12, the version DIPO-84 measured, crashed on a download
+ * that broke off; 1.5.26 and later forward such a response unmodified.
  */
 export const SAFE_CHAIN_RELEASE = {
-  version: "1.5.12",
-  arm64Sha256: "27a9fb9290dfd27ca8724888d9b3c7ad28d0bbd3fc087db51eb6d363ac7bbc73",
+  version: "1.5.30",
+  arm64Sha256: "2f42b9a2841ad52ed928b5331fda8ceb44dc9e781b601aca61e3774d8a1b01a4",
 } as const;
 
 /** Where the image holds Safe-Chain: the binary, the holders and the start script, root's. */
@@ -257,6 +263,16 @@ export const SAFE_CHAIN_LOAD_URLS: Readonly<Record<SafeChainEcosystem, string>> 
   npm: "https://registry.npmjs.org/is-number/-/is-number-7.0.0.tgz",
   pypi: "https://pypi.org/simple/six/",
 };
+/**
+ * The other registry host each process checks (DIPO-635): Safe-Chain makes a host's leaf
+ * certificate at the first request for it, valid from that second, and keeps it. A box whose clock
+ * is a fraction of a second behind rejects a leaf made at its first use, so the start script asks
+ * for each such host before the ready line and tries again until the box accepts the leaf.
+ */
+export const SAFE_CHAIN_LEAF_URLS: Readonly<Record<SafeChainEcosystem, string>> = {
+  npm: "https://registry.yarnpkg.com/",
+  pypi: "https://files.pythonhosted.org/",
+};
 /** The load deadline when dipo names none (it always does). */
 const SAFE_CHAIN_LOAD_SECONDS_DEFAULT = 160;
 /** The most seconds one load request of the start script may take. */
@@ -289,6 +305,19 @@ export function safeChainLoadLines(): string[] {
     "}",
     ...SAFE_CHAIN_ECOSYSTEMS.map(
       (ecosystem) => `load ${ecosystem} ${SAFE_CHAIN_LOAD_URLS[ecosystem]}`,
+    ),
+    // No -f: any answer shows the leaf was accepted; only a failed connection or TLS tries again.
+    "reach() {",
+    '  proxy=$(sed -n 1p "$dir/out/$1.$gen")',
+    `  until curl -sS -m ${SAFE_CHAIN_LOAD_TRY_SECONDS} -o /dev/null --proxy "$proxy" --cacert "$bundle" "$2" 2> "$dir/reach-$1.err"; do`,
+    '    if [ "$(date +%s)" -ge "$deadline" ]; then',
+    `      fail "the $1 Safe-Chain process made no certificate the box accepts in time: $(tr -d '"\\\\' < "$dir/reach-$1.err" | tr '\\n' ' ' | cut -c1-200)"`,
+    "    fi",
+    "    sleep 1",
+    "  done",
+    "}",
+    ...SAFE_CHAIN_ECOSYSTEMS.map(
+      (ecosystem) => `reach ${ecosystem} ${SAFE_CHAIN_LEAF_URLS[ecosystem]}`,
     ),
   ];
 }
@@ -549,7 +578,7 @@ export function safeChainImageTag(plan: SafeChainBuildPlan = safeChainBuildPlan(
 }
 
 /**
- * The two lines Safe-Chain 1.5.12 writes to its log file for a refusal, as measured in a box
+ * The two lines Safe-Chain 1.5.30 writes to its log file for a refusal, as read from its release binary
  * (DIPO-376), one JSON object per line with the line in `message`:
  *
  *   Safe-chain: Package safe-chain-test@0.0.1-security is marked as malware: MALWARE
@@ -646,7 +675,7 @@ function malwareReason(status: string): string {
   return `Aikido's malware list marks it ${status}`;
 }
 
-/** The reason of a refusal with no malware line: in 1.5.12 the minimum package age check. */
+/** The reason of a refusal with no malware line: in 1.5.30 the minimum package age check. */
 export const MINIMUM_AGE_REASON =
   "the version is newer than Safe-Chain's minimum package age, so it was released too recently";
 
