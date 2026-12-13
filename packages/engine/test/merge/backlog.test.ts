@@ -11,7 +11,9 @@ import { join } from "node:path";
 
 import { openEntries } from "../../src/backlog/lane/journal";
 import { findPr, recordCheck } from "../../src/backlog/pr/records";
+import { OFFICE_DEFAULTS } from "../../src/config";
 import { CodeHostError } from "../../src/platform/host";
+import { PrStatePoll } from "../../src/story-pr/pr-state";
 
 import {
   BRANCH,
@@ -290,5 +292,57 @@ describe("the ADR folder of a backlog PR", () => {
     s.git.adr.set(HEAD, ["docs/decisions/sub/x.txt"]);
     await s.merge.tick(s.officeId);
     expect(s.host.disarmed).toEqual([1]);
+  });
+});
+
+describe("the PR-state poll with a part that never settles (DIPO-637)", () => {
+  it("frees the lane within two intervals while the story-PR part hangs", async () => {
+    await openBacklogPr(s);
+    s.host.checks = GREEN;
+    await s.merge.tick(s.officeId);
+    s.host.githubMerges(1);
+    expect(s.merge.holding(s.officeId)).toBe(BRANCH);
+
+    const prState = new PrStatePoll({
+      host: {
+        viewPr: (repo, number) => s.host.viewPr(repo, number),
+        findMergedPr: async () => null,
+      },
+      clock: s.t.clock,
+      offices: { get: (id) => (id === s.officeId ? s.office : undefined), config: () => undefined },
+    });
+    prState.subscribe("merge", (office, reads) => s.merge.tick(office, reads));
+    prState.subscribe("story-pr", () => new Promise<void>(() => undefined));
+    prState.watch(s.officeId, s.t.clock, undefined);
+    const seconds = OFFICE_DEFAULTS.polling.prStateSeconds;
+    for (let i = 0; i < 2; i += 1) {
+      s.t.clock.advance(seconds * 1000);
+      await Bun.sleep(5);
+    }
+    prState.stop();
+    expect(openEntries(s.office)).toEqual([]);
+    expect(s.merge.holding(s.officeId)).toBeNull();
+  });
+
+  it("never runs two merge parts at once for one office", async () => {
+    await openBacklogPr(s);
+    const gate = Promise.withResolvers<void>();
+    let active = 0;
+    let peak = 0;
+    const view = s.host.viewPr.bind(s.host);
+    s.host.viewPr = async (repo, number) => {
+      active += 1;
+      peak = Math.max(peak, active);
+      await gate.promise;
+      active -= 1;
+      return view(repo, number);
+    };
+    const first = s.merge.tick(s.officeId);
+    const second = s.merge.tick(s.officeId);
+    await Bun.sleep(5);
+    expect(peak).toBe(1);
+    gate.resolve();
+    await Promise.all([first, second]);
+    expect(peak).toBe(1);
   });
 });
