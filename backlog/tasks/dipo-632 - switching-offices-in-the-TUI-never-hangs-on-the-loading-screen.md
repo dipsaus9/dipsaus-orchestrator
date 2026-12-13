@@ -1,10 +1,10 @@
 ---
 id: DIPO-632
 title: switching offices in the TUI never hangs on the loading screen
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-13 10:00'
-updated_date: '2026-12-13 10:08'
+updated_date: '2026-12-13 10:12'
 labels:
   - 'tier:S'
   - 'role:developer'
