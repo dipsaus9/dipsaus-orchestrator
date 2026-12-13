@@ -1,10 +1,10 @@
 ---
 id: DIPO-635
 title: the package proxy survives a download that breaks off
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-13 10:51'
-updated_date: '2026-12-13 10:57'
+updated_date: '2026-12-13 11:01'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -57,7 +57,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The image pins a Safe-Chain release of at least 1.5.26 with its release sha256, and what cited 1.5.12 is updated from the new version's real output
+- [x] #1 The image pins a Safe-Chain release of at least 1.5.26 with its release sha256, and what cited 1.5.12 is updated from the new version's real output
 - [ ] #2 A download cut off mid-body by a test-only cut in the upstream listener leaves the npm Safe-Chain process running, with a box test shown failing on 1.5.12
 - [ ] #3 safe-chain-box.ci.test.ts passes unchanged on the new version: what the old barrier caught (the malware test package, a tunnel around Safe-Chain), the bypass forms (registry alias, CDN name, IP literal, SNI mismatch) and the fail-closed check (Safe-Chain not running reaches no registry); the escape probe passes again, both recorded in the PR
 <!-- AC:END -->
