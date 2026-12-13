@@ -1,10 +1,10 @@
 ---
 id: DIPO-624
 title: the chat never offers a drop or discard card that cannot do anything
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-11 15:19'
-updated_date: '2026-12-13 09:24'
+updated_date: '2026-12-13 09:31'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -57,7 +57,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A drop card for a story that is Removed, being dropped, Done, active, has dependents or is unknown is refused by a state-only drop precheck, and the session is told why
-- [ ] #2 A discard card is held to discard's own state-only refusals and still passes for a Done story with leftovers
-- [ ] #3 Drop and discard cards that can act carry no run and their Yes opens the typed-id prompt; the commands answer as before
+- [x] #1 A drop card for a story that is Removed, being dropped, Done, active, has dependents or is unknown is refused by a state-only drop precheck, and the session is told why
+- [x] #2 A discard card is held to discard's own state-only refusals and still passes for a Done story with leftovers
+- [x] #3 Drop and discard cards that can act carry no run and their Yes opens the typed-id prompt; the commands answer as before
 <!-- AC:END -->
