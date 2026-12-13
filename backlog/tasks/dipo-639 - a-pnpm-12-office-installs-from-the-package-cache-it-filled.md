@@ -1,10 +1,10 @@
 ---
 id: DIPO-639
 title: a pnpm 12 office installs from the package cache it filled
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-13 17:50'
-updated_date: '2026-12-13 18:43'
+updated_date: '2026-12-13 18:47'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -62,10 +62,10 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A cached install that fails shows its last output lines in the fallback notice, fenced and redacted
-- [ ] #2 A pnpm 12 office installs from the package cache, with a box test that fails on main
-- [ ] #3 The cache stays read-only for every box, with a test that a box cannot change it
-- [ ] #4 What the read-only mount caught, and still catches, each with a test: a box writing, deleting or replacing a file in the store; a box changing the index another box reads. Bypass forms tested: a symlink or hard link from a writable index copy into the store, a rename over a store file, a writable copy shared between two boxes. Fail closed on the real mount, not a fake
+- [x] #1 A cached install that fails shows its last output lines in the fallback notice, fenced and redacted
+- [x] #2 A pnpm 12 office installs from the package cache, with a box test that fails on main
+- [x] #3 The cache stays read-only for every box, with a test that a box cannot change it
+- [x] #4 What the read-only mount caught, and still catches, each with a test: a box writing, deleting or replacing a file in the store; a box changing the index another box reads. Bypass forms tested: a symlink or hard link from a writable index copy into the store, a rename over a store file, a writable copy shared between two boxes. Fail closed on the real mount, not a fake
 <!-- AC:END -->
 
 ## Implementation Notes
