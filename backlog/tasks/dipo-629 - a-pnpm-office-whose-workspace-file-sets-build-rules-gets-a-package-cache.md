@@ -1,10 +1,10 @@
 ---
 id: DIPO-629
 title: a pnpm office whose workspace file sets build rules gets a package cache
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-12-13 09:42'
-updated_date: '2026-12-13 10:05'
+updated_date: '2026-12-13 10:06'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -53,6 +53,10 @@ test_plan:
     - kind: "manual"
       check: "start a story in the presentations office"
       expect: "no run.packageCacheSkipped notice; the install passes with packageCache=true in the log"
+park:
+  reason: "ambiguous-spec"
+  from: "In Progress"
+  note: "Criterion 3 and test plan #4 need a fail-closed test against a real fill box, and this box has no container backend. Should it be written as a *.box.test.ts or *.ci.test.ts that only CI or a macOS host can run? If so, which one, and is there an existing real-fill test to extend?"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -62,3 +66,16 @@ test_plan:
 - [ ] #2 Every other workspace key is still refused, with tests for nested, differently cased and multi-document forms
 - [ ] #3 A fail-closed test against the real fill shows no build script runs while the cache fills
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-13 10:06 UTC: ambiguous-spec
+- Detail: Criterion 3 and test plan #4 need a fail-closed test against a real fill box, and this box has no container backend. Should it be written as a *.box.test.ts or *.ci.test.ts that only CI or a macOS ho…
+- Run: run_01M9QDTXZRBAAWHZ8YF7X88RXR
+- Criteria met: 2 of 3 (as the worker reported them)
+- Loops: 0 of 3; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 29,615 of 500,000 tokens; 12 of 90 turns; 0 of 45 minutes
+- Last good commit: 8d1bea4ca75659f4d0ab445b133da2dd1316fc58
+<!-- SECTION:NOTES:END -->
