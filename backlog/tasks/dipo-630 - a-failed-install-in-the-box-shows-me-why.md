@@ -1,10 +1,10 @@
 ---
 id: DIPO-630
 title: a failed install in the box shows me why
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-13 09:42'
-updated_date: '2026-12-13 10:10'
+updated_date: '2026-12-13 10:17'
 labels:
   - 'tier:M'
   - 'role:developer'
