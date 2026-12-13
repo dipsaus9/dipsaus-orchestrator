@@ -1,10 +1,10 @@
 ---
 id: DIPO-634
 title: dipo restarts a package proxy process that stopped
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-13 10:22'
-updated_date: '2026-12-13 10:56'
+updated_date: '2026-12-13 11:46'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -16,6 +16,16 @@ references:
   - packages/engine/src/box/safe-chain.ts
   - packages/engine/src/box/workers.ts
   - packages/engine/src/box/web-proxy.ts
+modified_files:
+  - packages/engine/src/box/safe-chain-box.ts
+  - packages/engine/src/box/safe-chain-restart.ts
+  - packages/engine/src/box/safe-chain.ts
+  - packages/engine/src/box/web-proxy.ts
+  - packages/engine/src/box/workers.ts
+  - packages/engine/src/create/runs.ts
+  - packages/engine/test/box/safe-chain-box.test.ts
+  - packages/engine/test/box/safe-chain-restart.box.test.ts
+  - packages/engine/test/box/web-proxy.test.ts
 priority: high
 type: bug
 ordinal: 587000
@@ -80,3 +90,19 @@ Parked 2026-12-13 10:38 UTC: ambiguous-spec
 
 Resumed 2026-12-13 10:49 UTC; grants: none; note: I ran the box test on the Mac (DIPO_TEST_BOX=1, packages/engine/test/box/safe-chain-restart.box.test.ts) on your branch and on main. Your branch: 5 pass, 3 fail. Main: 4 pass, 3 fail, the same three.…
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-13 11:46 UTC
+- Criteria met: 3 of 4 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 194,958 of 800,000 tokens
+- Runs: 1; resumes: 1
+- Parks: 1
+  - 2026-12-13 10:38 UTC ambiguous-spec: Code and unit tests are done and `bun run verify` is green. Criteria 3 and 4 need a real Safe-Chain box, which runs only on macOS with Apple container. I wrote that box test but could not run it on t…
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
