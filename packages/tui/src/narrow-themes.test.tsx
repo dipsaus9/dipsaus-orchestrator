@@ -78,6 +78,7 @@ describe("the narrow screen (DIPO-542)", () => {
       DeskItem.parse({
         kind: "PROFILE",
         detail: "dev profile unresolved",
+        stops: "the test command refuses",
         since: ago(60),
         blocks: [],
         actions: [],

@@ -6,7 +6,7 @@
                                               [faint]│[/]  [hi]**CLI verbs for the planning session**[/]
 [dim]SETUP[/]                                         [faint]│[/]
 [acc]  [/][err]✗ [/]dev profile unresolved                [dim]1h  [/][faint]│[/]  As maintainer I want CLI verbs for planning so that I can
-[dim]    blocks every story in this office[/]         [faint]│[/]  plan from a script.
+[dim]    the test command refuses[/]                  [faint]│[/]  plan from a script.
                                               [faint]│[/]
 [dim]PROPOSALS · from your AI team[/]                 [faint]│[/]  [dim]Why     [/]It grew.
 [sel][acc]▌ ◆ [/][/][sel][hi]CLI verbs for the planning session[/][/][sel]    [/][sel][dim]7m  [/][/][faint]│[/]  [dim]Raised  [/]7 min ago
