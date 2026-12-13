@@ -4,7 +4,7 @@ title: a setup row on the desk says what it really blocks
 status: Refined
 assignee: []
 created_date: '2026-12-13 09:22'
-updated_date: '2026-12-13 09:22'
+updated_date: '2026-12-13 09:24'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -31,7 +31,7 @@ In the code: packages/engine/src/scan/profile-view.ts `profileDeskItems` builds 
 Change:
 
 - A profile desk item carries what it stops, decided by code where the row is built: `refusedBy`'s text for an unresolved or conflicting capability and for a pending proposal of one, and none for a stale confirmation, which keeps working (contract field, schema regenerated).
-- The TUI's second row shows that text, and for a row that stops nothing says `keeps working; confirm when convenient`. No PROFILE row says `blocks every story` unless `dipo run` refuses stories because of it.
+- The TUI's second row shows that text, and for a row that stops nothing says `keeps working; confirm when convenient` for a stale confirmation and `blocks no story` for a pending proposal of a capability nothing refuses without. No PROFILE row says `blocks every story` unless `dipo run` refuses stories because of it.
 
 Not in this story: naming the story that will deliver the real command, and new profile rules.
 
