@@ -1,10 +1,10 @@
 ---
 id: DIPO-636
 title: an office on pnpm 12 gets the package cache
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-12-13 13:06'
-updated_date: '2026-12-13 14:35'
+updated_date: '2026-12-13 15:12'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -51,6 +51,10 @@ test_plan:
     - kind: "manual"
       check: "start a story in the presentations office"
       expect: "no run.packageCacheSkipped notice; the install passes with packageCache=true"
+park:
+  reason: "budget-exceeded"
+  from: "In Progress"
+  note: "wrap-up sent at 80% of the time cap: the worker reported blocked with what is left"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -61,3 +65,16 @@ test_plan:
 - [ ] #3 The fill refuses a bad two-document lockfile before it starts a box
 - [ ] #4 Configuration files still refuse a second YAML document: the split lives in cache-input.ts only, and contract parseSingleYamlDocument is unchanged
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-13 15:12 UTC: budget-exceeded
+- Detail: wrap-up sent at 80% of the time cap: the worker reported blocked with what is left
+- Run: run_01M9QWT8FQCNGEMWFW8HE9W74N
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 0 of 3; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 99,144 of 500,000 tokens; 20 of 90 turns; 37 of 45 minutes
+- Last good commit: 94889a1a1a273ba9e96e55a9f22b9f499fd0ba7b
+<!-- SECTION:NOTES:END -->
