@@ -1,10 +1,10 @@
 ---
 id: DIPO-634
 title: dipo restarts a package proxy process that stopped
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-12-13 10:22'
-updated_date: '2026-12-13 10:31'
+updated_date: '2026-12-13 10:38'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -52,6 +52,10 @@ test_plan:
     - kind: "manual"
       check: "kill the npm Safe-Chain process in the running Safe-Chain box, then start a story in an office without a package cache"
       expect: "the install passes; the log shows the process was started again"
+park:
+  reason: "ambiguous-spec"
+  from: "In Progress"
+  note: "Code and unit tests are done and `bun run verify` is green. Criteria 3 and 4 need a real Safe-Chain box, which runs only on macOS with Apple container. I wrote that box test but could not run it on this Linux box, so I report it as unmet rather than claim a result. Please run it by hand on macOS: `DIPO_TEST_BOX=1 bun test packages/engine/test/box/safe-chain-restart.box.test.ts`.\n\nWhat changed:\n- `SafeChainRestarts.check()` looks, in the box, for each Safe-Chain process of the current generation. It runs every 10 s (`SAFE_CHAIN_CHECK_INTERVAL_MS`), when a registry tunnel was closed with no byte, and before a box's install.\n- When a process is missing, `check()` writes one warn line and raises one `safeChainProcessEnded` route event per missing process. Each carries the ecosystem and the log tail. `runs.ts` turns the event into a warn `engine.notice` for every run whose box uses the route.\n- `check()` then starts a new generation through the DIPO-625 restart. The restart is now single-flight, and a check-triggered restart replaces the scheduled leaf-lifetime restart timer instead of doubling it. While it runs, registry tunnels wait as for a switch.\n- A failed restart still ends the route through `#end`, and the end reason is kept for later checks.\n- `web-proxy.ts`: a registry tunnel whose forwarder closes before any byte is answered 502 with `the Safe-Chain box did not answer` and starts the check.\n- `RunningBoxWebRoute.ready()` is new. `BoxWorkers.install` calls it before the install. It waits for a restart, or fails at once with the reason."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -62,3 +66,16 @@ test_plan:
 - [ ] #3 A box test kills the npm process in a real Safe-Chain box and an install through it passes afterwards
 - [ ] #4 A new generation serves no tunnel before the DIPO-625 checks pass; a failed restart ends the route as today, with a test against the real restart script
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-13 10:38 UTC: ambiguous-spec
+- Detail: Code and unit tests are done and `bun run verify` is green. Criteria 3 and 4 need a real Safe-Chain box, which runs only on macOS with Apple container. I wrote that box test but could not run it on t…
+- Run: run_01M9QF97F7NXY7XFBC4FSMY2DY
+- Criteria met: 2 of 4 (as the worker reported them)
+- Loops: 0 of 5; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 159,039 of 800,000 tokens; 43 of 200 turns; 7 of 90 minutes
+- Last good commit: 8f1517994ad0e869438c8a5519ac0de69c7e40c1
+<!-- SECTION:NOTES:END -->
