@@ -174,6 +174,7 @@ describe("the fallback through an office", () => {
       expect(unresolved.map((item) => item.detail)).toEqual([
         "verify is unresolved, so dipo run refuses stories",
       ]);
+      expect(unresolved[0]?.stops).toBe("dipo run refuses stories");
       expect(unresolved[0]?.actions.map((action) => action.cli)).toEqual([
         "dipo office infer",
         "dipo office confirm set verify -- <command>",
@@ -218,6 +219,7 @@ describe("the fallback through an office", () => {
       expect(pending).toHaveLength(1);
       expect(pending[0]?.detail).toContain("verify · proposed make check · confidence low");
       expect(pending[0]?.story).toBeUndefined();
+      expect(pending[0]?.stops).toBe("dipo run refuses stories");
       expect(pending[0]?.actions.map((action) => action.cli)).toEqual([
         "dipo office confirm accept verify",
         "dipo office confirm edit verify -- <command>",
@@ -256,6 +258,8 @@ describe("the fallback through an office", () => {
       desk = await read<DeskItem[]>(o, "office.desk");
       const row = desk.find((item) => item.kind === "PROFILE");
       expect(row?.detail).toContain("verify · confirmed make check is stale");
+      expect(row?.stops).toBeUndefined();
+      expect(row?.stale).toBe(true);
       expect(row?.actions.map((action) => action.cli)).toEqual([
         "dipo office confirm keep verify",
         "dipo office confirm set verify -- <command>",

@@ -160,6 +160,7 @@ describe("14-desk-proposals.txt: the Desk with its proposals", () => {
         kind: "PROFILE",
         key: "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0D00",
         detail: "dev profile unresolved",
+        stops: "the test command refuses",
         since: new Date(Date.parse(NOW) - 60 * 60_000).toISOString(),
         blocks: [],
         actions: [],

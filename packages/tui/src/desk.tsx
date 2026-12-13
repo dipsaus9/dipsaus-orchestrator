@@ -301,6 +301,12 @@ export interface RowFacts {
   readonly second: string;
 }
 
+/** What a SETUP row stops, from the engine's text (DIPO-627). */
+function setupSecond(item: DeskItem): string {
+  if (item.stops !== undefined) return item.stops;
+  return item.stale === true ? "keeps working; confirm when convenient" : "blocks no story";
+}
+
 /** A row's title and second row (spec.md, Row): the story with its title, then the reason and blocks. */
 export function rowFacts(item: DeskItem, storyTitle: string | null, dot: string): RowFacts {
   const story = item.story === undefined ? null : String(item.story);
@@ -312,7 +318,10 @@ export function rowFacts(item: DeskItem, storyTitle: string | null, dot: string)
     refined === 0 ? "" : `${refined} Refined, not Ready yet`,
   );
   if (item.kind === "PROFILE")
-    return { title: item.detail, second: "blocks every story in this office" };
+    return {
+      title: item.detail,
+      second: setupSecond(item),
+    };
   if (item.idea !== undefined) {
     const source = item.idea.story.sourceStory ?? story ?? "";
     return { title: item.idea.title, second: join(item.idea.origin, source, blocks) };

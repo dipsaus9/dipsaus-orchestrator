@@ -4,7 +4,7 @@
 ────────────────────────────────────────────────────────────────────────────────
 [dim]SETUP[/]
   [err]✗[/] dev profile unresolved                                                  [dim]1h[/]  
-[dim]    blocks every story in this office[/]
+[dim]    the test command refuses[/]
 
 [dim]PROPOSALS[/]
 [sel][acc]▌[/] [acc]◆[/] [hi]CLI verbs for the planning session[/]                                      [dim]7m[/]  [/]

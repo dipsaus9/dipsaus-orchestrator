@@ -1468,6 +1468,10 @@ export const DeskItem = z
     idea: DeskIdea.optional(),
     ideaAudit: DeskIdeaAudit.optional(),
     reason: ParkReason.optional(),
+    // On a PROFILE item: what it stops, as `dipo run` or the test command refuses; absent when it
+    // stops nothing, and `stale` marks a confirmation that keeps working (DIPO-627).
+    stops: z.string().optional(),
+    stale: z.literal(true).optional(),
     // On a NEXT UP item: the office's `nextUp.autoStart` while it starts stories by itself (0010).
     autoStart: z.literal("no-overlap").optional(),
     // The one-line row form, cut for the list (DIPO-483). `fullDetail` is the whole cleaned text,

@@ -166,6 +166,9 @@ export interface ProfileDeskItem {
   readonly detail: string;
   /** When it began to wait, in ms. */
   readonly since: number;
+  /** What it stops; absent when it stops nothing. */
+  readonly stops?: string;
+  readonly stale?: true;
   readonly actions: readonly {
     readonly command: "office.confirm" | "office.infer";
     readonly cli: string;
@@ -200,6 +203,7 @@ export function profileDeskItems(office: OfficeHandle): ProfileDeskItem[] {
       items.push({
         kind: "PROFILE",
         detail: `${name} is ${resolution.status === "conflict" ? "in conflict" : "unresolved"}, so ${refused}`,
+        stops: refused,
         since: current.scannedAt,
         actions: [
           { command: "office.infer", cli: INFER_COMMAND },
@@ -220,6 +224,7 @@ export function profileDeskItems(office: OfficeHandle): ProfileDeskItem[] {
       items.push({
         kind: "PROFILE",
         detail: `${name} · proposed ${shownSpec(pending.spec)} · confidence low · ${pending.evidence.join("; ")}`,
+        ...(refused === null || resolution.status === "resolved" ? {} : { stops: refused }),
         since: pending.proposedAt,
         actions: [
           { command: "office.confirm", cli: `${CONFIRM_COMMAND} accept ${name}` },
@@ -233,6 +238,7 @@ export function profileDeskItems(office: OfficeHandle): ProfileDeskItem[] {
       items.push({
         kind: "PROFILE",
         detail: `${name} · confirmed ${shownSpec(confirmation.spec)} is stale: the repository's run inputs changed since; it keeps working until confirmed again`,
+        stale: true,
         since: confirmation.confirmedAt,
         actions: [
           { command: "office.confirm", cli: `${CONFIRM_COMMAND} keep ${name}` },
