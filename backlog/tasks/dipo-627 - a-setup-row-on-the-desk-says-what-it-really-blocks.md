@@ -1,10 +1,10 @@
 ---
 id: DIPO-627
 title: a setup row on the desk says what it really blocks
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-12-13 09:22'
-updated_date: '2026-12-13 15:47'
+updated_date: '2026-12-13 17:53'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -47,10 +47,6 @@ test_plan:
     - kind: "manual"
       check: "in an office with a confirmed verify, change package.json scripts so the confirmation goes stale, open the desk"
       expect: "the SETUP row says the confirmation keeps working; a story still starts"
-park:
-  reason: "budget-exceeded"
-  from: "In Progress"
-  note: "time cap reached: 70 of 68 minutes since the worker started"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -83,4 +79,6 @@ Parked 2026-12-13 15:47 UTC: budget-exceeded
 - Review rounds: 0, failed 0 of 3
 - Budget used: 138,943 of 750,000 tokens; 21 of 135 turns; 71 of 68 minutes
 - Last good commit: 82b808934cf664a4e7e92350849422f576129f9f
+
+Resumed 2026-12-13 17:53 UTC; grants: budget +500,000 tokens, +90 turns, +45 minutes; note: dipo's starts were paused for hours by a token check; that is lifted and the Mac is calm now. Your code is committed (0436a7dd2): run verify once, fix only what it reports, and hand in.
 <!-- SECTION:NOTES:END -->
