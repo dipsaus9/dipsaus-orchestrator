@@ -495,3 +495,80 @@ describe("where a package is fetched from", () => {
     );
   });
 });
+
+describe("pnpm 12 environment document", () => {
+  const V = "12.28.0";
+  const env = (extra = "", pm = `pnpm: { specifier: ${V}, version: ${V} }`) =>
+    [
+      "lockfileVersion: '9.0'",
+      "importers:",
+      "  .:",
+      "    configDependencies: {}",
+      `    packageManagerDependencies: { ${pm} }`,
+      "packages:",
+      `  '@pnpm/exe.linux-x64@${V}':`,
+      "    resolution: { integrity: sha512-a }",
+      `  pnpm@${V}:`,
+      "    resolution: { integrity: sha512-b }",
+      extra,
+      "snapshots:",
+      `  pnpm@${V}: {}`,
+      "",
+    ].join("\n");
+  const project = lock(
+    "importers:\n  .:\n    dependencies:\n      is-number: { specifier: 7.0.0, version: 7.0.0 }\npackages:\n  is-number@7.0.0:\n    resolution: { integrity: sha512-x }\n",
+  );
+  const two = (first: string, second = project) => `${first}\n---\n\n${second}`;
+  const run = (text: string, version: string | null = V) =>
+    checkFillInput(base("pnpm", text), version);
+
+  it("passes the environment document and the project", () => {
+    expect(() => run(two(env()))).not.toThrow();
+    expect(() => run(project, null)).not.toThrow();
+  });
+
+  it("refuses what the first document must not hold", () => {
+    const bad = [
+      env("", "pnpm: { specifier: 12.0.0, version: 12.0.0 }"),
+      env("", `other: { specifier: ${V}, version: ${V} }`),
+      env("  left-pad@1.0.0:\n    resolution: { integrity: sha512-c }"),
+      env(
+        `  '@pnpm/exe@${V}':\n    resolution: { tarball: 'https://example.com/x.tgz', integrity: sha512-c }`,
+      ),
+      env(`  '@pnpm/exe@${V}':\n    resolution: { type: git, repo: 'https://example.com/x' }`),
+      env(`  '@pnpm/exe@${V}':\n    resolution: {}`),
+      env("overrides: { a: 'github:o/r' }"),
+      env().replace("  .:", "  other:"),
+      env().replace("configDependencies: {}", "configDependencies: { a: 1.0.0 }"),
+    ];
+    for (const first of bad) expect(() => run(two(first))).toThrow();
+  });
+
+  it("refuses a third document, a bad second one, and no image pnpm", () => {
+    expect(() => run(`${two(env())}\n---\n${project}`)).toThrow();
+    expect(() =>
+      run(
+        two(
+          env(),
+          lock(
+            "packages:\n  x@1.0.0:\n    resolution: { tarball: 'https://example.com/x.tgz', integrity: sha512-x }\n",
+          ),
+        ),
+      ),
+    ).toThrow();
+    expect(() => run(two(env()), null)).toThrow();
+  });
+
+  it("refuses a foreign tarball in the first document on the fill path", () => {
+    const first = env(
+      `  '@pnpm/exe@${V}':\n    resolution: { tarball: 'https://example.com/x.tgz', integrity: sha512-c }`,
+    );
+    try {
+      run(two(first));
+    } catch (error) {
+      expect((error as BoxError).code).toBe("box.cacheUnsupported");
+      return;
+    }
+    throw new Error("expected the input to be refused");
+  });
+});
