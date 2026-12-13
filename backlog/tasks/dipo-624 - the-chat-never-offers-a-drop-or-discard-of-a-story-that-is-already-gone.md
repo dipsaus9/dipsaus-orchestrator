@@ -1,10 +1,10 @@
 ---
 id: DIPO-624
 title: the chat never offers a drop or discard card that cannot do anything
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-11 15:19'
-updated_date: '2026-12-13 09:31'
+updated_date: '2026-12-13 09:32'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -15,6 +15,12 @@ references:
   - packages/engine/src/run/planning.ts
   - packages/engine/src/run/discard.ts
   - packages/tui/src/chat-card-state.ts
+modified_files:
+  - packages/engine/src/run/card-prechecks.ts
+  - packages/engine/src/run/chat-cards.ts
+  - packages/engine/src/run/discard.ts
+  - packages/engine/src/run/planning.ts
+  - packages/engine/test/run/chat-cards.test.ts
 priority: medium
 type: bug
 ordinal: 577000
@@ -61,3 +67,18 @@ test_plan:
 - [x] #2 A discard card is held to discard's own state-only refusals and still passes for a Done story with leftovers
 - [x] #3 Drop and discard cards that can act carry no run and their Yes opens the typed-id prompt; the commands answer as before
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-13 09:32 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 65,909 of 500,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
