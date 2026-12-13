@@ -14,7 +14,7 @@ references:
   - packages/tui/src/loading.tsx
   - packages/tui/src/run.tsx
   - packages/tui/src/modes.tsx
-  - packages/tui/test/support/setup.ts
+  - packages/tui/test/support/setup.tsx
 priority: high
 type: bug
 ordinal: 585000
@@ -27,7 +27,7 @@ Story: As maintainer I want switching to another office in the TUI to open that 
 
 Why (2026-12-13, maintainer, field test with two offices): the TUI, started in the presentations repository, hung on its loading screen (`dipo · starting…` / `opening presentations…`) after a switch to another office with the switcher; it happened more than once. The daemon log shows every read of the switch answered in under 25 ms, so the wait is in the client.
 
-Cause: packages/tui/src/loading.tsx `useLoading` sets `chosen` once, at start (behind the `started` ref), and `isReady` requires `state.office === chosen`. packages/tui/src/run.tsx passes `open={{ office: here }}`, so after any switch away from the start office (packages/tui/src/modes.tsx `switchTo`, then `store.switchTo`) `state.office` differs from `chosen`, `there` stays false and the App draws the loading screen for good, with its keys barred. The step line uses `chosen`, so it names the start office, not the one switched to. Introduced by DIPO-555; the tests miss it because packages/tui/test/support/setup.ts mounts the App without `open`.
+Cause: packages/tui/src/loading.tsx `useLoading` sets `chosen` once, at start (behind the `started` ref), and `isReady` requires `state.office === chosen`. packages/tui/src/run.tsx passes `open={{ office: here }}`, so after any switch away from the start office (packages/tui/src/modes.tsx `switchTo`, then `store.switchTo`) `state.office` differs from `chosen`, `there` stays false and the App draws the loading screen for good, with its keys barred. The step line uses `chosen`, so it names the start office, not the one switched to. Introduced by DIPO-555; the tests miss it because packages/tui/test/support/setup.tsx mounts the App without `open`.
 
 Change:
 
