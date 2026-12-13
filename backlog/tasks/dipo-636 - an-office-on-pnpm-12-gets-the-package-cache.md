@@ -1,10 +1,10 @@
 ---
 id: DIPO-636
 title: an office on pnpm 12 gets the package cache
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-12-13 13:06'
-updated_date: '2026-12-13 15:28'
+updated_date: '2026-12-13 16:04'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -51,6 +51,10 @@ test_plan:
     - kind: "manual"
       check: "start a story in the presentations office"
       expect: "no run.packageCacheSkipped notice; the install passes with packageCache=true"
+park:
+  reason: "budget-exceeded"
+  from: "In Progress"
+  note: "time cap reached: 72 of 68 minutes since the worker started"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -75,4 +79,13 @@ Parked 2026-12-13 15:12 UTC: budget-exceeded
 - Last good commit: 94889a1a1a273ba9e96e55a9f22b9f499fd0ba7b
 
 Resumed 2026-12-13 15:28 UTC; grants: budget +250,000 tokens, +45 turns, +23 minutes; note: Your part 'Accept pnpm 12 environment document in the cache fill check' is committed. Finish what is left (tests named in the test plan, verify) and hand it in.
+
+Parked 2026-12-13 16:04 UTC: budget-exceeded
+- Detail: time cap reached: 72 of 68 minutes since the worker started
+- Run: run_01M9QWT8FQCNGEMWFW8HE9W74N
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 0 of 3; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 160,364 of 750,000 tokens; 24 of 135 turns; 72 of 68 minutes
+- Last good commit: 20f257bc575eb4d3006dedb6a3cf300ba0c61bf1
 <!-- SECTION:NOTES:END -->
