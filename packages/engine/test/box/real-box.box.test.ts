@@ -1304,6 +1304,17 @@ if (registers) {
         const token = new SecretToken(`real-box-test-token-${crypto.randomUUID()}`);
         const runId = `build-t${crypto.randomUUID().slice(0, 8)}`;
         const name = boxName(runId);
+        // A plain build box has no box network tools mounted, and a contained command (what a
+        // story box runs the environment read through) needs them: the read exits 1 there. So the
+        // check's own commands run in this box with its capabilities, as root; the box user's
+        // contained read is a story box's and is not tested here.
+        const plain = {
+          exec: (box: string, command: readonly [string, ...string[]], options?: BoxExecOptions) =>
+            boxes.exec(box, command, { ...options, fullPrivilege: true }),
+          start: boxes.start.bind(boxes),
+          stop: boxes.stop.bind(boxes),
+          exportFiles: boxes.exportFiles.bind(boxes),
+        };
         await withTempDir(async (tmpRoot) => {
           try {
             await boxes.create({ runId, image: IMAGE, network }, { timeoutMs: PULL_TIMEOUT_MS });
@@ -1312,7 +1323,7 @@ if (registers) {
             const clean = pauses();
             const passed = await checkBoxAfterRun(
               {
-                box: boxes,
+                box: plain,
                 token,
                 tmpRoot,
                 holds: clean,
@@ -1330,7 +1341,7 @@ if (registers) {
             const found = pauses();
             const foundOutcome = await checkBoxAfterRun(
               {
-                box: boxes,
+                box: plain,
                 token,
                 tmpRoot,
                 holds: found,
@@ -1347,9 +1358,7 @@ if (registers) {
             // An export that always misses its deadline: three tries, then the sticky hold.
             let exports = 0;
             const slow = {
-              exec: boxes.exec.bind(boxes),
-              start: boxes.start.bind(boxes),
-              stop: boxes.stop.bind(boxes),
+              ...plain,
               exportFiles: (box: string, to: string) => {
                 exports += 1;
                 return boxes.exportFiles(box, to, { timeoutMs: 1 });
