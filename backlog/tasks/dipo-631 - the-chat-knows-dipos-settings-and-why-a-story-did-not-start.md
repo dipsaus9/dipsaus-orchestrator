@@ -1,10 +1,10 @@
 ---
 id: DIPO-631
 title: the chat knows dipo's settings and why a story did not start
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-13 09:48'
-updated_date: '2026-12-13 20:37'
+updated_date: '2026-12-13 20:44'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -65,9 +65,9 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A settings chat tool lists every office setting with its value, its description and where it is changed, built by code from the config and file schemas, with repository values fenced
-- [ ] #2 A palette table in engine config names only the keys with a palette entry, and a key in it that the schema lacks fails a test
-- [ ] #3 The chat names where a setting is changed (the palette entry, .dipo/office.local.yaml, or .dipo/office.yaml by a story); it never changes a setting itself
-- [ ] #4 The history tool shows a start that stopped in setup with its reason, and a run without the package cache with its reason
-- [ ] #5 ADR 0025 lists the settings tool, the new tool count and the wider history row
+- [x] #1 A settings chat tool lists every office setting with its value, its description and where it is changed, built by code from the config and file schemas, with repository values fenced
+- [x] #2 A palette table in engine config names only the keys with a palette entry, and a key in it that the schema lacks fails a test
+- [x] #3 The chat names where a setting is changed (the palette entry, .dipo/office.local.yaml, or .dipo/office.yaml by a story); it never changes a setting itself
+- [x] #4 The history tool shows a start that stopped in setup with its reason, and a run without the package cache with its reason
+- [x] #5 ADR 0025 lists the settings tool, the new tool count and the wider history row
 <!-- AC:END -->
