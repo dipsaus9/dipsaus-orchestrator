@@ -1,10 +1,10 @@
 ---
 id: DIPO-639
 title: a pnpm 12 office installs from the package cache it filled
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-13 17:50'
-updated_date: '2026-12-13 18:47'
+updated_date: '2026-12-13 18:57'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -15,6 +15,17 @@ references:
   - packages/engine/src/box/workers.ts
   - packages/engine/src/box/verify.ts
   - packages/engine/test/box/real-box.box.test.ts
+modified_files:
+  - packages/engine/src/box/cache.ts
+  - packages/engine/src/box/index.ts
+  - packages/engine/src/box/lifetime.ts
+  - packages/engine/src/box/verify.ts
+  - packages/engine/src/box/workers.ts
+  - packages/engine/src/run/launch.ts
+  - packages/engine/test/box/cache.test.ts
+  - packages/engine/test/box/real-box.box.test.ts
+  - packages/engine/test/box/workers.test.ts
+  - packages/engine/test/run/start.test.ts
 priority: high
 type: bug
 ordinal: 591000
@@ -104,3 +115,21 @@ Parked 2026-12-13 18:33 UTC: ambiguous-spec
 
 Resumed 2026-12-13 18:43 UTC; grants: none; note: Box test run on the Mac at 75c1af0ab: real-box.box.test.ts 8 pass, 0 fail. The pnpm 12 install from the cache ends 'resolved 1, reused 1, downloaded 0', and the no-box-can-change-the-cache checks pas…
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-13 18:57 UTC
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 4; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 214,898 of 800,000 tokens
+- Runs: 1; resumes: 3
+- Parks: 3
+  - 2026-12-13 18:18 UTC ambiguous-spec: Test-plan entries #2 and #3 are box tests that need a real Apple container on macOS, and this Linux box has none. Both are written in packages/engine/test/box/real-box.box.test.ts but never run. Will…
+  - 2026-12-13 18:23 UTC ambiguous-spec: Entries #2 and #3 cannot be done in this box. Both are one box test in packages/engine/test/box/real-box.box.test.ts. It is written, and it typechecks and formats. It needs Apple container on macOS,…
+  - 2026-12-13 18:33 UTC ambiguous-spec: The answer settles the choice, and I took the first option: the box test installs the way a story box does. It acquires the web route, sets the proxy and CA environment, and runs `pnpm install --froz…
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 1
+<!-- SECTION:FINAL_SUMMARY:END -->
