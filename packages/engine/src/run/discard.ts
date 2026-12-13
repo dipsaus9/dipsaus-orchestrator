@@ -115,6 +115,41 @@ export interface StoryDiscardDeps {
   readonly stories?: StoryStore;
 }
 
+/**
+ * The precheck of `work.discard` (0026): its state-only refusals. A story whose PR merged is
+ * refused `story.prMerged`, a running one `story.active` when this dipo cannot stop a run. `nothing`
+ * is a story with no run, no claim and no leftovers: the command answers it from its re-run
+ * records, a chat card refuses it. A Done story with leftovers passes. The command and a chat card
+ * call it.
+ */
+export function discardPrecheck(
+  office: OfficeHandle,
+  identity: StoryIdentity,
+  canStop: boolean,
+): CommandError | "nothing" | null {
+  const { key, story } = identity;
+  const pr = latestStoryPr(office, key);
+  if (pr !== null && pr.state === "merged") {
+    return new CommandError(
+      PR_MERGED,
+      `The PR #${pr.number} of ${story} merged, so there is nothing to discard.`,
+      { story, number: pr.number },
+    );
+  }
+  if (activeRuns(office).some((run) => run.kind === "story" && run.key === key)) {
+    return canStop
+      ? null
+      : new CommandError(
+          DISCARD_STORY_ACTIVE,
+          `${story} is running; park it with \`dipo park ${story} --note <why>\` first, then discard it.`,
+          { story },
+        );
+  }
+  return liveClaimOf(office, key) === null && openLeftovers(office, key).length === 0
+    ? "nothing"
+    : null;
+}
+
 type DiscardArgs = z.output<typeof workDiscard.args>;
 type DiscardResult = { story: StoryId; key: StoryKey };
 
@@ -148,27 +183,14 @@ export class StoryDiscard {
     const { key, story } = identity;
     const result = { story, key };
 
-    const pr = latestStoryPr(office, key);
-    if (pr !== null && pr.state === "merged") {
-      throw new CommandError(
-        PR_MERGED,
-        `The PR #${pr.number} of ${story} merged, so there is nothing to discard.`,
-        { story, number: pr.number },
-      );
-    }
+    const guard = discardPrecheck(office, identity, this.#deps.stop !== undefined);
+    if (guard instanceof CommandError) throw guard;
 
     let claim = liveClaimOf(office, key);
     const running = activeRuns(office).find((run) => run.kind === "story" && run.key === key);
     if (running !== undefined) {
-      if (this.#deps.stop === undefined) {
-        throw new CommandError(
-          DISCARD_STORY_ACTIVE,
-          `${story} is running; park it with \`dipo park ${story} --note <why>\` first, then discard it.`,
-          { story },
-        );
-      }
       // The story ref as the command resolved it: `ctx.stories` is keyed by it.
-      await this.#deps.stop(ctx, { story: args.story, note: `discarded: ${args.note}` });
+      await this.#deps.stop?.(ctx, { story: args.story, note: `discarded: ${args.note}` });
       claim = liveClaimOf(office, key);
     }
     const git = this.#deps.git(office.officeId);

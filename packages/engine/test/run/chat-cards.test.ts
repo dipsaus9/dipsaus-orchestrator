@@ -97,9 +97,29 @@ const STATE_CHECKS = {
   },
 };
 
+/** What the stubbed drop and discard prechecks refuse (DIPO-625). */
+const DROP_REFUSALS: Record<string, string> = {
+  "DIPO-901": "DIPO-901 is dropped already",
+  "DIPO-902": "DIPO-902 is being dropped already",
+  "DIPO-903": "DIPO-903 is Done; there is nothing to drop.",
+  "DIPO-904": "this office has no story DIPO-904",
+};
+const DISCARD_REFUSALS: Record<string, string> = {
+  "DIPO-905": "The PR #4 of DIPO-905 merged, so there is nothing to discard.",
+  "DIPO-906": "DIPO-906 has no claim and no leftovers to discard",
+};
+
 /** The prechecks of the commands DIPO-604 adds, which say yes to everything. */
 const OTHER_CHECKS = {
   ...STATE_CHECKS,
+  drop: (story: string) =>
+    DROP_REFUSALS[story] === undefined
+      ? { ok: true as const }
+      : { ok: false as const, refusal: DROP_REFUSALS[story] as string },
+  discard: (story: string) =>
+    DISCARD_REFUSALS[story] === undefined
+      ? { ok: true as const }
+      : { ok: false as const, refusal: DISCARD_REFUSALS[story] as string },
   approve: () => ({ ok: true as const }),
   reject: () => ({ ok: true as const }),
   update: () => ({ ok: true as const }),
@@ -506,6 +526,38 @@ describe("run and resume with a top-up as command cards (DIPO-595)", () => {
     });
   });
 
+  it("holds a drop or discard card to its precheck and gives it no run (DIPO-625)", () => {
+    for (const story of ["DIPO-901", "DIPO-902", "DIPO-903", "DIPO-904"]) {
+      expect(
+        checkCard({ kind: "command", line: `dipo drop ${story}`, effect: "Archives it." }, facts),
+      ).toMatchObject({
+        ok: false,
+        problems: [expect.stringContaining(DROP_REFUSALS[story] as string)],
+      });
+    }
+
+    for (const story of ["DIPO-905", "DIPO-906"]) {
+      expect(
+        checkCard(
+          { kind: "command", line: `dipo discard ${story} --note x`, effect: "Throws it away." },
+
+          facts,
+        ),
+      ).toMatchObject({
+        ok: false,
+        problems: [expect.stringContaining(DISCARD_REFUSALS[story] as string)],
+      });
+    }
+
+    for (const line of ["dipo drop DIPO-116", "dipo discard DIPO-116 --note x"]) {
+      const checked = checkCard({ kind: "command", line, effect: "e" }, facts);
+
+      expect(checked).toMatchObject({ ok: true, target: line });
+
+      expect(checked).not.toHaveProperty("run");
+    }
+  });
+
   it("refuses a card whose precheck throws, and sends no run", () => {
     const broken: CardFacts = {
       ...facts,
@@ -535,7 +587,7 @@ describe("approve, reject, update and resume-starts cards (DIPO-604, 0026)", () 
   const checks: CardFacts = {
     ...facts,
     prechecks: {
-      ...STATE_CHECKS,
+      ...OTHER_CHECKS,
       resume: () => ({ ok: true }),
       run: () => ({ ok: true }),
       approve: (story, args) => {
@@ -787,6 +839,8 @@ describe("the steer, answer, park, ready, next, idea and note cards are held to 
         next: throwing,
         idea: throwing,
         note: throwing,
+        drop: throwing,
+        discard: throwing,
       },
     };
     for (const [, card] of CARDS) {
