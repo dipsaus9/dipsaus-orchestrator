@@ -294,6 +294,25 @@ describe("a claim that fails after its branch exists", () => {
     }, FIXTURE);
   });
 
+  it("shows a setup failure's fenced detail after the one-line text in the notice", async () => {
+    await withTempRepo(async (repo) => {
+      await publish(repo);
+      const s = await claimSetup(repo);
+      const request = s.request(s.key());
+      const detail = "The last lines of the box's output:\n```text\nboom\n```";
+
+      const outcome = await claimStory(s.deps(), {
+        ...request,
+        setup: () => Promise.resolve({ ok: false, reason: "the install failed", log: "x", detail }),
+      });
+
+      expect(outcome).toMatchObject({ ok: false });
+      const text = (outcome as { notice: string }).notice;
+      expect(text).toContain("setup failed (the install failed).");
+      expect(text.endsWith(`\n${detail}`)).toBe(true);
+    }, FIXTURE);
+  });
+
   it("rolls back a new branch when the setup fails, and the story can be claimed again", async () => {
     await withTempRepo(async (repo) => {
       await publish(repo);

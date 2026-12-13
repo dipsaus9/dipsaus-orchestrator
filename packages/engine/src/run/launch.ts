@@ -57,6 +57,7 @@ import { commitWorkspace, gitWorkspace } from "../context/workspace";
 import type { OfficeHandle } from "../db/office";
 import type { GitLocation } from "../git/hardened";
 import type { OfficeGit } from "../git/office";
+import { boxOutputBlock } from "../box/verify";
 import { hostSocketPath } from "../host/protocol";
 import type { IngestAdapter, IngestTarget } from "../ingest/ingestor";
 import { officeDirectory } from "../office/marker";
@@ -447,7 +448,7 @@ export class RunLauncher {
     const discardBox = async (): Promise<void> => {
       if (boxMade) await boxes?.discard(facts.runId, "its launch failed");
     };
-    const fail = async (reason: string): Promise<ClaimSetupFailed> => {
+    const fail = async (reason: string, detail?: string): Promise<ClaimSetupFailed> => {
       // The reason is in the claim's notice; the log carries it too, with the run and the story.
       this.#deps.warn?.("a launch stopped before its worker started", {
         office: facts.office,
@@ -457,7 +458,12 @@ export class RunLauncher {
       });
       await discardBox();
       cleanup();
-      return { ok: false, reason, log: `launch: ${reason}` };
+      return {
+        ok: false,
+        reason,
+        log: `launch: ${reason}`,
+        ...(detail === undefined || detail === "" ? {} : { detail }),
+      };
     };
     let spec: WorkerSpec;
     let parts: PromptPart[];
@@ -518,7 +524,12 @@ export class RunLauncher {
         cacheSkipped,
       );
       // A box that could not be prepared is deleted by `make` already.
-      if (!made.ok) return fail(made.reason);
+      if (!made.ok) {
+        return fail(
+          made.reason,
+          made.output === undefined ? undefined : boxOutputBlock(made.output),
+        );
+      }
       boxMade = true;
     }
     let prepared;

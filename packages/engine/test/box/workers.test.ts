@@ -128,6 +128,7 @@ import { BoxParts, type BoxPartsDeps } from "../../src/box/parts";
 import { OfficeGit, spawnGitExec } from "../../src/git";
 import { systemClock } from "../../src/platform/clock";
 import { systemSpawn } from "../../src/platform/process";
+import { DEBUG_ONLY, formatLogLine } from "../../src/log/logger";
 import { AdapterPauses, type PauseNotice } from "../../src/run/starts-paused";
 import {
   BOX_HOST_ADDRESS,
@@ -1313,6 +1314,10 @@ describe("the install in the box before the worker (DIPO-294)", () => {
       });
       const warning = w.warnings.find((x) => x.message === "the install in the box failed");
       expect(warning?.fields["output"]).toContain("lockfile had changes");
+      // At warn level the logger shows that field as [debug only] (0005).
+      expect(JSON.parse(formatLogLine(0, "warn", "x", {}, warning?.fields)).output).toBe(
+        DEBUG_ONLY,
+      );
       // Only the first failing command list runs.
       expect(w.boxes.liveExecs).toHaveLength(1);
     }));
