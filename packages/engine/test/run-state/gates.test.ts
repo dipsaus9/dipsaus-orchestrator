@@ -13,6 +13,7 @@ import {
   decideOnHandMerge,
   HAND_MERGE_NOTE,
   waitLabelsOn,
+  type MergeWait,
   mergeGate,
   mergeGateSummary,
   mergeWaits,
@@ -20,6 +21,7 @@ import {
   openMergeGate,
 } from "../../src/run-state";
 import { storyVerdicts } from "../../src/overview/feature";
+import { waitLine } from "../../src/run-state/gates";
 import { addAgent, type RoundsWorld, roundsWorld, storyRun } from "../run/rounds-helpers";
 
 const HEAD = "1".repeat(40);
@@ -230,5 +232,27 @@ describe("the gate records", () => {
     });
     // Nothing is open any more.
     expect(w.office.immediate(() => decideOnHandMerge(w.office, story.key, 10))).toEqual([]);
+  });
+});
+
+describe("the no-required-checks reason (DIPO-628)", () => {
+  const verdict = { criteria: MET, override: null };
+  const reason = (passedChecks: string[]) => {
+    const [wait] = mergeWaits({ ...NONE, verdict, noRequiredChecks: true, passedChecks });
+    return waitLine(wait as MergeWait);
+  };
+
+  it("names the checks that passed and where to set one", () => {
+    const line = reason(["ci", "lint"]);
+    expect(line).toContain('"ci", "lint"');
+    expect(line).toContain("branch protection or ruleset, under required status checks");
+  });
+
+  it("says the head ran none yet", () => {
+    expect(reason([])).toContain("ran no passing check yet");
+  });
+
+  it("adds nothing when the base requires a check", () => {
+    expect(mergeWaits({ ...NONE, verdict, passedChecks: ["ci"] })).toEqual([]);
   });
 });

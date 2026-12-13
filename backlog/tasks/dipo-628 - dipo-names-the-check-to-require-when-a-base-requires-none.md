@@ -1,10 +1,10 @@
 ---
 id: DIPO-628
 title: dipo names the check to require when a base requires none
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-13 09:22'
-updated_date: '2026-12-13 11:15'
+updated_date: '2026-12-13 20:36'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -15,6 +15,13 @@ references:
   - packages/engine/src/run-state/gates.ts
   - packages/engine/src/platform/host.ts
   - packages/engine/src/merge/stories.ts
+modified_files:
+  - packages/engine/src/create/commands.ts
+  - packages/engine/src/merge/stories.ts
+  - packages/engine/src/run-state/gates.ts
+  - packages/engine/src/story-pr/prs.ts
+  - packages/engine/test/run-state/gates.test.ts
+  - packages/engine/test/story-pr/ci.test.ts
 priority: medium
 type: feature
 ordinal: 581000
@@ -53,7 +60,22 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 When the base requires no check, the merge gate reason and the office notice name the checks that passed on the story PR's head, or say it ran none
-- [ ] #2 The text says where the maintainer sets a required check
-- [ ] #3 Offices whose base requires a check see no change
+- [x] #1 When the base requires no check, the merge gate reason and the office notice name the checks that passed on the story PR's head, or say it ran none
+- [x] #2 The text says where the maintainer sets a required check
+- [x] #3 Offices whose base requires a check see no change
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-13 20:36 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 62,381 of 500,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
