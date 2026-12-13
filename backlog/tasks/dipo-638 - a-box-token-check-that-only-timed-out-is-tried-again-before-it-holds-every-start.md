@@ -3,10 +3,10 @@ id: DIPO-638
 title: >-
   a box token check that only timed out is tried again before it holds every
   start
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-13 16:04'
-updated_date: '2026-12-13 18:43'
+updated_date: '2026-12-13 19:20'
 labels:
   - 'tier:M'
   - 'role:developer'
