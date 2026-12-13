@@ -97,6 +97,8 @@ import { TestBoxes } from "../../src/box/test-box";
 import { BOX_INDEX_DIR, BoxWorkers } from "../../src/box/workers";
 import { systemClock } from "../../src/platform/clock";
 import { systemSpawn } from "../../src/platform/process";
+import { SecretToken } from "../../src/box/token";
+import { BOX_TOKEN_CHECK, BOX_TOKEN_TRYING, checkBoxAfterRun } from "../../src/box/token-check";
 import { AdapterPauses } from "../../src/run/starts-paused";
 import { writeNetTools } from "./fake-boxes";
 import { cleanUpRealBoxes } from "./real-box-cleanup";
@@ -1267,6 +1269,106 @@ if (registers) {
         });
       },
       2 * PULL_TIMEOUT_MS + 120_000,
+    );
+
+    it(
+      "holds at once for a token in the box's files, and holds after a check whose export times out three times (DIPO-638)",
+      async () => {
+        const env = cleanEnv();
+        const boxes = new AppleContainerBoxes({
+          stateLabel: cleanup.stateLabel,
+          spawn: systemSpawn,
+          clock: systemClock,
+          env: {
+            PATH: env["PATH"] ?? "/usr/bin:/bin:/usr/local/bin",
+            HOME: env["HOME"] ?? "/",
+          },
+        });
+        const network = await boxes.network();
+        const token = new SecretToken(`real-box-test-token-${crypto.randomUUID()}`);
+        const runId = `build-t${crypto.randomUUID().slice(0, 8)}`;
+        const name = boxName(runId);
+        await withTempDir(async (tmpRoot) => {
+          const pauses = (): AdapterPauses =>
+            new AdapterPauses({
+              clock: systemClock,
+              notify: () => {},
+              sticky: {
+                checks: new Set([BOX_TOKEN_CHECK]),
+                liftedBy: "dipo login box",
+                trying: {
+                  check: BOX_TOKEN_TRYING,
+                  orphaned: { check: BOX_TOKEN_CHECK, detail: "stopped while trying" },
+                },
+              },
+            });
+          try {
+            await boxes.create({ runId, image: IMAGE, network }, { timeoutMs: PULL_TIMEOUT_MS });
+            await boxes.start(name);
+            // A clean box passes: the export works against the real backend.
+            const clean = pauses();
+            const passed = await checkBoxAfterRun(
+              {
+                box: boxes,
+                token,
+                tmpRoot,
+                holds: clean,
+                adapter: "claude",
+                sleep: async () => {},
+              },
+              name,
+            );
+            expect(passed.result.code).toBe("box.tokenAbsent");
+
+            // A token in the box's files holds at once, sticky, with no second try.
+            await boxes.exec(name, ["sh", "-c", `echo ${token.reveal()} > /root/leak.txt`], {
+              fullPrivilege: true,
+            });
+            const found = pauses();
+            const foundOutcome = await checkBoxAfterRun(
+              {
+                box: boxes,
+                token,
+                tmpRoot,
+                holds: found,
+                adapter: "claude",
+                sleep: async () => {},
+              },
+              name,
+            );
+            expect(foundOutcome.result).toMatchObject({ code: "box.tokenFound" });
+            expect(found.adapterPaused("claude")?.check).toBe(BOX_TOKEN_CHECK);
+            expect(found.lift("claude")).toBe(false);
+            await boxes.exec(name, ["rm", "/root/leak.txt"], { fullPrivilege: true });
+
+            // An export that always misses its deadline: three tries, then the sticky hold.
+            let exports = 0;
+            const slow = {
+              exec: boxes.exec.bind(boxes),
+              start: boxes.start.bind(boxes),
+              stop: boxes.stop.bind(boxes),
+              exportFiles: (box: string, to: string) => {
+                exports += 1;
+                return boxes.exportFiles(box, to, { timeoutMs: 1 });
+              },
+            };
+            const timed = pauses();
+            const outcome = await checkBoxAfterRun(
+              { box: slow, token, tmpRoot, holds: timed, adapter: "claude", sleep: async () => {} },
+              name,
+            );
+            expect(outcome.result).toMatchObject({ code: "box.tokenCheckFailed", timedOut: true });
+            expect(exports).toBe(3);
+            const held = timed.adapterPaused("claude");
+            expect(held?.check).toBe(BOX_TOKEN_CHECK);
+            expect(held?.detail).toContain("after 3 tries");
+            expect(timed.lift("claude")).toBe(false);
+          } finally {
+            await boxes.delete(name).catch(() => {});
+          }
+        });
+      },
+      PULL_TIMEOUT_MS + 300_000,
     );
   });
 }
