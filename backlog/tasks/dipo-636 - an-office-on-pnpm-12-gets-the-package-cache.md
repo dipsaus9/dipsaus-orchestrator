@@ -1,16 +1,20 @@
 ---
 id: DIPO-636
 title: an office on pnpm 12 gets the package cache
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-13 13:06'
-updated_date: '2026-12-13 17:24'
+updated_date: '2026-12-13 17:35'
 labels:
   - 'tier:S'
   - 'role:developer'
 milestone: m-11
 dependencies: []
 references:
+  - packages/engine/src/box/cache-input.ts
+  - packages/engine/src/box/cache.ts
+  - packages/engine/test/box/cache-input.test.ts
+modified_files:
   - packages/engine/src/box/cache-input.ts
   - packages/engine/src/box/cache.ts
   - packages/engine/test/box/cache-input.test.ts
@@ -87,3 +91,22 @@ Parked 2026-12-13 16:04 UTC: budget-exceeded
 
 Resumed 2026-12-13 17:21 UTC; grants: budget +500,000 tokens, +90 turns, +45 minutes; note: dipo's starts were paused by a token check that timed out under load; that is lifted. Your part is committed: finish the tests in the test plan, run verify once, and hand in.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-13 17:35 UTC
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 184,918 of 1,250,000 tokens
+- Runs: 1; resumes: 2
+- Parks: 2
+  - 2026-12-13 15:12 UTC budget-exceeded: wrap-up sent at 80% of the time cap: the worker reported blocked with what is left
+  - 2026-12-13 16:04 UTC budget-exceeded: time cap reached: 72 of 68 minutes since the worker started
+- Grants: 2
+  - 2026-12-13 15:28 UTC budget +250,000 tokens, +45 turns, +23 minutes
+  - 2026-12-13 17:21 UTC budget +500,000 tokens, +90 turns, +45 minutes
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
