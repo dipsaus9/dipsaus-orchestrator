@@ -209,6 +209,17 @@ export async function claimStory<S extends ClaimSetupDone = ClaimSetupDone>(
     }
     if (!result.ok) {
       const failure = result;
+      // A park released the claim and discarded the box, which ended the setup: it did not fail.
+      const live = findClaim(deps.office, request.runId);
+      if (live !== null && live.releasedAt !== null) {
+        return skip(
+          deps,
+          request,
+          "notRunnable",
+          CLAIM_NOTICES.releasedDuringSetup,
+          `${request.story} was not claimed: its claim was released while setup ran.`,
+        );
+      }
       await deps.git.run((git) =>
         rollback(deps, git, request, started.created, true, [...started.made], "setup-failed"),
       );

@@ -1347,6 +1347,21 @@ describe("the install in the box before the worker (DIPO-294)", () => {
       expect(w.boxes.liveExecs.map((exec) => exec.command[0])).toEqual(["bun", "/bin/sh"]);
     }));
 
+  it("ends a hanging install at once when its box is discarded, long before the deadline (DIPO-633)", () =>
+    inBoxes(async (repo, tmp) => {
+      const w = await world(repo, tmp, {
+        boxes: { live: (_box, command) => (isInstall(command) ? { hang: true } : { code: 0 }) },
+      });
+      await created(w);
+      const installing = installIn(w);
+      while (!w.boxes.liveExecs.some((exec) => isInstall(exec.command))) await Bun.sleep(1);
+      await w.workers.discard(RUN, "its story was parked in setup");
+      const result = await installing;
+      expect(result.ok).toBe(false);
+      expect(result.ok ? "" : result.reason).not.toContain("timed out");
+      expect(w.boxes.boxes.has(BOX)).toBe(false);
+    }));
+
   it("says when a timed-out install could be ended neither in the box nor by stopping it, and the box is still deleted", () =>
     inBoxes(async (repo, tmp) => {
       const w = await world(repo, tmp, {
