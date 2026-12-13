@@ -1,0 +1,63 @@
+---
+id: DIPO-629
+title: a pnpm office whose workspace file sets build rules gets a package cache
+status: Refined
+assignee: []
+created_date: '2026-12-13 09:42'
+updated_date: '2026-12-13 09:42'
+labels:
+  - 'tier:S'
+  - 'role:developer'
+milestone: m-11
+dependencies: []
+references:
+  - packages/engine/src/box/cache-input.ts
+  - packages/engine/src/box/cache.ts
+priority: high
+type: feature
+ordinal: 582000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Story: As maintainer I want a pnpm office whose workspace file says which packages may run build scripts to still get dipo's package cache, so that each story's box sets up in seconds instead of minutes.
+
+Why (2026-12-13, maintainer, field test of a new office): in the presentations office every box ran its install without the cache (`run.packageCacheSkipped`: "pnpm-workspace.yaml sets allowBuilds"). Three boxes at once downloaded 738 packages each through Safe-Chain; on 2026-12-13 a box was still installing after more than three minutes, where dipo's own office takes three seconds with its cache. `allowBuilds` is pnpm's normal way to approve build scripts, so most pnpm repositories with a native or browser dependency will have it.
+
+In the code: packages/engine/src/box/cache-input.ts `pnpmWorkspace` refuses every workspace key but `packages`, `catalog` and `catalogs` (DIPO-620 added the catalogs) and writes only those keys for the fill box. The fill itself runs `pnpm fetch`, which reads only the lockfile and runs no scripts, with `pnpm_config_ignore_scripts` set (packages/engine/src/box/cache.ts). Build rules decide only which scripts run at install, never which packages resolve, so the fill has no use for them.
+
+Change:
+
+- `pnpmWorkspace` accepts the build-rule keys (`allowBuilds`, `onlyBuiltDependencies`, `ignoredBuiltDependencies`, `neverBuiltDependencies`) and leaves them out of the file it writes for the fill, as it leaves out everything but packages and catalogs. Every other key is still refused.
+- The story box's own install still reads the repository's real workspace file, so the build rules apply there as before.
+
+What the old barrier caught, and still catches: any workspace key that could change what resolves or where packages come from (for example `overrides`, `patchedDependencies`, `packageExtensions`, a registry setting). Only the four build-rule keys are newly accepted, and none of them reaches the fill.
+
+Not in this story: other pnpm keys, and running build scripts in the fill.
+
+```dipo
+branch: "DIPO-629/pnpm-cache-build-rules"
+unknowns: []
+test_plan:
+  entries:
+    - kind: "automated"
+      check: "(unit) a workspace file with packages and allowBuilds fills a cache, and the written file holds packages alone; fails on main"
+    - kind: "automated"
+      check: "(unit) each of onlyBuiltDependencies, ignoredBuiltDependencies and neverBuiltDependencies is accepted and left out of the written file"
+    - kind: "automated"
+      check: "(unit) still refused: overrides, patchedDependencies, packageExtensions, a registry key, a build-rule key nested inside another key, a key differing only in case (AllowBuilds), and a second YAML document carrying a refused key"
+    - kind: "automated"
+      check: "(ci) fail closed against the real fill: a workspace file with allowBuilds that names a package with an install script fills the cache, and the fill box runs no script (a marker file the script would write does not exist)"
+    - kind: "manual"
+      check: "start a story in the presentations office"
+      expect: "no run.packageCacheSkipped notice; the install passes with packageCache=true in the log"
+```
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A pnpm workspace file with build-rule keys gets a package cache, and the fill box gets a workspace file without them
+- [ ] #2 Every other workspace key is still refused, with tests for nested, differently cased and multi-document forms
+- [ ] #3 A fail-closed test against the real fill shows no build script runs while the cache fills
+<!-- AC:END -->
