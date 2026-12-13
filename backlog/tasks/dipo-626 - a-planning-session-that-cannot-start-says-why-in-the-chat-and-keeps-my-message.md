@@ -3,10 +3,10 @@ id: DIPO-626
 title: >-
   a message whose planning session could not start stays in the chat as failed
   and can be sent again
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-11 15:29'
-updated_date: '2026-12-11 15:35'
+updated_date: '2026-12-13 10:50'
 labels:
   - 'tier:S'
   - 'role:developer'
