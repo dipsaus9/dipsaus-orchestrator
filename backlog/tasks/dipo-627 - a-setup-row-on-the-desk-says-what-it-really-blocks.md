@@ -1,10 +1,10 @@
 ---
 id: DIPO-627
 title: a setup row on the desk says what it really blocks
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-13 09:22'
-updated_date: '2026-12-13 17:53'
+updated_date: '2026-12-13 18:00'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -52,9 +52,9 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A profile desk item carries what it stops, decided by code where the row is built; a stale confirmation stops nothing
-- [ ] #2 The desk's second row of a SETUP item shows that text, and says the item keeps working when it stops nothing
-- [ ] #3 No SETUP row claims to block every story unless dipo run refuses stories because of it
+- [x] #1 A profile desk item carries what it stops, decided by code where the row is built; a stale confirmation stops nothing
+- [x] #2 The desk's second row of a SETUP item shows that text, and says the item keeps working when it stops nothing
+- [x] #3 No SETUP row claims to block every story unless dipo run refuses stories because of it
 <!-- AC:END -->
 
 ## Implementation Notes
