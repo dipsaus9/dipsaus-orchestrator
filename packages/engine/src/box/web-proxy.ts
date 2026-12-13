@@ -971,6 +971,8 @@ export interface TunnelCut {
   readonly host: string;
   readonly afterBytes: number;
   remaining: number;
+  /** How many tunnels the cut closed, so a test sees a cut happened, not only that one was chosen. */
+  done: number;
 }
 
 export interface RunningBoxWebProxy {
@@ -1030,10 +1032,14 @@ function pipeSockets(
   client: Socket,
   upstream: Socket,
   first: Buffer,
-  timing: { readonly clock: Clock; readonly idleMs: number; readonly cutAfterBytes?: number },
+  timing: {
+    readonly clock: Clock;
+    readonly idleMs: number;
+    readonly cut?: { readonly afterBytes: number; readonly onCut: () => void };
+  },
   reading?: TunnelReading,
 ): void {
-  const { clock, idleMs, cutAfterBytes } = timing;
+  const { clock, idleMs, cut } = timing;
   upstream.pipe(client);
   let last = clock.now();
   const touch = () => {
@@ -1093,12 +1099,16 @@ function pipeSockets(
   }
   client.on("data", touch);
   upstream.on("data", touch);
-  if (cutAfterBytes !== undefined) {
+  if (cut !== undefined) {
     // Tests only (`TunnelCut`): the download breaks off, as a registry's does mid-body.
     let seen = 0;
+    let cutDone = false;
     upstream.on("data", (chunk: Buffer) => {
       seen += chunk.length;
-      if (seen >= cutAfterBytes) close();
+      if (seen < cut.afterBytes || cutDone) return;
+      cutDone = true;
+      cut.onCut();
+      close();
     });
   }
   arm(idleMs);
@@ -1572,7 +1582,9 @@ async function startWebProxy(
             {
               clock: deps.clock,
               idleMs: limits.idleTimeoutMs,
-              ...(cutThis ? { cutAfterBytes: cut.afterBytes } : {}),
+              ...(cutThis
+                ? { cut: { afterBytes: cut.afterBytes, onCut: () => (cut.done += 1) } }
+                : {}),
             },
             boxListener || upstreamSource !== null
               ? {

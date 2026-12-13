@@ -4,7 +4,8 @@
 // started and checked in `safe-chain-box.ts`; dipo's web proxy sends each registry tunnel to it
 // (`web-proxy.ts`).
 //
-// Why it looks like this (measured in DIPO-84 with Safe-Chain 1.5.12, and in DIPO-343 and DIPO-635 with 1.5.30):
+// Why it looks like this (measured in DIPO-84 with Safe-Chain 1.5.12, in DIPO-343 and in DIPO-635, where the
+// log lines were read from the pinned 1.5.30 binary, run on Linux arm64 outside a box):
 // - Safe-Chain has no proxy mode. `safe-chain <manager> <args>` starts its checking proxy on the
 //   box's loopback and runs the manager with `HTTPS_PROXY` pointing at it. dipo runs it with a
 //   holder script in place of the manager: the holder reports `HTTPS_PROXY` and the CA bundle path,
@@ -249,7 +250,7 @@ export const SAFE_CHAIN_START_SECONDS = 150;
 export const SAFE_CHAIN_LOAD_SECONDS_ENV = "DIPO_SAFE_CHAIN_LOAD_SECONDS";
 /**
  * A request per ecosystem whose check makes that Safe-Chain process load its malware list, which
- * it does on the first package it checks and not before (measured with 1.5.12, DIPO-383; unchanged in 1.5.30): a
+ * it does on the first package it checks and not before (measured with 1.5.12, DIPO-383): a
  * tarball for npm (a package document or a ping does not), a simple index page for PyPI.
  */
 export const SAFE_CHAIN_LOAD_URLS: Readonly<Record<SafeChainEcosystem, string>> = {
@@ -539,7 +540,7 @@ export function safeChainImageTag(plan: SafeChainBuildPlan = safeChainBuildPlan(
 }
 
 /**
- * The two lines Safe-Chain 1.5.30 writes to its log file for a refusal, as measured in a box
+ * The two lines Safe-Chain 1.5.30 writes to its log file for a refusal, as read from its release binary
  * (DIPO-376), one JSON object per line with the line in `message`:
  *
  *   Safe-chain: Package safe-chain-test@0.0.1-security is marked as malware: MALWARE

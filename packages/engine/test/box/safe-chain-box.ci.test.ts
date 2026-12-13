@@ -111,6 +111,24 @@ function npm(spec: string, prefix: string): string {
   return `npm install --prefix /tmp/${prefix} --cache /tmp/${prefix}-cache --no-audit --no-fund ${spec}`;
 }
 
+/** Dependencies of a project of a few hundred packages, pinned old enough for the age check. */
+const MANY_PACKAGES = {
+  name: "many",
+  version: "1.0.0",
+  dependencies: { eslint: "8.57.0", webpack: "5.90.3", jest: "29.7.0", "@babel/core": "7.24.0" },
+};
+
+/** Installs `MANY_PACKAGES` and prints how many packages the lockfile holds on its last line. */
+function manyInstall(): string {
+  const json = JSON.stringify(MANY_PACKAGES);
+  return [
+    "rm -rf /tmp/many && mkdir -p /tmp/many && cd /tmp/many",
+    `echo '${json}' > package.json`,
+    "npm install --cache /tmp/many-cache --no-audit --no-fund >/dev/null 2>&1",
+    "grep -c '\"node_modules/' package-lock.json",
+  ].join(" && ");
+}
+
 /** A curl of `target` that prints the status; `proxyUrl` null goes without any proxy. */
 function curl(target: string, proxyUrl: string | null, more = ""): string {
   const via = proxyUrl === null ? "--noproxy '*'" : `-x ${proxyUrl}`;
@@ -135,7 +153,7 @@ if (registers) {
   let safeChain: SafeChainBoxInfo | null = null;
   const routeEvents: SafeChainRouteEvent[] = [];
   /** The test-only cut of the upstream listener (DIPO-635); it cuts nothing until a test arms it. */
-  const cut: TunnelCut = { host: "registry.npmjs.org", afterBytes: 50_000, remaining: 0 };
+  const cut: TunnelCut = { host: "registry.npmjs.org", afterBytes: 50_000, remaining: 0, done: 0 };
   let network: BoxNetwork | null = null;
   const route = new BoxWebRoute<RunningBoxWebRoute>(async () => {
     const started = await startBoxWebRoute(
@@ -307,7 +325,7 @@ if (registers) {
             `pip download of six==1.16.0: exit ${pip.code} ${pip.out.trim().split("\n").at(-1)}`,
           );
           expect(pip.code).toBe(0);
-          // Safe-Chain's PyPI test package is refused (it exists since 1.5.x after 1.5.12).
+          // Safe-Chain's PyPI test package is refused (it exists after 1.5.12).
           const pipBlocked = await sh(
             name,
             "pip download --no-deps --no-cache-dir --disable-pip-version-check -d /tmp/pip2 safe-chain-pi-test 2>&1",
@@ -393,13 +411,23 @@ if (registers) {
             ),
           ).toBe(true);
 
-          // DIPO-635: a download that breaks off (the upstream listener cuts the next registry
-          // tunnel after its first bytes) must not end the npm Safe-Chain process, and the next
+          // DIPO-635: an office with many npm packages installs: a project of a few hundred
+          // packages (`MANY_PACKAGES`) passes through the one npm Safe-Chain process.
+          const many = await sh(name, manyInstall(), through);
+          const manyCount = Number(many.out.trim().split("\n").at(-1));
+          fact(`install of a project of ${manyCount} packages: exit ${many.code}`);
+          expect(many.code).toBe(0);
+          expect(manyCount).toBeGreaterThanOrEqual(300);
+          expect(routeEvents).toEqual([]);
+
+          // DIPO-635: a download that breaks off (the upstream listener closes the next registry
+          // tunnel after its first 50 KB) must not end the npm Safe-Chain process, and the next
           // install passes. Safe-Chain 1.5.12 ended on it (`safeChainEnded`).
           cut.remaining = 1;
           const cutInstall = await sh(name, npm("@vue/compiler-sfc@3.5.47", "g"), through);
-          fact(`install with a download cut off: exit ${cutInstall.code}`);
+          fact(`install with a download cut off: exit ${cutInstall.code}, cuts done ${cut.done}`);
           expect(cut.remaining).toBe(0);
+          expect(cut.done).toBe(1);
           expect(routeEvents).toEqual([]);
           const next = await sh(name, npm("is-number@7.0.0", "h"), through);
           fact(`install after the cut: exit ${next.code}`);

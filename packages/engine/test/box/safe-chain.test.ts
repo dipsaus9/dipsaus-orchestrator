@@ -301,7 +301,7 @@ const marked = (clock: { low: number; high: number } | null, markedAt: number | 
   markedAt,
 });
 
-/** One line of Safe-Chain 1.5.30's log file, as it writes them in a box (DIPO-376). */
+/** One line of Safe-Chain's log file, as the 1.5.30 release binary writes them (DIPO-635). */
 function logLine(message: string, level = "verbose", timestamp: unknown = LOGGED_AT): string {
   return JSON.stringify({ timestamp, level, message });
 }
@@ -312,7 +312,7 @@ const refusalsIn = (ecosystem: "npm" | "pypi", log: string) =>
 
 describe("Safe-Chain's refusals in its log (DIPO-376)", () => {
   it("reads a malware refusal from the two lines Safe-Chain 1.5.30 writes for it", () => {
-    // The npm log as measured in a box: the route's check and an install of safe-chain-test.
+    // The npm log of the 1.5.30 release binary (DIPO-635): an install of is-number, then of safe-chain-test.
     const log = [
       logLine("Log started, command: bun install", "info"),
       logLine("Safe-chain: Set up MITM tunnel for registry.npmjs.org:443"),
