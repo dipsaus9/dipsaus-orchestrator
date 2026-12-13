@@ -5,7 +5,7 @@
 // proxy itself. Each way a start can fail stops what was started: the box is deleted and both
 // listeners close (fail-closed). The real box is tested in safe-chain-box.ci.test.ts.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { connect, createServer, Socket } from "node:net";
 import { join } from "node:path";
 
@@ -26,9 +26,12 @@ import { SAFE_CHAIN_RETIRE_POLL_MS } from "../../src/box/safe-chain-restart";
 import {
   SAFE_CHAIN_BOX_PORTS,
   SAFE_CHAIN_CA_REFUSAL,
+  SAFE_CHAIN_CHECK_INTERVAL_MS,
+  SAFE_CHAIN_DEAD_PROCESSES,
   SAFE_CHAIN_LOAD_SECONDS_ENV,
   SAFE_CHAIN_RESTART_MARGIN_MS,
   SAFE_CHAIN_RESTART_SCRIPT,
+  SAFE_CHAIN_RUN_DIR,
   SAFE_CHAIN_START_SCRIPT,
   SAFE_CHAIN_STOP_GENERATION,
   SAFE_CHAIN_SWITCH_TIMEOUT_MS,
@@ -123,6 +126,8 @@ interface Setup {
   /** Tests only: the route's restart margin and its CA margin (DIPO-625). */
   readonly restartMarginMs?: number;
   readonly caMarginMs?: number;
+  /** Tests only: how often the route checks its processes (DIPO-634); the default one. */
+  readonly checkIntervalMs?: number;
   /** How long the leaf the fake check sees is valid; an hour by default. */
   readonly leafLifetimeMs?: number;
   /** Filled while the route starts: its boxes, and the ports it listens on (web proxy first). */
@@ -157,6 +162,7 @@ async function route(tmp: string, setup: Setup = {}) {
       warn: (message, fields) => setup.logs?.push({ level: "warn", message, fields }),
       ...(setup.restartMarginMs === undefined ? {} : { restartMarginMs: setup.restartMarginMs }),
       ...(setup.caMarginMs === undefined ? {} : { caMarginMs: setup.caMarginMs }),
+      ...(setup.checkIntervalMs === undefined ? {} : { checkIntervalMs: setup.checkIntervalMs }),
       boxes,
       clock,
       scratchRoot: join(tmp, "scratch"),
@@ -1105,4 +1111,164 @@ describe.skipIf(!RUNS)("the restarts of Safe-Chain's processes (DIPO-625)", () =
       if (!started.ok) expect(started.reason).toContain("holds no Safe-Chain CA");
     });
   });
+});
+
+// A Safe-Chain process that ended while its box lives (DIPO-634), on the fake backend.
+
+/** Short execs of a route whose processes the test says are `dead` (one ecosystem per line). */
+function processExecs(state: { dead: string }): NonNullable<FakeBoxesOptions["exec"]> {
+  return (_box, command) => {
+    if (command[0] === "cat") return { code: 0, stdout: PEM, stderr: "" };
+    if (command[0] === "tail") {
+      return { code: 0, stdout: "Log ended, command: bun install\n", stderr: "" };
+    }
+    if (command[0] === "sh" && command.includes(SAFE_CHAIN_DEAD_PROCESSES)) {
+      return { code: 0, stdout: state.dead, stderr: "" };
+    }
+    return undefined;
+  };
+}
+
+const deadChecks = (boxes: FakeBoxes) =>
+  boxes.execs.filter((e) => e.command.includes(SAFE_CHAIN_DEAD_PROCESSES));
+
+describe.skipIf(!RUNS)("a Safe-Chain process that ended (DIPO-634)", () => {
+  it("starts a new generation, with one warn line and one notice that name the process and its log", () =>
+    withTempDir(async (tmp) => {
+      const clock = new ManualClock();
+      const logs: NonNullable<Setup["logs"]> = [];
+      const state = { dead: "" };
+      const { started, boxes, routeEvents } = await route(
+        tmp,
+        setup(clock, { logs, boxes: { exec: processExecs(state) } }),
+      );
+      if (!started.ok) throw new Error(started.reason);
+      const scripts = scriptRestarts(boxes);
+      // Both run: the check finds nothing to do, however often it runs.
+      clock.advance(SAFE_CHAIN_CHECK_INTERVAL_MS);
+      await until(() => deadChecks(boxes).length === 1, "the first check ran");
+      await Bun.sleep(20);
+      expect(scripts).toHaveLength(0);
+      state.dead = "npm\n";
+      clock.advance(SAFE_CHAIN_CHECK_INTERVAL_MS);
+      await until(() => scripts.length === 1, "the restart script ran");
+      expect(boxes.liveExecs.at(-1)?.command).toEqual([SAFE_CHAIN_RESTART_SCRIPT, "1"]);
+      scripts[0]?.say(PREPARED);
+      await until(() => touched(boxes).length === 1, "the go file was made");
+      scripts[0]?.say(READY);
+      await until(
+        () => logs.some((l) => l.level === "info" && l.message.includes("restarted")),
+        "restarted",
+      );
+      const warned = logs.filter((l) => l.level === "warn");
+      expect(warned).toHaveLength(1);
+      expect(warned[0]?.fields).toMatchObject({
+        process: "npm",
+        generation: 0,
+        logTail: "Log ended, command: bun install",
+      });
+      expect(routeEvents).toEqual([
+        {
+          kind: "safeChainProcessEnded",
+          box: SAFE_CHAIN_BOX,
+          ecosystem: "npm",
+          logTail: "Log ended, command: bun install",
+        },
+      ]);
+      // The new generation runs: later checks start nothing, and its restart is not doubled.
+      state.dead = "";
+      clock.advance(SAFE_CHAIN_CHECK_INTERVAL_MS);
+      await Bun.sleep(20);
+      expect(scripts).toHaveLength(1);
+      expect(deadChecks(boxes).at(-1)?.command.at(-1)).toBe("1");
+      await started.route.stop();
+    }));
+
+  it("answers 502 to a tunnel the forwarder closes before a byte, and checks the processes at once", () =>
+    withTempDir(async (tmp) => {
+      const silent = createServer((socket) => socket.end());
+      await new Promise<void>((resolve) => silent.listen(0, "127.0.0.1", () => resolve()));
+      try {
+        const address = silent.address();
+        const port = typeof address === "object" && address !== null ? address.port : 0;
+        const state = { dead: "" };
+        const { started, boxes, proxyEvents } = await route(
+          tmp,
+          setup(new ManualClock(), { safeChainPort: port, boxes: { exec: processExecs(state) } }),
+        );
+        if (!started.ok) throw new Error(started.reason);
+        expect(deadChecks(boxes)).toHaveLength(0);
+        expect(await connectLine(started.route.port, "registry.npmjs.org:443")).toBe(
+          "HTTP/1.1 502 Bad Gateway",
+        );
+        expect(proxyEvents.at(-1)).toEqual({
+          kind: "refused",
+          target: "registry.npmjs.org:443",
+          reason: "the Safe-Chain box did not answer",
+        });
+        await until(() => deadChecks(boxes).length === 1, "the check started");
+        await started.route.stop();
+      } finally {
+        silent.close();
+      }
+    }));
+
+  it("makes an install wait for the restart, and fail at once with its reason when it fails", () =>
+    withTempDir(async (tmp) => {
+      const state = { dead: "" };
+      const { started, boxes, routeEvents } = await route(
+        tmp,
+        setup(new ManualClock(), { boxes: { exec: processExecs(state) } }),
+      );
+      if (!started.ok) throw new Error(started.reason);
+      const scripts = scriptRestarts(boxes);
+      expect(await started.route.ready?.()).toBeNull();
+      state.dead = "pypi\n";
+      const waiting = started.route.ready?.();
+      await until(() => scripts.length === 1, "the restart script ran");
+      scripts[0]?.say(PREPARED);
+      await until(() => touched(boxes).length === 1, "the go file was made");
+      scripts[0]?.say(READY);
+      expect(await waiting).toBeNull();
+      state.dead = "npm\n";
+      const failing = started.route.ready?.();
+      await until(() => scripts.length === 2, "the second restart script ran");
+      scripts[1]?.end(7);
+      const reason = await failing;
+      expect(reason).toContain("generation 2");
+      expect(routeEvents.map((e) => e.kind)).toContain("safeChainEnded");
+      // Fails at once from then on.
+      const before = boxes.execs.length;
+      expect(await started.route.ready?.()).toBe(reason);
+      expect(boxes.execs).toHaveLength(before);
+    }));
+
+  it.skipIf(process.platform !== "linux")(
+    "names the ecosystems whose pid file names no live process (the box's own script)",
+    () =>
+      withTempDir(async (tmp) => {
+        const pids = join(tmp, "pid");
+        mkdirSync(pids, { recursive: true });
+        const gone = Bun.spawn(["true"]);
+        await gone.exited;
+        const alive = Bun.spawn(["sleep", "30"]);
+        try {
+          writeFileSync(join(pids, "npm.3"), `${gone.pid}\n`);
+          writeFileSync(join(pids, "pypi.3"), `${alive.pid}\n`);
+          const run = (generation: string) =>
+            Bun.spawnSync([
+              "sh",
+              "-c",
+              SAFE_CHAIN_DEAD_PROCESSES.replace(SAFE_CHAIN_RUN_DIR, tmp),
+              "sh",
+              generation,
+            ]).stdout.toString();
+          expect(run("3")).toBe("npm\n");
+          // No pid file of that generation: both are named.
+          expect(run("4")).toBe("npm\npypi\n");
+        } finally {
+          alive.kill();
+        }
+      }),
+  );
 });

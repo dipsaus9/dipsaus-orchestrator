@@ -42,7 +42,7 @@ import { boxInstallInput, boxVerifyInput } from "../box/lifetime";
 import { startModelProxy, type ListenHttp } from "../box/model-proxy";
 import { proxiedUsageLedger } from "../records/proxied-usage";
 import { BoxParts, partStageRoot, type BoxPartsDeps, type PartRun } from "../box/parts";
-import { boxName, type BoxNetwork, type BoxPort, stateFolderLabel } from "../box/port";
+import { boxName, type BoxNetwork, type BoxPort, runIdOfBox, stateFolderLabel } from "../box/port";
 import { startBoxWebRoute } from "../box/safe-chain-box";
 import { CheckBoxes, checkScripts, type CheckOffice } from "../box/check-box";
 import { TestBoxes, type TestBoxesDeps } from "../box/test-box";
@@ -465,6 +465,7 @@ function boxRouteStarter(
   options: RunsOptions,
   tmpRoot: string,
   backend: BoxPort,
+  users: () => readonly string[],
 ): ConstructorParameters<typeof BoxWorkers>[0]["startWebRoute"] {
   const { clock } = options;
   const routeRoot = join(tmpRoot, "dipo-box-routes");
@@ -493,13 +494,28 @@ function boxRouteStarter(
             step: event.step,
             reason: event.reason,
           }),
-        onRoute: (event) =>
+        onRoute: (event) => {
+          if (event.kind === "safeChainProcessEnded") {
+            // The warn line is the route's own; each run whose box uses the route hears of it.
+            for (const box of users()) {
+              const runId = runIdOfBox(box);
+              const loaded = runId === null ? null : loadedRun(options, runId);
+              if (runId === null || loaded === null) continue;
+              runNotice(options)(loaded.office, runId, {
+                level: "warn",
+                code: "safe-chain.process-restarted",
+                text: `A Safe-Chain process (${event.ecosystem}) ended in its box and is started again. Its log ends: ${event.logTail}`,
+              });
+            }
+            return;
+          }
           options.logger.warn(
             event.kind === "safeChainEnded"
               ? "Safe-Chain stopped in its box; registry installs fail until the web route starts again"
               : "the Safe-Chain box could not be deleted",
             { ...event },
-          ),
+          );
+        },
       },
       { clock },
     );
@@ -568,9 +584,10 @@ function engineBoxWorkers(
   const { clock, home } = options;
   const scratchRoot = join(tmpRoot, "dipo-box-builds");
   const delivery = boxPartsOf(options, backend, parts, partners.workers);
+  let made: BoxWorkers | null = null;
   const workers = new BoxWorkers({
     boxes: backend,
-    startWebRoute: boxRouteStarter(options, tmpRoot, backend),
+    startWebRoute: boxRouteStarter(options, tmpRoot, backend, () => made?.routeUsers.web ?? []),
     // Every model request a box makes counts against the run of the box that sent it (DIPO-425).
     startModelProxy: (network, owner) =>
       startModelProxy({
@@ -646,6 +663,7 @@ function engineBoxWorkers(
     warn: (message, fields) => options.logger.warn(message, fields),
     info: (message, fields) => options.logger.info(message, fields),
   });
+  made = workers;
   return { workers, parts: delivery, boxes: backend };
 }
 

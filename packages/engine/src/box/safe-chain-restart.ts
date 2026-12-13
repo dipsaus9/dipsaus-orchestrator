@@ -15,6 +15,12 @@
 //    it switches, `switching` is set and a registry tunnel waits for it (`web-proxy.ts`).
 // 3. The old generation stops once no tunnel to it is open, and at the latest when its leaf expires.
 //
+// A process that ended (DIPO-634): every `SAFE_CHAIN_CHECK_INTERVAL_MS`, when a registry tunnel was
+// closed with no byte, and before a box's install (`check`), each process of the current generation
+// is looked for in the box. A missing one starts a new generation through the same restart, with one
+// warn line and one notice that name it and its log's tail; registry tunnels wait for it as for a
+// switch, and the install waits for it or fails at once with the route's end.
+//
 // Fail-closed: a restart whose process dies, never reports ready, or makes another CA ends the route
 // as a Safe-Chain that ended does (`onEnded`): no tunnel goes to the box from then on.
 //
@@ -30,6 +36,8 @@ import {
   type LeafValidity,
   restartDelayMs,
   SAFE_CHAIN_CA_REFUSAL,
+  SAFE_CHAIN_CHECK_INTERVAL_MS,
+  SAFE_CHAIN_DEAD_PROCESSES,
   SAFE_CHAIN_ECOSYSTEMS,
   SAFE_CHAIN_LOAD_SECONDS_ENV,
   SAFE_CHAIN_RESTART_MARGIN_MS,
@@ -40,7 +48,9 @@ import {
   safeChainCaExpiry,
   safeChainCaOf,
   safeChainGoFile,
+  safeChainLogFile,
 } from "./safe-chain";
+import { cleanDoorText } from "./door";
 import type { BoxLog, BoxPort, BoxProcess } from "./port";
 import type { RegistryTunnels } from "./web-proxy";
 import type { Clock, TimerHandle } from "@dipsaus-orchestrator/contract";
@@ -48,6 +58,9 @@ import type { SafeChainEcosystem } from "../prompts/safe-chain";
 
 /** How often an old generation is checked for open tunnels. */
 export const SAFE_CHAIN_RETIRE_POLL_MS = 5_000;
+/** How many lines of a process's log a notice of its end shows, and how many characters. */
+const LOG_TAIL_LINES = 10;
+const LOG_TAIL_CHARS = 1_000;
 /** How long one short command of a restart may take in the box. */
 const COMMAND_TIMEOUT_MS = 10_000;
 
@@ -84,6 +97,14 @@ export interface RestartDeps {
   readonly warn: BoxLog;
   /** What a restart's script wrote on stderr or stdout beyond its lines, for the failure's detail. */
   readonly keep?: (text: string) => void;
+  /** Overrides `SAFE_CHAIN_CHECK_INTERVAL_MS`. Tests only. */
+  readonly checkIntervalMs?: number;
+  /** A Safe-Chain process of the route ended and is started again (DIPO-634), with its log's tail. */
+  readonly onProcessEnded?: (ended: {
+    readonly ecosystem: SafeChainEcosystem;
+    readonly generation: number;
+    readonly logTail: string;
+  }) => void;
   /** The route's end: a process died, was never ready, or made another CA. Called once. */
   readonly onEnded: (code: number | null, reason: string) => void;
 }
@@ -180,6 +201,12 @@ export class SafeChainRestarts {
   #retired = new Set<number>();
   #timers = new Set<TimerHandle>();
   #switching: Promise<void> | null = null;
+  #recovering: Promise<void> | null = null;
+  #restarting: Promise<void> | null = null;
+  #checking: Promise<string | null> | null = null;
+  #restartTimer: TimerHandle | null = null;
+  #endReason: string | null = null;
+  #begun = false;
   #refusal: string | null = null;
   #lifetime = 0;
   #caExpiry = 0;
@@ -198,7 +225,7 @@ export class SafeChainRestarts {
 
   /** Set while the forwarders are switched; settles when they are, or the switch failed. */
   get switching(): Promise<void> | null {
-    return this.#switching;
+    return this.#recovering ?? this.#switching;
   }
 
   /** Why registry tunnels are refused now (the CA is about to lapse); null while none is. */
@@ -227,7 +254,102 @@ export class SafeChainRestarts {
     this.#caExpiry = expiry;
     const first = this.#current;
     if (first !== null) this.#schedule(first.spawnedAt);
+    this.#begun = true;
+    this.#poll();
     return null;
+  }
+
+  /**
+   * Checks that each Safe-Chain process of the current generation runs (DIPO-634), and starts a new
+   * generation through the restart when one ended, with a warn line and a notice that name it and its
+   * log's tail. Settles once that restart did, with why Safe-Chain cannot serve now (the route's end,
+   * or the CA about to lapse), or null when it can. Never rejects.
+   */
+  check(): Promise<string | null> {
+    this.#checking ??= this.#check().finally(() => {
+      this.#checking = null;
+    });
+    return this.#checking;
+  }
+
+  async #check(): Promise<string | null> {
+    if (this.#stopped) return "the web route stopped";
+    if (this.#ended) return this.#endReason;
+    if (!this.#begun) return null;
+    if (this.#restarting !== null) {
+      await this.#restarting;
+      return this.#unavailable();
+    }
+    const current = this.#current as Generation;
+    const dead = await this.#dead(current);
+    if (dead.length === 0 || this.#stopped || this.#ended || this.#current !== current) {
+      return this.#unavailable();
+    }
+    const recovering = Promise.withResolvers<void>();
+    this.#recovering = recovering.promise;
+    try {
+      for (const ecosystem of dead) {
+        const logTail = await this.#tail(ecosystem);
+        this.#deps.warn("a Safe-Chain process ended in its box; starting it again", {
+          box: this.#deps.box,
+          process: ecosystem,
+          generation: current.n,
+          logTail,
+        });
+        this.#deps.onProcessEnded?.({ ecosystem, generation: current.n, logTail });
+      }
+      await this.#restart();
+    } finally {
+      this.#recovering = null;
+      recovering.resolve();
+    }
+    return this.#unavailable();
+  }
+
+  #unavailable(): string | null {
+    if (this.#stopped) return "the web route stopped";
+    return this.#endReason ?? this.#refusal;
+  }
+
+  /** The ecosystems of `run` whose process is not running; none when the box cannot say. */
+  async #dead(run: Generation): Promise<SafeChainEcosystem[]> {
+    try {
+      const got = await this.#deps.boxes.exec(
+        this.#deps.box,
+        ["sh", "-c", SAFE_CHAIN_DEAD_PROCESSES, "sh", String(run.n)],
+        { timeoutMs: COMMAND_TIMEOUT_MS },
+      );
+      if (got.code !== 0) return [];
+      const named = new Set(got.stdout.split("\n").map((line) => line.trim()));
+      return SAFE_CHAIN_ECOSYSTEMS.filter((ecosystem) => named.has(ecosystem));
+    } catch {
+      // The box's own end is seen through the start script's exec.
+      return [];
+    }
+  }
+
+  /** The last lines of an ecosystem's log, cleaned. */
+  async #tail(ecosystem: SafeChainEcosystem): Promise<string> {
+    try {
+      const got = await this.#deps.boxes.exec(
+        this.#deps.box,
+        ["tail", "-n", String(LOG_TAIL_LINES), "--", safeChainLogFile(ecosystem)],
+        { timeoutMs: COMMAND_TIMEOUT_MS },
+      );
+      const text = cleanDoorText(got.stdout).trim();
+      return text.slice(-LOG_TAIL_CHARS);
+    } catch (error) {
+      return `its log could not be read: ${messageOf(error)}`;
+    }
+  }
+
+  #poll(): void {
+    const interval = this.#deps.checkIntervalMs ?? SAFE_CHAIN_CHECK_INTERVAL_MS;
+    this.#after(interval, () => {
+      void this.check().then(() => {
+        if (!this.#stopped && !this.#ended) this.#poll();
+      });
+    });
   }
 
   /** Ends what is pending; the route stops (its box is deleted with every process in it). */
@@ -249,7 +371,17 @@ export class SafeChainRestarts {
   #schedule(startedAt: number): void {
     const margin = this.#deps.restartMarginMs ?? SAFE_CHAIN_RESTART_MARGIN_MS;
     const at = startedAt + restartDelayMs(this.#lifetime, margin);
-    this.#after(Math.max(0, at - this.#deps.clock.now()), () => void this.#restart());
+    if (this.#restartTimer !== null) this.#deps.clock.clearTimeout(this.#restartTimer);
+    this.#restartTimer = this.#deps.clock.setTimeout(
+      () => {
+        this.#timers.delete(timer);
+        this.#restartTimer = null;
+        void this.#restart();
+      },
+      Math.max(0, at - this.#deps.clock.now()),
+    );
+    const timer = this.#restartTimer;
+    this.#timers.add(timer);
   }
 
   #watch(run: Generation): void {
@@ -266,6 +398,7 @@ export class SafeChainRestarts {
   #end(code: number | null, reason: string): void {
     if (this.#ended) return;
     this.#ended = true;
+    this.#endReason = reason;
     for (const timer of this.#timers) this.#deps.clock.clearTimeout(timer);
     this.#timers.clear();
     this.#pending?.process.kill("SIGKILL");
@@ -279,8 +412,20 @@ export class SafeChainRestarts {
     this.#deps.onEnded(code, reason);
   }
 
-  async #restart(): Promise<void> {
+  #restart(): Promise<void> {
+    this.#restarting ??= this.#restartNow().finally(() => {
+      this.#restarting = null;
+    });
+    return this.#restarting;
+  }
+
+  async #restartNow(): Promise<void> {
     if (this.#stopped || this.#ended) return;
+    if (this.#restartTimer !== null) {
+      this.#deps.clock.clearTimeout(this.#restartTimer);
+      this.#timers.delete(this.#restartTimer);
+      this.#restartTimer = null;
+    }
     const deps = this.#deps;
     const now = deps.clock.now();
     if (!caAllowsRestart(this.#caExpiry, now, deps.caMarginMs ?? SAFE_CHAIN_RESTART_MARGIN_MS)) {
