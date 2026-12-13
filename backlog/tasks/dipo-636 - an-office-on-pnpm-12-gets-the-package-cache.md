@@ -1,10 +1,10 @@
 ---
 id: DIPO-636
 title: an office on pnpm 12 gets the package cache
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-13 13:06'
-updated_date: '2026-12-13 17:21'
+updated_date: '2026-12-13 17:24'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -56,10 +56,10 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A pnpm 12 lockfile with an environment document fills the package cache
-- [ ] #2 Every check of today runs on both documents, and a first document with anything but the environment fields at the image's pnpm version, or a third document, is refused, each with a test
-- [ ] #3 The fill refuses a bad two-document lockfile before it starts a box
-- [ ] #4 Configuration files still refuse a second YAML document: the split lives in cache-input.ts only, and contract parseSingleYamlDocument is unchanged
+- [x] #1 A pnpm 12 lockfile with an environment document fills the package cache
+- [x] #2 Every check of today runs on both documents, and a first document with anything but the environment fields at the image's pnpm version, or a third document, is refused, each with a test
+- [x] #3 The fill refuses a bad two-document lockfile before it starts a box
+- [x] #4 Configuration files still refuse a second YAML document: the split lives in cache-input.ts only, and contract parseSingleYamlDocument is unchanged
 <!-- AC:END -->
 
 ## Implementation Notes
