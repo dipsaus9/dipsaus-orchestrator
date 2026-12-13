@@ -3,10 +3,10 @@ id: DIPO-621
 title: >-
   a proposed story's card shows the problem, the solution and the how at a
   glance
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-11 14:59'
-updated_date: '2026-12-13 09:23'
+updated_date: '2026-12-13 09:30'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -59,7 +59,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A focused story proposal card shows a header line, the title, and PROBLEM (with its cause), SOLUTION and HOW in a fixed label column, the how lines numbered
-- [ ] #2 The other brief fields, the lists, the criteria, the test plan and the dependencies fold behind one key that leaves the ask's keys unchanged
-- [ ] #3 Unfocused cards keep their kind and problem line, a proposal stored before the brief still renders, and ADR 0022's card sentence is rewritten with a Replaced line
+- [x] #1 A focused story proposal card shows a header line, the title, and PROBLEM (with its cause), SOLUTION and HOW in a fixed label column, the how lines numbered
+- [x] #2 The other brief fields, the lists, the criteria, the test plan and the dependencies fold behind one key that leaves the ask's keys unchanged
+- [x] #3 Unfocused cards keep their kind and problem line, a proposal stored before the brief still renders, and ADR 0022's card sentence is rewritten with a Replaced line
 <!-- AC:END -->
