@@ -3,10 +3,10 @@ id: DIPO-638
 title: >-
   a box token check that only timed out is tried again before it holds every
   start
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-12-13 16:04'
-updated_date: '2026-12-13 19:27'
+updated_date: '2026-12-13 19:34'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -43,7 +43,10 @@ What the old barrier caught, and still catches: a token that reached a box's fil
 
 ```dipo
 branch: "DIPO-638/token-check-retry"
-unknowns: []
+unknowns:
+  - q: "Entry #3 can only run on a Mac with Apple container. Should I report it as a manual entry for you to run with DIPO_TEST_BOX=1 bun test packages/engine/test/box/real-box.box.test.ts, or do you want it run another way?"
+    status: "resolved"
+    answer: "I ran real-box.box.test.ts on the Mac at 140afad7c: 8 pass, 1 fail, your new DIPO-638 test, at its first step (line 1324): the clean box check returns {ok:false, code:'box.tokenCheckFailed', reason:'the box environment could not be read (exit 1, 0 characters).', timedOut:false}, so the environment step fails in that box, before any export. Your test creates the box from IMAGE with runId build-..., which is not a dipo story box; find what the environment read runs (command, user, /proc path) and why it exits 1 there: either the test needs a box like a story box (the dipo box image, started the way a run starts it), or the environment read has a bug on a plain box. Say which in the PR. Keep it fail-closed: a box whose environment cannot be read still holds. I will run the box test again when you hand in."
 test_plan:
   entries:
     - kind: "automated"
@@ -52,10 +55,6 @@ test_plan:
       check: "(unit) an export that times out on every try holds, sticky, with the tries in the notice; a token found holds at once; another failure holds at once"
     - kind: "automated"
       check: "(box) fail closed against a real box: a box with the token in its files holds at once; a box whose export is made to time out three times holds"
-park:
-  reason: "ambiguous-spec"
-  from: "In Progress"
-  note: "Entry #3 can only run on a Mac with Apple container. Should I report it as a manual entry for you to run with DIPO_TEST_BOX=1 bun test packages/engine/test/box/real-box.box.test.ts, or do you want it run another way?"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -78,4 +77,6 @@ Parked 2026-12-13 19:27 UTC: ambiguous-spec
 - Review rounds: 0, failed 0 of 3
 - Budget used: 116,283 of 800,000 tokens; 40 of 200 turns; 7 of 90 minutes
 - Last good commit: ec119f4da1fc23b88d1436f9737b5e4dfcc3c629
+
+Resumed 2026-12-13 19:34 UTC; grants: none; note: I ran real-box.box.test.ts on the Mac at 140afad7c: 8 pass, 1 fail, your new DIPO-638 test, at its first step (line 1324): the clean box check returns {ok:false, code:'box.tokenCheckFailed', reason:'…
 <!-- SECTION:NOTES:END -->
