@@ -192,10 +192,11 @@ export const BOX_FILES_STAGE_PREFIX = "dipo-box-files-";
 /** The index folder's name in dipo's state folder: one file per box not yet finished. */
 export const BOX_INDEX_DIR = "dipo-box-runs";
 /**
- * How long a `finishEnded` pass waits for one run's finish: the token check's export deadline
- * (`TOKEN_CHECK_EXPORT_TIMEOUT_MS`) plus room for the other box calls, each with its own deadline.
+ * How long a `finishEnded` pass waits for one run's finish: the token check's tries (DIPO-638,
+ * `TOKEN_CHECK_TRY_TIMEOUTS_MS` and `TOKEN_CHECK_TRY_PAUSES_MS`, 47 minutes at most) plus room for
+ * the other box calls, each with its own deadline.
  */
-export const BOX_FINISH_WAIT_MS = 15 * 60_000;
+export const BOX_FINISH_WAIT_MS = 75 * 60_000;
 
 /**
  * How long a session waits for a rest of its run that is in flight (DIPO-278): as long as a pass
@@ -381,7 +382,10 @@ export interface BoxWorkersDeps {
    * The adapter holds: the post-run token check holds through them, and a sticky hold (the
    * box-token hold) refuses a new box before anything is made.
    */
-  readonly holds: Pick<AdapterPauses, "pause" | "adapterPaused" | "message">;
+  readonly holds: Pick<
+    AdapterPauses,
+    "pause" | "pauseTrying" | "liftTrying" | "adapterPaused" | "message"
+  >;
   /** The adapter the boxes run, for its hold. */
   readonly adapter: string;
   /** dipo's temp root: code and file stages, token check exports. */
@@ -1575,6 +1579,10 @@ export class BoxWorkers {
           tmpRoot: this.#deps.tmpRoot,
           holds: this.#deps.holds,
           adapter: this.#deps.adapter,
+          sleep: (ms) => {
+            const { clock } = this.#deps.code;
+            return new Promise<void>((done) => void clock.setTimeout(done, ms));
+          },
         },
         name,
       );
@@ -1591,6 +1599,7 @@ export class BoxWorkers {
             code: "box.tokenCheckFailed",
             hold: true,
             reason: `the check could not start (${codeOf(error)}).`,
+            timedOut: false,
           },
           name,
         );
