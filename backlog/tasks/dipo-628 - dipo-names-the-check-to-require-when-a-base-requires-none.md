@@ -1,10 +1,10 @@
 ---
 id: DIPO-628
 title: dipo names the check to require when a base requires none
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-13 09:22'
-updated_date: '2026-12-13 20:21'
+updated_date: '2026-12-13 20:24'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -53,7 +53,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 When the base requires no check, the merge gate reason and the office notice name the checks that passed on the story PR's head, or say it ran none
-- [ ] #2 The text says where the maintainer sets a required check
-- [ ] #3 Offices whose base requires a check see no change
+- [x] #1 When the base requires no check, the merge gate reason and the office notice name the checks that passed on the story PR's head, or say it ran none
+- [x] #2 The text says where the maintainer sets a required check
+- [x] #3 Offices whose base requires a check see no change
 <!-- AC:END -->
