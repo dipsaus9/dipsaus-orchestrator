@@ -3,10 +3,10 @@ id: DIPO-626
 title: >-
   a message whose planning session could not start stays in the chat as failed
   and can be sent again
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-11 15:29'
-updated_date: '2026-12-13 20:09'
+updated_date: '2026-12-13 20:19'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -17,6 +17,13 @@ references:
   - packages/client/src/store/office-store.ts
   - packages/engine/src/run/planning-session.ts
   - packages/contract/src/work.ts
+modified_files:
+  - packages/client/src/store/office-store.ts
+  - packages/client/test/unit/office-store.test.ts
+  - packages/engine/src/run/planning-session.ts
+  - packages/engine/test/run/chat.test.ts
+  - packages/tui/src/planning.test.tsx
+  - packages/tui/src/planning.tsx
 priority: medium
 type: bug
 ordinal: 579000
@@ -70,3 +77,18 @@ test_plan:
 - [x] #1 A failed message, the opening one included, stays in the chat marked failed with its reason after its session ended, and Up recalls it, also after a remount
 - [x] #2 Every start-failed path marks its held messages failed, and only start-failed and exited endings show a line in the chat
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-13 20:19 UTC
+- Criteria met: 2 of 2 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 111,066 of 500,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
