@@ -162,7 +162,7 @@ function isReady(state: OfficeStoreState, open: Open | undefined, chosen: Chosen
   if (state.connection !== "open" || state.daemon !== "running") return false;
   const live = state.live && !state.loading;
   if (open === undefined) return state.office === null || live;
-  return chosen === "none" || (chosen !== null && state.office === chosen && live);
+  return chosen === "none" || (chosen !== null && state.office !== null && live);
 }
 
 /** The office the App opens: the one asked for, else the first registered; null when none is. */
@@ -215,7 +215,8 @@ export function useLoading(
     if (there) setReached(true);
   }, [there]);
   const held = databaseHeld(state);
-  const name = (chosen !== null && chosen !== "none" ? chosen : target?.office) ?? state.office;
+  const name =
+    state.office ?? (chosen !== null && chosen !== "none" ? chosen : target?.office) ?? null;
   const office = state.offices.find((entry) => entry.office === name)?.name ?? name;
   const other = otherVersion(state, version);
   const body: LoadingBody =

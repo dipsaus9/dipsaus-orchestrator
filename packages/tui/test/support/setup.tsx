@@ -81,6 +81,8 @@ export interface MountOptions extends RenderSize {
   readonly now?: string | number;
   /** The viewer's store, to restart the TUI over the same one; else one in memory. */
   readonly viewer?: ViewerStore;
+  /** Mounts as run.tsx does: the App opens the office itself, behind the loading screen. */
+  readonly openByApp?: boolean;
 }
 
 export async function mount(options: MountOptions = {}) {
@@ -102,7 +104,7 @@ export async function mount(options: MountOptions = {}) {
   store.start();
   const office =
     options.office === undefined ? (store.state.offices[0]?.office ?? null) : options.office;
-  if (office !== null) await store.open(office);
+  if (office !== null && options.openByApp !== true) await store.open(office);
   let quits = 0;
   let requests = 0;
   const copied: string[] = [];
@@ -251,6 +253,7 @@ export async function mount(options: MountOptions = {}) {
         quits += 1;
       }}
       startInSwitcher={office === null}
+      {...(options.openByApp === true ? { open: { office } } : {})}
       {...(options.version === undefined ? {} : { version: options.version })}
       {...(options.outputTailBytes === undefined
         ? {}
