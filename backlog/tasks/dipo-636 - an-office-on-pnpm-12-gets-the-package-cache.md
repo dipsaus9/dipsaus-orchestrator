@@ -1,10 +1,10 @@
 ---
 id: DIPO-636
 title: an office on pnpm 12 gets the package cache
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-12-13 13:06'
-updated_date: '2026-12-13 16:04'
+updated_date: '2026-12-13 17:21'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -51,10 +51,6 @@ test_plan:
     - kind: "manual"
       check: "start a story in the presentations office"
       expect: "no run.packageCacheSkipped notice; the install passes with packageCache=true"
-park:
-  reason: "budget-exceeded"
-  from: "In Progress"
-  note: "time cap reached: 72 of 68 minutes since the worker started"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -88,4 +84,6 @@ Parked 2026-12-13 16:04 UTC: budget-exceeded
 - Review rounds: 0, failed 0 of 3
 - Budget used: 160,364 of 750,000 tokens; 24 of 135 turns; 72 of 68 minutes
 - Last good commit: 20f257bc575eb4d3006dedb6a3cf300ba0c61bf1
+
+Resumed 2026-12-13 17:21 UTC; grants: budget +500,000 tokens, +90 turns, +45 minutes; note: dipo's starts were paused by a token check that timed out under load; that is lifted. Your part is committed: finish the tests in the test plan, run verify once, and hand in.
 <!-- SECTION:NOTES:END -->
