@@ -261,7 +261,7 @@ describe("one round", () => {
 });
 
 describe("the timer", () => {
-  it("runs one round every prStateSeconds, armed again once a round ends", async () => {
+  it("runs one round every prStateSeconds, armed again", async () => {
     const { poll: prState, clock } = poll(new Host(), new ManualClock(), 30);
     let rounds = 0;
     prState.subscribe("story-pr", async () => void (rounds += 1));
@@ -391,5 +391,44 @@ describe("the consumers", () => {
     });
     load([teardown.feature, storyPrs.feature, merge.feature], clock, 30);
     expect(clock.pendingTimers).toBe(3);
+  });
+});
+
+describe("a part that does not settle (DIPO-637)", () => {
+  it("is skipped and logged once with its name, never run twice at once, while the others run", async () => {
+    const warnings: { message: string; fields: unknown }[] = [];
+    const clock = new ManualClock();
+    const prState = new PrStatePoll({
+      host: new Host(),
+      clock,
+      offices: { get: () => ({}), config: () => config(30) },
+      logger: {
+        warn: (message: string, fields: unknown) => void warnings.push({ message, fields }),
+        debug: () => undefined,
+      } as never,
+    });
+    let doneRuns = 0;
+    let doneActive = 0;
+    let peak = 0;
+    let mergeRuns = 0;
+    prState.subscribe("done", () => {
+      doneRuns += 1;
+      doneActive += 1;
+      peak = Math.max(peak, doneActive);
+      return new Promise<void>(() => undefined);
+    });
+    prState.subscribe("merge", async () => void (mergeRuns += 1));
+    prState.watch(OFFICE, clock, config(30));
+    for (let i = 0; i < 4; i += 1) {
+      clock.advance(30_000);
+      await Bun.sleep(1);
+    }
+    prState.stop();
+    expect(doneRuns).toBe(1);
+    expect(peak).toBe(1);
+    expect(mergeRuns).toBe(4);
+    const skipped = warnings.filter((w) => w.message.includes("done part"));
+    expect(skipped).toHaveLength(1);
+    expect(skipped[0]?.fields).toMatchObject({ part: "done" });
   });
 });

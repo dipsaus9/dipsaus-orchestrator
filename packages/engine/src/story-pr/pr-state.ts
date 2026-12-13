@@ -15,9 +15,10 @@
 // for a hand change. A PR whose auto-merge the round turned on or off is dropped from it
 // (`invalidate`), so a later read in the round asks the host.
 //
-// A consumer that fails is logged, and the round goes on with the others. A round that is due
-// while the last one still runs is skipped, and the next timer is armed once a round ends. Each
-// consumer stops arming its own timer once it is subscribed here.
+// A consumer that fails is logged, and the round goes on with the others. The timer is armed again
+// at each tick; a part still running when it is due again is skipped, and logged once, while the
+// other parts run (DIPO-637). A part is never released or run twice at once. Each consumer stops
+// arming its own timer once it is subscribed here.
 
 import type { Clock, OfficeId, TimerHandle } from "@dipsaus-orchestrator/contract";
 
@@ -73,7 +74,11 @@ interface Round {
 interface Polled {
   clock: Clock;
   timer: TimerHandle | null;
+  /** The newest round: its reads are shared; an older round's parts read the host. */
   round: Round | null;
+  /** The parts still running, and those already warned about. */
+  readonly running: Set<PrStateConsumer>;
+  readonly warned: Set<PrStateConsumer>;
   /** Rounds run so far, for tests and logs. */
   rounds: number;
 }
@@ -107,9 +112,9 @@ export class PrStatePoll {
     this.#consumers.set(name, poll);
   }
 
-  /** True while a round of the office runs. */
+  /** True while a part of a round of the office runs. */
   inRound(office: OfficeId): boolean {
-    return (this.#offices.get(office)?.round ?? null) !== null;
+    return (this.#offices.get(office)?.running.size ?? 0) > 0;
   }
 
   /** How many rounds of the office ran. */
@@ -118,29 +123,56 @@ export class PrStatePoll {
   }
 
   /**
-   * One round now: every subscribed consumer in order, each reading through the round. False when
-   * a round of the office still runs, which this one then skips.
+   * One round now: every subscribed consumer in order, each reading through the round. A consumer
+   * still running from an earlier round is skipped, with a warning once, and the others run. False
+   * when no consumer ran. Resolves when the consumers this round started have settled.
    */
   async round(office: OfficeId): Promise<boolean> {
     const state = this.#state(office);
-    if (state.round !== null) {
-      this.#deps.logger?.debug("PR-state poll skipped: a round still runs", { office });
-      return false;
-    }
     const round: Round = { views: new Map(), merged: new Map(), byBranch: new Map() };
     state.round = round;
     state.rounds += 1;
+    // The story-PR poll first, so its reads pass to the others; those two side by side. A story-PR
+    // poll that still runs from an earlier round does not hold them back.
     try {
-      // The story-PR poll first, so its reads pass to the others; those two side by side.
-      await this.#part(office, state, round, "story-pr");
-      await Promise.all([
-        this.#part(office, state, round, "merge"),
-        this.#part(office, state, round, "done"),
-      ]);
+      const first = this.#start(office, state, round, "story-pr");
+      if (first !== null) await first;
+      const rest = (["merge", "done"] as const).map((name) =>
+        this.#start(office, state, round, name),
+      );
+      await Promise.all(rest);
+      return first !== null || rest.some((run) => run !== null);
     } finally {
-      state.round = null;
+      if (state.round === round) state.round = null;
     }
-    return true;
+  }
+
+  /**
+   * Starts one consumer's part unless it still runs (then it is skipped and logged once). Never
+   * runs a part twice at once: its git and journal writes must not overlap.
+   */
+  #start(
+    office: OfficeId,
+    state: Polled,
+    round: Round,
+    name: PrStateConsumer,
+  ): Promise<void> | null {
+    if (!this.#consumers.has(name)) return null;
+    if (state.running.has(name)) {
+      if (!state.warned.has(name)) {
+        state.warned.add(name);
+        this.#deps.logger?.warn(`the ${name} part of the PR-state poll still runs: skipped`, {
+          office,
+          part: name,
+        });
+      }
+      return null;
+    }
+    state.running.add(name);
+    return this.#part(office, state, round, name).finally(() => {
+      state.running.delete(name);
+      state.warned.delete(name);
+    });
   }
 
   /** One consumer's part of a round, with its own reads; a failure is logged. */
@@ -250,7 +282,14 @@ export class PrStatePoll {
   #state(office: OfficeId): Polled {
     let state = this.#offices.get(office);
     if (state === undefined) {
-      state = { clock: this.#deps.clock, timer: null, round: null, rounds: 0 };
+      state = {
+        clock: this.#deps.clock,
+        timer: null,
+        round: null,
+        running: new Set(),
+        warned: new Set(),
+        rounds: 0,
+      };
       this.#offices.set(office, state);
     }
     return state;
@@ -268,20 +307,20 @@ export class PrStatePoll {
         this.#offices.delete(office);
         return;
       }
-      void this.round(office)
-        .catch((error: unknown) => {
-          this.#deps.logger?.warn("the PR-state poll failed", { office, reason: messageOf(error) });
-        })
-        .finally(() => {
-          let next: OfficeConfig | undefined;
-          try {
-            next = this.#deps.offices.config(office);
-          } catch {
-            next = undefined;
-          }
-          this.#schedule(office, state, next);
-        });
+      // Armed again at once: a part that hangs never stops the next tick.
+      this.#schedule(office, state, this.#configOf(office));
+      void this.round(office).catch((error: unknown) => {
+        this.#deps.logger?.warn("the PR-state poll failed", { office, reason: messageOf(error) });
+      });
     }, seconds * 1000);
+  }
+
+  #configOf(office: OfficeId): OfficeConfig | undefined {
+    try {
+      return this.#deps.offices.config(office);
+    } catch {
+      return undefined;
+    }
   }
 
   #cancel(state: Polled): void {
