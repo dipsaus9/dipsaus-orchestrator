@@ -1,10 +1,10 @@
 ---
 id: DIPO-631
 title: the chat knows dipo's settings and why a story did not start
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-13 09:48'
-updated_date: '2026-12-13 09:50'
+updated_date: '2026-12-13 10:50'
 labels:
   - 'tier:M'
   - 'role:developer'
