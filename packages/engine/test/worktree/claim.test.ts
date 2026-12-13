@@ -17,6 +17,7 @@ import { updateEntry } from "../../src/backlog/lane/journal";
 import { OfficeHandle } from "../../src/db/office";
 import type { RunResult, SqlParams } from "../../src/platform/sqlite";
 import { systemSpawn } from "../../src/platform/process";
+import { releaseClaim } from "../../src/worktree/records";
 import {
   CLAIM_NOTICES,
   claimStory,
@@ -293,6 +294,25 @@ describe("a claim that fails after its branch exists", () => {
     }, FIXTURE);
   });
 
+  it("shows a setup failure's fenced detail after the one-line text in the notice", async () => {
+    await withTempRepo(async (repo) => {
+      await publish(repo);
+      const s = await claimSetup(repo);
+      const request = s.request(s.key());
+      const detail = "The last lines of the box's output:\n```text\nboom\n```";
+
+      const outcome = await claimStory(s.deps(), {
+        ...request,
+        setup: () => Promise.resolve({ ok: false, reason: "the install failed", log: "x", detail }),
+      });
+
+      expect(outcome).toMatchObject({ ok: false });
+      const text = (outcome as { notice: string }).notice;
+      expect(text).toContain("setup failed (the install failed).");
+      expect(text.endsWith(`\n${detail}`)).toBe(true);
+    }, FIXTURE);
+  });
+
   it("rolls back a new branch when the setup fails, and the story can be claimed again", async () => {
     await withTempRepo(async (repo) => {
       await publish(repo);
@@ -314,6 +334,42 @@ describe("a claim that fails after its branch exists", () => {
       expect(await refExists(repo.dir, repo.home, `refs/heads/${BRANCH_1}`)).toBe(false);
       expect(findClaim(s.office, request.runId)?.releaseReason).toBe("setup-failed");
       claimed(await claimStory(s.deps(), s.request(key)));
+    }, FIXTURE);
+  });
+});
+
+describe("a claim released while its setup runs (DIPO-633)", () => {
+  it("ends the start as released, keeps the branch and gives no setup.failed notice", async () => {
+    await withTempRepo(async (repo) => {
+      await publish(repo);
+      const s = await claimSetup(repo);
+      const key = s.key();
+      const request = s.request(key);
+
+      const outcome = await claimStory(s.deps(), {
+        ...request,
+        // The park releases the claim and discards the box, which ends the setup as a failure.
+        setup: () => {
+          s.office.immediate(() =>
+            releaseClaim(s.office, request.runId, {
+              at: 1,
+              reason: "park",
+              ending: "dropped",
+              keepBranch: true,
+            }),
+          );
+          return Promise.resolve({ ok: false, reason: "the box was deleted", log: "box: gone" });
+        },
+      });
+
+      expect(outcome).toMatchObject({
+        ok: false,
+        reason: "notRunnable",
+        code: CLAIM_NOTICES.releasedDuringSetup,
+      });
+      expect(await refExists(repo.dir, repo.home, `refs/heads/${BRANCH_1}`)).toBe(true);
+      expect(findClaim(s.office, request.runId)?.releaseReason).toBe("park");
+      expect(notices(s.office).map((n) => n.code)).toEqual([CLAIM_NOTICES.releasedDuringSetup]);
     }, FIXTURE);
   });
 });

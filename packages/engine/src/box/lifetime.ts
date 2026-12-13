@@ -254,7 +254,10 @@ export type CacheSkipped = (reason: string, fallback: boolean) => void;
 
 export type BoxMadeOutcome =
   | { readonly ok: true; readonly made: BoxMade }
-  | { readonly ok: false; readonly reason: string };
+  | { readonly ok: false; readonly reason: string; readonly output?: string };
+
+/** Why a box is not ready: a reason alone, or with a failed install's output tail. */
+type NotReady = string | { readonly reason: string; readonly output: string };
 
 export type BoxEnsured =
   | { readonly kind: "ready" }
@@ -388,7 +391,7 @@ export class BoxLifetime {
       return { ok: false, reason: `the box could not be made: ${messageOf(error)}` };
     }
     if (made.cache.kind === "skipped") cacheSkipped(made.cache.reason, false);
-    let ready: string | null;
+    let ready: NotReady | null;
     try {
       ready = await this.#ready(request, code, cacheSkipped);
     } catch (error) {
@@ -396,7 +399,9 @@ export class BoxLifetime {
     }
     if (ready === null) return { ok: true, made };
     await boxes.discard(request.runId, "it could not be made ready");
-    return { ok: false, reason: ready };
+    return typeof ready === "string"
+      ? { ok: false, reason: ready }
+      : { ok: false, reason: ready.reason, output: ready.output };
   }
 
   /**
@@ -408,7 +413,7 @@ export class BoxLifetime {
     request: RunBoxRequest,
     code: DeliveredCode | null,
     cacheSkipped: CacheSkipped,
-  ): Promise<string | null> {
+  ): Promise<NotReady | null> {
     const { boxes } = this.#deps;
     if (this.#deps.profile === undefined) {
       return "this daemon cannot read the run profile, so the box gets no install";
@@ -420,7 +425,7 @@ export class BoxLifetime {
     if (install !== null) {
       const installed = await boxes.install({ runId: request.runId, ...install });
       if (installed.cacheFallback !== undefined) cacheSkipped(installed.cacheFallback, true);
-      if (!installed.ok) return installed.reason;
+      if (!installed.ok) return { reason: installed.reason, output: installed.output };
     }
     const tree = await boxes.changedSinceStart({
       runId: request.runId,

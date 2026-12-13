@@ -128,6 +128,7 @@ import { BoxParts, type BoxPartsDeps } from "../../src/box/parts";
 import { OfficeGit, spawnGitExec } from "../../src/git";
 import { systemClock } from "../../src/platform/clock";
 import { systemSpawn } from "../../src/platform/process";
+import { DEBUG_ONLY, formatLogLine } from "../../src/log/logger";
 import { AdapterPauses, type PauseNotice } from "../../src/run/starts-paused";
 import {
   BOX_HOST_ADDRESS,
@@ -1313,6 +1314,10 @@ describe("the install in the box before the worker (DIPO-294)", () => {
       });
       const warning = w.warnings.find((x) => x.message === "the install in the box failed");
       expect(warning?.fields["output"]).toContain("lockfile had changes");
+      // At warn level the logger shows that field as [debug only] (0005).
+      expect(JSON.parse(formatLogLine(0, "warn", "x", {}, warning?.fields)).output).toBe(
+        DEBUG_ONLY,
+      );
       // Only the first failing command list runs.
       expect(w.boxes.liveExecs).toHaveLength(1);
     }));
@@ -1345,6 +1350,21 @@ describe("the install in the box before the worker (DIPO-294)", () => {
       );
       // dipo's kill in the box ran after its deadline.
       expect(w.boxes.liveExecs.map((exec) => exec.command[0])).toEqual(["bun", "/bin/sh"]);
+    }));
+
+  it("ends a hanging install at once when its box is discarded, long before the deadline (DIPO-633)", () =>
+    inBoxes(async (repo, tmp) => {
+      const w = await world(repo, tmp, {
+        boxes: { live: (_box, command) => (isInstall(command) ? { hang: true } : { code: 0 }) },
+      });
+      await created(w);
+      const installing = installIn(w);
+      while (!w.boxes.liveExecs.some((exec) => isInstall(exec.command))) await Bun.sleep(1);
+      await w.workers.discard(RUN, "its story was parked in setup");
+      const result = await installing;
+      expect(result.ok).toBe(false);
+      expect(result.ok ? "" : result.reason).not.toContain("timed out");
+      expect(w.boxes.boxes.has(BOX)).toBe(false);
     }));
 
   it("says when a timed-out install could be ended neither in the box nor by stopping it, and the box is still deleted", () =>

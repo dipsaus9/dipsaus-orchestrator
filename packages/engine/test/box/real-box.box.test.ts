@@ -729,6 +729,133 @@ if (registers) {
     }
 
     it(
+      "fills a pnpm cache for a workspace file with allowBuilds, and the fill runs no build script",
+      async () => {
+        const env = cleanEnv();
+        const cliEnv = {
+          PATH: env["PATH"] ?? "/usr/bin:/bin:/usr/local/bin",
+          HOME: env["HOME"] ?? "/",
+        };
+        await withTempDir(async (dir) => {
+          const root = join(dir, "package-cache");
+          const toolsRoot = join(dir, "box-net-tools");
+          const boxes = new AppleContainerBoxes({
+            stateLabel: cleanup.stateLabel,
+            spawn: systemSpawn,
+            clock: systemClock,
+            env: cliEnv,
+            packageCacheRoot: root,
+            netToolsRoot: toolsRoot,
+          });
+          expect(await boxes.check()).toMatchObject({ ok: true });
+          const network = await boxes.network();
+          const route = new BoxWebRoute<RunningBoxWebRoute>(async () => {
+            const started = await startBoxWebRoute(
+              network,
+              {
+                info: () => undefined,
+                boxes,
+                clock: systemClock,
+                scratchRoot: join(dir, "scratch"),
+                toolsRoot,
+                caFile: join(dir, "safe-chain", "ca.pem"),
+              },
+              { clock: systemClock },
+            );
+            if (!started.ok) throw new Error(started.reason);
+            return started.route;
+          });
+          const { image } = describeBox(
+            { packages: ["jq"] },
+            { pnpm: { version: "10.0.0", evidence: "packageManager" } },
+          );
+          const built = await ensureBoxImage(
+            {
+              info: () => undefined,
+              boxes,
+              route,
+              scratchRoot: join(dir, "scratch"),
+              toolsRoot,
+              clock: systemClock,
+            },
+            image,
+          );
+          const helperRun = `test-${crypto.randomUUID().slice(0, 8)}`;
+          const helper = boxName(helperRun);
+          // esbuild has an install script; allowBuilds names it, so a real install would run it.
+          const manifest = '{ "name": "build-probe", "dependencies": { "esbuild": "0.25.0" } }\n';
+          const workspace = "packages: []\nallowBuilds:\n  esbuild: true\n";
+          let lock = "";
+          try {
+            await boxes.create({
+              runId: helperRun,
+              image: built.tag,
+              network,
+              netTools: built.netTools,
+            });
+            await boxes.start(helper);
+            const helperRoute = await route.acquire(helper);
+            await boxes.copyIn(helper, helperRoute.caFile, "/ca.pem");
+            await boxes.exec(helper, ["mkdir", "-p", "/work"]);
+            writeFileSync(join(dir, "package.json"), manifest);
+            writeFileSync(join(dir, "pnpm-workspace.yaml"), workspace);
+            await boxes.copyIn(helper, join(dir, "package.json"), "/work/package.json");
+            await boxes.copyIn(
+              helper,
+              join(dir, "pnpm-workspace.yaml"),
+              "/work/pnpm-workspace.yaml",
+            );
+            const locked = await boxes.exec(
+              helper,
+              ["pnpm", "install", "--lockfile-only", "--ignore-scripts"],
+              {
+                cwd: "/work",
+                env: {
+                  https_proxy: helperRoute.url,
+                  HTTPS_PROXY: helperRoute.url,
+                  NODE_EXTRA_CA_CERTS: "/ca.pem",
+                },
+                timeoutMs: PULL_TIMEOUT_MS,
+              },
+            );
+            expect(locked.code).toBe(0);
+            await boxes.copyOut(helper, "/work/pnpm-lock.yaml", join(dir, "pnpm-lock.yaml"));
+            lock = readFileSync(join(dir, "pnpm-lock.yaml"), "utf8");
+          } finally {
+            await route.release(helper);
+            await boxes.delete(helper).catch(() => {});
+          }
+          try {
+            const source = {
+              commit: "test",
+              lockfile: { name: "pnpm-lock.yaml", manager: "pnpm" as const, text: lock },
+              files: [
+                { path: "package.json", text: manifest },
+                { path: "pnpm-workspace.yaml", text: workspace },
+              ],
+            };
+            const filled = await ensurePackageCache({
+              root,
+              info: () => undefined,
+              image: { tag: built.tag, toolchain: image.toolchain, netTools: built.netTools },
+              route,
+              source,
+              boxes,
+            });
+            expect(filled.filled).toBe(true);
+            const files = listFiles(filled.path);
+            expect(files.some((file) => file.includes("esbuild"))).toBe(true);
+            // The fill only fetches: no package was built, so the store holds no side effects.
+            expect(files.some((file) => file.includes("side-effects"))).toBe(false);
+          } finally {
+            await route.close();
+          }
+        });
+      },
+      BUILD_TIMEOUT_MS,
+    );
+
+    it(
       "reaches the internet only through dipo's web proxy, and the registries only through Safe-Chain",
       async () => {
         const env = cleanEnv();

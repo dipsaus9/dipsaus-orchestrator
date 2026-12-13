@@ -11,6 +11,7 @@ import { join } from "node:path";
 import {
   type OfficeId,
   RequestId,
+  type AgentId,
   type RunId,
   StoryId,
   type StoryKey,
@@ -47,6 +48,7 @@ import { writeMirror } from "../../src/stories/apply";
 import { cardPrechecks } from "../../src/run/card-prechecks";
 import { checkCard } from "../../src/run/chat-cards";
 import { StoryPlanning } from "../../src/run/planning";
+import { insertRunStart } from "../../src/records/run-starts";
 import { insertClaim, liveClaimOf, releasedBranchFor } from "../../src/worktree/records";
 import { CodeHostError } from "../../src/platform/host";
 import { addOffice, openTestState, type TestState } from "../commands/helpers";
@@ -76,6 +78,10 @@ interface World {
     goneBranches: string[];
     /** The `story.park` calls handed to run control for a story with a run. */
     parkedRuns: { story: string; note: string }[];
+    /** The boxes discarded for a park in setup (DIPO-633). */
+    discarded: { runId: string; why: string }[];
+    /** Runs once as the lane journals, before its live-claim check: a claim racing the park. */
+    beforeJournal: (() => void) | undefined;
     /** The command line the fake probe shows for a live PID, when set (DIPO-411). */
     argv: string[] | undefined;
     /** Every signal the drop sent. */
@@ -88,9 +94,18 @@ let w: World;
 /** The start time of the worker host the fake probe knows. */
 const HOST_START = 1_767_225_600_000;
 
-function fakeLane(office: OfficeHandle, t: TestState, ops: LaneOp[], flushes: { n: number }) {
+function fakeLane(
+  office: OfficeHandle,
+  t: TestState,
+  ops: LaneOp[],
+  flushes: { n: number },
+  hooks: { beforeJournal: (() => void) | undefined },
+) {
   return {
     journal: async (op: LaneOp) => {
+      const before = hooks.beforeJournal;
+      hooks.beforeJournal = undefined;
+      before?.();
       // The real lane's refusal of a story with a live claim, unless the caller releases it.
       if (
         op.releasesClaim !== true &&
@@ -175,16 +190,21 @@ beforeEach(async () => {
     calls: [] as string[][],
     goneBranches: [] as string[],
     parkedRuns: [] as { story: string; note: string }[],
+    discarded: [] as { runId: string; why: string }[],
+    beforeJournal: undefined as (() => void) | undefined,
     argv: undefined as string[] | undefined,
     signals: [] as [number, string][],
   };
   const planning = new StoryPlanning({
     stories: backlogLayout,
+    discardBox: async (runId, why) => {
+      hooks.discarded.push({ runId, why });
+    },
     parkRun: async (_ctx, args) => {
       hooks.parkedRuns.push({ story: args.story, note: args.note });
       return { result: { run: "run_01J9ZK5Q8W3V4X6Y7Z8A9B0C5H" as RunId } };
     },
-    lane: () => planningLane(fakeLane(office, t, ops, flushes)),
+    lane: () => planningLane(fakeLane(office, t, ops, flushes, hooks)),
     git: () =>
       fakeGit({
         commits: hooks.commits,
@@ -231,10 +251,11 @@ interface StorySpec {
 }
 
 /** A story in the index and the mirror, as a pass over the base would leave it. */
-function story(id: string, spec: StorySpec): StoryKey {
+function story(id: string, spec: StorySpec, existing?: StoryKey): StoryKey {
   const { office, t } = w;
   return office.immediate(() => {
-    const { key } = addStory(office, t.ids, { story: StoryId.parse(id) }, t.clock.now());
+    const key =
+      existing ?? addStory(office, t.ids, { story: StoryId.parse(id) }, t.clock.now()).key;
     const read: BacklogStory = {
       kind: spec.kind ?? "task",
       story: StoryId.parse(id),
@@ -506,6 +527,53 @@ describe("story.park", () => {
     expect(w.hooks.parkedRuns).toEqual([]);
   });
 
+  it("parks a Ready story whose start is in setup: the claim is released and its box discarded (DIPO-633)", async () => {
+    const key = story("DIPO-7", { status: "Ready" });
+    const runId = w.t.ids.next("run") as RunId;
+    claim(key, "DIPO-7", runId);
+    w.office.immediate(() => {
+      w.office.run(
+        "update claims set claim_sha = null where office_id = $office_id and run_id = $run",
+        { run: runId },
+      );
+      insertRunStart(w.office, {
+        runId,
+        key,
+        story: "DIPO-7",
+        agent: w.t.ids.next("agt") as AgentId,
+        tier: "M",
+        role: "developer",
+        model: "haiku",
+        loopCap: 3,
+        startedAt: w.t.clock.now(),
+      });
+    });
+    const reply = await send("story.park", { story: "DIPO-7", note: "it will fail" });
+    expect(reply).toMatchObject({ ok: true, changed: true });
+    expect(liveClaimOf(w.office, key)).toBeNull();
+    expect(w.hooks.discarded.map((d) => d.runId)).toEqual([runId]);
+    expect(w.hooks.parkedRuns).toEqual([]);
+    expect(w.ops).toHaveLength(1);
+    expect(openPark(backlogLayout, w.office, key)).toMatchObject({
+      reason: "by-maintainer",
+      detail: "it will fail",
+    });
+  });
+
+  it("refuses a park that raced a claim once, and the park sent again goes to run control (DIPO-633)", async () => {
+    const key = story("DIPO-7", { status: "Ready" });
+    const runId = w.t.ids.next("run") as RunId;
+    // The claim lands between the precheck and the hold, and its commit makes the story In Progress.
+    w.hooks.beforeJournal = () => claim(key, "DIPO-7", runId);
+    const first = await send("story.park", { story: "DIPO-7", note: "x" });
+    expect(errorOf(first).code).toBe("story.notParkable");
+    expect(w.hooks.parkedRuns).toEqual([]);
+    story("DIPO-7", { status: "In Progress" }, key);
+    const again = await send("story.park", { story: "DIPO-7", note: "x" });
+    expect(again).toMatchObject({ ok: true });
+    expect(w.hooks.parkedRuns).toEqual([{ story: key, note: "x" }]);
+  });
+
   it("refuses a draft and a Done story", async () => {
     story("DRAFT-1", { status: "Draft", kind: "draft" });
     story("DIPO-8", { status: "Done" });
@@ -531,7 +599,7 @@ const card = (line: string) =>
         startsPaused: () => undefined,
         unavailable: () => null,
         stories: backlogLayout as never,
-        lane: () => planningLane(fakeLane(w.office, w.t, w.ops, w.flushes)),
+        lane: () => planningLane(fakeLane(w.office, w.t, w.ops, w.flushes, w.hooks)),
         nextUp: () => undefined,
       }),
     },
@@ -1114,7 +1182,7 @@ describe("story.drop", () => {
     );
     const failing = new StoryPlanning({
       stories: backlogLayout,
-      lane: () => planningLane(fakeLane(w.office, w.t, w.ops, w.flushes)),
+      lane: () => planningLane(fakeLane(w.office, w.t, w.ops, w.flushes, w.hooks)),
       git: () => fakeGit(),
       host: {
         closePr: async () => {

@@ -97,6 +97,8 @@ export interface ClaimSetupFailed {
   /** One line for the notice. */
   readonly reason: string;
   readonly log: string;
+  /** Untrusted text from the box, already fenced, shown after the notice's one line. */
+  readonly detail?: string;
 }
 
 export interface Claimed<S extends ClaimSetupDone = ClaimSetupDone> {
@@ -209,6 +211,17 @@ export async function claimStory<S extends ClaimSetupDone = ClaimSetupDone>(
     }
     if (!result.ok) {
       const failure = result;
+      // A park released the claim and discarded the box, which ended the setup: it did not fail.
+      const live = findClaim(deps.office, request.runId);
+      if (live !== null && live.releasedAt !== null) {
+        return skip(
+          deps,
+          request,
+          "notRunnable",
+          CLAIM_NOTICES.releasedDuringSetup,
+          `${request.story} was not claimed: its claim was released while setup ran.`,
+        );
+      }
       await deps.git.run((git) =>
         rollback(deps, git, request, started.created, true, [...started.made], "setup-failed"),
       );
@@ -217,7 +230,7 @@ export async function claimStory<S extends ClaimSetupDone = ClaimSetupDone>(
         request,
         "pickupCheckFailed",
         CLAIM_NOTICES.setupFailed,
-        `${request.story} was not started: setup failed (${failure.reason}). The claim was rolled back and the story stays Ready.`,
+        `${request.story} was not started: setup failed (${failure.reason}). The claim was rolled back and the story stays Ready.${failure.detail === undefined ? "" : `\n${failure.detail}`}`,
         failure.log,
       );
     }

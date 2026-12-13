@@ -81,9 +81,12 @@ import {
   repoOfPrUrl,
 } from "../worktree/release";
 import { leftoverTargets } from "../worktree/done-elsewhere";
+import { runStartOf, runStartOfRun } from "../records/run-starts";
+import { forgetWorkerNotes } from "../prompts/notes";
 import {
   liveClaimOf,
   openReleasedBranches,
+  releaseClaim,
   type ClaimRecord,
   type ReleasedBranch,
 } from "../worktree/records";
@@ -109,6 +112,8 @@ export interface StoryPlanningDeps {
   readonly probe: ProcessProbe;
   /** The one-process signal for the verified SIGTERM to a host of the ended run (DIPO-411). */
   readonly signal: SignalProcess;
+  /** Deletes the box of a run whose start is in setup (`BoxWorkers.discard`); none without box workers. */
+  readonly discardBox?: (runId: string, why: string) => Promise<void>;
   /** Parks a story with a run (`RunControl.parkByMaintainer`); without it such a story is refused. */
   readonly parkRun?: (
     ctx: AsyncCommandContext,
@@ -157,10 +162,13 @@ function parkState(
       : view?.lifecycle;
   const claim = liveClaimOf(office, key);
   const running = activeRuns(office).some((run) => run.kind === "story" && run.key === key);
+  // A start in setup: the claim is live and the run row is not in yet (DIPO-633).
+  const start = runStartOf(office, key);
   return {
     view,
     failed,
     lifecycle,
+    setup: !running && claim !== null && start?.runId === claim.runId ? claim : null,
     parked: lifecycle === "Parked" || openPark(stories, office, key) !== null,
     hasRun:
       running || (claim !== null && (lifecycle === "In Progress" || lifecycle === "In Review")),
@@ -526,6 +534,7 @@ export class StoryPlanning {
     }
     const from: "Refined" | "Ready" = lifecycle;
     const lane = this.#laneOf(office);
+    if (state.setup !== null) await this.#endSetup(ctx, state.setup);
     // A park sent again after its hold failed to write (DIPO-401): the earlier attempt's open
     // park row gives way to this one.
     const again = failed === undefined ? [] : openParkIds(office, key);
@@ -583,6 +592,33 @@ export class StoryPlanning {
     });
     await lane.flush();
     return { result, changed: true };
+  }
+
+  /**
+   * Ends the setup of a story's start for its park (DIPO-633): the claim is released, so the start
+   * ends as `claim.releasedDuringSetup` and no `setup.failed` follows, and the start's box is
+   * discarded, so an install under way ends now. The release is written only while the start still
+   * has no run row; when it has one meanwhile, the hold refuses and the park sent again goes through
+   * run control.
+   */
+  async #endSetup(ctx: AsyncCommandContext, claim: ClaimRecord): Promise<void> {
+    const office = ctx.office;
+    const at = ctx.clock.now();
+    const released = office.immediate(() => {
+      const running = activeRuns(office).some(
+        (run) => run.kind === "story" && run.key === claim.key,
+      );
+      if (running || runStartOfRun(office, claim.runId) === null) return false;
+      releaseClaim(office, claim.runId, {
+        at,
+        reason: "park",
+        ending: "dropped",
+        keepBranch: true,
+      });
+      forgetWorkerNotes(office, claim.branch);
+      return true;
+    });
+    if (released) await this.#deps.discardBox?.(claim.runId, "its story was parked in setup");
   }
 
   /**

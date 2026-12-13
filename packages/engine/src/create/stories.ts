@@ -231,6 +231,9 @@ function planningOf(
         git: core.gitOf,
         host: core.host,
         implemented: core.implemented,
+        discardBox: async (runId, why) => {
+          await partners.runs.get().boxes?.discard(runId, why);
+        },
         parkRun: (ctx, args) => partners.runs.get().control.parkByMaintainer(ctx, args),
       },
       core.deps.probe,
