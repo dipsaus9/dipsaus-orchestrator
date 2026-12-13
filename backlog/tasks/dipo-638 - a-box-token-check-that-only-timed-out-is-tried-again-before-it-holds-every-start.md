@@ -6,7 +6,7 @@ title: >-
 status: Refined
 assignee: []
 created_date: '2026-12-13 16:04'
-updated_date: '2026-12-13 16:04'
+updated_date: '2026-12-13 18:38'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -16,6 +16,7 @@ references:
   - packages/engine/src/box/token-check.ts
   - packages/engine/src/box/token-hold.ts
   - packages/engine/src/run/starts-paused.ts
+  - packages/engine/src/box/port.ts
 priority: high
 type: bug
 ordinal: 591000
@@ -33,6 +34,8 @@ In the code: packages/engine/src/box/token-check.ts `tokenCheckFailure` turns an
 Change:
 
 - A check that could not finish because of a timeout (`box.timedOut` or a deadline) is run again, up to three times with a longer deadline and a pause between, while the box still exists; the box is kept until the check has a result. Only when every try fails does the sticky hold apply, as today.
+- Before each new try, the box is stopped and started again (as `restart` does), so an export from the earlier try that is still running is ended, and each try uses a new export folder that the sweep covers. The tries fit inside the finish wait (`BOX_FINISH_WAIT_MS`) or run outside the serial finish pass.
+- While it tries, the adapter is held with a non-sticky box-token pause that a passing try lifts; a daemon restart during the tries leaves the hold sticky (fail closed).
 - `box.tokenFound` holds at once and stays sticky, as today. A check that fails for any other reason than a timeout holds at once, as today.
 - The hold's notice says how many tries ran and why each failed.
 
@@ -54,7 +57,8 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A token check that timed out is tried again, up to three times with a longer deadline, before the sticky hold applies, and no start runs while it tries
-- [ ] #2 A token found, or a check failure that is not a timeout, holds at once and stays sticky as today, each with a test
-- [ ] #3 The hold's notice names the tries and why each failed
+- [ ] #1 A token found, or a check failure that is not a timeout, holds at once and stays sticky as today, each with a test
+- [ ] #2 The hold's notice names the tries and why each failed
+- [ ] #3 A token check that timed out is tried again, up to three times with a longer deadline, before the sticky hold applies. While it tries, the adapter is held with a non-sticky box-token pause that a passing try lifts. A daemon restart during the tries leaves the hold sticky (fail closed)
+- [ ] #4 A token found in the box environment holds at once, sticky, even when the file export timed out in the same check, with a test
 <!-- AC:END -->
