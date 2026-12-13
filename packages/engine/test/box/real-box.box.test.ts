@@ -97,6 +97,8 @@ import { TestBoxes } from "../../src/box/test-box";
 import { BOX_INDEX_DIR, BoxWorkers } from "../../src/box/workers";
 import { systemClock } from "../../src/platform/clock";
 import { systemSpawn } from "../../src/platform/process";
+import { SecretToken } from "../../src/box/token";
+import { BOX_TOKEN_CHECK, BOX_TOKEN_TRYING, checkBoxAfterRun } from "../../src/box/token-check";
 import { AdapterPauses } from "../../src/run/starts-paused";
 import { writeNetTools } from "./fake-boxes";
 import { cleanUpRealBoxes } from "./real-box-cleanup";
@@ -169,6 +171,22 @@ function describePath(path: string): string {
   if (stat.isSymbolicLink()) return `a symlink to ${readlinkSync(path)}`;
   if (stat.isFile()) return `a regular file of ${stat.size} bytes`;
   return stat.isDirectory() ? "a folder" : "another kind of file";
+}
+
+/** Adapter pauses with the box token's sticky check and its tries, as the daemon builds them. */
+function pauses(): AdapterPauses {
+  return new AdapterPauses({
+    clock: systemClock,
+    notify: () => {},
+    sticky: {
+      checks: new Set([BOX_TOKEN_CHECK]),
+      liftedBy: "dipo login box",
+      trying: {
+        check: BOX_TOKEN_TRYING,
+        orphaned: { check: BOX_TOKEN_CHECK, detail: "stopped while trying" },
+      },
+    },
+  });
 }
 
 if (registers) {
@@ -1267,6 +1285,102 @@ if (registers) {
         });
       },
       2 * PULL_TIMEOUT_MS + 120_000,
+    );
+
+    it(
+      "holds at once for a token in the box's files, and holds after a check whose export times out three times (DIPO-638)",
+      async () => {
+        const env = cleanEnv();
+        const boxes = new AppleContainerBoxes({
+          stateLabel: cleanup.stateLabel,
+          spawn: systemSpawn,
+          clock: systemClock,
+          env: {
+            PATH: env["PATH"] ?? "/usr/bin:/bin:/usr/local/bin",
+            HOME: env["HOME"] ?? "/",
+          },
+        });
+        const network = await boxes.network();
+        const token = new SecretToken(`real-box-test-token-${crypto.randomUUID()}`);
+        const runId = `build-t${crypto.randomUUID().slice(0, 8)}`;
+        const name = boxName(runId);
+        // A plain build box has no box network tools mounted, and a contained command (what a
+        // story box runs the environment read through) needs them: the read exits 1 there. So the
+        // check's own commands run in this box with its capabilities, as root; the box user's
+        // contained read is a story box's and is not tested here.
+        const plain = {
+          exec: (box: string, command: readonly [string, ...string[]], options?: BoxExecOptions) =>
+            boxes.exec(box, command, { ...options, fullPrivilege: true }),
+          start: boxes.start.bind(boxes),
+          stop: boxes.stop.bind(boxes),
+          exportFiles: boxes.exportFiles.bind(boxes),
+        };
+        await withTempDir(async (tmpRoot) => {
+          try {
+            await boxes.create({ runId, image: IMAGE, network }, { timeoutMs: PULL_TIMEOUT_MS });
+            await boxes.start(name);
+            // A clean box passes: the export works against the real backend.
+            const clean = pauses();
+            const passed = await checkBoxAfterRun(
+              {
+                box: plain,
+                token,
+                tmpRoot,
+                holds: clean,
+                adapter: "claude",
+                sleep: async () => {},
+              },
+              name,
+            );
+            expect(passed.result.code).toBe("box.tokenAbsent");
+
+            // A token in the box's files holds at once, sticky, with no second try.
+            await boxes.exec(name, ["sh", "-c", `echo ${token.reveal()} > /root/leak.txt`], {
+              fullPrivilege: true,
+            });
+            const found = pauses();
+            const foundOutcome = await checkBoxAfterRun(
+              {
+                box: plain,
+                token,
+                tmpRoot,
+                holds: found,
+                adapter: "claude",
+                sleep: async () => {},
+              },
+              name,
+            );
+            expect(foundOutcome.result).toMatchObject({ code: "box.tokenFound" });
+            expect(found.adapterPaused("claude")?.check).toBe(BOX_TOKEN_CHECK);
+            expect(found.lift("claude")).toBe(false);
+            await boxes.exec(name, ["rm", "/root/leak.txt"], { fullPrivilege: true });
+
+            // An export that always misses its deadline: three tries, then the sticky hold.
+            let exports = 0;
+            const slow = {
+              ...plain,
+              exportFiles: (box: string, to: string) => {
+                exports += 1;
+                return boxes.exportFiles(box, to, { timeoutMs: 1 });
+              },
+            };
+            const timed = pauses();
+            const outcome = await checkBoxAfterRun(
+              { box: slow, token, tmpRoot, holds: timed, adapter: "claude", sleep: async () => {} },
+              name,
+            );
+            expect(outcome.result).toMatchObject({ code: "box.tokenCheckFailed", timedOut: true });
+            expect(exports).toBe(3);
+            const held = timed.adapterPaused("claude");
+            expect(held?.check).toBe(BOX_TOKEN_CHECK);
+            expect(held?.detail).toContain("after 3 tries");
+            expect(timed.lift("claude")).toBe(false);
+          } finally {
+            await boxes.delete(name).catch(() => {});
+          }
+        });
+      },
+      PULL_TIMEOUT_MS + 300_000,
     );
   });
 }

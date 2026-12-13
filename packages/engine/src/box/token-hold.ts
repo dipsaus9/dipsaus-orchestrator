@@ -20,7 +20,7 @@ import type {
   StickyPauseStore,
   StickyPauses,
 } from "../run/starts-paused";
-import { BOX_TOKEN_CHECK } from "./token-check";
+import { BOX_TOKEN_CHECK, BOX_TOKEN_TRYING } from "./token-check";
 
 /** The record's file name in dipo's state directory. */
 export const BOX_TOKEN_HOLD_FILE = "box-token-hold.json";
@@ -124,5 +124,19 @@ export function boxTokenStickyPauses(path: string, adapter: string): StickyPause
       clearBoxTokenHold(path);
     },
   };
-  return { checks: new Set([BOX_TOKEN_CHECK]), liftedBy: BOX_TOKEN_LIFTED_BY, store };
+  return {
+    checks: new Set([BOX_TOKEN_CHECK]),
+    liftedBy: BOX_TOKEN_LIFTED_BY,
+    store,
+    // A try cut off by a restart holds as the sticky check does: fail closed (DIPO-638).
+    trying: {
+      check: BOX_TOKEN_TRYING,
+      orphaned: {
+        check: BOX_TOKEN_CHECK,
+        detail:
+          "the daemon stopped while the check for the subscription token was tried again, so the box was not shown clean",
+        fix: "Store a new box login with `dipo login box`, which also removes the record.",
+      },
+    },
+  };
 }

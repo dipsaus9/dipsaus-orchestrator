@@ -146,6 +146,13 @@ export interface StickyPauses {
   readonly liftedBy: string;
   /** Keeps the pause over a restart and lets another process lift it; memory only without it. */
   readonly store?: StickyPauseStore;
+  /**
+   * A check that is tried again before it holds (DIPO-638): while a try runs, `pauseTrying` holds
+   * the adapter with a failure of check `check`, which is not sticky and which a passing try
+   * lifts (`liftTrying`). A pause with that check that no try in this process owns is the leftover
+   * of a restart; it becomes `orphaned`, a sticky failure, so the hold fails closed.
+   */
+  readonly trying?: { readonly check: string; readonly orphaned: LaunchCheckFailure };
 }
 
 /** A pause as its store keeps it: the adapter, every failure and when the pause began. */
@@ -210,6 +217,8 @@ export class AdapterPauses {
   readonly #warn: AdapterPausesOptions["warn"];
   /** Adapters whose sticky pause has no record: a missing record must not lift it then. */
   readonly #unrecorded = new Set<string>();
+  /** Adapters a try of this process holds (`pauseTrying`). */
+  readonly #trying = new Set<string>();
 
   constructor(options: AdapterPausesOptions) {
     this.#store = options.store ?? memoryPauseStore();
@@ -269,6 +278,7 @@ export class AdapterPauses {
    * does not lift the pause then (`liftSticky` does).
    */
   pause(adapter: string, failures: readonly LaunchCheckFailure[]): AdapterPause {
+    this.#trying.delete(adapter);
     const sticky = failures.filter((failure) => this.#isSticky(failure));
     // A new pause without a sticky failure keeps the sticky ones of the pause it replaces, so a
     // later non-sticky pause can never replace a sticky pause and be lifted by a passing check.
@@ -281,6 +291,62 @@ export class AdapterPauses {
     if (sticky.length > 0) this.#record(adapter, sticky, pause.since);
     this.#notify({ level: "error", code: ADAPTER_PAUSED_NOTICE, text: pauseMessage(pause) });
     return pause;
+  }
+
+  /**
+   * Holds `adapter` while a check that may still pass is tried again (`StickyPauses.trying`): not
+   * sticky, no passing launch check lifts it, and only `liftTrying` or a pause that replaces it
+   * does. The first call raises the notice; later ones update the pause.
+   */
+  pauseTrying(adapter: string, failure: LaunchCheckFailure): AdapterPause {
+    if (!this.#trying.has(adapter)) {
+      const pause = this.pause(adapter, [failure]);
+      this.#trying.add(adapter);
+      return pause;
+    }
+    const current = this.#get(adapter);
+    const carried = (current?.failures ?? []).filter((f) => this.#isSticky(f));
+    const pause = this.#make(adapter, [...carried, failure], current?.since ?? this.#clock.now());
+    this.#set(pause);
+    return pause;
+  }
+
+  /** Lifts what `pauseTrying` held on `adapter`, as a passing try does; true when it lifted. */
+  liftTrying(adapter: string, why: string): boolean {
+    this.#trying.delete(adapter);
+    const check = this.#sticky?.trying?.check;
+    const pause = this.#get(adapter);
+    if (check === undefined || pause === null) return false;
+    const rest = pause.failures.filter((failure) => failure.check !== check);
+    if (rest.length === pause.failures.length) return false;
+    if (rest.length === 0) {
+      this.#delete(adapter);
+      this.#resumed(adapter, why);
+    } else {
+      this.#set(this.#make(adapter, rest, pause.since));
+    }
+    return true;
+  }
+
+  /** A pause of a try no process owns any more becomes the sticky failure: fail closed. */
+  #orphanTries(): void {
+    const trying = this.#sticky?.trying;
+    if (trying === undefined) return;
+    for (const adapter of this.#store.adapters()) {
+      if (this.#trying.has(adapter)) continue;
+      const pause = this.#get(adapter);
+      if (pause?.failures.some((failure) => failure.check === trying.check) !== true) continue;
+      const failures = [
+        ...pause.failures.filter((failure) => failure.check !== trying.check),
+        trying.orphaned,
+      ];
+      this.#set(this.#make(adapter, failures, pause.since));
+      this.#record(
+        adapter,
+        failures.filter((failure) => this.#isSticky(failure)),
+        pause.since,
+      );
+    }
   }
 
   /** Writes the sticky record; a failed write is logged and retried at the next look. */
@@ -304,6 +370,8 @@ export class AdapterPauses {
    */
   lift(adapter: string, why = `The launch checks for ${adapter} passed`): boolean {
     this.#sync();
+    // A try in flight holds until its own result (`liftTrying`).
+    if (this.#trying.has(adapter)) return false;
     const pause = this.#get(adapter);
     if (pause === null) return false;
     const sticky = pause.failures.filter((failure) => this.#isSticky(failure));
@@ -400,6 +468,7 @@ export class AdapterPauses {
    * lifted.
    */
   #sync(): void {
+    this.#orphanTries();
     const store = this.#sticky?.store;
     if (store === undefined) return;
     // A record that could not be written is tried again first.
