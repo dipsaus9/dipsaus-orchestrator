@@ -1,10 +1,10 @@
 ---
 id: DIPO-637
 title: a merged backlog PR frees the planning lane within a poll
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-13 15:12'
-updated_date: '2026-12-13 19:08'
+updated_date: '2026-12-13 19:19'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -16,6 +16,10 @@ references:
   - packages/engine/src/backlog/pr/merge.ts
   - packages/engine/src/backlog/lane/lane.ts
   - packages/engine/src/create/stories.ts
+modified_files:
+  - packages/engine/src/story-pr/pr-state.ts
+  - packages/engine/test/merge/backlog.test.ts
+  - packages/engine/test/story-pr/pr-state.test.ts
 priority: high
 type: bug
 ordinal: 590000
@@ -56,3 +60,18 @@ test_plan:
 - [x] #2 A part still running at the next poll is logged once with its name and skipped; it never runs twice at once
 - [x] #3 Two merge parts never run at once for one office, with a test
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-13 19:19 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 65,446 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
