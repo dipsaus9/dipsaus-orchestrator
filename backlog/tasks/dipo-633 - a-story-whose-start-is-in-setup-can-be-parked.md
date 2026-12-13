@@ -1,10 +1,10 @@
 ---
 id: DIPO-633
 title: a story whose start is in setup can be parked
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-13 10:04'
-updated_date: '2026-12-13 10:17'
+updated_date: '2026-12-13 10:24'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -54,6 +54,6 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A story whose start is in setup can be parked: its setup stops, its box is discarded, its claim released and it is Parked with the note
-- [ ] #2 The send-again refusal is only given for a real race, and the park sent again succeeds
+- [x] #1 A story whose start is in setup can be parked: its setup stops, its box is discarded, its claim released and it is Parked with the note
+- [x] #2 The send-again refusal is only given for a real race, and the park sent again succeeds
 <!-- AC:END -->
