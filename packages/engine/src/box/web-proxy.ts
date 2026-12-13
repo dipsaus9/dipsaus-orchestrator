@@ -889,6 +889,8 @@ export type WebProxyEvent =
       readonly host: string;
       readonly port: number;
       readonly address: string;
+      /** Set on a tunnel of Safe-Chain's own traffic through the upstream listener. */
+      readonly upstream?: true;
     }
   /** A tunnel to a listed local port of the Mac (DIPO-282). */
   | { readonly kind: "local"; readonly port: number }
@@ -1558,7 +1560,13 @@ async function startWebProxy(
             client.end(answer(502));
             return;
           }
-          emit({ kind: "direct", host, port, address });
+          emit({
+            kind: "direct",
+            host,
+            port,
+            address,
+            ...(upstreamSource !== null ? { upstream: true as const } : {}),
+          });
           client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
           pipeSockets(
             client,

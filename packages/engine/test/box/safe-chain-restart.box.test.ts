@@ -409,9 +409,9 @@ if (registers) {
         expect(
           await exchange(route, ca, SAFE_CHAIN_CHECK_ALLOWED_URL).catch((e: Error) => e.message),
         ).toContain("503");
-        expect(events.filter((e) => e.kind === "direct" && e.host.endsWith("npmjs.org"))).toEqual(
-          [],
-        );
+        expect(
+          events.filter((e) => e.kind === "direct" && !e.upstream && e.host.endsWith("npmjs.org")),
+        ).toEqual([]);
         await route.stop();
       },
       TIMEOUT_MS,
@@ -437,9 +437,9 @@ if (registers) {
         await waitFor(() => ended.length === 1, "the route ended", 300_000);
         fact(`ended after a restart that could not load its list: ${ended.join(", ")}`);
         expect(ended).toEqual(["safeChainEnded"]);
-        expect(events.filter((e) => e.kind === "direct" && e.host.endsWith("npmjs.org"))).toEqual(
-          [],
-        );
+        expect(
+          events.filter((e) => e.kind === "direct" && !e.upstream && e.host.endsWith("npmjs.org")),
+        ).toEqual([]);
         await route.stop();
       },
       TIMEOUT_MS,
@@ -469,6 +469,7 @@ if (registers) {
             events.filter(
               (e) =>
                 e.kind === "direct" &&
+                !e.upstream &&
                 (e.host.endsWith("npmjs.org") || e.host.endsWith("pypi.org")),
             ),
           ).toEqual([]);
