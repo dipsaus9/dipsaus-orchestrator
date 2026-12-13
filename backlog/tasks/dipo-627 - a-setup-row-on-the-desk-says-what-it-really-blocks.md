@@ -1,7 +1,7 @@
 ---
 id: DIPO-627
 title: a setup row on the desk says what it really blocks
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-12-13 09:22'
 updated_date: '2026-12-13 15:28'
@@ -47,10 +47,6 @@ test_plan:
     - kind: "manual"
       check: "in an office with a confirmed verify, change package.json scripts so the confirmation goes stale, open the desk"
       expect: "the SETUP row says the confirmation keeps working; a story still starts"
-park:
-  reason: "budget-exceeded"
-  from: "In Progress"
-  note: "time cap reached: 52 of 45 minutes since the worker started"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -72,4 +68,6 @@ Parked 2026-12-13 15:28 UTC: budget-exceeded
 - Review rounds: 0, failed 0 of 3
 - Budget used: 86,961 of 500,000 tokens; 18 of 90 turns; 52 of 45 minutes
 - Last good commit: 0436a7dd211b993835a22a5fdb54064dcb915c6e
+
+Resumed 2026-12-13 15:28 UTC; grants: budget +250,000 tokens, +45 turns, +23 minutes; note: Three runs shared the plan, so turns were slow. Go on from your branch and hand it in.
 <!-- SECTION:NOTES:END -->
