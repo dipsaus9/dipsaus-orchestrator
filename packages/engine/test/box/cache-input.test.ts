@@ -283,6 +283,33 @@ describe("pnpm", () => {
     }
   });
 
+  it("accepts each build-rule key and writes packages alone", () => {
+    for (const rule of [
+      "allowBuilds: { esbuild: true }",
+      "onlyBuiltDependencies: [esbuild]",
+      "ignoredBuiltDependencies: [esbuild]",
+      "neverBuiltDependencies: [esbuild]",
+    ]) {
+      const checked = checkFillInput(base("pnpm", lock(""), files(`packages: [a]\n${rule}\n`)));
+      const workspace = checked.find((file) => file.path === "pnpm-workspace.yaml");
+      expect(parseYamlDocument(workspace!.text)).toEqual({ ok: true, value: { packages: ["a"] } });
+    }
+  });
+
+  it("still refuses keys that change resolution, nested or cased build rules, and a second document", () => {
+    for (const extra of [
+      "overrides: { x: 1.0.0 }",
+      "patchedDependencies: { x: patches/x.patch }",
+      "packageExtensions: { x: { dependencies: { y: '1' } } }",
+      "registry: https://example.com/",
+      "catalog: { allowBuilds: { x: true } }\nsettings: { allowBuilds: { x: true } }",
+      "AllowBuilds: { x: true }",
+      "allowBuilds: { x: true }\n---\noverrides: { x: 1.0.0 }",
+    ]) {
+      refused(base("pnpm", lock(""), files(`packages: [a]\n${extra}\n`)));
+    }
+  });
+
   it("passes catalog and catalogs and writes them with packages", () => {
     for (const extra of [
       { catalog: { x: "1.0.0" } },
