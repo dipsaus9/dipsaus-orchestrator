@@ -173,6 +173,22 @@ function describePath(path: string): string {
   return stat.isDirectory() ? "a folder" : "another kind of file";
 }
 
+/** Adapter pauses with the box token's sticky check and its tries, as the daemon builds them. */
+function pauses(): AdapterPauses {
+  return new AdapterPauses({
+    clock: systemClock,
+    notify: () => {},
+    sticky: {
+      checks: new Set([BOX_TOKEN_CHECK]),
+      liftedBy: "dipo login box",
+      trying: {
+        check: BOX_TOKEN_TRYING,
+        orphaned: { check: BOX_TOKEN_CHECK, detail: "stopped while trying" },
+      },
+    },
+  });
+}
+
 if (registers) {
   // Every box this run makes is deleted after its tests, and one an earlier run left is reported.
   const cleanup = cleanUpRealBoxes(import.meta.path);
@@ -1289,19 +1305,6 @@ if (registers) {
         const runId = `build-t${crypto.randomUUID().slice(0, 8)}`;
         const name = boxName(runId);
         await withTempDir(async (tmpRoot) => {
-          const pauses = (): AdapterPauses =>
-            new AdapterPauses({
-              clock: systemClock,
-              notify: () => {},
-              sticky: {
-                checks: new Set([BOX_TOKEN_CHECK]),
-                liftedBy: "dipo login box",
-                trying: {
-                  check: BOX_TOKEN_TRYING,
-                  orphaned: { check: BOX_TOKEN_CHECK, detail: "stopped while trying" },
-                },
-              },
-            });
           try {
             await boxes.create({ runId, image: IMAGE, network }, { timeoutMs: PULL_TIMEOUT_MS });
             await boxes.start(name);
