@@ -152,7 +152,7 @@ import {
   type StoryPrRecord,
   updateStoryPr,
 } from "../records/story-prs";
-import { supersedeMergeGate } from "../run-state/gates";
+import { requireCheckAdvice, supersedeMergeGate } from "../run-state/gates";
 import { withWorkViews } from "../views/work";
 
 import { type PrBodyReview, type PrBodyTest, storyPrBodyHash, storyPrBody } from "./body";
@@ -276,6 +276,8 @@ interface Watch {
   names: readonly string[] | null;
   /** The base was read to require no check at all (DIPO-429); false when no host is wired. */
   noneRequired: boolean;
+  /** Every check the head reports, read while the base requires none (DIPO-628). */
+  seen: readonly PrCheck[];
   /** The last states written to the body. */
   states: string;
   /** The reports the body is built from. */
@@ -1082,6 +1084,7 @@ export class StoryPrs {
         nextAt: 0,
         names: null,
         noneRequired: false,
+        seen: [],
         states: "",
         reports: [],
         items: null,
@@ -1109,6 +1112,10 @@ export class StoryPrs {
     ]);
     if (names === null || reports === null) return;
     watch.reports = reports;
+    if (watch.noneRequired && onHead) {
+      const seen = await this.#listChecks(officeId, stored, repo);
+      if (seen !== null) watch.seen = seen;
+    }
     if (
       box &&
       onHead &&
@@ -1204,7 +1211,10 @@ export class StoryPrs {
       return null;
     }
     watch.noneRequired = required !== undefined && watch.names.length === 0;
-    if (watch.noneRequired) this.#noneRequired(officeId, state, stored, repo);
+    if (watch.noneRequired) {
+      watch.seen = (await this.#listChecks(officeId, stored, repo)) ?? [];
+      this.#noneRequired(officeId, state, stored, repo, watch.seen);
+    }
     return watch.names;
   }
 
@@ -1213,7 +1223,13 @@ export class StoryPrs {
    * line and one office notice. A merge rule-decided on such a base waits for the maintainer
    * (`requiresNoChecks`, DIPO-429).
    */
-  #noneRequired(officeId: OfficeId, state: Polled, stored: StoryPrRecord, repo: string): void {
+  #noneRequired(
+    officeId: OfficeId,
+    state: Polled,
+    stored: StoryPrRecord,
+    repo: string,
+    seen: readonly PrCheck[],
+  ): void {
     if (this.#noChecksTold.has(officeId)) return;
     this.#noChecksTold.add(officeId);
     this.#deps.logger?.warn("the base requires no checks", {
@@ -1227,10 +1243,42 @@ export class StoryPrs {
         delta: {
           level: "warn",
           code: STORY_PR_NOTICES.noRequired,
-          text: `The base branch ${stored.base} of ${repo} requires no checks on GitHub, so GitHub would merge a story PR without waiting for CI. Each story merge waits for the maintainer until the base requires a check.`,
+          text: `The base branch ${stored.base} of ${repo} requires no checks on GitHub, so GitHub would merge a story PR without waiting for CI. Each story merge waits for the maintainer until the base requires a check. ${requireCheckAdvice(
+            [...new Set(seen.map((check) => check.name))],
+            "reports",
+          )}`,
         },
       },
     ]);
+  }
+
+  /** Every check the review host lists for the PR's head; null without the host or when it failed. */
+  async #listChecks(
+    officeId: OfficeId,
+    stored: StoryPrRecord,
+    repo: string,
+  ): Promise<PrCheck[] | null> {
+    const review = this.#deps.review;
+    if (review === undefined) return null;
+    try {
+      return await review.prChecks(repo, stored.number);
+    } catch (error) {
+      this.#deps.logger?.warn("listing the checks of the story PR failed", {
+        office: officeId,
+        run: stored.runId,
+        reason: messageOf(error),
+      });
+      return null;
+    }
+  }
+
+  /** The checks that passed on the watched head while the base requires none (DIPO-628). */
+  passedChecks(officeId: OfficeId, runId: RunId, head: string): string[] {
+    const watch = this.#offices.get(officeId)?.watch.get(runId);
+    if (watch === undefined || watch.head !== head || !watch.noneRequired) return [];
+    return [
+      ...new Set(watch.seen.filter((check) => check.bucket === "pass").map((check) => check.name)),
+    ];
   }
 
   /**

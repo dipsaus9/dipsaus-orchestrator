@@ -85,7 +85,7 @@ export type MergeWait =
   | { readonly kind: "override" }
   | { readonly kind: "waitLabel"; readonly labels: readonly string[] }
   /** The base branch was read to require no checks on GitHub (DIPO-429). */
-  | { readonly kind: "noRequiredChecks" }
+  | { readonly kind: "noRequiredChecks"; readonly passed?: readonly string[] }
   | { readonly kind: "releasePath"; readonly paths: readonly string[] }
   /** The PR changes files under `docs/decisions/`: the maintainer approves the wording (0002). */
   | { readonly kind: "adrChange"; readonly paths: readonly string[] }
@@ -114,6 +114,8 @@ export interface MergeWaitFacts {
   readonly waitLabels: readonly string[];
   /** The base was read to require no checks for the head (`StoryPrs.requiresNoChecks`). */
   readonly noRequiredChecks?: boolean;
+  /** The checks that passed on the head, named by the gate when the base requires none. */
+  readonly passedChecks?: readonly string[];
   /** The release paths the PR's diff changes (`StoryMergeGit.releasePaths`); none by default. */
   readonly releasePaths?: readonly string[];
   /** The paths under `docs/decisions/` the PR's diff changes (`StoryMergeGit.adrPaths`); none by default. */
@@ -131,12 +133,26 @@ export function mergeWaits(facts: MergeWaitFacts): MergeWait[] {
   if (maintainer.length > 0) waits.push({ kind: "maintainerCriteria", criteria: maintainer });
   if (facts.verdict.override !== null) waits.push({ kind: "override" });
   if (facts.waitLabels.length > 0) waits.push({ kind: "waitLabel", labels: facts.waitLabels });
-  if (facts.noRequiredChecks === true) waits.push({ kind: "noRequiredChecks" });
+  if (facts.noRequiredChecks === true)
+    waits.push({ kind: "noRequiredChecks", passed: facts.passedChecks ?? [] });
   const release = facts.releasePaths ?? [];
   if (release.length > 0) waits.push({ kind: "releasePath", paths: release });
   const adr = facts.adrPaths ?? [];
   if (adr.length > 0) waits.push({ kind: "adrChange", paths: adr });
   return waits;
+}
+
+/**
+ * Pure: where and what to require when the base requires no check (DIPO-628). `seen` names the
+ * checks the head reports (`verb` says in which state); none: the head ran none yet.
+ */
+export function requireCheckAdvice(seen: readonly string[], verb: "passed" | "reports"): string {
+  const where = "Set it in the base's branch protection or ruleset, under required status checks.";
+  if (seen.length === 0) {
+    return `The PR's head ${verb === "passed" ? "ran no passing check" : "reports no check"} yet. ${where}`;
+  }
+  const names = seen.map((name) => `"${name}"`).join(", ");
+  return `${verb === "passed" ? "Checks that passed on the PR's head" : "Checks the PR's head reports"}: ${names}. Make the one that proves a merge safe required. ${where}`;
 }
 
 /** Pure: one line per reason a merge gate waits. */
@@ -153,7 +169,7 @@ export function waitLine(wait: MergeWait): string {
     case "waitLabel":
       return `the PR carries ${wait.labels.length === 1 ? "the wait label" : "the wait labels"} ${wait.labels.map((label) => `"${label}"`).join(", ")}`;
     case "noRequiredChecks":
-      return "the base branch requires no checks on GitHub, so GitHub would merge the PR without waiting for CI";
+      return `the base branch requires no checks on GitHub, so GitHub would merge the PR without waiting for CI. ${requireCheckAdvice(wait.passed ?? [], "passed")}`;
     case "releasePath":
       return `it changes the release path, which needs the maintainer's code owner approval: ${releasePathList(wait.paths)}`;
     case "adrChange":

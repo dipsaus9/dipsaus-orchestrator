@@ -1059,6 +1059,36 @@ describe("the checks the base requires on GitHub", () => {
     });
   });
 
+  it("names the checks to require in the notice and the gate reason (DIPO-628)", async () => {
+    await inWorld(async (w) => {
+      const id = w.office.officeId;
+      w.requiredNames = [];
+      w.host.all = [
+        { ...report("ci", "pass"), link: "", workflow: "CI" },
+        { ...report("slow", "pending"), link: "", workflow: "CI" },
+      ];
+      await w.prs.sync(id, w.run);
+      await w.prs.retry(id);
+      const text = JSON.stringify(notices(w.office, STORY_PR_NOTICES.noRequired));
+      expect(text).toContain('\\"ci\\", \\"slow\\"');
+      expect(text).toContain("required status checks");
+      expect(w.prs.passedChecks(id, w.run, HEAD_A)).toEqual(["ci"]);
+    });
+  });
+
+  it("says the head has no check yet when it reports none (DIPO-628)", async () => {
+    await inWorld(async (w) => {
+      const id = w.office.officeId;
+      w.requiredNames = [];
+      await w.prs.sync(id, w.run);
+      await w.prs.retry(id);
+      expect(JSON.stringify(notices(w.office, STORY_PR_NOTICES.noRequired))).toContain(
+        "reports no check yet",
+      );
+      expect(w.prs.passedChecks(id, w.run, HEAD_A)).toEqual([]);
+    });
+  });
+
   it("does not flag a failed read, a base with checks, or no wired host (DIPO-429)", async () => {
     await inWorld(async (w) => {
       const id = w.office.officeId;

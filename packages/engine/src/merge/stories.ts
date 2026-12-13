@@ -182,6 +182,8 @@ export interface StoryMergeDeps {
   readonly ci: (office: OfficeId, runId: RunId) => CiHeadState | null;
   /** Whether the base was read to require no checks for `head` (`StoryPrs.requiresNoChecks`). */
   readonly requiresNoChecks?: (office: OfficeId, runId: RunId, head: string) => boolean;
+  /** The checks that passed on `head`, read while the base requires none (DIPO-628). */
+  readonly passedChecks?: (office: OfficeId, runId: RunId, head: string) => readonly string[];
   /** The code tree key of `head` (0010), or null when it cannot be read; `git.treeKey` by default. */
   readonly treeKey?: (office: OfficeId, run: StoredRun, head: string) => Promise<string | null>;
   /** Updates the story PR to the branch's pushed head (`StoryPrs.sync`). */
@@ -794,6 +796,7 @@ export class StoryMerges {
       verdict: input.verdict,
       waitLabels: input.held,
       noRequiredChecks: this.#deps.requiresNoChecks?.(ctx.officeId, run.runId, input.head) === true,
+      passedChecks: this.#deps.passedChecks?.(ctx.officeId, run.runId, input.head) ?? [],
       releasePaths: input.release,
       adrPaths: input.adr,
     });
