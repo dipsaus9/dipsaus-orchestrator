@@ -61,6 +61,7 @@ export const PLANNING_DIPO_TOOLS: readonly string[] = [
   "git_show",
   "git_diff",
   "history",
+  "settings",
   "run",
   "run_tail",
   "background",
