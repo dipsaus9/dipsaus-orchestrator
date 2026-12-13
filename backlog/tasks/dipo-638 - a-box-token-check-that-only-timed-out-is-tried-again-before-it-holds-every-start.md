@@ -3,10 +3,10 @@ id: DIPO-638
 title: >-
   a box token check that only timed out is tried again before it holds every
   start
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-13 16:04'
-updated_date: '2026-12-13 19:46'
+updated_date: '2026-12-13 19:55'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -17,6 +17,13 @@ references:
   - packages/engine/src/box/token-hold.ts
   - packages/engine/src/run/starts-paused.ts
   - packages/engine/src/box/port.ts
+modified_files:
+  - packages/engine/src/box/token-check.ts
+  - packages/engine/src/box/token-hold.ts
+  - packages/engine/src/box/workers.ts
+  - packages/engine/src/run/starts-paused.ts
+  - packages/engine/test/box/real-box.box.test.ts
+  - packages/engine/test/box/token-check.test.ts
 priority: high
 type: bug
 ordinal: 591000
@@ -94,3 +101,20 @@ Parked 2026-12-13 19:35 UTC: ambiguous-spec
 
 Resumed 2026-12-13 19:43 UTC; grants: none; note: Box test run on the Mac at 13d004ba5: real-box.box.test.ts 9 pass, 0 fail, your DIPO-638 test included (token in files held at once and sticky; export timed out three times held sticky after the trie…
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-13 19:55 UTC
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 3; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 201,515 of 800,000 tokens
+- Runs: 1; resumes: 2
+- Parks: 2
+  - 2026-12-13 19:27 UTC ambiguous-spec: Entry #3 can only run on a Mac with Apple container. Should I report it as a manual entry for you to run with DIPO_TEST_BOX=1 bun test packages/engine/test/box/real-box.box.test.ts, or do you want it…
+  - 2026-12-13 19:35 UTC ambiguous-spec: Entry #3 can't be run in this story's box. The test is written: the DIPO-638 test in packages/engine/test/box/real-box.box.test.ts. It checks a box with the token in its files (held at once, sticky)…
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 1
+<!-- SECTION:FINAL_SUMMARY:END -->
