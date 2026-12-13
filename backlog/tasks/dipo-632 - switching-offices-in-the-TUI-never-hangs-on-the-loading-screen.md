@@ -1,10 +1,10 @@
 ---
 id: DIPO-632
 title: switching offices in the TUI never hangs on the loading screen
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-13 10:00'
-updated_date: '2026-12-13 10:12'
+updated_date: '2026-12-13 10:18'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -51,6 +51,6 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 After the first open, switching to any other office with the switcher reaches the frame, with a test that mounts the App as run.tsx does and fails on main
-- [ ] #2 The loading step names the office being opened, not the start office
+- [x] #1 After the first open, switching to any other office with the switcher reaches the frame, with a test that mounts the App as run.tsx does and fails on main
+- [x] #2 The loading step names the office being opened, not the start office
 <!-- AC:END -->
