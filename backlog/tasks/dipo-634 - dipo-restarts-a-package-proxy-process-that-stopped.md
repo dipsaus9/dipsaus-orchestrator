@@ -1,10 +1,10 @@
 ---
 id: DIPO-634
 title: dipo restarts a package proxy process that stopped
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-13 10:22'
-updated_date: '2026-12-13 10:50'
+updated_date: '2026-12-13 10:56'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -60,9 +60,9 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A Safe-Chain process of the route that has ended is noticed and a new generation starts through the DIPO-625 restart, with one warn line and one notice that names it and its log tail
-- [ ] #2 A registry tunnel that the forwarder closes before any byte is answered 502 with the Safe-Chain box did not answer and starts the check; a box install checks the processes first and waits for the restart or fails at once with its reason
-- [ ] #3 A box test kills the npm process in a real Safe-Chain box and an install through it passes afterwards
+- [x] #1 A Safe-Chain process of the route that has ended is noticed and a new generation starts through the DIPO-625 restart, with one warn line and one notice that names it and its log tail
+- [x] #2 A registry tunnel that the forwarder closes before any byte is answered 502 with the Safe-Chain box did not answer and starts the check; a box install checks the processes first and waits for the restart or fails at once with its reason
+- [x] #3 A box test kills the npm process in a real Safe-Chain box and an install through it passes afterwards
 - [ ] #4 A new generation serves no tunnel before the DIPO-625 checks pass; a failed restart ends the route as today, with a test against the real restart script
 <!-- AC:END -->
 
