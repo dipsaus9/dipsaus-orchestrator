@@ -1,10 +1,10 @@
 ---
 id: DIPO-634
 title: dipo restarts a package proxy process that stopped
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-12-13 10:22'
-updated_date: '2026-12-13 10:38'
+updated_date: '2026-12-13 10:50'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -40,7 +40,10 @@ Not in this story: why the holder ended (logged, followed up when it recurs), an
 
 ```dipo
 branch: "DIPO-634/proxy-process-dies"
-unknowns: []
+unknowns:
+  - q: "Code and unit tests are done and `bun run verify` is green. Criteria 3 and 4 need a real Safe-Chain box, which runs only on macOS with Apple container. I wrote that box test but could not run it on this Linux box, so I report it as unmet rather than claim a result. Please run it by hand on macOS: `DIPO_TEST_BOX=1 bun test packages/engine/test/box/safe-chain-restart.box.test.ts`.\n\nWhat changed:\n- `SafeChainRestarts.check()` looks, in the box, for each Safe-Chain process of the current generation. It runs every 10 s (`SAFE_CHAIN_CHECK_INTERVAL_MS`), when a registry tunnel was closed with no byte, and before a box's install.\n- When a process is missing, `check()` writes one warn line and raises one `safeChainProcessEnded` route event per missing process. Each carries the ecosystem and the log tail. `runs.ts` turns the event into a warn `engine.notice` for every run whose box uses the route.\n- `check()` then starts a new generation through the DIPO-625 restart. The restart is now single-flight, and a check-triggered restart replaces the scheduled leaf-lifetime restart timer instead of doubling it. While it runs, registry tunnels wait as for a switch.\n- A failed restart still ends the route through `#end`, and the end reason is kept for later checks.\n- `web-proxy.ts`: a registry tunnel whose forwarder closes before any byte is answered 502 with `the Safe-Chain box did not answer` and starts the check.\n- `RunningBoxWebRoute.ready()` is new. `BoxWorkers.install` calls it before the install. It waits for a restart, or fails at once with the reason."
+    status: "resolved"
+    answer: "I ran the box test on the Mac (DIPO_TEST_BOX=1, packages/engine/test/box/safe-chain-restart.box.test.ts) on your branch and on main. Your branch: 5 pass, 3 fail. Main: 4 pass, 3 fail, the same three. So your new tests pass, and the three failures are DIPO-625's own fail-closed tests, failing on main too: (1) 'restarts nothing near the CA's expiry and refuses new registry tunnels with the CA reason' (line ~474), (2) 'ends the route, fail-closed, when a restarted generation dies' (line ~412), (3) 'ends the route, fail-closed, when a restarted generation never reports ready' (line ~440). In all three the expectation 'no direct tunnel to npmjs.org/pypi.org' fails: events hold kind 'direct' to registry.npmjs.org (104.16.8.34:443) and pypi.org (151.101.192.223:443). Those come from web-proxy.ts around line 1542, the upstream path (upstreamSource), i.e. Safe-Chain's own fetches. Criterion 4 asks that a failed restart ends the route fail-closed with a test against the real restart script, so make these three pass in this story: find out whether the direct tunnels are an old generation still fetching after the route ended (a real gap: then close it) or come before the end (then filter the test's events by time, and say so). I will run the box test again on the Mac when you hand back."
 test_plan:
   entries:
     - kind: "automated"
@@ -52,10 +55,6 @@ test_plan:
     - kind: "manual"
       check: "kill the npm Safe-Chain process in the running Safe-Chain box, then start a story in an office without a package cache"
       expect: "the install passes; the log shows the process was started again"
-park:
-  reason: "ambiguous-spec"
-  from: "In Progress"
-  note: "Code and unit tests are done and `bun run verify` is green. Criteria 3 and 4 need a real Safe-Chain box, which runs only on macOS with Apple container. I wrote that box test but could not run it on this Linux box, so I report it as unmet rather than claim a result. Please run it by hand on macOS: `DIPO_TEST_BOX=1 bun test packages/engine/test/box/safe-chain-restart.box.test.ts`.\n\nWhat changed:\n- `SafeChainRestarts.check()` looks, in the box, for each Safe-Chain process of the current generation. It runs every 10 s (`SAFE_CHAIN_CHECK_INTERVAL_MS`), when a registry tunnel was closed with no byte, and before a box's install.\n- When a process is missing, `check()` writes one warn line and raises one `safeChainProcessEnded` route event per missing process. Each carries the ecosystem and the log tail. `runs.ts` turns the event into a warn `engine.notice` for every run whose box uses the route.\n- `check()` then starts a new generation through the DIPO-625 restart. The restart is now single-flight, and a check-triggered restart replaces the scheduled leaf-lifetime restart timer instead of doubling it. While it runs, registry tunnels wait as for a switch.\n- A failed restart still ends the route through `#end`, and the end reason is kept for later checks.\n- `web-proxy.ts`: a registry tunnel whose forwarder closes before any byte is answered 502 with `the Safe-Chain box did not answer` and starts the check.\n- `RunningBoxWebRoute.ready()` is new. `BoxWorkers.install` calls it before the install. It waits for a restart, or fails at once with the reason."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -78,4 +77,6 @@ Parked 2026-12-13 10:38 UTC: ambiguous-spec
 - Review rounds: 0, failed 0 of 3
 - Budget used: 159,039 of 800,000 tokens; 43 of 200 turns; 7 of 90 minutes
 - Last good commit: 8f1517994ad0e869438c8a5519ac0de69c7e40c1
+
+Resumed 2026-12-13 10:49 UTC; grants: none; note: I ran the box test on the Mac (DIPO_TEST_BOX=1, packages/engine/test/box/safe-chain-restart.box.test.ts) on your branch and on main. Your branch: 5 pass, 3 fail. Main: 4 pass, 3 fail, the same three.…
 <!-- SECTION:NOTES:END -->
