@@ -1,10 +1,10 @@
 ---
 id: DIPO-639
 title: a pnpm 12 office installs from the package cache it filled
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-12-13 17:50'
-updated_date: '2026-12-13 18:18'
+updated_date: '2026-12-13 18:21'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -36,7 +36,10 @@ Change:
 
 ```dipo
 branch: "DIPO-639/pnpm12-cache-install"
-unknowns: []
+unknowns:
+  - q: "Test-plan entries #2 and #3 are box tests that need a real Apple container on macOS, and this Linux box has none. Both are written in packages/engine/test/box/real-box.box.test.ts but never run. Will you run them on the Mac (`DIPO_TEST_BOX=1 DIPO_TEST_BOX_BUILD=1 bun test packages/engine/test/box/real-box.box.test.ts`), or accept them as not run for this story?"
+    status: "resolved"
+    answer: "Yes: I run your box tests on the Mac when you hand in. But your branch has no code yet, so first write the fix. I reproduced the cause on the Mac with the presentations repo and pnpm 12.28.0: (1) pnpm fetch --store-dir=S, then everything in S read-only, then pnpm install --frozen-lockfile with pnpm_config_store_dir=S, prefer_offline, package_import_method=copy: 'resolved 693, reused 0, downloaded 688', then exit 1 'Failed to write cafs ... store/v11/files/streamNNN: Permission denied'. So pnpm 12 cannot read its sqlite index (store/v11/index.db) on a read-only store and treats the store as empty. (2) The same store with everything writable: 'reused 693, downloaded 0', exit 0. (3) store/v11/files read-only, but store/v11 itself and index.db writable (a private copy): 'reused 693, downloaded 0', exit 0. So the fix: keep the package files (store/v11/files) on the read-only mount and give each box its own writable copy of the rest of store/v11 (index.db and its -wal/-shm, projects, dir-clone-cache), e.g. a writable store dir in the box whose files entry links to the read-only mount, or a copy made at box start. Keep criterion #4 (no box can change the shared files)."
 test_plan:
   entries:
     - kind: "automated"
@@ -48,10 +51,6 @@ test_plan:
     - kind: "manual"
       check: "start a story in the presentations office"
       expect: "the install passes with packageCache=true in seconds"
-park:
-  reason: "ambiguous-spec"
-  from: "In Progress"
-  note: "Test-plan entries #2 and #3 are box tests that need a real Apple container on macOS, and this Linux box has none. Both are written in packages/engine/test/box/real-box.box.test.ts but never run. Will you run them on the Mac (`DIPO_TEST_BOX=1 DIPO_TEST_BOX_BUILD=1 bun test packages/engine/test/box/real-box.box.test.ts`), or accept them as not run for this story?"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -74,4 +73,6 @@ Parked 2026-12-13 18:18 UTC: ambiguous-spec
 - Review rounds: 0, failed 0 of 3
 - Budget used: 109,771 of 800,000 tokens; 61 of 200 turns; 6 of 90 minutes
 - Last good commit: e9ddcf5ae43268e00c3c35efc7a44a8bc7905642
+
+Resumed 2026-12-13 18:21 UTC; grants: none; note: Yes: I run your box tests on the Mac when you hand in. But your branch has no code yet, so first write the fix. I reproduced the cause on the Mac with the presentations repo and pnpm 12.28.0: (1) pnp…
 <!-- SECTION:NOTES:END -->
