@@ -3,10 +3,10 @@ id: DIPO-638
 title: >-
   a box token check that only timed out is tried again before it holds every
   start
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-12-13 16:04'
-updated_date: '2026-12-13 19:20'
+updated_date: '2026-12-13 19:27'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -52,6 +52,10 @@ test_plan:
       check: "(unit) an export that times out on every try holds, sticky, with the tries in the notice; a token found holds at once; another failure holds at once"
     - kind: "automated"
       check: "(box) fail closed against a real box: a box with the token in its files holds at once; a box whose export is made to time out three times holds"
+park:
+  reason: "ambiguous-spec"
+  from: "In Progress"
+  note: "Entry #3 can only run on a Mac with Apple container. Should I report it as a manual entry for you to run with DIPO_TEST_BOX=1 bun test packages/engine/test/box/real-box.box.test.ts, or do you want it run another way?"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -62,3 +66,16 @@ test_plan:
 - [ ] #3 A token check that timed out is tried again, up to three times with a longer deadline, before the sticky hold applies. While it tries, the adapter is held with a non-sticky box-token pause that a passing try lifts. A daemon restart during the tries leaves the hold sticky (fail closed)
 - [ ] #4 A token found in the box environment holds at once, sticky, even when the file export timed out in the same check, with a test
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-13 19:27 UTC: ambiguous-spec
+- Detail: Entry #3 can only run on a Mac with Apple container. Should I report it as a manual entry for you to run with DIPO_TEST_BOX=1 bun test packages/engine/test/box/real-box.box.test.ts, or do you want it…
+- Run: run_01M9RDHX20G73THNJ39H0HNWGT
+- Criteria met: 4 of 4 (as the worker reported them)
+- Loops: 1 of 5; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 116,283 of 800,000 tokens; 40 of 200 turns; 7 of 90 minutes
+- Last good commit: ec119f4da1fc23b88d1436f9737b5e4dfcc3c629
+<!-- SECTION:NOTES:END -->
