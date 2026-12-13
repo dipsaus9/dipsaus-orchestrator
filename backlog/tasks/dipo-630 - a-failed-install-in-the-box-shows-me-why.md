@@ -1,10 +1,10 @@
 ---
 id: DIPO-630
 title: a failed install in the box shows me why
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-13 09:42'
-updated_date: '2026-12-13 10:25'
+updated_date: '2026-12-13 10:34'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -16,6 +16,15 @@ references:
   - packages/engine/src/worktree/claim.ts
   - packages/engine/src/box/verify.ts
   - packages/engine/src/log/logger.ts
+modified_files:
+  - packages/engine/src/box/lifetime.ts
+  - packages/engine/src/box/verify.ts
+  - packages/engine/src/run/launch.ts
+  - packages/engine/src/worktree/claim.ts
+  - packages/engine/test/box/lifetime.test.ts
+  - packages/engine/test/box/output-block.test.ts
+  - packages/engine/test/box/workers.test.ts
+  - packages/engine/test/worktree/claim.test.ts
 priority: high
 type: bug
 ordinal: 583000
@@ -61,3 +70,18 @@ test_plan:
 - [x] #2 The lines are secret-redacted, cleaned by the existing cleaner and fenced as the box's untrusted output; verify.ts's comment says so
 - [x] #3 The log keeps the output at debug level, and a passing install changes nothing
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-13 10:34 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 86,232 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
