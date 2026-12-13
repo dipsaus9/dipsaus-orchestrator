@@ -1,10 +1,10 @@
 ---
 id: DIPO-635
 title: the package proxy survives a download that breaks off
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-13 10:51'
-updated_date: '2026-12-13 10:54'
+updated_date: '2026-12-13 10:57'
 labels:
   - 'tier:M'
   - 'role:developer'
