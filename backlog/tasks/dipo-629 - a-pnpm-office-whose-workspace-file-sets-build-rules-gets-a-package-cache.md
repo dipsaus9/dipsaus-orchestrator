@@ -1,10 +1,10 @@
 ---
 id: DIPO-629
 title: a pnpm office whose workspace file sets build rules gets a package cache
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-12-13 09:42'
-updated_date: '2026-12-13 10:06'
+updated_date: '2026-12-13 10:12'
 labels:
   - 'tier:S'
   - 'role:developer'
@@ -39,7 +39,10 @@ Not in this story: other pnpm keys, and running build scripts in the fill.
 
 ```dipo
 branch: "DIPO-629/pnpm-cache-build-rules"
-unknowns: []
+unknowns:
+  - q: "Criterion 3 and test plan #4 need a fail-closed test against a real fill box, and this box has no container backend. Should it be written as a *.box.test.ts or *.ci.test.ts that only CI or a macOS host can run? If so, which one, and is there an existing real-fill test to extend?"
+    status: "resolved"
+    answer: "Write it as a *.box.test.ts, not *.ci.test.ts: CI is Linux only and has no container backend. Extend packages/engine/test/box/real-box.box.test.ts beside the DIPO-267 test 'fills the office package cache in a fill box through the web route' (around line 535): same setup, but a small pnpm project whose pnpm-workspace.yaml has packages plus allowBuilds naming a dependency with an install script that would write a marker file; assert the cache fills and the marker does not exist. Box tests register only with DIPO_TEST_BOX=1 on a macOS host, so in your box make sure it type-checks and lints (bun run verify skips it); the maintainer runs it on the Mac. The unit tests in packages/engine/test/box/cache-input.test.ts carry the refusal forms."
 test_plan:
   entries:
     - kind: "automated"
@@ -53,10 +56,6 @@ test_plan:
     - kind: "manual"
       check: "start a story in the presentations office"
       expect: "no run.packageCacheSkipped notice; the install passes with packageCache=true in the log"
-park:
-  reason: "ambiguous-spec"
-  from: "In Progress"
-  note: "Criterion 3 and test plan #4 need a fail-closed test against a real fill box, and this box has no container backend. Should it be written as a *.box.test.ts or *.ci.test.ts that only CI or a macOS host can run? If so, which one, and is there an existing real-fill test to extend?"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -78,4 +77,6 @@ Parked 2026-12-13 10:06 UTC: ambiguous-spec
 - Review rounds: 0, failed 0 of 3
 - Budget used: 29,615 of 500,000 tokens; 12 of 90 turns; 0 of 45 minutes
 - Last good commit: 8d1bea4ca75659f4d0ab445b133da2dd1316fc58
+
+Resumed 2026-12-13 10:12 UTC; grants: none; note: Write it as a *.box.test.ts, not *.ci.test.ts: CI is Linux only and has no container backend. Extend packages/engine/test/box/real-box.box.test.ts beside the DIPO-267 test 'fills the office package c…
 <!-- SECTION:NOTES:END -->
