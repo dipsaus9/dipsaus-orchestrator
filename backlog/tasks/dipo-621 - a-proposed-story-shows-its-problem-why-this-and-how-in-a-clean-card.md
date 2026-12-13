@@ -3,10 +3,10 @@ id: DIPO-621
 title: >-
   a proposed story's card shows the problem, the solution and the how at a
   glance
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-11 14:59'
-updated_date: '2026-12-13 09:30'
+updated_date: '2026-12-13 10:12'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -17,6 +17,11 @@ references:
   - packages/tui/src/keys.ts
   - packages/contract/src/work.ts
   - docs/decisions/0022-planning-sessions.md
+modified_files:
+  - docs/decisions/0022-planning-sessions.md
+  - packages/tui/src/chat-talk.ts
+  - packages/tui/src/planning.test.tsx
+  - packages/tui/src/planning.tsx
 priority: medium
 type: feature
 ordinal: 575000
@@ -63,3 +68,18 @@ test_plan:
 - [x] #2 The other brief fields, the lists, the criteria, the test plan and the dependencies fold behind one key that leaves the ask's keys unchanged
 - [x] #3 Unfocused cards keep their kind and problem line, a proposal stored before the brief still renders, and ADR 0022's card sentence is rewritten with a Replaced line
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-13 10:12 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 95,029 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
