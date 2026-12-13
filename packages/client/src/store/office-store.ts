@@ -164,7 +164,12 @@ export interface OfficeStoreState {
    * The engine's view of a thread that failed to start ends with it, so each failed mark any view
    * carried is kept here for the chat to show.
    */
-  readonly chatFailed: Readonly<Record<string, string>>;
+  readonly chatFailed: Readonly<Record<string, FailedChatMessage>>;
+  /**
+   * How the last thread whose view ended ended (DIPO-626), kept after the view is dropped and until
+   * a view of the same thread is open again; null before any.
+   */
+  readonly planningEnd: PlanningEnd | null;
   /** The planning lane's open changes and the backlog PR they wait on (DIPO-481); null when none. */
   readonly lane: LaneProgress | null;
   /** What the office is busy with outside story runs, in the engine's order (DIPO-527, DIPO-528). */
@@ -199,6 +204,22 @@ export interface OfficeStoreState {
    * (DIPO-120).
    */
   readonly database: DatabaseUnavailableDetails | null;
+}
+
+/** A chat message whose model session did not start, as the view's `queued` listed it (DIPO-626). */
+export interface FailedChatMessage {
+  readonly text: string;
+  /** The thread (planning session) the message was held for. */
+  readonly thread: string;
+  readonly at: string;
+  readonly reason: string;
+}
+
+/** The ending of a thread whose view was dropped (DIPO-626). */
+export interface PlanningEnd {
+  readonly thread: string;
+  readonly reason: string;
+  readonly detail?: string;
 }
 
 /** One `background.changed` ticker line the engine built, with the time of its event. */
@@ -254,6 +275,7 @@ const EMPTY_OFFICE = {
   planning: null,
   planningContinuing: false,
   chatFailed: {},
+  planningEnd: null,
   lane: null,
   background: [],
   backgroundLines: [],
@@ -986,7 +1008,18 @@ export class OfficeStore {
           // A full context continues in a fresh model session: the view stays until it starts (DIPO-490).
           if (data.data.reason === "context-full") {
             this.#update({ planning: data.data.view, planningContinuing: true });
-          } else this.#update({ planning: null, planningContinuing: false });
+          } else {
+            const { view } = data.data;
+            this.#update({
+              planning: null,
+              planningContinuing: false,
+              planningEnd: {
+                thread: view.session ?? view.run,
+                reason: data.data.reason,
+                ...(view.detail === undefined ? {} : { detail: view.detail }),
+              },
+            });
+          }
         }
         return true;
       }
@@ -1027,13 +1060,24 @@ export class OfficeStore {
   /** Keeps the failed marks of the view's `queued` messages (DIPO-558). */
   #noteFailed(view: PlanningView): void {
     const failed = (view.queued ?? []).filter(
-      (item) => item.failed !== undefined && this.#state.chatFailed[item.id] !== item.failed,
+      (item) =>
+        item.failed !== undefined && this.#state.chatFailed[item.id]?.reason !== item.failed,
     );
     if (failed.length === 0) return;
     this.#update({
       chatFailed: {
         ...this.#state.chatFailed,
-        ...Object.fromEntries(failed.map((item) => [item.id, item.failed ?? ""])),
+        ...Object.fromEntries(
+          failed.map((item) => [
+            item.id,
+            {
+              text: item.text,
+              thread: view.session ?? view.run,
+              at: item.at,
+              reason: item.failed ?? "",
+            },
+          ]),
+        ),
       },
     });
   }
@@ -1041,7 +1085,16 @@ export class OfficeStore {
   /** Replaces the planning view of its session; an ended session is no longer open. */
   #putPlanning(view: PlanningView): void {
     const ended = view.state === "ended";
-    this.#update({ planning: ended ? null : view, planningContinuing: false });
+    const end: PlanningEnd | null = ended
+      ? {
+          thread: view.session ?? view.run,
+          reason: view.ended ?? "",
+          ...(view.detail === undefined ? {} : { detail: view.detail }),
+        }
+      : this.#state.planningEnd?.thread === (view.session ?? view.run)
+        ? null
+        : this.#state.planningEnd;
+    this.#update({ planning: ended ? null : view, planningContinuing: false, planningEnd: end });
   }
 
   /** Replaces the run's view by `run`. */

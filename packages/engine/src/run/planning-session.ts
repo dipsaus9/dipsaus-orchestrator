@@ -675,6 +675,8 @@ interface Continued {
 
 /** One open planning session of this daemon. */
 interface Open {
+  /** The held messages this model session started for: marked failed when its start is refused. */
+  readonly carried: readonly Held[];
   readonly office: OfficeId;
   readonly handle: OfficeHandle;
   readonly run: RunId;
@@ -3353,6 +3355,7 @@ export class PlanningSessions {
     );
     const startedAt = deps.clock.now();
     const open: Open = {
+      carried: args.messages ?? [],
       office,
       handle,
       run,
@@ -3749,6 +3752,7 @@ export class PlanningSessions {
           this.#activity(open, events);
           for (const event of events) {
             if (event.t === "initRejected" || event.t === "startRefused") {
+              if (open.turns === 0) this.#markFailed(open, open.carried, event.reason);
               void this.#stop(open, {
                 reason: open.turns === 0 ? "start-failed" : "exited",
                 detail: event.reason,
