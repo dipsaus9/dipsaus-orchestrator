@@ -533,11 +533,27 @@ function checkPnpmLock(text: string): void {
   }
 }
 
-/** The workspace file dipo writes for pnpm: `packages`, `catalog` and `catalogs`, after its checks. */
+/** Build rules decide which scripts run at install, never what resolves: accepted, not written. */
+const PNPM_BUILD_RULE_KEYS: ReadonlySet<string> = new Set([
+  "allowBuilds",
+  "onlyBuiltDependencies",
+  "ignoredBuiltDependencies",
+  "neverBuiltDependencies",
+]);
+
+/**
+ * The workspace file dipo writes for pnpm: `packages`, `catalog` and `catalogs`, after its checks.
+ * The build-rule keys are accepted and left out.
+ */
 function pnpmWorkspace(text: string): ProjectFile {
   const workspace = parseYaml(PNPM_WORKSPACE, text);
   for (const key of Object.keys(workspace)) {
-    if (key !== "packages" && key !== "catalog" && key !== "catalogs") {
+    if (
+      key !== "packages" &&
+      key !== "catalog" &&
+      key !== "catalogs" &&
+      !PNPM_BUILD_RULE_KEYS.has(key)
+    ) {
       refuse(
         `${PNPM_WORKSPACE} sets ${key}; dipo fills a cache only for a workspace file with packages, catalog and catalogs.`,
         {
