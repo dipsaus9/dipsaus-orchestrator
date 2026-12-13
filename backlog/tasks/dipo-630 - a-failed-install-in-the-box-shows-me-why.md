@@ -1,10 +1,10 @@
 ---
 id: DIPO-630
 title: a failed install in the box shows me why
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-13 09:42'
-updated_date: '2026-12-13 10:17'
+updated_date: '2026-12-13 10:25'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -57,7 +57,7 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A failed install in a story box shows its last 20 output lines in the claim's setup-failed notice, after its one-line text
-- [ ] #2 The lines are secret-redacted, cleaned by the existing cleaner and fenced as the box's untrusted output; verify.ts's comment says so
-- [ ] #3 The log keeps the output at debug level, and a passing install changes nothing
+- [x] #1 A failed install in a story box shows its last 20 output lines in the claim's setup-failed notice, after its one-line text
+- [x] #2 The lines are secret-redacted, cleaned by the existing cleaner and fenced as the box's untrusted output; verify.ts's comment says so
+- [x] #3 The log keeps the output at debug level, and a passing install changes nothing
 <!-- AC:END -->
