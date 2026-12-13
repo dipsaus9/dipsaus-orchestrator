@@ -1,10 +1,10 @@
 ---
 id: DIPO-634
 title: dipo restarts a package proxy process that stopped
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-13 10:22'
-updated_date: '2026-12-13 10:29'
+updated_date: '2026-12-13 10:31'
 labels:
   - 'tier:M'
   - 'role:developer'
