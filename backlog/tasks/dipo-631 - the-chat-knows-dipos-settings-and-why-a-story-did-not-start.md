@@ -1,10 +1,10 @@
 ---
 id: DIPO-631
 title: the chat knows dipo's settings and why a story did not start
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-13 09:48'
-updated_date: '2026-12-13 20:44'
+updated_date: '2026-12-13 20:52'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -19,6 +19,15 @@ references:
   - packages/engine/src/workers/claude-cli/tools.ts
   - packages/tui/src/palette.tsx
   - docs/decisions/0025-chat-dipo-tools.md
+modified_files:
+  - docs/decisions/0025-chat-dipo-tools.md
+  - packages/engine/src/config/settings.ts
+  - packages/engine/src/create/runs.ts
+  - packages/engine/src/run/chat-tools.ts
+  - packages/engine/src/views/history.ts
+  - packages/engine/src/workers/claude-cli/tools.ts
+  - packages/engine/test/run/chat-tools-history.test.ts
+  - packages/engine/test/run/chat-tools-settings.test.ts
 priority: medium
 type: feature
 ordinal: 584000
@@ -71,3 +80,18 @@ test_plan:
 - [x] #4 The history tool shows a start that stopped in setup with its reason, and a run without the package cache with its reason
 - [x] #5 ADR 0025 lists the settings tool, the new tool count and the wider history row
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-13 20:52 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 116,621 of 800,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 0
+<!-- SECTION:FINAL_SUMMARY:END -->
