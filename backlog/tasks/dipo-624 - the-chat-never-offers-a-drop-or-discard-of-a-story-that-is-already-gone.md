@@ -1,10 +1,10 @@
 ---
 id: DIPO-624
 title: the chat never offers a drop or discard card that cannot do anything
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-11 15:19'
-updated_date: '2026-12-11 15:23'
+updated_date: '2026-12-13 09:22'
 labels:
   - 'tier:S'
   - 'role:developer'
