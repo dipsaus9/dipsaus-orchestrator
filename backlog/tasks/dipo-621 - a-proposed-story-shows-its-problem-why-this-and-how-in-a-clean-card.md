@@ -3,10 +3,10 @@ id: DIPO-621
 title: >-
   a proposed story's card shows the problem, the solution and the how at a
   glance
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-11 14:59'
-updated_date: '2026-12-13 09:20'
+updated_date: '2026-12-13 09:23'
 labels:
   - 'tier:M'
   - 'role:developer'
