@@ -164,7 +164,11 @@ export function askSpans(options: {
   readonly planning: Planning;
   readonly width: number;
   readonly ascii: boolean;
-  readonly proposalLines: (item: PlanningProposalView) => readonly string[];
+  readonly proposalLines: (
+    item: PlanningProposalView,
+    focused: boolean,
+    more: boolean,
+  ) => readonly string[];
 }): Span[][] {
   const { planning, width, ascii } = options;
   const asking = planning.asking;
@@ -180,13 +184,22 @@ export function askSpans(options: {
       ? cardAsk(text as ChatCardView)
       : proposalAsk(
           text as PlanningProposalView,
-          options.proposalLines(text as PlanningProposalView),
+          options.proposalLines(text as PlanningProposalView, true, asking.more),
         );
-  const body = ask.body.flatMap((line) =>
-    wrapSpans([{ text: line.replace(/\s+/g, " ").trim() }], Math.max(10, width - 3), {
-      indent: 0,
-    }).map((row): Span[] => [{ text: "   " }, ...row]),
-  );
+  // A line that opens with a section label, or with spaces, wraps under its own text (DIPO-621).
+  const body = ask.body.flatMap((line) => {
+    const hang = /^(?:(?:PROBLEM|SOLUTION|HOW) +| {10,})/.exec(line)?.[0].length ?? 0;
+    const flat = line.replace(/\s+/g, " ").trim();
+    const label = line.slice(0, hang).trim();
+    return wrapSpans(
+      [{ text: label === "" ? flat : flat.slice(label.length).trim() }],
+      Math.max(10, width - 3),
+      {
+        prefix: [{ text: label === "" ? " ".repeat(hang) : label.padEnd(hang) }],
+        indent: hang,
+      },
+    ).map((row): Span[] => [{ text: "   " }, ...row]);
+  });
   const effect: Span[][] =
     ask.effect === ""
       ? []

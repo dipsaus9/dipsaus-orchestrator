@@ -37,6 +37,7 @@ import {
   type PlanningProposalView,
   type PlanningQuestionBlock,
   type PlanningSummary,
+  type PlanningTestPlan,
   type OfficeId,
   type PlanningView,
   type RunId,
@@ -448,6 +449,16 @@ export interface Asking {
   readonly n: number;
   /** The choice the cursor is on, 0 to 2. */
   readonly choice: number;
+  /** The folded part of a proposal's card is open (DIPO-621). */
+  readonly more: boolean;
+}
+
+/** The key that opens and closes the rest of a proposal's card (DIPO-621). */
+export const FOLD_KEY = "d";
+
+/** True for the fold key on a proposal's card; a command card has nothing folded. */
+function foldsCard(text: string, kind: Asking["kind"]): boolean {
+  return text === FOLD_KEY && kind === "proposal";
 }
 
 /** What the card keys need of the input. */
@@ -558,8 +569,13 @@ function useCards(
     choice: 0,
   });
   const choice = moved.name === name ? moved.choice : 0;
+  const [folded, setFolded] = useState<{ readonly name: string | null; readonly open: boolean }>({
+    name: null,
+    open: false,
+  });
+  const more = folded.name === name && folded.open;
   const asking: Asking | null =
-    first === null || edits.editing !== null ? null : { ...first, choice };
+    first === null || edits.editing !== null ? null : { ...first, choice, more };
 
   const decide = (proposal: number, command: "planning.confirm" | "planning.decline") => {
     if (input.sending || args.refusedOffline()) return;
@@ -615,6 +631,7 @@ function useCards(
     else if (key.downArrow) move(choice + 1);
     else if (key.return) pick(choice);
     else if (key.escape) pick(choices - 1);
+    else if (foldsCard(text, asking.kind)) setFolded({ name, open: !more });
     else if (/^[1-3]$/.test(text) && Number(text) <= choices) pick(Number(text) - 1);
     return true;
   };
@@ -1495,33 +1512,18 @@ function briefLine(proposal: PlanningProposalView["proposal"]): string | null {
 }
 
 /**
- * The rows of a focused card's summary: the brief, then what it does not do, each ADR line and the
- * risks. A summary stored before the brief has the lists only.
+ * The rows of the summary of a focused card stored before the brief (DIPO-615): what it does not
+ * do, each ADR line and the risks.
  */
 function summaryRows(
   proposal: PlanningProposalView["proposal"],
   width: number,
   ellipsis: string,
-  tier?: string,
 ): Row[] {
   const rows: Row[] = [];
   const add = (text: string, role: Role = "fg") =>
     rows.push({ text: truncate(text, width, ellipsis), role });
   for (const { label, summary } of summariesOf(proposal)) {
-    const { brief } = summary;
-    if (brief !== undefined) {
-      add(`    ${label}change: ${brief.change}`);
-      add(`    ${label}problem: ${brief.problem}`);
-      add(`    ${label}cause: ${brief.cause}`);
-      add(`    ${label}seen: ${brief.seen}`);
-      add(`    ${label}origin: ${brief.origin}`);
-      add(`    ${label}fix: ${brief.fix}`);
-      brief.how
-        .split("\n")
-        .forEach((line, at) => add(`    ${at === 0 ? `${label}how: ` : "  "}${line}`));
-      add(`    ${label}effort${tier === undefined ? "" : ` (tier ${tier})`}: ${brief.effort}`);
-      add(`    ${label}architecture: ${brief.architecture}`);
-    }
     add(`    ${label}does not do:`, "dim");
     if (summary.notDoing.length === 0) add("      none");
     for (const item of summary.notDoing) add(`      - ${item}`);
@@ -1681,20 +1683,141 @@ function reviewWords(item: PlanningProposalView): string[] {
  * The words of a proposal: its title and tier, why, what it changes and what failed. Only the
  * focused card, the one that asks, shows its summary; any other shows the kind and the problem.
  */
-export function proposalWords(item: PlanningProposalView, focused = true): string[] {
+export function proposalWords(item: PlanningProposalView, focused = true, more = false): string[] {
   const { title, tier } = proposalHead(item.proposal);
+  const brief = briefOf(item.proposal);
+  if (focused && brief !== null) {
+    return [...briefCard(item, brief, tier, more), ...reviewWords(item), ...failedWords(item)];
+  }
   const lines = [`${title}${tier === undefined ? "" : ` · ${tier}`}`, firstLine(item.proposal)];
   if (item.proposal.kind === "fix") lines.push(`cause: ${item.proposal.cause}`);
   if (focused) {
-    const summary = summaryRows(item.proposal, 10_000, "…", tier?.split(" · ")[0]);
+    const summary = summaryRows(item.proposal, 10_000, "…");
     lines.push(...summary.map((row) => row.text.slice(2)));
   } else {
     const line = briefLine(item.proposal);
     if (line !== null) lines.push(line);
   }
   lines.push(...reviewWords(item));
-  if (item.state === "failed") lines.push(`failed: ${item.detail ?? "not filed"}`);
+  lines.push(...failedWords(item));
   return lines;
+}
+
+function failedWords(item: PlanningProposalView): string[] {
+  return item.state === "failed" ? [`failed: ${item.detail ?? "not filed"}`] : [];
+}
+
+/** The first brief a proposal carries, or null for one stored before the brief (DIPO-615). */
+function briefOf(proposal: PlanningProposalView["proposal"]): PlanningSummary["brief"] | null {
+  return (
+    summariesOf(proposal).find(({ summary }) => summary.brief !== undefined)?.summary.brief ?? null
+  );
+}
+
+/** The width of the label column of a focused card's sections (DIPO-621). */
+export const LABEL_WIDTH = 10;
+
+/**
+ * A focused story card (DIPO-621): a header line, the title, then the problem with its cause, the
+ * solution and the how, numbered, each in a label column that wraps under its text; one folded line
+ * says what else the card holds, and `more` lists it.
+ */
+function briefCard(
+  item: PlanningProposalView,
+  brief: NonNullable<PlanningSummary["brief"]>,
+  tier: string | undefined,
+  more: boolean,
+): string[] {
+  const { proposal } = item;
+  const story = (proposal.kind === "split" ? proposal.story : proposal) as Partial<{
+    type: string;
+    milestone: string;
+  }>;
+  const header = [
+    `#${item.n}`,
+    proposal.kind,
+    story.type,
+    tier?.split(" · ")[0],
+    story.milestone,
+  ].filter((part) => part !== undefined);
+  const label = (name: string, text: string) => `${name.padEnd(LABEL_WIDTH)}${text}`;
+  const pad = " ".repeat(LABEL_WIDTH);
+  const how = brief.how.split("\n");
+  const lines = [
+    header.join(" · "),
+    proposalHead(proposal).title,
+    "",
+    label("PROBLEM", brief.problem),
+    `${pad}cause: ${brief.cause}`,
+    label("SOLUTION", brief.fix),
+    ...how.map((line, at) => (at === 0 ? label("HOW", `1. ${line}`) : `${pad}${at + 1}. ${line}`)),
+  ];
+  const rest = foldedRows(proposal, tier?.split(" · ")[0]);
+  if (!more) return [...lines, "", `${FOLD_KEY} shows more: ${rest.names.join(", ")}`];
+  return [...lines, "", `${FOLD_KEY} hides: ${rest.names.join(", ")}`, ...rest.rows];
+}
+
+/** What the fold holds: its words for the folded line, and its rows when it is open. */
+function foldedRows(
+  proposal: PlanningProposalView["proposal"],
+  tier: string | undefined,
+): { names: string[]; rows: string[] } {
+  const names = ["the other brief fields", "the lists"];
+  const rows: string[] = [];
+  for (const { label, summary } of summariesOf(proposal)) {
+    const { brief } = summary;
+    if (brief !== undefined) {
+      rows.push(`${label}change: ${brief.change}`);
+      rows.push(`${label}seen: ${brief.seen}`);
+      rows.push(`${label}origin: ${brief.origin}`);
+      rows.push(`${label}effort${tier === undefined ? "" : ` (tier ${tier})`}: ${brief.effort}`);
+      rows.push(`${label}architecture: ${brief.architecture}`);
+    }
+    rows.push(`${label}does not do:`);
+    if (summary.notDoing.length === 0) rows.push("  none");
+    for (const item of summary.notDoing) rows.push(`  - ${item}`);
+    rows.push(`${label}ADR lines that change:`);
+    if (summary.adrLines.length === 0) rows.push("  none");
+    for (const line of summary.adrLines) {
+      rows.push(`  - ${line.file}, section ${line.section}`);
+      rows.push(`    was: ${line.quote ?? "(new line)"}`);
+      rows.push(`    becomes: ${line.becomes}`);
+    }
+    rows.push(`${label}risks:`);
+    if (summary.risks.length === 0) rows.push("  none");
+    for (const risk of summary.risks) rows.push(`  - ${risk.kind}: ${risk.text}`);
+  }
+  const body = (proposal.kind === "split" ? proposal.story : proposal) as Partial<{
+    storyLine: string;
+    criteria: string[];
+    testPlan: PlanningTestPlan;
+    dependencies: string[];
+  }>;
+  if (body.storyLine !== undefined) {
+    rows.push(`story line: ${body.storyLine}`);
+  }
+  if (body.criteria !== undefined) {
+    names.push("criteria");
+    rows.push("criteria:");
+    body.criteria.forEach((criterion, at) => rows.push(`  ${at + 1}. ${criterion}`));
+  }
+  const plan = body.testPlan;
+  if (plan !== undefined) {
+    names.push("test plan");
+    rows.push("test plan:");
+    if ("entries" in plan) {
+      for (const entry of plan.entries) {
+        rows.push(
+          `  - ${entry.kind}: ${entry.check}${entry.expect === undefined ? "" : ` (expect: ${entry.expect})`}`,
+        );
+      }
+    } else rows.push(`  not applicable: ${plan.notApplicable}`);
+  }
+  if (body.dependencies !== undefined && body.dependencies.length > 0) {
+    names.push("dependencies");
+    rows.push(`dependencies: ${body.dependencies.join(", ")}`);
+  }
+  return { names, rows };
 }
 
 /** Pure: the stories fold-out (Tab): the plan's proposals with their state, and what the end will offer. */

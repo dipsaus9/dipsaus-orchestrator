@@ -326,10 +326,10 @@ describe("the planning view", () => {
     const { ui, session } = await open({ columns: 140, rows: 34, snapshots });
     await ui.press("5");
     // The first proposal asks in the place of the input; the second waits behind it.
-    const frame = await ui.waitFor("Export as CSV · M · developer");
+    const frame = await ui.waitFor("Export as CSV");
     expect(frame).toContain("Do you want to file it?");
     expect(frame).toContain("❯ 1. Yes");
-    expect(frame).toContain("As maintainer I want to export the stories as a CSV file");
+    expect(frame).toContain("PROBLEM   The probe fails on a short file");
     expect(frame).toContain("refused a proposal at");
     expect(frame).not.toContain("Export as XML");
     expect(frame).not.toContain("> _");
@@ -360,7 +360,7 @@ describe("the planning view", () => {
     session
       .active(STREAM)
       ?.options.onEvent(officeEvent(120, "planning.updated", { run: RUN, view: declined }));
-    await ui.waitFor("Export as XML · S · developer");
+    await ui.waitFor("Export as XML");
 
     // 1 files it.
     session.commandReply = (name) =>
@@ -390,7 +390,7 @@ describe("the planning view", () => {
     ]);
     const { ui, session } = await open({ columns: 140, rows: 34, snapshots });
     await ui.press("5");
-    await ui.waitFor("Export as XML · S · developer");
+    await ui.waitFor("Export as XML");
     await ui.press("2");
     const editing = await ui.waitFor("editing proposal 2:");
     expect(editing).toContain("briefArchitecture: none");
@@ -425,7 +425,7 @@ describe("the planning view", () => {
     ]);
     const { ui, session } = await open({ columns: 140, rows: 34, snapshots });
     await ui.press("5");
-    await ui.waitFor("Export as XML · S · developer");
+    await ui.waitFor("Export as XML");
     await ui.press("2");
     await ui.waitFor("editing proposal 2:");
     await ui.press("escape");
@@ -448,7 +448,9 @@ describe("the planning view", () => {
     ]);
     const { ui } = await open({ columns: 140, rows: 50, snapshots });
     await ui.press("5");
-    const frame = await ui.waitFor("Export as CSV · M");
+    await ui.waitFor("Export as CSV");
+    await ui.press("d");
+    const frame = await ui.waitFor("d hides");
     expect(frame).toContain("As maintainer I want to export the stories as a CSV file");
     expect(frame).toContain("- It does not export Done stories");
     expect(frame).toContain("- docs/decisions/0012-story-standard.md, section 1. Story fields");
@@ -458,6 +460,41 @@ describe("the planning view", () => {
     expect(frame).toContain("- spend: Each session reads one more file");
     // The next proposal waits behind it.
     expect(frame).not.toContain("Export as XML");
+  });
+
+  it("opens and closes the rest of the card with d and leaves the ask's keys as they were (DIPO-621)", async () => {
+    const snapshots = new Map([
+      [
+        OFFICES.dipsaus,
+        {
+          ...golden(),
+          planning: planningView({
+            proposals: [withSummary(1, "Export as CSV"), withSummary(2, "Export as XML")],
+          } as Partial<PlanningView>),
+        },
+      ],
+    ]);
+    const { ui, session } = await open({ columns: 140, rows: 50, snapshots });
+    await ui.press("5");
+    const closed = await ui.waitFor("d shows more");
+    expect(closed).not.toContain("origin: DIPO-100");
+    await ui.press("d");
+    const opened = await ui.waitFor("d hides");
+    expect(opened).toContain("origin: DIPO-100");
+    expect(opened).toContain("- It does not export Done stories");
+    await ui.press("d");
+    await ui.waitFor("d shows more");
+    expect(ui.frame()).not.toContain("origin: DIPO-100");
+    // The ask still moves with Down and files with its digit.
+    await ui.press("down");
+    await ui.waitFor("❯ 2. Edit it first");
+    await ui.press("1");
+    for (let i = 0; i < 100 && !session.commands.some((c) => c.name === "planning.confirm"); i++) {
+      await Bun.sleep(5);
+    }
+    expect(session.commands.find((c) => c.name === "planning.confirm")?.args).toEqual({
+      proposal: 1,
+    });
   });
 
   it("shows a confirmed proposal as one line and a declined one not at all, and asks about the open ones in turn (DIPO-487)", async () => {
@@ -485,7 +522,7 @@ describe("the planning view", () => {
     expect(frame).toContain("filing… · Export as XML");
     expect(frame).not.toContain("Export as JSON");
     // The failed one asks first, as the older of the two that need a decision.
-    expect(frame).toContain("Export as YAML · S · developer");
+    expect(frame).toContain("Export as YAML");
     expect(frame).toContain("failed: lane closed it");
     expect(frame).toContain("Do you want to file it again?");
     expect(frame).not.toContain("Export as TOML");
@@ -502,8 +539,8 @@ describe("the planning view", () => {
     session
       .active(STREAM)
       ?.options.onEvent(officeEvent(120, "planning.updated", { run: RUN, view: declined }));
-    const next = await ui.waitFor("Export as TOML · M · developer");
-    expect(next).not.toContain("Export as YAML · S");
+    const next = await ui.waitFor("Export as TOML");
+    expect(next).not.toContain("Export as YAML");
   });
 
   it("opens and closes the stories fold-out on Tab, under what asks (DIPO-487)", async () => {
@@ -520,7 +557,7 @@ describe("the planning view", () => {
     ]);
     const { ui } = await open({ columns: 112, rows: 44, snapshots });
     await ui.press("5");
-    const closed = await ui.waitFor("Export as XML · S");
+    const closed = await ui.waitFor("Export as XML");
     expect(closed).not.toContain("IN THIS PLAN");
     expect(closed).not.toContain("│");
     await ui.press("tab");
@@ -1365,26 +1402,47 @@ describe("the card of a memory proposal (DIPO-599)", () => {
 });
 
 describe("a proposal's brief (DIPO-615)", () => {
-  it("shows the brief in order and then the lists on the focused card, with the tier at the effort", () => {
+  it("shows the header, the title and the problem, solution and how sections on the focused card, the rest folded", () => {
     const words = proposalWords(withSummary(1, "Export as CSV") as never);
     const at = (text: string) => words.findIndex((line) => line.includes(text));
     const order = [
-      "change: bug",
-      "problem: The probe fails on a short file",
+      "#1 · story",
+      "Export as CSV",
+      "PROBLEM  ",
       "cause: src/probe.ts:12",
+      "SOLUTION  ",
+      "HOW       1. Bound the loop",
+      "2. Add a test for a short file.",
+      "d shows more",
+    ].map(at);
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect(order.toSorted((a, b) => a - b)).toEqual(order);
+    expect(words.join("\n")).not.toContain("origin: DIPO-100");
+    expect(words.join("\n")).not.toContain("does not do:");
+  });
+
+  it("opens the rest with the fold key: the other brief fields, the lists, criteria, test plan and dependencies", () => {
+    const card = withSummary(1, "Export as CSV");
+    const full = {
+      ...card,
+      proposal: { ...card.proposal, dependencies: ["DIPO-9"] },
+    };
+    const rest = proposalWords(full as never, true, true).join("\n");
+    for (const text of [
       "seen: 2026-12-11",
       "origin: DIPO-100",
-      "fix: Stop the probe",
-      "how: Bound the loop",
-      "Add a test for a short file.",
       "effort (tier M): One loop",
       "architecture: none",
       "does not do:",
       "ADR lines that change:",
       "risks:",
-    ].map(at);
-    expect(order.every((index) => index >= 0)).toBe(true);
-    expect(order.toSorted((a, b) => a - b)).toEqual(order);
+      "criteria:",
+      "test plan:",
+      "dependencies: DIPO-9",
+      "d hides",
+    ]) {
+      expect(rest).toContain(text);
+    }
   });
 
   it("shows the kind and the problem line, and no count line, on a card that does not ask", () => {
