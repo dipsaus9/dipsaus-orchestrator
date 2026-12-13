@@ -1,10 +1,10 @@
 ---
 id: DIPO-639
 title: a pnpm 12 office installs from the package cache it filled
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-12-13 17:50'
-updated_date: '2026-12-13 18:13'
+updated_date: '2026-12-13 18:18'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -48,6 +48,10 @@ test_plan:
     - kind: "manual"
       check: "start a story in the presentations office"
       expect: "the install passes with packageCache=true in seconds"
+park:
+  reason: "ambiguous-spec"
+  from: "In Progress"
+  note: "Test-plan entries #2 and #3 are box tests that need a real Apple container on macOS, and this Linux box has none. Both are written in packages/engine/test/box/real-box.box.test.ts but never run. Will you run them on the Mac (`DIPO_TEST_BOX=1 DIPO_TEST_BOX_BUILD=1 bun test packages/engine/test/box/real-box.box.test.ts`), or accept them as not run for this story?"
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -58,3 +62,16 @@ test_plan:
 - [ ] #3 The cache stays read-only for every box, with a test that a box cannot change it
 - [ ] #4 What the read-only mount caught, and still catches, each with a test: a box writing, deleting or replacing a file in the store; a box changing the index another box reads. Bypass forms tested: a symlink or hard link from a writable index copy into the store, a rename over a store file, a writable copy shared between two boxes. Fail closed on the real mount, not a fake
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-13 18:18 UTC: ambiguous-spec
+- Detail: Test-plan entries #2 and #3 are box tests that need a real Apple container on macOS, and this Linux box has none. Both are written in packages/engine/test/box/real-box.box.test.ts but never run. Will…
+- Run: run_01M9R9QAVN2KMYPB5X91320QMR
+- Criteria met: 1 of 4 (as the worker reported them)
+- Loops: 1 of 5; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 109,771 of 800,000 tokens; 61 of 200 turns; 6 of 90 minutes
+- Last good commit: e9ddcf5ae43268e00c3c35efc7a44a8bc7905642
+<!-- SECTION:NOTES:END -->
