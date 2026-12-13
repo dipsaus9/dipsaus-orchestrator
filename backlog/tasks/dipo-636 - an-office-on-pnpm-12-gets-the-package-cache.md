@@ -1,10 +1,10 @@
 ---
 id: DIPO-636
 title: an office on pnpm 12 gets the package cache
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-13 13:06'
-updated_date: '2026-12-13 13:11'
+updated_date: '2026-12-13 13:35'
 labels:
   - 'tier:S'
   - 'role:developer'
