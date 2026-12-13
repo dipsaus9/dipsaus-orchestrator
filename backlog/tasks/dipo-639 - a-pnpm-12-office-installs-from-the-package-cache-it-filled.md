@@ -1,10 +1,10 @@
 ---
 id: DIPO-639
 title: a pnpm 12 office installs from the package cache it filled
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-12-13 17:50'
-updated_date: '2026-12-13 18:30'
+updated_date: '2026-12-13 18:33'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -54,6 +54,10 @@ test_plan:
     - kind: "manual"
       check: "start a story in the presentations office"
       expect: "the install passes with packageCache=true in seconds"
+park:
+  reason: "ambiguous-spec"
+  from: "In Progress"
+  note: "The answer settles the choice, and I took the first option: the box test installs the way a story box does. It acquires the web route, sets the proxy and CA environment, and runs `pnpm install --frozen-lockfile` with `boxCacheEnv`, without `--offline`. This lets pnpm 12 fetch the metadata its supply-chain check needs. The fill does not keep pnpm's metadata cache. The part is handed in and `bun run verify` passes. The first verify run had one failure in an unrelated host re-attach test (DIPO-386), and the rerun was green. The box test needs Apple container and this box is Linux, so I could not run it. Criteria 2 to 4 and test-plan entries 2 and 3 are shown only by the maintainer's Mac run of `DIPO_TEST_BOX=1 DIPO_TEST_BOX_BUILD=1 bun test packages/engine/test/box/real-box.box.test.ts`, which the maintainer said they will do at hand-in."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -89,4 +93,13 @@ Parked 2026-12-13 18:23 UTC: ambiguous-spec
 - Last good commit: e2393fbdc09d01fd3bf3b5ac9b90a498f866d866
 
 Resumed 2026-12-13 18:30 UTC; grants: none; note: I ran real-box.box.test.ts on the Mac at e2393fbdc: 7 pass, 1 fail, your new test. Its pnpm 12 install from the cache exits 1: stdout 'Lockfile failed supply-chain policy check (0/1 entry)', stderr '…
+
+Parked 2026-12-13 18:33 UTC: ambiguous-spec
+- Detail: The answer settles the choice, and I took the first option: the box test installs the way a story box does. It acquires the web route, sets the proxy and CA environment, and runs `pnpm install --froz…
+- Run: run_01M9R9QAVN2KMYPB5X91320QMR
+- Criteria met: 1 of 4 (as the worker reported them)
+- Loops: 3 of 5; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 185,853 of 800,000 tokens; 92 of 200 turns; 11 of 90 minutes
+- Last good commit: 75c1af0abfd84cc6c1a55bd9ca74876d36f3f426
 <!-- SECTION:NOTES:END -->
