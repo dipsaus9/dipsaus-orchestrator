@@ -3,10 +3,10 @@ id: DIPO-638
 title: >-
   a box token check that only timed out is tried again before it holds every
   start
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-12-13 16:04'
-updated_date: '2026-12-13 19:35'
+updated_date: '2026-12-13 19:43'
 labels:
   - 'tier:M'
   - 'role:developer'
@@ -47,6 +47,9 @@ unknowns:
   - q: "Entry #3 can only run on a Mac with Apple container. Should I report it as a manual entry for you to run with DIPO_TEST_BOX=1 bun test packages/engine/test/box/real-box.box.test.ts, or do you want it run another way?"
     status: "resolved"
     answer: "I ran real-box.box.test.ts on the Mac at 140afad7c: 8 pass, 1 fail, your new DIPO-638 test, at its first step (line 1324): the clean box check returns {ok:false, code:'box.tokenCheckFailed', reason:'the box environment could not be read (exit 1, 0 characters).', timedOut:false}, so the environment step fails in that box, before any export. Your test creates the box from IMAGE with runId build-..., which is not a dipo story box; find what the environment read runs (command, user, /proc path) and why it exits 1 there: either the test needs a box like a story box (the dipo box image, started the way a run starts it), or the environment read has a bug on a plain box. Say which in the PR. Keep it fail-closed: a box whose environment cannot be read still holds. I will run the box test again when you hand in."
+  - q: "Entry #3 can't be run in this story's box. The test is written: the DIPO-638 test in packages/engine/test/box/real-box.box.test.ts. It checks a box with the token in its files (held at once, sticky) and an export forced to time out three times (held sticky after 3 tries). It needs Apple `container` on the maintainer's Mac, which this Linux box lacks. When I ran it with DIPO_TEST_BOX=1 here, every real-box test failed with \"Apple container (container) could not be started\". The maintainer has said they will run it on the Mac when I hand in. They ran it before: the clean-box step failed because a plain box has no net tools for the contained environment read. I fixed the test to run the check's commands with fullPrivilege in that plain box, but I could not re-run it. Entries #1 and #2 are done and pass in token-check.test.ts. Format, lint and tsc pass."
+    status: "resolved"
+    answer: "Box test run on the Mac at 13d004ba5: real-box.box.test.ts 9 pass, 0 fail, your DIPO-638 test included (token in files held at once and sticky; export timed out three times held sticky after the tries). Tick entry #3 and hand in."
 test_plan:
   entries:
     - kind: "automated"
@@ -55,10 +58,6 @@ test_plan:
       check: "(unit) an export that times out on every try holds, sticky, with the tries in the notice; a token found holds at once; another failure holds at once"
     - kind: "automated"
       check: "(box) fail closed against a real box: a box with the token in its files holds at once; a box whose export is made to time out three times holds"
-park:
-  reason: "ambiguous-spec"
-  from: "In Progress"
-  note: "Entry #3 can't be run in this story's box. The test is written: the DIPO-638 test in packages/engine/test/box/real-box.box.test.ts. It checks a box with the token in its files (held at once, sticky) and an export forced to time out three times (held sticky after 3 tries). It needs Apple `container` on the maintainer's Mac, which this Linux box lacks. When I ran it with DIPO_TEST_BOX=1 here, every real-box test failed with \"Apple container (container) could not be started\". The maintainer has said they will run it on the Mac when I hand in. They ran it before: the clean-box step failed because a plain box has no net tools for the contained environment read. I fixed the test to run the check's commands with fullPrivilege in that plain box, but I could not re-run it. Entries #1 and #2 are done and pass in token-check.test.ts. Format, lint and tsc pass."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -92,4 +91,6 @@ Parked 2026-12-13 19:35 UTC: ambiguous-spec
 - Review rounds: 0, failed 0 of 3
 - Budget used: 176,732 of 800,000 tokens; 68 of 200 turns; 9 of 90 minutes
 - Last good commit: 178618d5fd00493cc20d2533743dfc7943788fd4
+
+Resumed 2026-12-13 19:43 UTC; grants: none; note: Box test run on the Mac at 13d004ba5: real-box.box.test.ts 9 pass, 0 fail, your DIPO-638 test included (token in files held at once and sticky; export timed out three times held sticky after the trie…
 <!-- SECTION:NOTES:END -->
