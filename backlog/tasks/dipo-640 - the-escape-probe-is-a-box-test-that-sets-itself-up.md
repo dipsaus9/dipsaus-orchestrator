@@ -1,10 +1,10 @@
 ---
 id: DIPO-640
 title: the escape probe is a box test that sets itself up
-status: Refined
+status: Ready
 assignee: []
 created_date: '2026-12-14 08:54'
-updated_date: '2026-12-14 08:58'
+updated_date: '2026-12-14 09:00'
 labels:
   - 'role:developer'
   - 'tier:L'
