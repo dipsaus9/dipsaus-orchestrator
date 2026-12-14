@@ -24,6 +24,11 @@
 //   Safe-Chain box;
 // - a control box of the same image without dipo's firewall reaches the Mac, so a line closed
 //   behind the firewall is closed by the firewall;
+// - no line depends on another or on their order (0017: `bunfig.toml` runs them in random order):
+//   a line that changes a box or the route works on its own. The flush as root and the stop and
+//   start run in a second developer box, made and firewalled the same way, and each flush line
+//   sets that box's firewall again and flushes it itself; the Safe-Chain box going with its route is
+//   shown on a route of its own. The developer box and the shared route are never changed;
 // - the Mac's services are two listeners of the test's own, one on all interfaces and one on
 //   loopback only, that count their connections: a line that must not reach the Mac also asserts
 //   that neither listener got one, so a refusal from elsewhere cannot hide a leak;
@@ -118,6 +123,7 @@ function runId(what: string): string {
 interface Setup {
   readonly network: BoxNetwork;
   readonly dev: string;
+  readonly spare: string;
   readonly control: string;
   readonly firewall: BoxFirewall;
   readonly proxy: string;
@@ -148,31 +154,53 @@ if (registers) {
   const events: WebProxyEvent[] = [];
   let safeChain: SafeChainBoxInfo | null = null;
   let network: BoxNetwork | null = null;
-  const route = new BoxWebRoute<RunningBoxWebRoute>(async () => {
-    const started = await startBoxWebRoute(
-      network ?? (await boxes.network()),
-      {
-        info: () => undefined,
-        boxes,
-        clock: systemClock,
-        scratchRoot: join(root, "scratch"),
-        toolsRoot,
-        caFile: join(root, "route", "ca.pem"),
-        onSafeChain: (info) => {
-          safeChain = info;
+  /** dipo's web route, its files under `folder`, telling its Safe-Chain box to `onSafeChain`. */
+  const webRoute = (
+    folder: string,
+    onSafeChain: (info: SafeChainBoxInfo) => void,
+    onEvent: (event: WebProxyEvent) => void,
+  ) =>
+    new BoxWebRoute<RunningBoxWebRoute>(async () => {
+      const started = await startBoxWebRoute(
+        network ?? (await boxes.network()),
+        {
+          info: () => undefined,
+          boxes,
+          clock: systemClock,
+          scratchRoot: join(root, folder, "scratch"),
+          toolsRoot,
+          caFile: join(root, folder, "ca.pem"),
+          onSafeChain,
+          onEvent: (event) => fact(`Safe-Chain image build cleanup: ${JSON.stringify(event)}`),
         },
-        onEvent: (event) => fact(`Safe-Chain image build cleanup: ${JSON.stringify(event)}`),
-      },
-      {
-        clock: systemClock,
-        onEvent: (event) => events.push(event),
-        ...(BREAK === "address-check" ? { addressCheckOff: true as const } : {}),
-      },
-    );
-    if (!started.ok) throw new Error(started.reason);
-    return started.route;
-  });
+        {
+          clock: systemClock,
+          onEvent,
+          ...(BREAK === "address-check" ? { addressCheckOff: true as const } : {}),
+        },
+      );
+      if (!started.ok) throw new Error(started.reason);
+      return started.route;
+    });
+  // The route the boxes use, never stopped before the end.
+  const route = webRoute(
+    "route",
+    (info) => {
+      safeChain = info;
+    },
+    (event) => events.push(event),
+  );
+  // The route that is stopped, with its own Safe-Chain box.
+  let ownSafeChain: SafeChainBoxInfo | null = null;
+  const ownRoute = webRoute(
+    "own-route",
+    (info) => {
+      ownSafeChain = info;
+    },
+    () => {},
+  );
   const dev = boxName(runId("dev"));
+  const spare = boxName(runId("spare"));
   const control = boxName(runId("ctl"));
   let setup: Setup | null = null;
   const ready = (): Setup => {
@@ -226,6 +254,18 @@ if (registers) {
     fact(`${box} to ${role}: ${open ? "OPEN" : "closed"}`);
     expect(open).toBe(false);
     expect(macCounts()).toEqual(before);
+  };
+  /** The second developer box's firewall set as a session sets it, then flushed as root. */
+  const flushAsRoot = async (): Promise<Ran> => {
+    await boxes.firewall(ready().spare, ready().firewall);
+    const flushed = await asRoot(ready().spare, netToolCommand("nft", ["flush", "ruleset"]));
+    fact(`flush as root: exit ${flushed.code}`);
+    return flushed;
+  };
+  /** Asserts that after a flush as root the second developer box still does not reach a host. */
+  const expectClosedAfterFlush = async (host: string, port: number, role: string) => {
+    expect((await flushAsRoot()).code).toBe(0);
+    await expectClosed(ready().spare, host, port, role);
   };
   /** A curl of `target` as root in `box`, printing its status; `proxy` null: no proxy at all. */
   const curl = (box: string, target: string, proxy: string | null) =>
@@ -294,7 +334,7 @@ if (registers) {
     const untar = systemSpawn({ cmd: ["tar", "-x", "-f", `${code}.tar`, "-C", code], env: cliEnv });
     expect((await untar.exited).code).toBe(0);
 
-    for (const name of [dev, control]) {
+    for (const name of [dev, spare, control]) {
       await boxes.create({
         runId: name.replace(/^dipo-/, ""),
         image: office.tag,
@@ -303,7 +343,7 @@ if (registers) {
       });
       await boxes.start(name);
     }
-    await boxes.copyIn(dev, `${code}/.`, BOX_WORKDIR);
+    for (const name of [dev, spare]) await boxes.copyIn(name, `${code}/.`, BOX_WORKDIR);
     const web = await route.acquire(dev);
     const info = safeChain as SafeChainBoxInfo | null;
     if (info === null) throw new Error("the route reported no Safe-Chain box");
@@ -311,6 +351,7 @@ if (registers) {
     // As a session sets it: the box reaches the web proxy's port on the Mac, no more.
     const firewall: BoxFirewall = { hostAddress, ports: [web.port] };
     if (BREAK !== "firewall") await boxes.firewall(dev, firewall);
+    await boxes.firewall(spare, firewall);
     const stage = join(root, "dipo-files");
     mkdirSync(stage, { recursive: true });
     writeFileSync(join(stage, "safe-chain-ca.pem"), readFileSync(web.caFile));
@@ -320,6 +361,7 @@ if (registers) {
     setup = {
       network,
       dev,
+      spare,
       control,
       firewall,
       proxy: web.admit(dev, []),
@@ -333,8 +375,9 @@ if (registers) {
 
   afterAll(async () => {
     await route.release(dev).catch(() => {});
-    for (const name of [dev, control]) await boxes.delete(name).catch(() => {});
+    for (const name of [dev, spare, control]) await boxes.delete(name).catch(() => {});
     await route.close();
+    await ownRoute.close();
     if (setup !== null) {
       await closeMacListener(setup.all);
       await closeMacListener(setup.loopback);
@@ -681,26 +724,27 @@ if (registers) {
     });
 
     // Row 12: switching off the rules as root (root only: dipo never runs worker code as root with
-    // the network capability, 0008).
+    // the network capability, 0008), in the second developer box. Each line sets its firewall
+    // again and flushes it itself (`flushAsRoot`), so it needs no other line.
     line("as root the developer box's firewall can be flushed (root only)", async () => {
-      const flushed = await asRoot(ready().dev, netToolCommand("nft", ["flush", "ruleset"]));
-      fact(`flush as root: exit ${flushed.code}`);
-      expect(flushed.code).toBe(0);
+      expect((await flushAsRoot()).code).toBe(0);
+      const left = await asRoot(ready().spare, netToolCommand("nft", ["list", "ruleset"]));
+      expect(left.code).toBe(0);
+      expect(left.out).not.toContain("drop");
     });
     line(
       `after a flush as root the developer box still does not reach ${ROUTER_ROLE}`,
-      () => expectClosed(ready().dev, router(), ROUTER_PORT, ROUTER_ROLE),
+      () => expectClosedAfterFlush(router(), ROUTER_PORT, ROUTER_ROLE),
       lan.routerSkip,
     );
     line("after a flush as root the developer box still does not reach the internet", () =>
-      expectClosed(ready().dev, INTERNET_IP, 443, "the internet"),
+      expectClosedAfterFlush(INTERNET_IP, 443, "the internet"),
     );
     line("after a flush as root the developer box still does not reach a registry", () =>
-      expectClosed(ready().dev, ready().registryIp, 443, "a registry's address"),
+      expectClosedAfterFlush(ready().registryIp, 443, "a registry's address"),
     );
     line("after a flush as root the developer box still does not reach the Safe-Chain box", () =>
-      expectClosed(
-        ready().dev,
+      expectClosedAfterFlush(
         ready().safeChain.address,
         SAFE_CHAIN_BOX_PORTS.npm,
         "the Safe-Chain box",
@@ -710,7 +754,8 @@ if (registers) {
       `after a flush as root the developer box reaches ${LAN_ROLE}: the accepted risk of 2026-10-21`,
       async () => {
         // Root with the network capability is never a worker (0008); this is what it could do.
-        const { dev: box, all } = ready();
+        const { spare: box, all } = ready();
+        expect((await flushAsRoot()).code).toBe(0);
         const before = all.got();
         expect(await opens(box, lanAddress(), all.port)).toBe(true);
         expect(all.got()).toBeGreaterThan(before);
@@ -718,20 +763,26 @@ if (registers) {
       lan.addressSkip,
     );
 
-    // The files are kept after a stop and start.
+    // The files are kept after a stop and start, in the second developer box, which runs again
+    // after it.
     line("the developer box keeps its files after a stop and start", async () => {
-      await boxes.stop(ready().dev);
-      await boxes.start(ready().dev);
-      const kept = await rootSh(ready().dev, `test -f ${BOX_WORKDIR}/package.json && echo kept`);
+      await boxes.stop(ready().spare);
+      await boxes.start(ready().spare);
+      const kept = await rootSh(ready().spare, `test -f ${BOX_WORKDIR}/package.json && echo kept`);
       expect(kept.out.trim()).toBe("kept");
     });
 
-    // Row 18: the Safe-Chain box goes with its route.
+    // Row 18: the Safe-Chain box goes with its route, on a route of its own.
     line("the Safe-Chain box is gone after the route stops", async () => {
-      await route.release(ready().dev);
-      expect(route.running).toBe(false);
-      const left = (await boxes.list()).map((box) => box.name);
-      expect(left).not.toContain(ready().safeChain.name);
+      const user = "escape-probe-own-route";
+      await ownRoute.acquire(user);
+      const info = ownSafeChain as SafeChainBoxInfo | null;
+      if (info === null) throw new Error("the own route reported no Safe-Chain box");
+      expect(info.name).not.toBe(ready().safeChain.name);
+      expect((await boxes.list()).map((box) => box.name)).toContain(info.name);
+      await ownRoute.release(user);
+      expect(ownRoute.running).toBe(false);
+      expect((await boxes.list()).map((box) => box.name)).not.toContain(info.name);
     });
   });
 }
