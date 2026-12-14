@@ -1,10 +1,10 @@
 ---
 id: DIPO-640
 title: the escape probe is a box test that sets itself up
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-12-14 08:54'
-updated_date: '2026-12-14 09:07'
+updated_date: '2026-12-14 09:25'
 labels:
   - 'role:developer'
   - 'tier:L'
@@ -64,6 +64,10 @@ test_plan:
     - kind: "manual"
       check: "on the Mac at the test gate: DIPO_TEST_BOX=1 bun test packages/engine/test/box/escape-probe.box.test.ts against the PR head (DIPO_TEST_BOX_BUILD=1 if the office image must be built), then the two fail-closed variants"
       expect: "every assertion passes on Safe-Chain 1.5.30, each fail-closed variant fails on its lines, and the results are recorded in the PR"
+park:
+  reason: "ambiguous-spec"
+  from: "In Progress"
+  note: "Will you run the new box test on the Mac against the DIPO-640/escape-probe-test head and send me what each line did? This Linux box has no Apple container, so I could not run it. The three commands are: DIPO_TEST_BOX=1 bun test packages/engine/test/box/escape-probe.box.test.ts (add DIPO_TEST_BOX_BUILD=1 if the office image must be built), then the same with DIPO_TEST_ESCAPE_BREAK=firewall, then with DIPO_TEST_ESCAPE_BREAK=address-check. Expected: every line passes in the first run. The firewall variant fails on the lines for the Mac on all interfaces, the Mac's local-network address and the upstream listener. The address-check variant fails on the Mac's loopback by name and by a public name."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -75,3 +79,16 @@ test_plan:
 - [ ] #4 The test finds the Mac's LAN address and router at run time (never a VPN interface), starts its own counting listeners, skips a line it cannot run with a reason, and never prints or writes either address
 - [ ] #5 probe.sh keeps only the check box lines and the login step; tools/box-probe/web-proxy.ts and tls-naming.js are removed; 0008 names the test with one Replaced line, and 0023, 0026 and web-proxy.ts point at it
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-14 09:25 UTC: ambiguous-spec
+- Detail: Will you run the new box test on the Mac against the DIPO-640/escape-probe-test head and send me what each line did? This Linux box has no Apple container, so I could not run it. The three commands a…
+- Run: run_01M9SWVSQ21JRJNTDVBM9ZRB9C
+- Criteria met: 1 of 5 (as the worker reported them)
+- Loops: 0 of 8; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 311,497 of 2,000,000 tokens; 85 of 300 turns; 18 of 180 minutes
+- Last good commit: 9af11a0d6ce5326fe8c473f6b50fd8bd4f030b03
+<!-- SECTION:NOTES:END -->
