@@ -49,7 +49,7 @@ The daemon serves the frames of one connection side by side. Reads run as they a
 | Work | `work.run`, `work.answer`, `work.steer`, `work.resume`, `work.discard` |
 | Story | `story.park`, `story.drop` |
 | Gates | `gate.approve`, `gate.reject` |
-| Ideas | `idea.add`, `idea.accept`, `idea.dismiss`, `note.dismiss` |
+| Ideas | `idea.add`, `idea.accept`, `idea.dismiss`, `note.dismiss`, `watchlist.add`, `watchlist.seen`, `watchlist.drop`, `watchlist.file` (0028) |
 | Next up | `nextUp.confirm`, `nextUp.decline` |
 | Testing | `test.start`, `test.record` |
 | Daemon | `daemon.stop`, `daemon.setLogLevel`, `daemon.resumeStarts`, `daemon.update` |

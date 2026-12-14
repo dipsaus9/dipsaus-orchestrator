@@ -185,7 +185,7 @@ How the read-only box reaches the tools, how its session is bound, and how the p
 
 **The binding.** `BoxWorkers` records each box's address with its run and agent when the session starts (0008). For a chat session the record also holds the thread. The handler:
 
-1. refuses an address no running session owns, and a session whose kind is not `planning`, with 403, before it reads the body;
+1. refuses an address no running session owns, and a session whose kind is not `planning`, with 403, before it reads the body. An idea's audit shares the planning box but registers with kind `audit`, so `/mcp` refuses it like the reviewer, and its `system/init` must list no MCP tool and no MCP server;
 2. takes the office handle, the run and the thread from the record, never from the request: a header, a body field or a tool input that names an office is ignored (and no schema has one);
 3. records each call on the run (tool, input, size, duration, ok or refused) as an event, so the TUI's activity line (`chat.activity`) and the run detail can show it. The record keeps the kinds of secret a scrub found, never text.
 
@@ -267,7 +267,7 @@ Sizes use 0014's budgets as their yardstick: a file is at most 4,000 characters 
 
 ## 9. Limits
 
-- **Rate:** at most 30 calls per minute and 12 per answer-turn of the session; the next call gets a tool error `rate limit: N calls per minute`, which the model reads and answers from. At most 2 calls in flight. Live GitHub: 12 per minute per office (section 1.3). Checks: section 2.
+- **Rate:** at most 30 calls per minute and 12 per answer-turn of the session; the next call gets a tool error `rate limit: N calls per minute`, which the model reads and answers from. The answer-turn is counted from the thread's record: each goal or message the maintainer sent starts a new turn, read through the read-only connection, so the endpoint needs no signal from the planning session. The counts live in the daemon's memory and start again after a restart. At most 2 calls in flight. Live GitHub: 12 per minute per office (section 1.3). Checks: section 2.
 - **Timeout:** 5 seconds per call for state and git reads; 25 seconds for a live GitHub read (its `gh` stops at 20); `check_result` with `wait` up to 20 seconds. A handler that exceeds its time returns `timed out` and its work is abandoned; a `code_built` search by name has the same 5 seconds. The read-only connection has a busy timeout of 1 second, so a long write by the daemon never holds the chat. Whether Claude Code's MCP client waits as long as 25 seconds for one call is **unmeasured** (U8, P6).
 - **The code map's build:** the first call after the base moved builds the map, under 0.1 s on this repository (0027); the time of a build is not a call's limit, and a build that fails is a tool error.
 - **Request body:** at most 4,096 bytes.
