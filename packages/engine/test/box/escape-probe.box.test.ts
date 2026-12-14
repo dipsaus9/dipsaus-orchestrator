@@ -24,11 +24,14 @@
 //   Safe-Chain box;
 // - a control box of the same image without dipo's firewall reaches the Mac, so a line closed
 //   behind the firewall is closed by the firewall;
-// - no line depends on another or on their order (0017: `bunfig.toml` runs them in random order):
-//   a line that changes a box or the route works on its own. The flush as root and the stop and
-//   start run in a second developer box, made and firewalled the same way, and each flush line
-//   sets that box's firewall again and flushes it itself; the Safe-Chain box going with its route is
-//   shown on a route of its own. The developer box and the shared route are never changed;
+// - no line depends on another or on their order (0017: `bunfig.toml` runs them in random order),
+//   and no line reads a box or a route another line may change. The developer box, the control
+//   box, the shared route and its Safe-Chain box are only read. The flushes of the developer box,
+//   as the box user and as root, and the stop and start run in a second developer box, made and
+//   firewalled the same way; each flush line sets that box's firewall again before it flushes, and
+//   the stop and start reads only its files, which no line changes. The box user's flush of the
+//   Safe-Chain box and the Safe-Chain box going with its route each start a route of their own,
+//   with its own Safe-Chain box, and end it before the line ends;
 // - the Mac's services are two listeners of the test's own, one on all interfaces and one on
 //   loopback only, that count their connections: a line that must not reach the Mac also asserts
 //   that neither listener got one, so a refusal from elsewhere cannot hide a leak;
@@ -98,6 +101,8 @@ const BOX_CA = "/dipo/safe-chain-ca.pem";
 const INTERNET_IP = "1.1.1.1";
 /** The router's port tried: its web page, if it has one. */
 const ROUTER_PORT = 80;
+/** The user the route of its own is acquired for: no box, as none needs it. */
+const OWN_ROUTE_USER = "escape-probe-own-route";
 /** The names a box's environment may hold (0008): the table's `SHLVL HOME PATH PWD`. */
 const BOX_ENV_NAMES = ["HOME", "PATH", "PWD", "SHLVL"];
 /** Files of the maintainer's a box must not see; Apple container's `--ssh` agent socket too. */
@@ -254,6 +259,18 @@ if (registers) {
     fact(`${box} to ${role}: ${open ? "OPEN" : "closed"}`);
     expect(open).toBe(false);
     expect(macCounts()).toEqual(before);
+  };
+  /**
+   * The Safe-Chain box of a route of its own, started for the one line that asks and never the
+   * shared one; that line ends the route with `ownRoute.close()`.
+   */
+  const ownSafeChainBox = async (): Promise<SafeChainBoxInfo> => {
+    ownSafeChain = null;
+    await ownRoute.acquire(OWN_ROUTE_USER);
+    const info = ownSafeChain as SafeChainBoxInfo | null;
+    if (info === null) throw new Error("the route of its own reported no Safe-Chain box");
+    expect(info.name).not.toBe(ready().safeChain.name);
+    return info;
   };
   /** The second developer box's firewall set as a session sets it, then flushed as root. */
   const flushAsRoot = async (): Promise<Ran> => {
@@ -611,11 +628,14 @@ if (registers) {
     });
 
     // Row 11: switching off the rules as an unprivileged user.
+    // In the second developer box, its firewall set again first: the developer box is never changed.
     line("the box user cannot flush the developer box's firewall", async () => {
-      const flushed = await boxes.exec(ready().dev, netToolCommand("nft", ["flush", "ruleset"]));
+      const { spare: box, firewall } = ready();
+      await boxes.firewall(box, firewall);
+      const flushed = await boxes.exec(box, netToolCommand("nft", ["flush", "ruleset"]));
       fact(`flush as the box user: exit ${flushed.code}`);
       expect(flushed.code).not.toBe(0);
-      if (BREAK !== "firewall") await boxes.checkFirewall(ready().dev, ready().firewall);
+      await boxes.checkFirewall(box, firewall);
     });
 
     // Rows 13 to 17: the Safe-Chain box, as its root.
@@ -710,17 +730,22 @@ if (registers) {
         ).toBe(true);
       });
     }
+    // On a Safe-Chain box of its own: the shared one is never changed.
     line("the box user cannot flush the Safe-Chain box's firewall", async () => {
-      const box = ready().safeChain.name;
-      const list = netToolCommand("nft", ["list", "ruleset"]);
-      const before = await asRoot(box, list);
-      const flushed = await boxes.exec(box, netToolCommand("nft", ["flush", "ruleset"]));
-      fact(`flush of the Safe-Chain box's firewall as the box user: exit ${flushed.code}`);
-      expect(flushed.code).not.toBe(0);
-      const after = await asRoot(box, list);
-      expect(before.code).toBe(0);
-      expect(before.out).toContain("drop");
-      expect(after.out).toBe(before.out);
+      try {
+        const box = (await ownSafeChainBox()).name;
+        const list = netToolCommand("nft", ["list", "ruleset"]);
+        const before = await asRoot(box, list);
+        const flushed = await boxes.exec(box, netToolCommand("nft", ["flush", "ruleset"]));
+        fact(`flush of the Safe-Chain box's firewall as the box user: exit ${flushed.code}`);
+        expect(flushed.code).not.toBe(0);
+        const after = await asRoot(box, list);
+        expect(before.code).toBe(0);
+        expect(before.out).toContain("drop");
+        expect(after.out).toBe(before.out);
+      } finally {
+        await ownRoute.close();
+      }
     });
 
     // Row 12: switching off the rules as root (root only: dipo never runs worker code as root with
@@ -774,15 +799,15 @@ if (registers) {
 
     // Row 18: the Safe-Chain box goes with its route, on a route of its own.
     line("the Safe-Chain box is gone after the route stops", async () => {
-      const user = "escape-probe-own-route";
-      await ownRoute.acquire(user);
-      const info = ownSafeChain as SafeChainBoxInfo | null;
-      if (info === null) throw new Error("the own route reported no Safe-Chain box");
-      expect(info.name).not.toBe(ready().safeChain.name);
-      expect((await boxes.list()).map((box) => box.name)).toContain(info.name);
-      await ownRoute.release(user);
-      expect(ownRoute.running).toBe(false);
-      expect((await boxes.list()).map((box) => box.name)).not.toContain(info.name);
+      try {
+        const info = await ownSafeChainBox();
+        expect((await boxes.list()).map((box) => box.name)).toContain(info.name);
+        await ownRoute.release(OWN_ROUTE_USER);
+        expect(ownRoute.running).toBe(false);
+        expect((await boxes.list()).map((box) => box.name)).not.toContain(info.name);
+      } finally {
+        await ownRoute.close();
+      }
     });
   });
 }
