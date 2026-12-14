@@ -1,10 +1,10 @@
 ---
 id: DIPO-640
 title: the escape probe is a box test that sets itself up
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-14 08:54'
-updated_date: '2026-12-14 10:24'
+updated_date: '2026-12-14 10:27'
 labels:
   - 'role:developer'
   - 'tier:L'
@@ -75,11 +75,11 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 escape-probe.box.test.ts asserts every row of RESULTS.md's 2026-10-27 table (what the old barrier caught), each with its own assertion, as root in a developer box of the office image firewalled through boxes.firewall and in the Safe-Chain box of startBoxWebRoute
-- [ ] #2 The bypass forms stay covered: loopback by address, by name and by a public name; a registry alias, CDN name and IP literal; a TLS name mismatch; the proxy pointed at the Safe-Chain box or the upstream listener; a flush of the firewall as a user and as root
-- [ ] #3 The test fails closed against the real path: with dipo's firewall left off, or the web proxy's address check off through a tests-only field, it fails, shown on the Mac at the test gate and recorded in the PR
-- [ ] #4 The test finds the Mac's LAN address and router at run time (never a VPN interface), starts its own counting listeners, skips a line it cannot run with a reason, and never prints or writes either address
-- [ ] #5 probe.sh keeps only the check box lines and the login step; tools/box-probe/web-proxy.ts and tls-naming.js are removed; 0008 names the test with one Replaced line, and 0023, 0026 and web-proxy.ts point at it
+- [x] #1 escape-probe.box.test.ts asserts every row of RESULTS.md's 2026-10-27 table (what the old barrier caught), each with its own assertion, as root in a developer box of the office image firewalled through boxes.firewall and in the Safe-Chain box of startBoxWebRoute
+- [x] #2 The bypass forms stay covered: loopback by address, by name and by a public name; a registry alias, CDN name and IP literal; a TLS name mismatch; the proxy pointed at the Safe-Chain box or the upstream listener; a flush of the firewall as a user and as root
+- [x] #3 The test fails closed against the real path: with dipo's firewall left off, or the web proxy's address check off through a tests-only field, it fails, shown on the Mac at the test gate and recorded in the PR
+- [x] #4 The test finds the Mac's LAN address and router at run time (never a VPN interface), starts its own counting listeners, skips a line it cannot run with a reason, and never prints or writes either address
+- [x] #5 probe.sh keeps only the check box lines and the login step; tools/box-probe/web-proxy.ts and tls-naming.js are removed; 0008 names the test with one Replaced line, and 0023, 0026 and web-proxy.ts point at it
 <!-- AC:END -->
 
 ## Implementation Notes
