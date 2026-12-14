@@ -1,10 +1,10 @@
 ---
 id: DIPO-640
 title: the escape probe is a box test that sets itself up
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-14 08:54'
-updated_date: '2026-12-14 10:27'
+updated_date: '2026-12-14 10:36'
 labels:
   - 'role:developer'
   - 'tier:L'
@@ -24,6 +24,24 @@ references:
   - packages/engine/src/box/safe-chain-box.ts
   - docs/decisions/0023-skills-and-plugins.md
   - docs/decisions/0026-assistant-role.md
+modified_files:
+  - docs/decisions/0008-worker-adapter.md
+  - docs/decisions/0023-skills-and-plugins.md
+  - docs/decisions/0026-assistant-role.md
+  - packages/engine/src/box/web-proxy.ts
+  - packages/engine/test/box/escape-probe-host.test.ts
+  - packages/engine/test/box/escape-probe-host.ts
+  - packages/engine/test/box/escape-probe.box.test.ts
+  - packages/engine/test/box/real-box-net.ts
+  - packages/engine/test/box/safe-chain-box.ci.test.ts
+  - packages/engine/test/box/test-box.box.test.ts
+  - packages/engine/test/box/web-proxy.test.ts
+  - scripts/test-timings.json
+  - tools/box-probe/RESULTS.md
+  - tools/box-probe/mcp-probe.sh
+  - tools/box-probe/probe.sh
+  - tools/box-probe/tls-naming.js
+  - tools/box-probe/web-proxy.ts
 priority: high
 type: task
 ordinal: 592000
@@ -107,3 +125,20 @@ Parked 2026-12-14 09:52 UTC: ambiguous-spec
 
 Resumed 2026-12-14 10:24 UTC; grants: none; note: All three ran on the Mac against 450fa78b0 (Apple container, Safe-Chain 1.5.30, DIPO_TEST_BOX=1, short DIPO_TMP, DIPO_TEST_CI unset), and every result is as expected. Normal run twice: seed 416090850…
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-14 10:36 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 456,147 of 2,000,000 tokens
+- Runs: 1; resumes: 2
+- Parks: 2
+  - 2026-12-14 09:25 UTC ambiguous-spec: Will you run the new box test on the Mac against the DIPO-640/escape-probe-test head and send me what each line did? This Linux box has no Apple container, so I could not run it. The three commands a…
+  - 2026-12-14 09:52 UTC ambiguous-spec: Will you run the three commands again on the Mac against the new DIPO-640/escape-probe-test head, at least twice for the normal run so two seeds show the order no longer matters, and send me what eac…
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 2
+<!-- SECTION:FINAL_SUMMARY:END -->
