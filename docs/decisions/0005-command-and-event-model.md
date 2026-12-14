@@ -49,12 +49,12 @@ The daemon serves the frames of one connection side by side. Reads run as they a
 | Work | `work.run`, `work.answer`, `work.steer`, `work.resume`, `work.discard` |
 | Story | `story.park`, `story.drop` |
 | Gates | `gate.approve`, `gate.reject` |
-| Ideas | `idea.add`, `idea.accept`, `idea.dismiss`, `note.dismiss`, `watchlist.add`, `watchlist.seen`, `watchlist.drop`, `watchlist.file` (0028) |
+| Ideas | `idea.add`, `idea.accept`, `idea.dismiss`, `note.dismiss`, `watchlist.add`, `watchlist.seen`, `watchlist.drop`, `watchlist.file` |
 | Next up | `nextUp.confirm`, `nextUp.decline` |
 | Testing | `test.start`, `test.record` |
 | Daemon | `daemon.stop`, `daemon.setLogLevel`, `daemon.resumeStarts`, `daemon.update` |
 
-Their behaviour is decided where the subject lives: 0020 for park, resume, drop and discard; 0002 for gates and testing; 0013 for scan, infer and confirm; 0010 for init and next up. `commands.describe` lists every command and read with the JSON Schema of its args and result, and marks those a client must confirm first (`confirm`) or ask for a typed id (`irreversible`). A ritual or roster command arrives with its milestone (0003).
+Their behaviour is decided where the subject lives: 0020 for park, resume, drop and discard; 0002 for gates and testing; 0013 for scan, infer and confirm; 0010 for init and next up; 0028 for the watch list. `commands.describe` lists every command and read with the JSON Schema of its args and result, and marks those a client must confirm first (`confirm`) or ask for a typed id (`irreversible`). A ritual or roster command arrives with its milestone (0003).
 
 ### 5. Reads
 
