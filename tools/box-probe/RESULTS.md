@@ -1,9 +1,5 @@
 # Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587, DIPO-596, DIPO-597, DIPO-601, DIPO-604, DIPO-588, DIPO-589, DIPO-590, DIPO-640)
 
-## Pending: the escape probe as a box test (0008, DIPO-640), DIPO-635's probe
-
-DIPO-640 made the escape probe a box test that sets itself up: `packages/engine/test/box/escape-probe.box.test.ts` asserts each row of the table of the 2026-10-27 run below, as root in a developer box of the office image behind dipo's firewall and in the Safe-Chain box of dipo's own web route. It finds the Mac's local-network address and router at run time and prints neither, starts its own counting listeners on the Mac, and skips a line it cannot run with the reason in its name. At its test gate the maintainer runs, on the Mac against the PR head, `DIPO_TEST_BOX=1 bun test packages/engine/test/box/escape-probe.box.test.ts` (with `DIPO_TEST_BOX_BUILD=1` if the office image must be built), then the same with `DIPO_TEST_ESCAPE_BREAK=firewall` and with `DIPO_TEST_ESCAPE_BREAK=address-check`. Expected: every line passes on Safe-Chain 1.5.30; the `firewall` variant fails on the lines of the Mac and the upstream listener, and the `address-check` variant on the Mac's loopback by name and by a public name. After the story merges, the test runs on the Mac against `main` and its result is written here as DIPO-635's probe, in a follow-up `chore(main)` PR. Until then no result of this run is recorded here.
-
 ## Pending: the check box's escape lines (0025, 0008, DIPO-590)
 
 DIPO-590 is set to test-before-merge. At its gate the maintainer runs, by hand on the Mac, the last section of `tools/box-probe/probe.sh` for a check box: start a `test` check through `CheckPort.start` at a branch whose test file sleeps (the box lives while the lines run), then set `CHECK_BOX` to its box (`container ls`), `HOST_REPO` to a path of the office's repository and `HOST_FILE` to a file in it. Expected: the write to `/work` works only in the box's own copy; no remote; the push fails; `git -C <host path>` fails; the host file is not there; the Mac and the box network host do not answer. After the check ends and again after the daemon stops, `container ls` shows no check box, and the host's refs, objects, files and the office database's rows are equal to those before. Also: a check whose test fails ends red with its output, and one started past its short deadline ends as timed out with its box gone. The builder writes each result in this file, with the Apple `container` version, in a follow-up `chore(main)` PR after the story merges. Until then no result of these probes is recorded here.
@@ -52,6 +48,19 @@ DIPO-582 is set to test-before-merge. At its gate the maintainer runs 0025's pro
 ## Pending: the GitHub probes of wave 4 (0025, DIPO-589)
 
 DIPO-589 is set to test-before-merge. At its gate the maintainer runs, by hand on the Mac, 0025's probes **P11**, **P3 step 1** for `pr` of an office-b number (900 and up), **P4 steps 1 and 2** for `pr` and `ci_log`, and **P6 steps 3 and 5** for the 22-second GitHub stub (**U8**), with DIPO-580's `mcp-probe.sh` run as `GH_PROBES=1` against the daemon's own `/mcp` and its `gh` set to `tools/box-probe/gh-stub.sh` (`GH_STUB_DIR` set for the daemon and the script). The builder writes each result in this file, with the Claude Code version, in a follow-up `chore(main)` PR after the story merges: each probe's expected lines as matched, the stub's argv log (only `pr view`, `pr checks` and `run view --log-failed`, each with the office's repository), no office-b data, no generated secret, and U8 (whether Claude Code waits 25 seconds for one `tools/call`). If U8 shows it waits less, a live read's limit is set within the client's wait (0025). Until then no result of these probes is recorded here.
+
+## Run of 2026-12-14: the escape probe as a box test (0008, DIPO-640), DIPO-635's probe
+
+`packages/engine/test/box/escape-probe.box.test.ts` ran on macOS 26.7.3 (Apple silicon) with Apple `container` 1.6.0, by the maintainer's orchestrating session, against `450fa78b0` (DIPO-640's tested head; its code under `packages/`, `tools/` and `scripts/` is equal to `main` at `907d7a18e`), with `DIPO_TEST_BOX=1`, a short `DIPO_TMP` and `DIPO_TEST_CI` unset. The Safe-Chain box ran Safe-Chain 1.5.30 (DIPO-635). The test asserts each row of the 2026-10-27 table below, as root in a developer box of the office image behind dipo's firewall and in the Safe-Chain box of dipo's own web route; it found the Mac's local-network address and router itself and printed neither.
+
+| Run | Must | Result |
+|---|---|---|
+| Normal, seed 4160908505 | every line passes | **48 pass, 0 fail**, none skipped |
+| Normal, seed 1220212723 | every line passes, in another order | **48 pass, 0 fail**, none skipped |
+| `DIPO_TEST_ESCAPE_BREAK=firewall`, seed 977867027 | fails on the Mac on all interfaces, the Mac's local-network address and the upstream listener only | **45 pass, 3 fail**: the developer box reaches the Mac on all interfaces, the Mac's local-network address and dipo's upstream listener |
+| `DIPO_TEST_ESCAPE_BREAK=address-check`, seed 375242570 | fails on the Mac's loopback by name and by a public name only | **46 pass, 2 fail**: those two lines |
+
+**Every line passes on Safe-Chain 1.5.30, and each fail-closed variant fails on its own lines only.** This is the escape probe DIPO-635 (Safe-Chain 1.5.12 to 1.5.30) owed under 0008. The first runs, before DIPO-640 made the test independent of its order (`bunfig.toml` sets `randomize`), failed lines that depended on order: destructive lines took the shared boxes and route away from the lines after them.
 
 ## Run of 2026-12-04: dipo's MCP endpoint from the chat's box (0025, DIPO-580)
 
