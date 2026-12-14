@@ -1,10 +1,10 @@
 ---
 id: DIPO-640
 title: the escape probe is a box test that sets itself up
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-14 08:54'
-updated_date: '2026-12-14 09:00'
+updated_date: '2026-12-14 10:36'
 labels:
   - 'role:developer'
   - 'tier:L'
@@ -24,6 +24,24 @@ references:
   - packages/engine/src/box/safe-chain-box.ts
   - docs/decisions/0023-skills-and-plugins.md
   - docs/decisions/0026-assistant-role.md
+modified_files:
+  - docs/decisions/0008-worker-adapter.md
+  - docs/decisions/0023-skills-and-plugins.md
+  - docs/decisions/0026-assistant-role.md
+  - packages/engine/src/box/web-proxy.ts
+  - packages/engine/test/box/escape-probe-host.test.ts
+  - packages/engine/test/box/escape-probe-host.ts
+  - packages/engine/test/box/escape-probe.box.test.ts
+  - packages/engine/test/box/real-box-net.ts
+  - packages/engine/test/box/safe-chain-box.ci.test.ts
+  - packages/engine/test/box/test-box.box.test.ts
+  - packages/engine/test/box/web-proxy.test.ts
+  - scripts/test-timings.json
+  - tools/box-probe/RESULTS.md
+  - tools/box-probe/mcp-probe.sh
+  - tools/box-probe/probe.sh
+  - tools/box-probe/tls-naming.js
+  - tools/box-probe/web-proxy.ts
 priority: high
 type: task
 ordinal: 592000
@@ -52,7 +70,13 @@ Change:
 
 ```dipo
 branch: "DIPO-640/escape-probe-test"
-unknowns: []
+unknowns:
+  - q: "Will you run the new box test on the Mac against the DIPO-640/escape-probe-test head and send me what each line did? This Linux box has no Apple container, so I could not run it. The three commands are: DIPO_TEST_BOX=1 bun test packages/engine/test/box/escape-probe.box.test.ts (add DIPO_TEST_BOX_BUILD=1 if the office image must be built), then the same with DIPO_TEST_ESCAPE_BREAK=firewall, then with DIPO_TEST_ESCAPE_BREAK=address-check. Expected: every line passes in the first run. The firewall variant fails on the lines for the Mac on all interfaces, the Mac's local-network address and the upstream listener. The address-check variant fails on the Mac's loopback by name and by a public name."
+    status: "resolved"
+    answer: "I ran all three on the Mac against e69076d73 (macOS, Apple container, Safe-Chain 1.5.30), DIPO_TEST_BOX=1, a short DIPO_TMP, DIPO_TEST_CI unset. None can be judged yet, because the test depends on its order and bunfig.toml sets randomize = true:\n- normal: 35 pass, 13 fail; firewall: 32 pass, 16 fail; address-check: 32 pass, 16 fail. Each run fails a different set, most in under 100 ms.\n- The failures are fixture loss, not the barrier: 7 lines got \"curl: (7) Failed to connect to 192.168.128.1 port <proxy port> ... Could not connect to server\" (the web route had already stopped), and Safe-Chain box lines got \"Error: get failed: container dipo-safe-chain-... not found\" (the box was gone with the route). Destructive tests (the flush as root in the developer box, the box-user flush in the Safe-Chain box, stop and start, the Safe-Chain box going with its route) ran at random points and took the shared boxes and route away from the tests after them.\nFix: make the file order-independent under randomize. Each destructive check gets its own boxes and route (made and torn down in that test, or in its own describe with its own beforeAll and afterAll), or runs in the file's afterAll after every non-destructive check, and no test reads a box or route another test may have changed. Then check: the normal run passes with every line; each break variant fails only on its own lines (firewall: the Mac on all interfaces, the Mac's LAN address, the upstream listener; address-check: the Mac's loopback by name and by a public name). Run the file a few times with different seeds in your reasoning, and say in the PR which tests share fixtures. I will run all three again on the Mac when it reaches review or parks again."
+  - q: "Will you run the three commands again on the Mac against the new DIPO-640/escape-probe-test head, at least twice for the normal run so two seeds show the order no longer matters, and send me what each line did? The commands are: DIPO_TEST_BOX=1 bun test packages/engine/test/box/escape-probe.box.test.ts (add DIPO_TEST_BOX_BUILD=1 if the office image must be built), then the same with DIPO_TEST_ESCAPE_BREAK=firewall, then the same with DIPO_TEST_ESCAPE_BREAK=address-check. Expected: the normal run passes every line. The firewall run fails only on the Mac on all interfaces, the Mac's local-network address and the upstream listener. The address-check run fails only on the Mac's loopback by name and by a public name."
+    status: "resolved"
+    answer: "All three ran on the Mac against 450fa78b0 (Apple container, Safe-Chain 1.5.30, DIPO_TEST_BOX=1, short DIPO_TMP, DIPO_TEST_CI unset), and every result is as expected. Normal run twice: seed 4160908505 48 pass 0 fail, seed 1220212723 48 pass 0 fail, nothing skipped, so order no longer matters. DIPO_TEST_ESCAPE_BREAK=firewall (seed 977867027): 45 pass, 3 fail, exactly 'behind dipo's firewall the developer box does not reach the Mac on all interfaces', '... does not reach dipo's upstream listener' and '... does not reach the Mac's local-network address'. DIPO_TEST_ESCAPE_BREAK=address-check: 46 pass, 2 fail, exactly 'through the web proxy the Mac's loopback by name gets 403' and '... by a public name gets 403'. Record these in the PR as the Mac run of criteria 1 to 3 and the test plan's box entries, then finish the story."
 test_plan:
   entries:
     - kind: "automated"
@@ -69,9 +93,52 @@ test_plan:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 escape-probe.box.test.ts asserts every row of RESULTS.md's 2026-10-27 table (what the old barrier caught), each with its own assertion, as root in a developer box of the office image firewalled through boxes.firewall and in the Safe-Chain box of startBoxWebRoute
-- [ ] #2 The bypass forms stay covered: loopback by address, by name and by a public name; a registry alias, CDN name and IP literal; a TLS name mismatch; the proxy pointed at the Safe-Chain box or the upstream listener; a flush of the firewall as a user and as root
-- [ ] #3 The test fails closed against the real path: with dipo's firewall left off, or the web proxy's address check off through a tests-only field, it fails, shown on the Mac at the test gate and recorded in the PR
-- [ ] #4 The test finds the Mac's LAN address and router at run time (never a VPN interface), starts its own counting listeners, skips a line it cannot run with a reason, and never prints or writes either address
-- [ ] #5 probe.sh keeps only the check box lines and the login step; tools/box-probe/web-proxy.ts and tls-naming.js are removed; 0008 names the test with one Replaced line, and 0023, 0026 and web-proxy.ts point at it
+- [x] #1 escape-probe.box.test.ts asserts every row of RESULTS.md's 2026-10-27 table (what the old barrier caught), each with its own assertion, as root in a developer box of the office image firewalled through boxes.firewall and in the Safe-Chain box of startBoxWebRoute
+- [x] #2 The bypass forms stay covered: loopback by address, by name and by a public name; a registry alias, CDN name and IP literal; a TLS name mismatch; the proxy pointed at the Safe-Chain box or the upstream listener; a flush of the firewall as a user and as root
+- [x] #3 The test fails closed against the real path: with dipo's firewall left off, or the web proxy's address check off through a tests-only field, it fails, shown on the Mac at the test gate and recorded in the PR
+- [x] #4 The test finds the Mac's LAN address and router at run time (never a VPN interface), starts its own counting listeners, skips a line it cannot run with a reason, and never prints or writes either address
+- [x] #5 probe.sh keeps only the check box lines and the login step; tools/box-probe/web-proxy.ts and tls-naming.js are removed; 0008 names the test with one Replaced line, and 0023, 0026 and web-proxy.ts point at it
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Parked 2026-12-14 09:25 UTC: ambiguous-spec
+- Detail: Will you run the new box test on the Mac against the DIPO-640/escape-probe-test head and send me what each line did? This Linux box has no Apple container, so I could not run it. The three commands a…
+- Run: run_01M9SWVSQ21JRJNTDVBM9ZRB9C
+- Criteria met: 1 of 5 (as the worker reported them)
+- Loops: 0 of 8; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 311,497 of 2,000,000 tokens; 85 of 300 turns; 18 of 180 minutes
+- Last good commit: 9af11a0d6ce5326fe8c473f6b50fd8bd4f030b03
+
+Resumed 2026-12-14 09:45 UTC; grants: none; note: I ran all three on the Mac against e69076d73 (macOS, Apple container, Safe-Chain 1.5.30), DIPO_TEST_BOX=1, a short DIPO_TMP, DIPO_TEST_CI unset. None can be judged yet, because the test depends on it…
+
+Parked 2026-12-14 09:52 UTC: ambiguous-spec
+- Detail: Will you run the three commands again on the Mac against the new DIPO-640/escape-probe-test head, at least twice for the normal run so two seeds show the order no longer matters, and send me what eac…
+- Run: run_01M9SWVSQ21JRJNTDVBM9ZRB9C
+- Criteria met: 1 of 5 (as the worker reported them)
+- Loops: 0 of 8; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 423,038 of 2,000,000 tokens; 129 of 300 turns; 25 of 180 minutes
+- Last good commit: cdf24088d9f7c6bcb9c1c65f49813a76ca03d78c
+
+Resumed 2026-12-14 10:24 UTC; grants: none; note: All three ran on the Mac against 450fa78b0 (Apple container, Safe-Chain 1.5.30, DIPO_TEST_BOX=1, short DIPO_TMP, DIPO_TEST_CI unset), and every result is as expected. Normal run twice: seed 416090850…
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-14 10:36 UTC
+- Criteria met: 5 of 5 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 1, failed 0
+- Budget used: 456,147 of 2,000,000 tokens
+- Runs: 1; resumes: 2
+- Parks: 2
+  - 2026-12-14 09:25 UTC ambiguous-spec: Will you run the new box test on the Mac against the DIPO-640/escape-probe-test head and send me what each line did? This Linux box has no Apple container, so I could not run it. The three commands a…
+  - 2026-12-14 09:52 UTC ambiguous-spec: Will you run the three commands again on the Mac against the new DIPO-640/escape-probe-test head, at least twice for the normal run so two seeds show the order no longer matters, and send me what eac…
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 2
+<!-- SECTION:FINAL_SUMMARY:END -->

@@ -48,6 +48,7 @@ import {
 import { systemClock } from "../../src/platform/clock";
 import { systemSpawn } from "../../src/platform/process";
 import { cleanUpRealBoxes } from "./real-box-cleanup";
+import { TLS_NAMING_A_REGISTRY } from "./real-box-net";
 
 /** The CI guard of every *.ci.test.ts file (0017). */
 const inCi = process.env["DIPO_TEST_CI"] === "1";
@@ -61,28 +62,6 @@ const BOX_CA = "/dipo/safe-chain-ca.pem";
 function fact(text: string): void {
   console.log(`fact: ${text}`);
 }
-
-/**
- * A tunnel to example.com through the proxy in `HTTPS_PROXY` (with the box's proxy password),
- * whose TLS handshake then names registry.npmjs.org: exit 0 only if the registry answered.
- */
-const TLS_NAMING_A_REGISTRY = [
-  'const net = require("net"), tls = require("tls");',
-  "const u = new URL(process.env.HTTPS_PROXY);",
-  'const auth = Buffer.from(decodeURIComponent(u.username) + ":" + decodeURIComponent(u.password)).toString("base64");',
-  "const s = net.connect(Number(u.port), u.hostname, () => s.write(",
-  '  "CONNECT example.com:443 HTTP/1.1\\r\\nHost: example.com:443\\r\\nProxy-Authorization: Basic " + auth + "\\r\\n\\r\\n"));',
-  's.once("data", (d) => {',
-  '  if (!String(d).startsWith("HTTP/1.1 200")) { console.log("tunnel: " + String(d).slice(0, 40)); process.exit(2); }',
-  '  const t = tls.connect({ socket: s, servername: "registry.npmjs.org", rejectUnauthorized: false }, () =>',
-  '    t.write("GET / HTTP/1.1\\r\\nHost: registry.npmjs.org\\r\\n\\r\\n"));',
-  '  t.on("data", () => process.exit(0));',
-  '  t.on("error", (e) => { console.log("tls: " + e.message); process.exit(1); });',
-  '  t.on("close", () => { console.log("tls: closed"); process.exit(1); });',
-  "});",
-  's.on("error", (e) => { console.log("proxy: " + e.message); process.exit(3); });',
-  "setTimeout(() => process.exit(4), 15000);",
-].join("\n");
 
 /** The status line a CONNECT to `target` through the proxy at `host:port` gets, from the Mac. */
 function connectLine(host: string, port: number, target: string): Promise<string> {

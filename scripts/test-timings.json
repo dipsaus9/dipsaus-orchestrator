@@ -144,6 +144,8 @@
     "packages/engine/test/box/collisions.ci.test.ts": 9751,
     "packages/engine/test/box/collisions.test.ts": 379,
     "packages/engine/test/box/door.test.ts": 2181,
+    "packages/engine/test/box/escape-probe-host.test.ts": 40,
+    "packages/engine/test/box/escape-probe.box.test.ts": 1,
     "packages/engine/test/box/firewall.test.ts": 6,
     "packages/engine/test/box/forwarder.test.ts": 20,
     "packages/engine/test/box/ignore.test.ts": 14,

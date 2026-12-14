@@ -539,6 +539,7 @@ async function harness(
   dead: readonly string[] = [],
   limits: BoxWebProxyOptions["limits"] = {},
   admissions?: BoxAdmissions,
+  extra: Pick<BoxWebProxyDeps, "addressCheckOff"> = {},
 ): Promise<Harness> {
   const clock = new ManualClock();
   const events: WebProxyEvent[] = [];
@@ -558,6 +559,7 @@ async function harness(
       ...(admissions === undefined ? {} : { admissions }),
     },
     {
+      ...extra,
       clock,
       publicStandIns: STAND_INS,
       onEvent: (event) => events.push(event),
@@ -803,6 +805,28 @@ for (const transport of [TCP, UNIX]) {
       }
       expect(h.lookups).toEqual([]);
       expect(h.connects).toEqual([]);
+    });
+
+    it("passes a name of the Mac's loopback only with the tests-only address check off, never an IP literal or a registry alias (DIPO-640)", async () => {
+      // What the escape probe's fail-closed variant turns off: with it, the loopback name tunnels.
+      const dns = { "localhost.example": [[LOOPBACK]] };
+      const plain = await harness(transport, dns);
+      const refused = await exchange(plain.endpoint, connectHead("localhost.example:443"));
+      expect(refused.text).toStartWith("HTTP/1.1 403 Forbidden\r\n");
+      expect(plain.connects).toEqual([]);
+      const off = await harness(transport, dns, [], {}, undefined, { addressCheckOff: true });
+      const passed = await exchange(off.endpoint, connectHead("localhost.example:443"), {
+        payload: "ping",
+        until: (text) => text.includes("upstream:ping"),
+      });
+      expect(passed.text).toStartWith("HTTP/1.1 200 Connection Established\r\n\r\n");
+      expect(off.connects).toEqual([`${LOOPBACK}:443`]);
+      passed.socket.destroy();
+      for (const target of [`${LOOPBACK}:443`, "registry.npmjs.com:443"]) {
+        const still = await exchange(off.endpoint, connectHead(target));
+        expect(still.text).toStartWith("HTTP/1.1 403 Forbidden\r\n");
+      }
+      expect(off.connects).toEqual([`${LOOPBACK}:443`]);
     });
 
     it("sends registry tunnels to Safe-Chain with the host name normalised and none of the box's headers", async () => {

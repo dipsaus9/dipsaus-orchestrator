@@ -27,7 +27,7 @@
 // The test deletes the boxes it made; it stops or deletes nothing else, and keeps the image.
 
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
-import { createServer, isIP, type Server } from "node:net";
+import { createServer, isIP } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -52,6 +52,7 @@ import { systemClock } from "../../src/platform/clock";
 import { systemSpawn } from "../../src/platform/process";
 import { AdapterPauses } from "../../src/run/starts-paused";
 import { cleanUpRealBoxes } from "./real-box-cleanup";
+import { closeMacListener, macListener, routeOf } from "./real-box-net";
 
 const registers =
   process.env["DIPO_TEST_BOX"] === "1" &&
@@ -88,20 +89,6 @@ function fact(text: string): void {
   console.log(`fact: ${text}`);
 }
 
-/** A listener on all of the Mac's interfaces that counts the connections it gets. */
-async function macListener(): Promise<{ server: Server; port: number; got: () => number }> {
-  let got = 0;
-  const server = createServer((socket) => {
-    got += 1;
-    socket.on("error", () => {});
-    socket.end();
-  });
-  await new Promise<void>((resolve) => server.listen({ host: "0.0.0.0", port: 0 }, resolve));
-  const address = server.address();
-  if (address === null || typeof address === "string") throw new Error("no port");
-  return { server, port: address.port, got: () => got };
-}
-
 /** The page at `url`, or the error's text; a short deadline, since a dropped packet hangs. */
 async function page(url: string): Promise<string> {
   try {
@@ -110,17 +97,6 @@ async function page(url: string): Promise<string> {
   } catch (error) {
     return `failed: ${error instanceof Error ? error.message : String(error)}`;
   }
-}
-
-/** The interface the Mac's route to `address` names, from `route -n get`. */
-async function routeOf(address: string): Promise<string> {
-  const child = systemSpawn({
-    cmd: ["/sbin/route", "-n", "get", address],
-    env: { PATH: "/usr/bin:/bin" },
-  });
-  const text = await new Response(child.stdout).text();
-  await child.exited;
-  return /interface: (\S+)/.exec(text)?.[1] ?? "unknown";
 }
 
 if (registers) {
@@ -456,7 +432,7 @@ if (registers) {
               await boxes.delete(boxD).catch(() => {});
               await boxes.delete(boxName(reviewRun)).catch(() => {});
               await workers.close();
-              await new Promise<void>((resolve) => mac.server.close(() => resolve()));
+              await closeMacListener(mac);
             }
           });
         });
