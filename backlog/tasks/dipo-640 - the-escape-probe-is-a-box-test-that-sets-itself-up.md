@@ -6,8 +6,8 @@ assignee: []
 created_date: '2026-12-14 08:54'
 updated_date: '2026-12-14 08:58'
 labels:
-  - 'tier:M'
   - 'role:developer'
+  - 'tier:L'
 milestone: m-11
 dependencies: []
 references:
