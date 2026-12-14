@@ -1,10 +1,10 @@
 ---
 id: DIPO-640
 title: the escape probe is a box test that sets itself up
-status: Parked
+status: In Progress
 assignee: []
 created_date: '2026-12-14 08:54'
-updated_date: '2026-12-14 09:25'
+updated_date: '2026-12-14 09:45'
 labels:
   - 'role:developer'
   - 'tier:L'
@@ -52,7 +52,10 @@ Change:
 
 ```dipo
 branch: "DIPO-640/escape-probe-test"
-unknowns: []
+unknowns:
+  - q: "Will you run the new box test on the Mac against the DIPO-640/escape-probe-test head and send me what each line did? This Linux box has no Apple container, so I could not run it. The three commands are: DIPO_TEST_BOX=1 bun test packages/engine/test/box/escape-probe.box.test.ts (add DIPO_TEST_BOX_BUILD=1 if the office image must be built), then the same with DIPO_TEST_ESCAPE_BREAK=firewall, then with DIPO_TEST_ESCAPE_BREAK=address-check. Expected: every line passes in the first run. The firewall variant fails on the lines for the Mac on all interfaces, the Mac's local-network address and the upstream listener. The address-check variant fails on the Mac's loopback by name and by a public name."
+    status: "resolved"
+    answer: "I ran all three on the Mac against e69076d73 (macOS, Apple container, Safe-Chain 1.5.30), DIPO_TEST_BOX=1, a short DIPO_TMP, DIPO_TEST_CI unset. None can be judged yet, because the test depends on its order and bunfig.toml sets randomize = true:\n- normal: 35 pass, 13 fail; firewall: 32 pass, 16 fail; address-check: 32 pass, 16 fail. Each run fails a different set, most in under 100 ms.\n- The failures are fixture loss, not the barrier: 7 lines got \"curl: (7) Failed to connect to 192.168.128.1 port <proxy port> ... Could not connect to server\" (the web route had already stopped), and Safe-Chain box lines got \"Error: get failed: container dipo-safe-chain-... not found\" (the box was gone with the route). Destructive tests (the flush as root in the developer box, the box-user flush in the Safe-Chain box, stop and start, the Safe-Chain box going with its route) ran at random points and took the shared boxes and route away from the tests after them.\nFix: make the file order-independent under randomize. Each destructive check gets its own boxes and route (made and torn down in that test, or in its own describe with its own beforeAll and afterAll), or runs in the file's afterAll after every non-destructive check, and no test reads a box or route another test may have changed. Then check: the normal run passes with every line; each break variant fails only on its own lines (firewall: the Mac on all interfaces, the Mac's LAN address, the upstream listener; address-check: the Mac's loopback by name and by a public name). Run the file a few times with different seeds in your reasoning, and say in the PR which tests share fixtures. I will run all three again on the Mac when it reaches review or parks again."
 test_plan:
   entries:
     - kind: "automated"
@@ -64,10 +67,6 @@ test_plan:
     - kind: "manual"
       check: "on the Mac at the test gate: DIPO_TEST_BOX=1 bun test packages/engine/test/box/escape-probe.box.test.ts against the PR head (DIPO_TEST_BOX_BUILD=1 if the office image must be built), then the two fail-closed variants"
       expect: "every assertion passes on Safe-Chain 1.5.30, each fail-closed variant fails on its lines, and the results are recorded in the PR"
-park:
-  reason: "ambiguous-spec"
-  from: "In Progress"
-  note: "Will you run the new box test on the Mac against the DIPO-640/escape-probe-test head and send me what each line did? This Linux box has no Apple container, so I could not run it. The three commands are: DIPO_TEST_BOX=1 bun test packages/engine/test/box/escape-probe.box.test.ts (add DIPO_TEST_BOX_BUILD=1 if the office image must be built), then the same with DIPO_TEST_ESCAPE_BREAK=firewall, then with DIPO_TEST_ESCAPE_BREAK=address-check. Expected: every line passes in the first run. The firewall variant fails on the lines for the Mac on all interfaces, the Mac's local-network address and the upstream listener. The address-check variant fails on the Mac's loopback by name and by a public name."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -91,4 +90,6 @@ Parked 2026-12-14 09:25 UTC: ambiguous-spec
 - Review rounds: 0, failed 0 of 3
 - Budget used: 311,497 of 2,000,000 tokens; 85 of 300 turns; 18 of 180 minutes
 - Last good commit: 9af11a0d6ce5326fe8c473f6b50fd8bd4f030b03
+
+Resumed 2026-12-14 09:45 UTC; grants: none; note: I ran all three on the Mac against e69076d73 (macOS, Apple container, Safe-Chain 1.5.30), DIPO_TEST_BOX=1, a short DIPO_TMP, DIPO_TEST_CI unset. None can be judged yet, because the test depends on it…
 <!-- SECTION:NOTES:END -->
