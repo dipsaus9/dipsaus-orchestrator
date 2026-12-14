@@ -1,10 +1,10 @@
 ---
 id: DIPO-640
 title: the escape probe is a box test that sets itself up
-status: In Progress
+status: Parked
 assignee: []
 created_date: '2026-12-14 08:54'
-updated_date: '2026-12-14 09:45'
+updated_date: '2026-12-14 09:52'
 labels:
   - 'role:developer'
   - 'tier:L'
@@ -67,6 +67,10 @@ test_plan:
     - kind: "manual"
       check: "on the Mac at the test gate: DIPO_TEST_BOX=1 bun test packages/engine/test/box/escape-probe.box.test.ts against the PR head (DIPO_TEST_BOX_BUILD=1 if the office image must be built), then the two fail-closed variants"
       expect: "every assertion passes on Safe-Chain 1.5.30, each fail-closed variant fails on its lines, and the results are recorded in the PR"
+park:
+  reason: "ambiguous-spec"
+  from: "In Progress"
+  note: "Will you run the three commands again on the Mac against the new DIPO-640/escape-probe-test head, at least twice for the normal run so two seeds show the order no longer matters, and send me what each line did? The commands are: DIPO_TEST_BOX=1 bun test packages/engine/test/box/escape-probe.box.test.ts (add DIPO_TEST_BOX_BUILD=1 if the office image must be built), then the same with DIPO_TEST_ESCAPE_BREAK=firewall, then the same with DIPO_TEST_ESCAPE_BREAK=address-check. Expected: the normal run passes every line. The firewall run fails only on the Mac on all interfaces, the Mac's local-network address and the upstream listener. The address-check run fails only on the Mac's loopback by name and by a public name."
 ```
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -92,4 +96,13 @@ Parked 2026-12-14 09:25 UTC: ambiguous-spec
 - Last good commit: 9af11a0d6ce5326fe8c473f6b50fd8bd4f030b03
 
 Resumed 2026-12-14 09:45 UTC; grants: none; note: I ran all three on the Mac against e69076d73 (macOS, Apple container, Safe-Chain 1.5.30), DIPO_TEST_BOX=1, a short DIPO_TMP, DIPO_TEST_CI unset. None can be judged yet, because the test depends on it…
+
+Parked 2026-12-14 09:52 UTC: ambiguous-spec
+- Detail: Will you run the three commands again on the Mac against the new DIPO-640/escape-probe-test head, at least twice for the normal run so two seeds show the order no longer matters, and send me what eac…
+- Run: run_01M9SWVSQ21JRJNTDVBM9ZRB9C
+- Criteria met: 1 of 5 (as the worker reported them)
+- Loops: 0 of 8; CI attempts: 0 of 2
+- Review rounds: 0, failed 0 of 3
+- Budget used: 423,038 of 2,000,000 tokens; 129 of 300 turns; 25 of 180 minutes
+- Last good commit: cdf24088d9f7c6bcb9c1c65f49813a76ca03d78c
 <!-- SECTION:NOTES:END -->
