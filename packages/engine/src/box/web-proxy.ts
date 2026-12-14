@@ -1,6 +1,8 @@
-// The web route of the boxes (0008, DIPO-268): a CONNECT proxy, ported from the reviewed probe
-// proxy (`tools/box-probe/web-proxy.ts`). A box sits on a host-only network with no route out; this
-// proxy, listening only on the network's host address on the Mac, is its one way to the internet.
+// The web route of the boxes (0008, DIPO-268): a CONNECT proxy, first ported from the reviewed
+// probe proxy of DIPO-264. A box sits on a host-only network with no route out; this proxy,
+// listening only on the network's host address on the Mac, is its one way to the internet. The
+// escape probe (`packages/engine/test/box/escape-probe.box.test.ts`, DIPO-640) runs every line of
+// 0008's escape table against it from real boxes.
 //
 // - A tunnel to a package registry Safe-Chain checks (host name normalised: lower case, one
 //   trailing dot dropped) goes to the Safe-Chain box (DIPO-343, `safe-chain-box.ts`), on the port
@@ -967,6 +969,12 @@ export interface BoxWebProxyDeps {
   readonly publicStandIns?: readonly string[];
   /** Tests only: see `TunnelCut`. Only the upstream listener cuts; dipo never passes it. */
   readonly cut?: TunnelCut;
+  /**
+   * Tests only: passes every address a name resolves to, as if `checkAddress` were not there, so
+   * the escape probe shows its lines fail without the rule (DIPO-640). IP literals and the other
+   * names of a registry are still refused. dipo never passes it.
+   */
+  readonly addressCheckOff?: true;
 }
 
 /**
@@ -1568,7 +1576,11 @@ async function startWebProxy(
           boxHostAddress: options.boxHostAddress() ?? "",
           ...(deps.publicStandIns === undefined ? {} : { publicStandIns: deps.publicStandIns }),
         };
-        const verdicts = addresses.map((address) => checkAddress(address, context));
+        const verdicts = addresses.map((address): AddressVerdict =>
+          deps.addressCheckOff === true
+            ? { ok: true, connectTo: address }
+            : checkAddress(address, context),
+        );
         const refused = verdicts.find((verdict) => !verdict.ok);
         if (addresses.length === 0 || (refused !== undefined && !refused.ok)) {
           const why = refused !== undefined && !refused.ok ? refused.reason : "no address";

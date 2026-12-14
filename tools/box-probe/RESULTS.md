@@ -1,4 +1,8 @@
-# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587, DIPO-596, DIPO-597, DIPO-601, DIPO-604, DIPO-588, DIPO-589, DIPO-590)
+# Box probe results (DIPO-264, DIPO-343, DIPO-367, DIPO-383, DIPO-376, DIPO-378, DIPO-518, DIPO-580, DIPO-582, DIPO-586, DIPO-587, DIPO-596, DIPO-597, DIPO-601, DIPO-604, DIPO-588, DIPO-589, DIPO-590, DIPO-640)
+
+## Pending: the escape probe as a box test (0008, DIPO-640), DIPO-635's probe
+
+DIPO-640 made the escape probe a box test that sets itself up: `packages/engine/test/box/escape-probe.box.test.ts` asserts each row of the table of the 2026-10-27 run below, as root in a developer box of the office image behind dipo's firewall and in the Safe-Chain box of dipo's own web route. It finds the Mac's local-network address and router at run time and prints neither, starts its own counting listeners on the Mac, and skips a line it cannot run with the reason in its name. At its test gate the maintainer runs, on the Mac against the PR head, `DIPO_TEST_BOX=1 bun test packages/engine/test/box/escape-probe.box.test.ts` (with `DIPO_TEST_BOX_BUILD=1` if the office image must be built), then the same with `DIPO_TEST_ESCAPE_BREAK=firewall` and with `DIPO_TEST_ESCAPE_BREAK=address-check`. Expected: every line passes on Safe-Chain 1.5.30; the `firewall` variant fails on the lines of the Mac and the upstream listener, and the `address-check` variant on the Mac's loopback by name and by a public name. After the story merges, the test runs on the Mac against `main` and its result is written here as DIPO-635's probe, in a follow-up `chore(main)` PR. Until then no result of this run is recorded here.
 
 ## Pending: the check box's escape lines (0025, 0008, DIPO-590)
 

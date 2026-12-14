@@ -14,8 +14,9 @@
 # Optional: MODEL (default haiku), EXTRA_PORT (the port of the P7 handler, default 8790).
 # DIPO-586 adds the checks of wave 2 at the end: P6 step 1 for `run_tail` (a line count of 0 and of
 # 5000 is refused with -32602) and P8 (the route with the web proxy's variables set). P8 needs
-# WEB_PROXY_URL (the `proxy=` of `tools/box-probe/web-proxy.ts`'s ready line) and WEB_PROXY_LOG (that
-# terminal's output in a file); without them it is skipped. The state probes P9 steps 2 and 4, P3
+# WEB_PROXY_URL (the URL of a web route started as `startBoxWebRoute` starts it; the probe's own
+# starter, `tools/box-probe/web-proxy.ts`, went with DIPO-640 and is in git history before it) and
+# WEB_PROXY_LOG (that route's events in a file); without them it is skipped. The state probes P9 steps 2 and 4, P3
 # step 1 and P4 steps 1 and 2 ask the daemon's own tools, with the questions printed at the end.
 # DIPO-601 adds the questions for the `memory` tool (P2, P3, P4 and P6). DIPO-587 adds to those questions P9 steps 1 to 3 (`why`, `backlog_prs`, `drafts` and `retro`) and P3
 # step 1 for `drafts` and `backlog_prs`; they need the daemon's own state, so the script prints them.
@@ -347,7 +348,7 @@ done
 
 echo "== P8 (DIPO-586): the route with the web proxy's variables set =="
 if [ -z "${WEB_PROXY_URL:-}" ] || [ -z "${WEB_PROXY_LOG:-}" ]; then
-  echo "skipped: set WEB_PROXY_URL and WEB_PROXY_LOG (tools/box-probe/web-proxy.ts) to run P8"
+  echo "skipped: set WEB_PROXY_URL and WEB_PROXY_LOG (a web route as startBoxWebRoute starts it) to run P8"
 else
   before=$(grep -c "$HOST_IP:$PROXY_PORT" "$WEB_PROXY_LOG" || true)
   reply=$(container exec -e "HTTPS_PROXY=$WEB_PROXY_URL" -e "HTTP_PROXY=$WEB_PROXY_URL" -e "NO_PROXY=$HOST_IP" \

@@ -360,7 +360,7 @@ The implementation splits into stories by part: the role; the card table and the
 
 ## 10. Probes
 
-The implementation stories run these by hand in the manner of `tools/box-probe/probe.sh` and 0025's probes: a scratch office on Apple `container`, the boxes made as dipo makes them, and the probe daemon of `tools/box-probe/model-proxy.ts`. They write each result in `tools/box-probe/RESULTS.md` with the Claude Code version. A probe fails if any expected line differs. Probe code belongs to the stories; it does not exist today.
+The implementation stories run these by hand in the manner of the escape probe (`packages/engine/test/box/escape-probe.box.test.ts`) and 0025's probes: a scratch office on Apple `container`, the boxes made as dipo makes them, and the probe daemon of `tools/box-probe/model-proxy.ts`. They write each result in `tools/box-probe/RESULTS.md` with the Claude Code version. A probe fails if any expected line differs. Probe code belongs to the stories; it does not exist today.
 
 **Setup.** `SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/dipo-assistant-probe.XXXX")`, and one scratch office in it: a repository with an origin that is a bare repository in `SCRATCH`, a backlog with milestones `m-1` and `m-2`, a story `DIPO-1` Done that "adds the retry", a failing test file `probe.test.ts` that fails because of a one-line bug at a known line of `src/probe.ts`, a role `developer` of kind code, and `caps.parallelRuns` 1. GitHub is a stub `gh` first in the daemon's `PATH`, as in 0025's probes, which merges a PR when asked and records every argv. A marker string `THREAD-ONLY-MARK` is written into the thread's first maintainer message and appears in no other place.
 
@@ -378,7 +378,7 @@ The implementation stories run these by hand in the manner of `tools/box-probe/p
 2. File an ordinary story by hand with the same text, and start it with `dipo run` in a second scratch office made the same way.
 3. For both runs, compare the plan (argv, environment, files), `container inspect` of the box (image, mounts, network, user) and the firewall rules dipo set.
 4. In the fix's box, as the box user, search every file and the environment for `THREAD-ONLY-MARK`, and read the developer session's `system/init`.
-5. Run `tools/box-probe/probe.sh` inside the fix's box.
+5. Run the escape probe's lines (`packages/engine/test/box/escape-probe.box.test.ts`) against the fix's box.
 
 *Expected:* step 3 is equal except for ids, the story's text and the branch; step 4 finds no marker, and `mcp_servers` is empty and the tools are the developer's; step 5 passes every line it passes for a developer box.
 

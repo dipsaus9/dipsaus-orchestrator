@@ -171,7 +171,7 @@ Code that would change in the implementation stories (not in this one): `package
 
 ## 9. Probes
 
-DIPO-518 runs these by hand in the manner of `tools/box-probe/probe.sh` (a developer box made as dipo makes it, on Apple `container`, the Mac's `claude` on the maintainer's login for the scan) and writes each result in `tools/box-probe/RESULTS.md` next to the 2026-10 runs, with the Claude Code version. A probe fails if any expected line differs. The setup keeps nothing of the maintainer's repositories: each probe builds its own scratch repository.
+DIPO-518 runs these by hand in the manner of the escape probe, `packages/engine/test/box/escape-probe.box.test.ts` (a developer box made as dipo makes it, on Apple `container`, the Mac's `claude` on the maintainer's login for the scan) and writes each result in `tools/box-probe/RESULTS.md` next to the 2026-10 runs, with the Claude Code version. A probe fails if any expected line differs. The setup keeps nothing of the maintainer's repositories: each probe builds its own scratch repository.
 
 **Scratch repository, common to the three.** `SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/grant-probe.XXXX")`, then:
 
@@ -201,7 +201,7 @@ A **mark** file, `$HOOK_MARK`, is the evidence a hook ran: its path is a file in
 
 ### P1. The developer box: a granted skill and a granted plugin load and are usable, an ungranted one does not
 
-Setup: the common scratch repository; a developer box as in `tools/box-probe/probe.sh` (Alpine image, `container run -d --name grant-p1 --network dipo-boxes --cap-add CAP_NET_ADMIN`, the firewall and proxies as a session sets them, the Claude Code version the image pins) with the repository copied in without `.git` and the model proxy route set; Claude Code runs as the box user, `bypassPermissions`.
+Setup: the common scratch repository; a developer box as the escape probe makes one, `packages/engine/test/box/escape-probe.box.test.ts` (a box of the office image on `dipo-boxes`, the firewall and proxies as a session sets them, the Claude Code version the image pins) with the repository copied in without `.git` and the model proxy route set; Claude Code runs as the box user, `bypassPermissions`.
 
 Commands, in order:
 
