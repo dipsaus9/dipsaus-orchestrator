@@ -61,7 +61,14 @@ With A the thread's session, box, plan check and tools stay as 0022, 0025 and 00
 
 The researcher's plan is the audit's plan plus its schema and one more `--add-dir` for `/sources`, byte-equal to the path the engine builds, which the read-only plan check takes for this kind only (**U1**, P1). Nothing of the copies under `/sources` loads as Claude Code configuration, because the plan passes `--setting-sources user` as every read-only plan does (**U2**, P1).
 
-**Handed-in files (Q6).** Copied into the helper's box at its start, read-only (owned by root, mode `0444`, under `/sources/files/`), and listed in its first message by name, size and sha256. The copy comes from the snapshot dipo took at the `/allow` (section 5), never from the Mac's path at the start (**U3**, P2).
+**Handed-in files (Q6).**
+
+**Options.**
+
+- **A. A copy of the snapshot, made into the helper's box at its start (recommended).** Read-only (owned by root, mode `0444`, under `/sources/files/`), and listed in its first message by name, size and sha256. The copy comes from the snapshot dipo took at the `/allow` (section 5), never from the Mac's path at the start (**U3**, P2). The box keeps 0008's rule of nothing of the maintainer's but what dipo copied in, and a revoke deletes the boxes that hold it (section 5.2).
+- B. The snapshot folder mounted read-only into the box. No copy per helper, but 0008's box has no mounted host directory, and a mount is a live link from a box the worker controls as it likes into dipo's state folder on the Mac: a mount bug or a later change to the snapshot reaches every box at once, and a revoke must undo a mount in a running VM instead of deleting a box. Rejected.
+- C. A copy from the Mac's path at the helper's start, with no snapshot at the `/allow`. The file the helper reads could differ from the one the maintainer allowed and dipo checked (a file swapped for a link, or edited in between), so the secret scan and the size cap would check one file and the box get another. Rejected.
+- D. The file's text in the helper's first message. Nothing to copy into the box, but binary files (slides, images, PDFs) cannot travel, a large file eats the task message's budget (0014), and the text would stand among dipo's own instructions instead of beside them as data. Rejected.
 
 ### 2.3 The tester's box
 
@@ -177,7 +184,13 @@ The helper card shows the kind, the full brief or question, the role (a tryout),
 
 **Which helper gets which source.** A researcher gets the allowed offices and files. A tryout and a tester get the allowed files only: a tryout's code may become a public story PR's code, and another office's code reaches it only as what a researcher's findings say. The thread gets no source: its box stays 0022's.
 
-**The web (Q10).** It stays open through the web proxy for every helper, as it is today for the thread and a developer box (0008). The permission covers other offices and handed-in files. The proxy already refuses the Mac, the local network and private ranges, so the web never reaches a file of the Mac. A box holds nothing of the maintainer's but what `/allow` copied in.
+**The web (Q10).**
+
+**Options.**
+
+- **A. The web stays open through the web proxy for every helper, as it is today for the thread and a developer box (recommended).** The permission covers other offices and handed-in files only. The proxy already refuses the Mac, the local network and private ranges (0008), so the web never reaches a file of the Mac, and a box holds nothing of the maintainer's but what `/allow` copied in. The risk that remains is that a helper sends what its box holds to the web. For the office's own copy, 0008 accepted that risk for every developer box; for an allowed source, the maintainer's `/allow` is the consent to the same risk, and the `/allow` reply says so in one line ("a helper with the web can send what it reads").
+- B. The maintainer's permission also covers the web: closed by default, opened per domain with `/allow <domain>`. Research is web search over domains nobody knows up front, so a researcher would stop at each new domain for a command only the maintainer can type, and a tryout would lose the documentation a developer box reads today. It would also close the web for helpers while the thread and every developer box keep it, two rules for one proxy (0001). Rejected.
+- C. The web closed only for a helper that holds an allowed source of another office, so that office's code can never leave through the web. It guards a narrow case at the cost of the main one: the researcher that reads another office is the one that most needs the web beside it (an earlier talk office's slides and the pages they cite, as in `docs/research/2026-12-21-shaping.md`). The maintainer who wants no web beside a source does not allow that source. Rejected for the first cut; it stays open in section 10 if the field test shows a need.
 
 **The publication warning.** A handed-in file that a tryout commits becomes public once a promoted story's PR opens on a public repository. The promotion card (section 7) lists each tryout file whose content matches an allowed file's snapshot, and says that it becomes public with the story PR.
 
@@ -281,6 +294,7 @@ The builder gets only the story text (0014). The database is never the only copy
 - The tryout of a design-kind role, whose area names a story id (0012). It is refused in the first cut.
 - Several tryouts running at once in one thread, for side-by-side versions. One at a time in the first cut; a later story if the maintainer wants it.
 - A source list in the office configuration (section 5.1, option C).
+- Closing the web for a helper that holds another office's source (section 5.2, the web, option C).
 - Notes files under `backlog/` (section 6.3, option B).
 - Which milestone the implementation stories go on: the maintainer decides when filing them (0003).
 
