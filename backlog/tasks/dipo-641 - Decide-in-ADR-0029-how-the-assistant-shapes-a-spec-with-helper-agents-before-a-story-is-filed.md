@@ -3,10 +3,10 @@ id: DIPO-641
 title: >-
   Decide in ADR 0029 how the assistant shapes a spec with helper agents before a
   story is filed
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-23 08:36'
-updated_date: '2026-12-23 08:44'
+updated_date: '2026-12-23 08:57'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -60,7 +60,7 @@ unknowns: []
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 docs/decisions/0029-shaping.md is written with status proposed and answers each question of the story, each with the options weighed and one recommended
-- [ ] #2 0029 lists the lines of 0002, 0007, 0008, 0010, 0012, 0014, 0017, 0020, 0022, 0023, 0024, 0025, 0026 and vision.md the decision would change, and none of those files changes in this story
-- [ ] #3 0029's probes cover each claim about Claude Code or the boxes it makes, each with steps and an expected result
+- [x] #1 docs/decisions/0029-shaping.md is written with status proposed and answers each question of the story, each with the options weighed and one recommended
+- [x] #2 0029 lists the lines of 0002, 0007, 0008, 0010, 0012, 0014, 0017, 0020, 0022, 0023, 0024, 0025, 0026 and vision.md the decision would change, and none of those files changes in this story
+- [x] #3 0029's probes cover each claim about Claude Code or the boxes it makes, each with steps and an expected result
 <!-- AC:END -->
