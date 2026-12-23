@@ -3,10 +3,10 @@ id: DIPO-641
 title: >-
   Decide in ADR 0029 how the assistant shapes a spec with helper agents before a
   story is filed
-status: Ready
+status: In Progress
 assignee: []
 created_date: '2026-12-23 08:36'
-updated_date: '2026-12-23 08:41'
+updated_date: '2026-12-23 08:44'
 labels:
   - 'tier:L'
   - 'role:developer'
