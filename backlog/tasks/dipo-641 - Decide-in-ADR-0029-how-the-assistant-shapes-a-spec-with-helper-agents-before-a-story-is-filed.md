@@ -3,10 +3,10 @@ id: DIPO-641
 title: >-
   Decide in ADR 0029 how the assistant shapes a spec with helper agents before a
   story is filed
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-23 08:36'
-updated_date: '2026-12-23 09:11'
+updated_date: '2026-12-23 09:25'
 labels:
   - 'tier:L'
   - 'role:developer'
@@ -29,6 +29,8 @@ references:
   - docs/decisions/0020-park-and-resume.md
   - docs/decisions/0023-skills-and-plugins.md
   - docs/vision.md
+modified_files:
+  - docs/decisions/0029-shaping.md
 priority: high
 type: spike
 ordinal: 593000
@@ -64,3 +66,18 @@ unknowns: []
 - [x] #2 0029 lists the lines of 0002, 0007, 0008, 0010, 0012, 0014, 0017, 0020, 0022, 0023, 0024, 0025, 0026 and vision.md the decision would change, and none of those files changes in this story
 - [x] #3 0029's probes cover each claim about Claude Code or the boxes it makes, each with steps and an expected result
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed 2026-12-23 09:25 UTC
+- Criteria met: 3 of 3 (as the worker reported them)
+- Loops: 0; CI attempts: 0 (red heads, reviewed or closed out, before this close-out)
+- Review rounds: 2, failed 1
+- Budget used: 325,839 of 2,000,000 tokens
+- Runs: 1; resumes: 0
+- Parks: none
+- Grants: none
+- Web calls: 0 searches, 0 fetches
+- Proposals filed: 1
+<!-- SECTION:FINAL_SUMMARY:END -->
