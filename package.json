@@ -24,9 +24,9 @@
   "devDependencies": {
     "@types/bun": "1.4.4",
     "backlog.md": "1.53.0",
-    "oxfmt": "0.81.0",
-    "oxlint": "1.96.0",
-    "typescript": "7.0.2"
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
+    "typescript": "7.1.2"
   },
   "engines": {
     "bun": ">=1.4.4"
