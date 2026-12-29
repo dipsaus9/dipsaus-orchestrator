@@ -1,0 +1,16 @@
+{
+  "at": 1767002400000,
+  "milestones": [
+    {
+      "id": "m-7",
+      "title": "Assistant",
+      "done": 20,
+      "inFlight": 3,
+      "left": 12,
+      "blockedBy": ["DIPO-641 holds up the rest: park", "DIPO-646 waits on DIPO-644"]
+    },
+    { "id": null, "title": "NO MILESTONE", "done": 2, "inFlight": 0, "left": 1, "blockedBy": [] }
+  ],
+  "roles": [{ "name": "developer", "purpose": "Builds a story", "done": 30, "parked": 4 }],
+  "rules": [{ "text": "Batch hand tests per wave." }]
+}

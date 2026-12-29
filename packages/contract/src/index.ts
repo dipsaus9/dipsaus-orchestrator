@@ -3,6 +3,7 @@
 
 export const packageName = "@dipsaus-orchestrator/contract";
 
+export * from "./app-office";
 export * from "./catalog";
 export * from "./clean-text";
 export * from "./config";

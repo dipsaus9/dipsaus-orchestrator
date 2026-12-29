@@ -1,0 +1,32 @@
+{
+  "at": 1767002400000,
+  "worst": "warn",
+  "parts": [
+    {
+      "name": "daemon",
+      "state": "warn",
+      "word": "update",
+      "text": "Running 3d 2h 5m 0s · build cdbb19e · 4 engine commits behind the base of dipsaus-orchestrator",
+      "fix": {
+        "text": "Update waits until no box runs",
+        "argv": ["update", "--yes", "--office", "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"]
+      }
+    },
+    { "name": "offices", "state": "ok", "word": "ok", "text": "2 of 2 loaded", "fix": null },
+    { "name": "boxes", "state": "ok", "word": "ok", "text": "2 stories hold a box", "fix": null },
+    {
+      "name": "machine",
+      "state": "ok",
+      "word": "ok",
+      "text": "Load 3.2 on 10 cores · 12.1 GB of 32.0 GB free",
+      "fix": null
+    },
+    {
+      "name": "outside",
+      "state": "ok",
+      "word": "ok",
+      "text": "Starts run in every office.",
+      "fix": null
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "at": 1767002400000,
+  "spendTodayAll": 5.3,
+  "offices": [
+    {
+      "id": "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
+      "name": "dipsaus-orchestrator",
+      "path": "/Users/me/dipsaus-orchestrator",
+      "forYou": 3,
+      "running": 2,
+      "spendToday": 4.1
+    },
+    {
+      "id": "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C2E",
+      "name": "presentations",
+      "path": "/Users/me/presentations",
+      "forYou": null,
+      "running": 0,
+      "spendToday": 1.2
+    }
+  ]
+}

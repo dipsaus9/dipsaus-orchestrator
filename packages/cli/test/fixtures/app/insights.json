@@ -1,0 +1,26 @@
+{
+  "at": 1767002400000,
+  "days": 30,
+  "stages": [
+    {
+      "story": "DIPO-641",
+      "ms": { "ready": 600000, "build": 2700000, "review": 1800000, "ci": 540000, "merge": 120000 }
+    },
+    {
+      "story": "DIPO-645",
+      "ms": { "ready": null, "build": 1500000, "review": 900000, "ci": null, "merge": 60000 }
+    }
+  ],
+  "rounds": [
+    { "label": "1 review round", "count": 17 },
+    { "label": "2 review rounds", "count": 4 }
+  ],
+  "patterns": [
+    { "name": "worker-failed", "count": 9 },
+    { "name": "budget-exceeded", "count": 3 }
+  ],
+  "findings": [
+    { "text": "Build was the slowest stage for 2 of the last 2 merged stories." },
+    { "text": "The most common stop was worker-failed: 9 times." }
+  ]
+}

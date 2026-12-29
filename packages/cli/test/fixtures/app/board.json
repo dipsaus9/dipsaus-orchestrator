@@ -1,0 +1,80 @@
+{
+  "at": 1767002400000,
+  "slots": { "used": 2, "total": 3 },
+  "held": null,
+  "paused": null,
+  "inFlight": [
+    {
+      "story": "DIPO-643",
+      "title": "Show the cost of a story",
+      "cells": {
+        "build": { "text": "loop 2 of 8 · 38% of budget", "tone": "plain" },
+        "review": null,
+        "ci": null,
+        "merge": null
+      },
+      "waitingOn": { "who": "nothing", "text": "moving", "tone": "dim" }
+    },
+    {
+      "story": "DIPO-641",
+      "title": "Decide how the assistant shapes a spec",
+      "cells": {
+        "build": { "text": "done", "tone": "ok" },
+        "review": { "text": "round 2 of 3 · 1 failed", "tone": "ok" },
+        "ci": { "text": "14 of 14 passed", "tone": "ok" },
+        "merge": { "text": "gate", "tone": "warn" }
+      },
+      "waitingOn": { "who": "you", "text": "you: the merge gate", "tone": "warn" }
+    }
+  ],
+  "ready": [
+    {
+      "story": "DIPO-644",
+      "title": "Group the desk by lane",
+      "state": "next",
+      "reason": "m-7 is the earliest milestone with a Ready story that can start; priority high · its references share no files with running stories",
+      "after": null,
+      "actions": [
+        {
+          "key": "S",
+          "label": "Start",
+          "primary": true,
+          "argv": ["run", "DIPO-644", "--office", "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"],
+          "text": null
+        }
+      ]
+    },
+    {
+      "story": "DIPO-646",
+      "title": "Batch hand tests by wave",
+      "state": "waits",
+      "reason": "waits on DIPO-644",
+      "after": ["DIPO-644"],
+      "actions": []
+    }
+  ],
+  "notReady": [
+    {
+      "story": "DIPO-650",
+      "title": "Plan forecasts",
+      "state": "gate",
+      "reason": "Ready gate rule R20 fails: the story has no test plan",
+      "actions": []
+    },
+    {
+      "story": "DIPO-651",
+      "title": "Night quiet",
+      "state": "refined",
+      "reason": "it passes the Ready gate; set it Ready",
+      "actions": [
+        {
+          "key": "Y",
+          "label": "Set Ready",
+          "primary": true,
+          "argv": ["ready", "DIPO-651", "--office", "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"],
+          "text": null
+        }
+      ]
+    }
+  ]
+}
