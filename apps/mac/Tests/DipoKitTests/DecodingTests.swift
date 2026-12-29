@@ -11,15 +11,18 @@ let packageRoot = URL(fileURLWithPath: #filePath)
 func decodeFixture(named name: String, data: Data) throws {
   if DipoJSON.errorEnvelope(in: data) != nil { return }
   let decoder = DipoJSON.decoder()
+  if (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["$printed"] != nil { return }
+  func has(_ prefix: String) -> Bool { name == prefix || name.hasPrefix(prefix + "-") }
   switch name {
-  case "offices": _ = try decoder.decode(OfficesView.self, from: data)
-  case "pulse": _ = try decoder.decode(Pulse.self, from: data)
-  case "desk": _ = try decoder.decode(Desk.self, from: data)
-  case "board": _ = try decoder.decode(Board.self, from: data)
-  case "briefing": _ = try decoder.decode(Briefing.self, from: data)
-  case "doctor": _ = try decoder.decode(Doctor.self, from: data)
-  case "insights": _ = try decoder.decode(Insights.self, from: data)
-  case "plan": _ = try decoder.decode(Plan.self, from: data)
+  case _ where has("offices"): _ = try decoder.decode(OfficesView.self, from: data)
+  case _ where has("pulse"): _ = try decoder.decode(Pulse.self, from: data)
+  case _ where has("desk"): _ = try decoder.decode(Desk.self, from: data)
+  case _ where has("board"): _ = try decoder.decode(Board.self, from: data)
+  case _ where has("briefing"): _ = try decoder.decode(Briefing.self, from: data)
+  case _ where has("doctor"): _ = try decoder.decode(Doctor.self, from: data)
+  case _ where has("insights"): _ = try decoder.decode(Insights.self, from: data)
+  case _ where has("plan"): _ = try decoder.decode(Plan.self, from: data)
+  case "error": Issue.record("error.json holds no error object")
   case _ where name.hasPrefix("story"): _ = try decoder.decode(StoryPage.self, from: data)
   case _ where name.hasPrefix("why"): _ = try decoder.decode(Diagnosis.self, from: data)
   case _ where name.hasPrefix("daemon-logs") || name == "logs":
@@ -51,9 +54,14 @@ func jsonFiles(under dir: URL) -> [URL] {
 
   /// The CLI's golden fixtures (packages/cli/test/fixtures/app/<command>.json), once they exist.
   @Test func everyGoldenCLIFixtureDecodes() throws {
-    let dir = packageRoot.deletingLastPathComponent().deletingLastPathComponent()
-      .appendingPathComponent("packages/cli/test/fixtures/app")
-    for file in jsonFiles(under: dir) {
+    let repo = packageRoot.deletingLastPathComponent().deletingLastPathComponent()
+    let override = ProcessInfo.processInfo.environment["DIPO_GOLDEN_FIXTURES"]
+    let dir =
+      override.map { URL(fileURLWithPath: $0) }
+      ?? repo.appendingPathComponent("packages/cli/test/fixtures/app")
+    let files = jsonFiles(under: dir)
+    if FileManager.default.fileExists(atPath: dir.path) { #expect(!files.isEmpty) }
+    for file in files {
       let name = file.deletingPathExtension().lastPathComponent
       do {
         try decodeFixture(named: name, data: try Data(contentsOf: file))
@@ -69,12 +77,15 @@ func jsonFiles(under dir: URL) -> [URL] {
     #expect(desk.focused.map(\.story) == ["DIPO-641", "DIPO-643", "DIPO-648"])
     #expect(desk.folded.count == 4)
     let merge = try #require(desk.items.first)
-    #expect(merge.itemKey == "MERGE:DIPO-641")
+    #expect(merge.itemKey?.hasPrefix(#"["MERGE","DIPO-641","sto_"#) == true)
     #expect(merge.headline == "Approve the wording of ADR 0029?")
     #expect(merge.actions.map(\.key) == ["d", "A", "B"])
+    // Decision wording carries no recommendation, so no action is primary.
+    #expect(merge.actions.allSatisfy { !$0.isPrimary })
     #expect(merge.actions[2].text?.flag == "--note")
+    #expect(merge.actions[2].needsConfirm)
     let answer = desk.items[1]
-    #expect(answer.question == "q_01JCOSTPERRUN")
+    #expect(answer.question?.hasPrefix("qst_") == true)
     #expect(answer.options.map(\.label) == ["Per run", "Split by role"])
     #expect(answer.textAction?.text?.flag == "--text")
   }
@@ -120,8 +131,8 @@ func jsonFiles(under dir: URL) -> [URL] {
     #expect(item.headline == "merge waits")
     #expect(item.lane == nil)
     #expect(desk.focused.count == 1)
-    #expect(item.actions.first?.label == "dipo approve DIPO-9")
-    #expect(item.actions.first?.argv == [])
+    // An action without an argv cannot run, so it is dropped.
+    #expect(item.actions.isEmpty)
   }
 
   @Test func aDeskObjectWithItemsDecodesToo() throws {
@@ -169,5 +180,74 @@ func jsonFiles(under dir: URL) -> [URL] {
     } catch let error as DipoError {
       if case .decoding = error {} else { Issue.record("wrong error \(error)") }
     }
+  }
+}
+
+@Suite struct ContractAdditions {
+  @Test func everyActionWithYesAsksToConfirmInTheFixtures() throws {
+    for file in jsonFiles(under: packageRoot.appendingPathComponent("Fixtures")) {
+      let text = try String(contentsOf: file, encoding: .utf8)
+      let yes = text.components(separatedBy: #""--yes""#).count - 1
+      let confirms = text.components(separatedBy: #""confirm": true"#).count - 1
+      #expect(yes == confirms, "\(file.lastPathComponent): \(yes) --yes, \(confirms) confirm")
+    }
+  }
+
+  @Test func aChoiceAndARequiredNoteDecode() throws {
+    let json = #"""
+      { "key": "T", "label": "Top up", "argv": ["resume", "DIPO-1", "--office", "off_1", "--yes"],
+        "text": { "flag": "--note", "required": true }, "confirm": true,
+        "choice": { "flag": "--budget", "options": [
+          { "label": "+25%", "detail": "250k tokens", "value": "+25%" }, { "label": "broken" } ] } }
+      """#
+    let action = try JSONDecoder().decode(DipoAction.self, from: Data(json.utf8))
+    #expect(action.choice?.flag == "--budget")
+    #expect(action.choice?.options.map(\.value) == ["+25%"])
+    #expect(action.textRequired)
+    #expect(action.needsInput)
+  }
+
+  @Test func aDoctorFixIsAnActionAndAnOlderFixStillShows() throws {
+    let json = #"""
+      { "parts": [
+        { "name": "daemon", "state": "warn", "word": "update", "text": "behind",
+          "fix": { "text": "Update waits until no box runs", "argv": ["update", "--yes"] } },
+        { "name": "machine", "state": "warn", "fix": { "text": "Starts above 4 boxes wait", "argv": [] } },
+        { "name": "outside", "state": "ok", "fix": { "key": "R", "label": "Resume starts",
+          "primary": false, "argv": ["daemon", "resume-starts"], "text": null, "confirm": true } } ] }
+      """#
+    let doctor = try JSONDecoder().decode(Doctor.self, from: Data(json.utf8))
+    let daemon = try #require(doctor.part("daemon"))
+    #expect(daemon.fix?.argv == ["update", "--yes"])
+    #expect(daemon.fix?.key == nil)
+    #expect(daemon.fixText == "Update waits until no box runs")
+    let machine = try #require(doctor.part("machine"))
+    #expect(machine.fix == nil)
+    #expect(machine.fixText == "Starts above 4 boxes wait")
+    let outside = try #require(doctor.part("outside"))
+    #expect(outside.fix?.label == "Resume starts")
+    #expect(outside.fix?.needsConfirm == true)
+  }
+
+  @Test func theEnginesCountsAndLinesDecode() throws {
+    let board = try JSONDecoder().decode(
+      Board.self, from: Data(#"{"slots":{"used":2,"total":3,"free":1}}"#.utf8))
+    #expect(board.slots?.free == 1)
+    let pulse = try JSONDecoder().decode(
+      Pulse.self, from: Data(#"{"later":{"count":4,"text":"4 when you have a moment · x"}}"#.utf8))
+    #expect(pulse.later?.text == "4 when you have a moment · x")
+    let rounds = try JSONDecoder().decode(
+      Rounds.self,
+      from: Data(#"{"reviewRounds":{"used":0,"cap":3,"note":"not reviewed yet"},"ciAttempts":{"note":null}}"#.utf8))
+    #expect(rounds.reviewRounds?.note == "not reviewed yet")
+    #expect(rounds.ciAttempts?.note == nil)
+  }
+
+  @Test func wholeNumbersNeverTrap() {
+    #expect(wholeNumber(27.9) == 27)
+    #expect(wholeNumber(nil) == nil)
+    #expect(wholeNumber(.nan) == nil)
+    #expect(wholeNumber(.infinity) == nil)
+    #expect(wholeNumber(1e300) == 9_000_000_000_000_000)
   }
 }

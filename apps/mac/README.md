@@ -26,13 +26,15 @@ With `DIPO_APP_FIXTURES` set to a directory, the app answers every command from 
 instead of running `dipo`. A file is named by the command's leading words joined by `-`:
 `board.json`, `desk.json`, `story-DIPO-643.json`, `why-DIPO-535.json`, and
 `daemon-logs-DIPO-535.json` for `dipo daemon logs --story DIPO-535`. A file that holds an `error`
-object answers as a failed command (`ready-DIPO-654.json` shows a failed action). An action without
-a file succeeds with a "Done (fixture)" message.
+object answers as a failed command (`ready-DIPO-654.json` shows a failed action). A file with
+`"$printed": true` answers as a command that printed `stdout`/`stderr` and exited with `exit`, as
+existing commands such as `desk` print their errors on stderr. An action without a file succeeds
+with a "Done (fixture)" message.
 
 Other states lay a folder over the root:
 
 - `DIPO_APP_FIXTURE_STATE=<name>` reads `Fixtures/states/<name>/` first: `clear` (nothing needs
-  you), `board-quiet`, `board-paused`, `daemon-stopped`, `updating`, `health-problem`, `story-done`.
+  you), `board-quiet`, `board-paused`, `daemon-stopped`, `updating`, `health-problem`, `story-done`, `no-office`.
 - Picking another office reads `Fixtures/offices/<office id>/` first (the presentations office
   shows a new office's profile card).
 
@@ -40,15 +42,25 @@ Fixture mode keeps its settings (office, pins) apart from the real app's.
 
 ## Run against the real CLI
 
-Open `dist/dipo.app`, or `swift run DipoApp` from `apps/mac`. The app finds `dipo` in this order:
-the path set in Settings (⌘,), `dipo` on your login shell's PATH (read once per session, since an
-app opened from Finder has launchd's short PATH), then `~/.local/bin/dipo`.
+Open `dist/dipo.app`, or `swift run DipoApp` from `apps/mac`. An app opened from Finder has
+launchd's short environment, so the app reads your login shell's whole environment once per
+session (`$SHELL -ilc 'env -0'`, at most 5 seconds, never retried) and runs every command in it. It
+finds `dipo` in this order: the path set in Settings (⌘,), `dipo` on that PATH, then
+`~/.local/bin/dipo`.
 
 Every command runs with `DIPO_NO_DAEMON_START=1`, so nothing the app reads or does starts the
 daemon. When the daemon is stopped the window says so; its "Start dipo" button is the one place
 that runs `dipo daemon start`, without that variable. Office commands get `--office <id>` from
-`dipo offices`. The place on screen is read every 3 seconds and at once after an action; slow
-places (Plan, Insights, Briefing) less often.
+`dipo offices`; with no office, no office command runs and the window says so. The pulse is read
+for as long as the app runs (every 3 seconds while the window is visible, every 30 while it is not),
+so the menu bar count stays live. The place on screen is read every 3 seconds and at once after an
+action, slow places (Plan, Insights, Briefing) less often, and not at all while the window is
+hidden, minimised or covered.
+
+An action runs its `argv` from the JSON and appends only what you choose or type: a `choice`
+(`--budget +25%`) and its `text` (after its flag, or at the end for `position: "end"`). An action
+with `confirm: true`, and every doctor fix, asks in a sheet first. Single-letter keys do nothing
+while a text field has the focus.
 
 The app posts no notifications: the daemon's banner stays the one notifier. The menu bar item
 shows the count and the asks.

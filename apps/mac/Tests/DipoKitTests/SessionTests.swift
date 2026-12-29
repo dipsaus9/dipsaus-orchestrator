@@ -153,7 +153,7 @@ private final class ChangingRunner: CLIRunner, @unchecked Sendable {
     let session = makeSession(FixtureCLIRunner(directory: fixtures))
     await session.bootstrap()
     #expect(session.desk.value?.items.first?.kind == "MERGE")
-    await session.selectOffice("off_01JPRESENTAT10NS000000000")
+    await session.selectOffice("off_01J9ZK5Q8W3V4X6Y7Z8A9B0C2P")
     #expect(session.desk.value?.items.first?.kind == "PROFILE")
     #expect(session.pulse.value?.office == "presentations")
   }
@@ -163,12 +163,28 @@ private final class ChangingRunner: CLIRunner, @unchecked Sendable {
     var count = 0
     let store = PlaceStore<Pulse>(interval: .milliseconds(20), command: { ["pulse"] }) {
       count += 1
-      return try await DipoClient(runner: runner).read(Pulse.self, ["pulse"], office: nil)
+      return try await DipoClient(runner: runner).read(Pulse.self, ["pulse"], office: "o")
     }
     let task = Task { await store.poll() }
     try await Task.sleep(for: .milliseconds(150))
     task.cancel()
     #expect(count >= 3)
     #expect(store.value?.forYou == 2)
+  }
+}
+
+@MainActor
+@Suite struct NoOfficeTests {
+  @Test func withoutAnOfficeNoOfficeReadRuns() async throws {
+    let runner = FixtureCLIRunner(
+      directory: packageRoot.appendingPathComponent("Fixtures"), state: "no-office")
+    let defaults = UserDefaults(suiteName: "dipo.tests.\(UUID().uuidString)")!
+    let session = DipoSession(client: DipoClient(runner: runner), defaults: defaults, pinned: [])
+    await session.bootstrap()
+    #expect(session.noOffice)
+    #expect(session.officeId == nil)
+    await session.refreshPlace(force: true)
+    #expect(runner.calls.allSatisfy { Argv.officeFree.contains($0.first ?? "") })
+    #expect(session.stores(for: .board).isEmpty)
   }
 }
