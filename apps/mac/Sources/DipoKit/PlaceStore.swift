@@ -17,6 +17,7 @@ public final class PlaceStore<Value: Sendable & Equatable> {
 
   @ObservationIgnored private let fetch: @MainActor () async throws -> Value
   @ObservationIgnored private var inFlight: Task<Void, Never>?
+  @ObservationIgnored private var generation = 0
 
   public init(
     interval: Duration = .seconds(3),
@@ -35,9 +36,13 @@ public final class PlaceStore<Value: Sendable & Equatable> {
       await inFlight.value
       return
     }
+    generation += 1
+    let mine = generation
     let task = Task { @MainActor in
       do {
         let next = try await fetch()
+        // A read started earlier that ends later must not overwrite a newer one.
+        guard mine == generation else { return }
         if next != value { value = next }
         if error != nil { error = nil }
       } catch let failure as DipoError {
