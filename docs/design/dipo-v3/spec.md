@@ -48,8 +48,8 @@ Each principle names its evidence (see `research.md`; [S] marks a secondary sour
 ## 5. The map
 
 ```
- dipo / dipsaus-orchestrator                       ▲ 2 for you · 3 running · ‖ 1 held · $4.10 today
- 1 Desk 2   2 Board 7   3 Shape   4 Plan   5 Insights   6 Health ok   0 Offices   ·  ⇥ chat  ·  # story
+ dipo / dipsaus-orchestrator                       ▲ 3 for you · 2 running · ‖ 1 held · $4.10 today
+ 1 Desk 3   2 Board 7   3 Shape   4 Plan   5 Insights   6 Health ok   0 Offices   ·  ⇥ chat  ·  # story
 ```
 
 | Key | Place | Answers |
@@ -97,9 +97,9 @@ Each feature: **today** (from the inventory), **what the evidence says**, **v3**
  ANSWER DIPO-643 · the worker waits · since 10:02
  Criterion 2 says "show the cost". Per run, or split by role?
  Why      the run record has both; the story's context names neither
- Options  a  per run        one number on the page; matches the Board
-          b  split by role  developer, reviewer, fix rounds; three numbers
-          t  type your own answer
+ Options  ▸ per run        one number on the page; matches the Board
+            split by role  developer, reviewer, fix rounds; three numbers
+            type your own answer   (↑↓ to choose, ⏎ to send)
  Then     the worker gets your answer as your words and goes on
 ```
 
@@ -117,9 +117,9 @@ Each feature: **today** (from the inventory), **what the evidence says**, **v3**
  DIPO-643   ·           ▸ loop 2 · 38%                                   you: a question
  DIPO-641                                ✓ round 2   ✓ 14/14   ▲ gate    you, since 09:12
  DIPO-648                                ✓ round 1   ✓ 14/14   ▲ test    you: hand test
- DIPO-649                                ✓ round 1   ▸ 9/14              CI
+ DIPO-649                                ✓ round 1   ✓ 14/14   ▲ test    you: hand test
  DIPO-650   ▲ gate R20: no test plan                                     you, when free
- DIPO-644   ‖ held for you: 2 tests already wait on you (your limit 2)
+ DIPO-644   ‖ held for you: 4 asks already wait on you (your limit 3)
 ```
 
   Quiet rows are dim; a deviation carries a glyph, a word and colour, with its one cause. Every cell is a fact: the setup step and its time, the loop and budget share, the review round, the CI attempt. **Waiting on** is a column of its own, always filled for a row that does not move: you, CI, the reviewer, main, the budget reset, a slot, a backlog PR (6.21). The footer line says why starts are held, including "held for you" when the asks that wait on the developer pass the limit the developer set (decision 9.4).
@@ -188,14 +188,14 @@ Each feature: **today** (from the inventory), **what the evidence says**, **v3**
 ### 6.10 Insights (today's Retro)
 
 - **Today.** Headline, by tier, by type, park bars, origins. The engine computes rework, rejected ideas and per-tier counts that are never drawn.
-- **Evidence.** dipo's chat reasoned well over retro data; "How often does a story get parked due to budget caps? How would we avoid this?"
+- **Evidence.** dipo's chat reasoned well over retro data; "How often does a storie get parked due to budget caps?" (11-13) and "How would we avoid this in the future?" (11-30)
 - **v3.** Measure, don't feel: lead time per story and where it went (the stage grid), review rounds and their causes, cost per role and per model, the patterns of 6.6, rejected ideas and why. The developer's own minutes (answers, tests) next to the agents' need the client's presence (decision 9.6); rework was dropped by tui-v2 decision 26 and comes back only by decision 9.7. An insight that suggests a change becomes a card in the Desk's third lane ("budget stops on tier M doubled this month; raise M?").
 
 ### 6.11 The briefing
 
 - **Today.** The Since band (counts and lines), lost after a TUI restart; the ticker keeps only recent events in memory.
 - **Evidence.** "So I'm back. Do you know what was the last status?" (~11 catch-up questions); "I wake up in the morning with 40 questions".
-- **v3.** A view of everything since a time: what merged (with what proved it), what stopped and why (diagnoses grouped by cause), what dipo did by its own rules (CI reruns, resumes after a plan limit), what was spent, and the asks that wait, **grouped** with a suggested order ("the quick merge first frees a slot"). It is built by the engine from the change log, so it survives restarts. The TUI keeps when the developer last looked, as the Since band does today, and passes that time in; the engine needs no notion of who is connected (0009, decision 9.6).
+- **v3.** A view of everything since a time: what merged (with what proved it), what stopped and why (diagnoses grouped by cause), what dipo did by its own rules (CI reruns, resumes after a plan limit), what was spent, and the asks that wait, **grouped** with a suggested order ("the quick merge first frees a slot"). It is built by the engine from the change log, so it survives restarts. The TUI keeps when the developer last looked on disk, as it already keeps the last room (`viewer.ts`), and passes that time in; the engine needs no notion of who is connected (0009, decision 9.6). Today's Since band keeps that time only in memory, which is why it is lost after a restart.
 
 ### 6.12 Leaving: what dipo does while you are away
 
@@ -210,7 +210,7 @@ Each feature: **today** (from the inventory), **what the evidence says**, **v3**
 
 ### 6.13 Health: dipo itself
 
-- **Today.** `dipo daemon status` (CLI only), the loading screens, UPDATE DIPO on the Desk; engine notices the TUI ignores. After a self-update the box network broke until a manual `dipo daemon restart`, and on 2026-12-21 `dipo daemon restart` after an update left the daemon stopped.
+- **Today.** `dipo daemon status` (CLI only), the loading screens, UPDATE DIPO on the Desk; engine notices the TUI ignores. After a self-update the box network broke until a manual `dipo daemon restart`, and on 2026-12-21, in the maintainer's session, `dipo daemon restart` after an update reported the daemon as still running and left it stopped.
 - **Evidence.** ~42 messages: "It looks like dipo crashed?", "By opening dipo there are already 3 warnings?", "My PC got super slow".
 - **v3.** A place with five parts, each a glyph, a word, a sentence and a fix: the daemon (up, recovering, its build against main, an update ready), the offices (loaded, scan state), the boxes (running, their CPU and memory), the machine (load, free memory, how many more boxes fit), and the outside (GitHub, the plan limit, the proxy and Safe-Chain). A self-check (`dipo doctor`) runs the same checks from the CLI. The map shows `6 Health ok`, or the word of the worst part (`6 Health ▲ load`).
 
@@ -225,15 +225,16 @@ Each feature: **today** (from the inventory), **what the evidence says**, **v3**
 - **Today.** Handlers in about a dozen files; the footer, `?` overlay and palette miss working keys and show wrong ones; `n` has five meanings; the "capitals spend" rule does not hold.
 - **v3.** One action registry, from which the footer, the `?` overlay, the palette, the CLI help and the web view's buttons are all generated. Each action has one name and one key everywhere. The rule, without exceptions:
   - digits `0` to `6` move between places; `#` and a number opens a story;
-  - lowercase reads or answers: `a` approve, `b` send back, `t` type an answer, `l` stream, `g` grid, `d` diff;
-  - capitals spend, start or destroy: `Y` set Ready, `R` resume, `T` top up, `U` update, `F` file, `D` drop;
+  - lowercase reads and moves: `l` stream, `g` grid, `d` diff or read, `h` history, `t` type an answer;
+  - capitals spend, start, merge or destroy: `A` approve, `B` send back, `Y` set Ready, `R` resume, `T` top up, `U` update, `F` file, `D` drop;
+  - an answer's options are chosen with `↑↓` and `⏎`, as in Claude Code's questions, so no option takes a key another action has;
   - `⏎` opens, `Space` peeks, `⇥` opens the chat, `?` shows only this place's keys, `:` searches actions.
 
 ### 6.16 Notifications
 
 - **Today.** A banner for every desk kind, no setting per kind, no click action.
 - **Evidence.** Silent banners only, for input needed and for notable actions; "I didn't see a notification but also didn't check".
-- **v3.** Two classes, set by the engine per ask: **now** (the Desk's first lane) and **later** (everything else). A later banner is held by the TUI until the developer is at a break (an answer sent, a place switched) or a maximum delay passes, or goes only to the briefing; the engine only marks the class (0009, decision 9.6). Silent by default. A banner opens the card it is about. The tab title carries the count without any banner.
+- **v3.** Two classes, set by the engine per ask: **now** (the Desk's first lane) and **later** (everything else). The daemon's notifier stays the one notifier (`desk-notify.ts`, posted by the daemon whether or not a TUI is open): a now banner goes at once; later asks are joined into one banner at most once per interval the developer sets ("3 asks wait when you have a moment"), and none during night quiet (9.5). This is bounded deferral without presence, so the engine still does not depend on who is connected (0009). Silent by default. A banner opens the card it is about. The tab title carries the count without any banner.
 
 ### 6.17 Offices
 
@@ -259,12 +260,12 @@ Each feature: **today** (from the inventory), **what the evidence says**, **v3**
 
 ### 6.21 The background: backlog PRs and the lane
 
-- **Today.** A background list of story PRs after their run, backlog PRs and tests, behind a chip in the header; a pending backlog PR was the most common cause of "where is it now?".
+- **Today.** A BACKGROUND list on the Floor (story PRs after their run, backlog PRs and tests) and a chip in the header; a pending backlog PR was the most common cause of "where is it now?".
 - **v3.** Background work is not a list of its own: it shows where it belongs. A backlog PR is a step on the timeline of each story it carries ("waits in backlog PR #1046, checks running"), a value in the Board's waiting-on column, and a line in Health when the lane itself is stuck.
 
 ### 6.22 Roles and memory
 
-- **Today.** A Roles room (key `6`, not in the rooms band) with each role's purpose, model, instructions and recent runs; the office's rules in `.dipo/memory.md` reached by `/memory` and the Retro.
+- **Today.** A Roles room (key `6`, not in the rooms band) with each role's purpose, kind, model and effort tiers and instructions, and the office's rules from `.dipo/memory.md`, which `/memory` and the Retro also reach.
 - **v3.** Both live under Plan, as the office's standing setup: the roster with each role's recent outcomes (computed as the Retro's are), and the rules with when each was added and why. A change is a proposal through the chat, as today.
 
 ### 6.23 Onboarding
@@ -305,7 +306,7 @@ The pages show facts dipo records today; most of v3 is reaching them. Every coun
 | 9.3 | **Three Desk lanes** in place of today's desk order | Yes | 0020, 0009 |
 | 9.4 | **Held for you**: hold new starts when the tests and reviews waiting on you pass a limit you set | On, at 3 | 0010, 0002 |
 | 9.5 | **Away rules and night quiet**: which of 6.12's rules come first, and which hours hold banners | All three rules; 23:00 to 07:00 | 0002, 0020 |
-| 9.6 | **Presence stays in the client**: the TUI keeps when you last looked and holds later banners; the engine only marks classes and builds the briefing from a time it is given | Yes, as the Since band does today | 0009, 0001 |
+| 9.6 | **Presence stays in the client**: the TUI keeps when you last looked, on disk, and the engine builds the briefing from a time it is given; later banners are joined by the daemon's one notifier on an interval, with no presence | Yes | 0009, 0001 |
 | 9.7 | **Evidence and rework come back**: per criterion what proves it (tui-v2 and 0009 hid evidence labels), and rework in Insights (tui-v2 decision 26 dropped it) | Show what proves each criterion; rework later | 0009, tui-v2 decisions 26 and the evidence rule |
 | 9.8 | **Estimates come back**: "next result due", the plan-limit forecast, milestone forecasts (tui-v2 decision 24 dropped `~HH:MM`) | Only the plan-limit forecast and "next result due", each marked as an estimate | tui-v2 decision 24 |
 | 9.9 | **One diagnosis** replacing the park detail, `--dry-run`'s skip list and the `why` tool's own reasoning | Yes | 0020, 0025, 0001 |
