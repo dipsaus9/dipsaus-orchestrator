@@ -44,7 +44,6 @@ Until M3, stories are written by hand through the Backlog CLI to the 0012 standa
 - the map of 0027 offered to a worker's context provider, measured against the default provider;
 - a Linux box backend;
 - a declared "online" presence for live questions;
-- a web or desktop client;
 - another story tracker, such as Jira, behind the `StoryStore` seam (0010);
 - an experiment: a full plan written in the story, against a planning session by the worker before Build, measured against each other.
 - a personal library of tuned roles to copy into a new office as a starting template (deferred from M4, 2026-11-26).
@@ -69,3 +68,4 @@ The riskiest unknowns were in the execution engine: the daemon, the worker adapt
 - Stories written with the `dipsaus-ai` skills until M3 (2026-10-24). Their output fails the Ready gate (no `dipo` field block, subtasks), so stories are written by hand through the Backlog CLI (2026-11-03).
 - M3 as `plan`, `refine`, `ready` and `estimate` commands, each with its own model interview, and a `retro` command (2026-10-24). Replaced by one planning session with kinds in the TUI, the tier proposal inside it, and a retro view (0022, 2026-11-05).
 - A Homebrew tap in Later. Moved into M10 for `v0.1.0` (2026-12-03).
+- A web or desktop client in Later (2026-10-10). The native Mac app is decided in 0030 (2026-12-29).

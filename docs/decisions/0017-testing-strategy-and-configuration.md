@@ -13,7 +13,7 @@ Status: accepted. First written 2026-10-10 (spike DIPO-14). Rewritten 2026-10-24
 
 ### 1. Test layers
 
-All tests are plain `bun test` files using `describe`, `it` and `expect`. Golden files are compared with `toEqual`, and rewritten only with `DIPO_UPDATE_GOLDEN=1`.
+All tests are plain `bun test` files using `describe`, `it` and `expect`, except the Mac app's Swift tests, which run with `bun run mac:test` on macOS, outside `bun run verify` (0030). Golden files are compared with `toEqual`, and rewritten only with `DIPO_UPDATE_GOLDEN=1`.
 
 | Layer | Covers | Where |
 |---|---|---|
@@ -153,3 +153,4 @@ The frontmatter is a strict schema as in section 6: an unknown key is an error n
 - `sandbox.toolchainReadPaths` in the local file, with its `.npmrc` checks (2026-10-18). Gone with the Mac sandbox (0008).
 - Recordings and scenarios for the permission wait, `needs-permission`, credit holds and the Mac sandbox safety checks (2026-10-10, 2026-10-12). Gone with the box (0008); the escape probe is the box's safety test.
 - Recording usage kept for 0014's measurement. The measurement left 0014 (2026-10-24); the usage fields are still kept for the usage arithmetic tests.
+- Every test a plain `bun test` file (2026-10-10). The Mac app's Swift tests run apart, on macOS (0030, 2026-12-29).

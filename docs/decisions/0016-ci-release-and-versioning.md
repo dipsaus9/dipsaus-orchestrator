@@ -4,7 +4,7 @@ Status: accepted. First written 2026-10-10 (spike DIPO-13). Rewritten 2026-10-24
 
 ## Decision in short
 
-One CI workflow checks every PR and every push to `main`, behind two required checks, `ci-ok` and `pr-title`. Versions come from Conventional Commit PR titles through release-please. A release is one `darwin-arm64` binary (0004). It is published only by the maintainer, who merges the release PR and approves the `release` environment after a live smoke run.
+One CI workflow checks every PR and every push to `main`, behind two required checks, `ci-ok` and `pr-title`. Versions come from Conventional Commit PR titles through release-please. A release is one `darwin-arm64` binary (0004). The Mac app (0030) is not in a release yet: it is built locally with `bun run mac:build` until a later decision adds it. It is published only by the maintainer, who merges the release PR and approves the `release` environment after a live smoke run.
 
 ## 1. CI (`.github/workflows/ci.yml`)
 

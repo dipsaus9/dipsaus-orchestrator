@@ -183,7 +183,7 @@ The daemon never owns a worker process. Each session gets a worker host, `dipo d
 
 - **Transport.** Clients connect with WebSocket over the Unix socket: `Bun.serve({ unix })` on the daemon side, `ws+unix://` in `client/node`. Each text frame holds one JSON frame (section 3).
 - **Security.** The runtime directory, real, owned by the user and `0700`, is the only guard; the socket file's own mode is not relied on. Any process of the same user can use the socket, which is in scope by design: there is one local user.
-- **No network listener.** The daemon opens none. A web or desktop client is Later (0003) and gets its own decision when it is planned.
+- **No network listener.** The daemon opens none. The Mac app (0030) runs the CLI and opens no listener either.
 
 ### 19. Keep-awake, logs, upgrades, autostart
 
@@ -210,3 +210,4 @@ The daemon never owns a worker process. Each session gets a worker host, `dipo d
 - Linux support: systemd units and scopes, `systemd-inhibit`, lingering checks (2026-10-10). macOS only (0004, 2026-10-24).
 - Auto-restart on upgrade (`daemon.autoRestartOnUpgrade`, default off). Removed; `dipo daemon restart` is the way (2026-10-24). The daemon restarts itself again only after a confirmed update from the desk (`daemon.update`, DIPO-485, 2026-11-10), through the same `dipo daemon restart`; a changed binary alone still restarts nothing.
 - `createEngine` building its own spawn and clock from the daemon's options (2026-10-24). The daemon passes them in with its other process concerns, so tests replace them (2026-10-29).
+- A desktop client left to a later decision (2026-10-10). Decided in 0030: the Mac app runs the CLI (2026-12-29).
