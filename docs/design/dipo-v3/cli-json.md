@@ -6,10 +6,10 @@ The Mac app is a shell on the CLI (0030). This file says which commands the app 
 
 - **Office.** The app's working directory is never an office, so the app passes `--office <id>` (an `off_<ulid>` from `dipo offices`) on every office command. Commands that are not office commands (`offices`, `doctor`, `daemon …`, `--version`) take none.
 - **One object.** With `--json`, a new command prints exactly one JSON object on stdout, with `"at"` (epoch milliseconds when the engine built it). Compatibility follows the binary's version (`dipo --version --json`, 0005); there is no separate schema version. Existing commands keep their output; only the additions below change them.
-- **Failure.** An object with an `error` key (`{ "error": { "code": "…", "message": "…" } }`, the message written for the maintainer) marks a failure, on stdout. Exit codes are per command, as today (for example `daemon status` exits 1 or 3 with a status object, and `gate` and `run` exit 1 on a normal refusal); the app reads the object, not the exit code alone.
-- **No daemon start from a read.** With `DIPO_NO_DAEMON_START=1` in the environment, a command that would start the daemon fails with `error.code: "daemon.stopped"` instead. The app sets it on every read; only its explicit "Start dipo" runs `dipo daemon start`, without it.
+- **Failure.** For the new commands, an object with an `error` key (`{ "error": { "code": "…", "message": "…" } }`, the message written for the maintainer) marks a failure, on stdout. Exit codes are per command, as today (for example `daemon status` exits 1 or 3 with a status object, and `gate` and `run` exit 1 on a normal refusal); the app reads the object, not the exit code alone. Existing `--json` commands (`desk`, `ideas`, `office profile`) keep printing errors on stderr; the app shows that text.
+- **No daemon start from a read.** `DIPO_NO_DAEMON_START=1` is a per-process override of the existing `daemon.autostart` setting (as if it were false), not a second switch. With it in the environment, a command that would start the daemon fails with `error.code: "daemon.stopped"` instead. The app sets it on every read; only its explicit "Start dipo" runs `dipo daemon start`, without it.
 - **Units.** Times are epoch milliseconds in new fields (existing fields keep their format). Money is US dollars. Shares are 0 to 1. `tone` is `ok`, `warn`, `bad`, `dim` or `plain`; the app always shows the text too.
-- **Actions.** An action carries its whole argv: `{ "key": "A", "label": "Approve", "primary": true, "argv": ["approve", "DIPO-641", "--office", "off_…"], "text": null }`. `text` is null, or `{ "flag": "--note" }` / `{ "flag": "--text" }` when the typed text follows a flag, or `{ "position": "end" }` when it is a positional argument (`steer`). `--yes` is already in `argv` where the CLI would ask. The app appends nothing but the typed text. Commands that need the id typed at a terminal (`discard`, `drop --delete-branch`) are never offered as actions.
+- **Actions.** An action carries its whole argv: `{ "key": "A", "label": "Approve", "primary": true, "argv": ["approve", "DIPO-641", "--office", "off_…"], "text": null }`. `text` is null, or `{ "flag": "--note" }` / `{ "flag": "--text" }` when the typed text follows a flag, or `{ "position": "end" }` when it is a positional argument (`steer`). `--yes` is already in `argv` where the CLI would ask, and such an action carries `"confirm": true` (from `commands.describe`): the app shows its own confirm sheet before it runs it. The app appends nothing but the typed text. Commands that need the id typed at a terminal (`discard`, `drop --delete-branch`) are never offered as actions.
 - **Ids.** `story` is the display id (`"DIPO-643"`). Unknown fields are ignored by the app.
 
 ## `dipo offices --json` (new; not an office command)
@@ -38,10 +38,10 @@ The toolbar line and the menu bar count.
 
 The output stays an array of `DeskItem`, in the engine's order. Each item gains:
 
-- `key`: the item's stable key (`deskItemKey`, as the daemon's banner uses).
+- `itemKey`: the item's stable key (`deskItemKey`, as the daemon's banner uses). (`key` stays the story key and `question` the question id.)
 - `lane`: `blocks`, `ready` or `later`, and `laneText` (`"holds up work"`, `"a worker waits"`, `"ready to judge"`).
 - `sinceMs`: `since` as epoch milliseconds (`since` keeps its ISO string).
-- `question` and `why`: the ask in one line and its reason in one line.
+- `ask` and `why`: the ask in one line and its reason in one line.
 - `rows`: `[{ "label": "Proof", "text": "…", "tone": "ok" }]`.
 - `options`: for an answer, `[{ "label": "Per run", "detail": "…" }]`; free text is always allowed.
 - `recommended`: `{ "key": "A", "rule": "…" }` only where a rule makes one; never on a gate that waits for the maintainer to read decision wording.

@@ -40,7 +40,7 @@ Shape (0029 is proposed), the chat, away rules, held-for-you, night quiet and th
 
 ## 5. The maintainer's decisions of 2026-12-29
 
-One interface, not two; native SwiftUI over a web UI; the app is a shell on the CLI and everything stays callable; troubleshooting must be quick; the Desk shows one thing at a time; the TUI stays until the app works; no terminal plugin for now; "build it fully". The open items of the design's section 9 take their recommended answers, recorded in `spec.md`; 9.11 (the menu bar item) is in, as part of the one app.
+One interface, not two; native SwiftUI over a web UI; the app is a shell on the CLI and everything stays callable; troubleshooting must be quick; the Desk shows one thing at a time; the TUI stays until the app works; no terminal plugin for now; "build it fully". The open items of the design's section 9 take their recommended answers, recorded in `spec.md`; 9.11 (the menu bar item) is in, as part of the one app: the approved frames include it (frame 11).
 
 ## What this changes in other decisions
 
