@@ -1,0 +1,62 @@
+{
+  "at": 1798535040000,
+  "story": "DIPO-650",
+  "title": "Health shows the machine's load",
+  "tier": "S",
+  "milestone": "m-7",
+  "role": "developer",
+  "lifecycle": "Refined",
+  "storyLine": null,
+  "description": null,
+  "now": {
+    "text": "Ready gate rule R20 fails: it has no test plan",
+    "tone": "bad"
+  },
+  "timeline": [
+    {
+      "step": "filed",
+      "state": "done",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "ready",
+      "state": "failed",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "build",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "review",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "CI",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "merged",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    }
+  ],
+  "criteria": [],
+  "rounds": null,
+  "steers": [],
+  "history": [],
+  "cost": [],
+  "live": [],
+  "pr": null,
+  "diagnosis": null,
+  "actions": []
+}

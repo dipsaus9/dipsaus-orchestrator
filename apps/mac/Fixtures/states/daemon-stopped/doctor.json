@@ -1,0 +1,47 @@
+{
+  "at": 1798535040000,
+  "worst": "down",
+  "parts": [
+    {
+      "name": "daemon",
+      "state": "down",
+      "word": "stopped",
+      "text": "The daemon stopped at 10:41. Its last log line: update: restarting on cdbb19e. No story was lost; runs resume when it starts.",
+      "fix": {
+        "text": "Start dipo",
+        "argv": [
+          "daemon",
+          "start"
+        ]
+      }
+    },
+    {
+      "name": "offices",
+      "state": "ok",
+      "word": "ok",
+      "text": "3 registered",
+      "fix": null
+    },
+    {
+      "name": "boxes",
+      "state": "warn",
+      "word": "unknown",
+      "text": "Unknown while the daemon is stopped",
+      "fix": null
+    },
+    {
+      "name": "machine",
+      "state": "ok",
+      "word": "ok",
+      "text": "Load 3 of 14 cores",
+      "fix": null
+    },
+    {
+      "name": "outside",
+      "state": "ok",
+      "word": "ok",
+      "text": "Proxy up",
+      "fix": null
+    }
+  ]
+}

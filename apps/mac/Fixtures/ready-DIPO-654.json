@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "backlog.pr-open",
+    "message": "DIPO-654 already waits in backlog PR #1050; dipo sets it Ready when that PR merges."
+  }
+}

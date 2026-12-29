@@ -1,0 +1,87 @@
+{
+  "at": 1798535040000,
+  "milestones": [
+    {
+      "id": "m-7",
+      "title": "Assistant",
+      "done": 20,
+      "inFlight": 3,
+      "left": 12,
+      "blockedBy": [
+        "DIPO-641 waits on you"
+      ]
+    },
+    {
+      "id": "m-8",
+      "title": "Onboarding",
+      "done": 0,
+      "inFlight": 0,
+      "left": 9,
+      "blockedBy": []
+    },
+    {
+      "id": "m-9",
+      "title": "Field test",
+      "done": 0,
+      "inFlight": 0,
+      "left": 6,
+      "blockedBy": []
+    },
+    {
+      "id": "m-10",
+      "title": "Release v0.1.0",
+      "done": 0,
+      "inFlight": 0,
+      "left": 4,
+      "blockedBy": []
+    },
+    {
+      "id": "m-11",
+      "title": "Tech debt",
+      "done": 6,
+      "inFlight": 1,
+      "left": 9,
+      "blockedBy": []
+    }
+  ],
+  "roles": [
+    {
+      "name": "developer",
+      "purpose": "Builds a story in its box until verify passes",
+      "done": 30,
+      "parked": 4
+    },
+    {
+      "name": "reviewer",
+      "purpose": "Reviews a story's PR against its goal",
+      "done": 41,
+      "parked": 0
+    },
+    {
+      "name": "planner",
+      "purpose": "Shapes a milestone into stories with you",
+      "done": 6,
+      "parked": 0
+    },
+    {
+      "name": "tester",
+      "purpose": "Runs the product in a test box for your hand test",
+      "done": 12,
+      "parked": 1
+    }
+  ],
+  "rules": [
+    {
+      "text": "Never run python or python3."
+    },
+    {
+      "text": "Commits are small and scoped; never git add -A."
+    },
+    {
+      "text": "A story that adds a guard lists what the old barrier caught, with a test for each."
+    },
+    {
+      "text": "Tests write temp files only under DIPO_TMP."
+    }
+  ]
+}

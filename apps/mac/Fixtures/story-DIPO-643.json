@@ -1,0 +1,187 @@
+{
+  "at": 1798535040000,
+  "story": "DIPO-643",
+  "title": "Show what each story cost on its page",
+  "tier": "M",
+  "milestone": "m-7",
+  "role": "developer",
+  "lifecycle": "In Progress",
+  "storyLine": "As maintainer I want each story page to show what the story cost, so that I can see where money goes without opening the database.",
+  "description": "The story page shows the run's cost, split the way the Board shows it.",
+  "now": {
+    "text": "Loop 2 · waiting on your answer since 10:02 · 4 min in this step",
+    "tone": "warn"
+  },
+  "timeline": [
+    {
+      "step": "filed",
+      "state": "done",
+      "at": 1798528200000,
+      "ref": "#1040"
+    },
+    {
+      "step": "ready",
+      "state": "done",
+      "at": 1798529400000,
+      "ref": "#1041"
+    },
+    {
+      "step": "build · loop 2",
+      "state": "now",
+      "at": 1798533060000,
+      "ref": null
+    },
+    {
+      "step": "review",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "CI",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "merged",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    }
+  ],
+  "criteria": [
+    {
+      "n": 1,
+      "text": "The story page shows the run's total cost",
+      "proof": {
+        "kind": "none",
+        "text": "Not proven yet",
+        "tone": "dim"
+      }
+    },
+    {
+      "n": 2,
+      "text": "The cost is shown the way the Board shows it",
+      "proof": {
+        "kind": "none",
+        "text": "Waits on your answer",
+        "tone": "warn"
+      }
+    }
+  ],
+  "rounds": {
+    "loops": {
+      "used": 2,
+      "cap": 8
+    },
+    "reviewRounds": {
+      "used": 0,
+      "cap": 3,
+      "failed": 0
+    },
+    "fixRounds": {
+      "count": 1,
+      "sources": {
+        "verify": 1,
+        "ci": 0,
+        "review": 0,
+        "conflict": 0
+      }
+    },
+    "ciAttempts": {
+      "used": 0,
+      "cap": 3
+    },
+    "budget": {
+      "share": 0.41,
+      "tokens": 410000,
+      "tokenLimit": 1000000,
+      "minutes": 27,
+      "minuteCap": 60,
+      "turns": 12,
+      "turnCap": 80
+    }
+  },
+  "steers": [
+    {
+      "at": 1798533600000,
+      "text": "Use the run record for cost, not the daily totals.",
+      "state": "read"
+    },
+    {
+      "at": 1798534680000,
+      "text": "Keep the Board's number and the page's number the same.",
+      "state": "sent"
+    }
+  ],
+  "history": [
+    {
+      "at": 1798533060000,
+      "text": "Build started in box 2",
+      "actor": "dipo"
+    },
+    {
+      "at": 1798533600000,
+      "text": "Your steer",
+      "actor": "you"
+    },
+    {
+      "at": 1798534320000,
+      "text": "Verify failed: 2 tests in story-cost.test.ts",
+      "actor": "dipo"
+    },
+    {
+      "at": 1798534380000,
+      "text": "Fix round 1 sent: the 2 failing tests, from verify",
+      "actor": "dipo"
+    },
+    {
+      "at": 1798534920000,
+      "text": "Asked you: per run or by role?",
+      "actor": "developer"
+    }
+  ],
+  "cost": [
+    {
+      "role": "developer",
+      "usd": 1.62,
+      "tokens": 410000
+    }
+  ],
+  "live": [
+    {
+      "at": 1798534860000,
+      "text": "edit packages/engine/src/views/story.ts"
+    },
+    {
+      "at": 1798534860000,
+      "text": "bun test story-cost.test.ts · 2 pass"
+    },
+    {
+      "at": 1798534920000,
+      "text": "asked a question, waiting",
+      "tone": "warn"
+    }
+  ],
+  "pr": null,
+  "diagnosis": null,
+  "actions": [
+    {
+      "command": "steer",
+      "cli": "dipo steer DIPO-643 --office off_01JDIPSAUS0RCHESTRAT0R00",
+      "key": null,
+      "label": "Send steer",
+      "primary": true,
+      "argv": [
+        "steer",
+        "DIPO-643",
+        "--office",
+        "off_01JDIPSAUS0RCHESTRAT0R00"
+      ],
+      "text": {
+        "position": "end"
+      }
+    }
+  ]
+}

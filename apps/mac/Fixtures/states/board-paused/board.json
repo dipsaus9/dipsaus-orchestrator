@@ -1,0 +1,188 @@
+{
+  "at": 1798535040000,
+  "slots": {
+    "used": 2,
+    "total": 3
+  },
+  "held": null,
+  "paused": {
+    "reason": "New starts wait: the plan limit is reached. Stories in flight keep running.",
+    "until": 1798549200000
+  },
+  "inFlight": [
+    {
+      "story": "DIPO-642",
+      "title": "The briefing survives a restart",
+      "cells": {
+        "build": {
+          "text": "▸ install · 2:10",
+          "tone": "dim"
+        },
+        "review": null,
+        "ci": null,
+        "merge": null
+      },
+      "waitingOn": {
+        "who": "nothing",
+        "text": "nothing",
+        "tone": "dim"
+      }
+    },
+    {
+      "story": "DIPO-643",
+      "title": "Show what each story cost on its page",
+      "cells": {
+        "build": {
+          "text": "▸ loop 2 of 8 · 38% of budget",
+          "tone": "plain"
+        },
+        "review": null,
+        "ci": null,
+        "merge": null
+      },
+      "waitingOn": {
+        "who": "you",
+        "text": "you: a question",
+        "tone": "warn"
+      }
+    },
+    {
+      "story": "DIPO-641",
+      "title": "Decide in ADR 0029 how the assistant shapes a spec",
+      "cells": {
+        "build": {
+          "text": "✓",
+          "tone": "dim"
+        },
+        "review": {
+          "text": "✓ round 2",
+          "tone": "ok"
+        },
+        "ci": {
+          "text": "✓ 14/14",
+          "tone": "ok"
+        },
+        "merge": {
+          "text": "gate",
+          "tone": "warn"
+        }
+      },
+      "waitingOn": {
+        "who": "you",
+        "text": "you, since 09:12",
+        "tone": "warn"
+      }
+    },
+    {
+      "story": "DIPO-648",
+      "title": "The steer keeps its state after a restart",
+      "cells": {
+        "build": {
+          "text": "✓",
+          "tone": "dim"
+        },
+        "review": {
+          "text": "✓ round 1",
+          "tone": "ok"
+        },
+        "ci": {
+          "text": "✓ 14/14",
+          "tone": "ok"
+        },
+        "merge": {
+          "text": "test",
+          "tone": "warn"
+        }
+      },
+      "waitingOn": {
+        "who": "you",
+        "text": "you: hand test",
+        "tone": "warn"
+      }
+    },
+    {
+      "story": "DIPO-649",
+      "title": "The diagnosis names one cause",
+      "cells": {
+        "build": {
+          "text": "✓",
+          "tone": "dim"
+        },
+        "review": {
+          "text": "✓ round 1",
+          "tone": "ok"
+        },
+        "ci": {
+          "text": "✓ 14/14",
+          "tone": "ok"
+        },
+        "merge": {
+          "text": "test",
+          "tone": "warn"
+        }
+      },
+      "waitingOn": {
+        "who": "you",
+        "text": "you: hand test",
+        "tone": "warn"
+      }
+    }
+  ],
+  "ready": [
+    {
+      "story": "DIPO-644",
+      "title": "The briefing groups the asks that wait on you",
+      "state": "next",
+      "reason": "Earliest milestone (m-7), priority high, shares no files with running stories",
+      "after": null,
+      "actions": []
+    },
+    {
+      "story": "DIPO-652",
+      "title": "Every screen can copy its command",
+      "state": "waits",
+      "reason": "Needs DIPO-641 merged first; offered by itself after that",
+      "after": "after #641",
+      "actions": []
+    },
+    {
+      "story": "DIPO-653",
+      "title": "Stage durations for the grid",
+      "state": "waits",
+      "reason": "Changes the same file as DIPO-643 (views/run-record.ts), so it waits to avoid a conflict",
+      "after": "after #643",
+      "actions": []
+    }
+  ],
+  "notReady": [
+    {
+      "story": "DIPO-650",
+      "title": "Health shows the machine's load",
+      "state": "gate",
+      "reason": "Ready gate rule R20 fails: it has no test plan",
+      "actions": []
+    },
+    {
+      "story": "DIPO-654",
+      "title": "The menu bar shows the count",
+      "state": "refined",
+      "reason": "Passes the gate; you have not set it Ready",
+      "actions": [
+        {
+          "command": "ready",
+          "cli": "dipo ready DIPO-654 --office off_01JDIPSAUS0RCHESTRAT0R00",
+          "key": "Y",
+          "label": "Set Ready",
+          "primary": false,
+          "argv": [
+            "ready",
+            "DIPO-654",
+            "--office",
+            "off_01JDIPSAUS0RCHESTRAT0R00"
+          ],
+          "text": null
+        }
+      ]
+    }
+  ]
+}

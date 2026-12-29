@@ -1,0 +1,83 @@
+{
+  "at": 1798535040000,
+  "since": 1798495800000,
+  "merged": [
+    {
+      "story": "DIPO-645",
+      "title": "The desk drops a merged gate within one poll",
+      "by": "rule"
+    },
+    {
+      "story": "DIPO-646",
+      "title": "Steers keep their state",
+      "by": "rule"
+    },
+    {
+      "story": "DIPO-647",
+      "title": "The pulse names held starts",
+      "by": "rule"
+    },
+    {
+      "story": "TALK-13",
+      "title": "Every layout's background fills the slide",
+      "by": "rule"
+    }
+  ],
+  "stopped": [
+    {
+      "story": "DIPO-651",
+      "cause": "the plan limit, 02:10 to 07:00",
+      "resolved": "resumed by rule at 07:00"
+    },
+    {
+      "story": "DIPO-642",
+      "cause": "the plan limit, 02:10 to 07:00",
+      "resolved": "resumed by rule at 07:00"
+    }
+  ],
+  "byRule": [
+    "Reran 1 host-failed CI job",
+    "Resumed DIPO-651 after a lost box"
+  ],
+  "spent": 11.4,
+  "groups": [
+    {
+      "title": "Merge gate",
+      "detail": "TALK-14 wording",
+      "count": 1,
+      "kind": "MERGE"
+    },
+    {
+      "title": "Test wave",
+      "detail": "DIPO-648 and 649 together",
+      "count": 2,
+      "kind": "TEST"
+    },
+    {
+      "title": "ADR 0029",
+      "detail": "its questions, in one sitting",
+      "count": 11,
+      "kind": "ANSWER"
+    },
+    {
+      "title": "Gaps dipo saw",
+      "detail": "to file on your yes",
+      "count": 2,
+      "kind": "PROPOSED STORY"
+    },
+    {
+      "title": "Insight",
+      "detail": "budget stops on tier M doubled",
+      "count": 1,
+      "kind": "IDEA"
+    }
+  ],
+  "order": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "orderReason": "the gate frees a finished story first"
+}

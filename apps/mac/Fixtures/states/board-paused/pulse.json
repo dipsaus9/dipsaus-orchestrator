@@ -1,0 +1,14 @@
+{
+  "at": 1798535040000,
+  "office": "dipsaus-orchestrator",
+  "daemon": "running",
+  "forYou": 3,
+  "running": 2,
+  "held": null,
+  "paused": {
+    "reason": "New starts wait: the plan limit is reached. Stories in flight keep running.",
+    "until": 1798549200000
+  },
+  "spendToday": 9.8,
+  "calm": "2 running, both on track · 1 slot free · nothing failed since 08:30"
+}

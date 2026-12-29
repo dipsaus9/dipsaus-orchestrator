@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "daemon.stopped",
+    "message": "The dipo daemon is not running; start it with dipo daemon start."
+  }
+}

@@ -1,0 +1,180 @@
+{
+  "at": 1798535040000,
+  "story": "DIPO-641",
+  "title": "Decide in ADR 0029 how the assistant shapes a spec with helper agents",
+  "tier": "L",
+  "milestone": "m-7",
+  "role": "developer",
+  "lifecycle": "Done",
+  "storyLine": "We need to decide how the assistant shapes a spec with the maintainer, starting helper agents that research, try out and test, before any story is filed, so that dipo files stories an agent can build without asking.",
+  "description": null,
+  "now": {
+    "text": "Merged at 09:20 by your approval. 18 minutes from start to merge, 1 review round failed, CI green first time.",
+    "tone": "ok"
+  },
+  "timeline": [
+    {
+      "step": "idea 12-21",
+      "state": "done",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "filed",
+      "state": "done",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "ready",
+      "state": "done",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "build",
+      "state": "done",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "review ✓",
+      "state": "done",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "CI ✓",
+      "state": "done",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "gate ✓ you",
+      "state": "done",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "merged 09:20",
+      "state": "done",
+      "at": 1798532400000,
+      "ref": "#1047"
+    }
+  ],
+  "criteria": [
+    {
+      "n": 1,
+      "text": "0029 is written, status proposed, and answers each question",
+      "proof": {
+        "kind": "review",
+        "text": "Review round 2: sections 2 to 7",
+        "tone": "ok"
+      }
+    },
+    {
+      "n": 2,
+      "text": "0029 lists the lines it would change, and changes none of them",
+      "proof": {
+        "kind": "review",
+        "text": "Review round 2: section 11 · the diff touches 2 files",
+        "tone": "ok"
+      }
+    },
+    {
+      "n": 3,
+      "text": "Probes cover each claim about Claude Code or a box",
+      "proof": {
+        "kind": "worker",
+        "text": "The worker says so; nothing ran them",
+        "tone": "warn"
+      }
+    }
+  ],
+  "rounds": {
+    "loops": {
+      "used": 1,
+      "cap": 8
+    },
+    "reviewRounds": {
+      "used": 2,
+      "cap": 3,
+      "failed": 1
+    },
+    "fixRounds": {
+      "count": 1,
+      "sources": {
+        "verify": 0,
+        "ci": 0,
+        "review": 1,
+        "conflict": 0
+      }
+    },
+    "ciAttempts": {
+      "used": 1,
+      "cap": 3
+    },
+    "budget": {
+      "share": 0.13,
+      "tokens": 259000,
+      "tokenLimit": 2000000,
+      "minutes": 18,
+      "minuteCap": 120,
+      "turns": 31,
+      "turnCap": 160
+    }
+  },
+  "steers": [],
+  "history": [
+    {
+      "at": 1798531320000,
+      "text": "Build started",
+      "actor": "dipo"
+    },
+    {
+      "at": 1798531500000,
+      "text": "Review round 1 blocked: 2 questions weighed one option",
+      "actor": "reviewer"
+    },
+    {
+      "at": 1798531560000,
+      "text": "Fix round 1: 2 findings sent, from the review",
+      "actor": "dipo"
+    },
+    {
+      "at": 1798531920000,
+      "text": "Review round 2 approved",
+      "actor": "reviewer"
+    },
+    {
+      "at": 1798531920000,
+      "text": "The merge gate waits on decision wording",
+      "actor": "dipo"
+    },
+    {
+      "at": 1798532400000,
+      "text": "You approved; merged as #1047",
+      "actor": "you"
+    }
+  ],
+  "cost": [
+    {
+      "role": "developer",
+      "usd": 2.7,
+      "tokens": 259000
+    },
+    {
+      "role": "reviewer",
+      "usd": 0.41,
+      "tokens": 48000
+    }
+  ],
+  "live": [],
+  "pr": {
+    "number": 1047,
+    "url": "https://github.com/example/dipsaus-orchestrator/pull/1047",
+    "state": "merged"
+  },
+  "diagnosis": null,
+  "actions": []
+}
