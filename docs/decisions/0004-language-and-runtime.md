@@ -8,7 +8,7 @@ dipo is TypeScript on Bun, in a Bun workspace monorepo, compiled to one executab
 
 Why:
 
-1. **One language end to end.** The engine, the contract and every client share zod schemas. Types and runtime validation of every command and event come from one definition, with no second schema language and no code generation.
+1. **One language end to end.** The engine, the contract and every client share zod schemas. Types and runtime validation of every command and event come from one definition, with no second schema language and no code generation. The one exception is the Mac app (0030): Swift in `apps/mac`, outside the workspace, which shares no code with it, runs the `dipo` binary and reads its JSON, checked by golden fixtures that the contract's schemas validate.
 2. **The hard runtime pieces are built in.** `bun:sqlite`, Unix sockets, subprocess streaming with backpressure and the single-binary build come with Bun. There is no native addon to ship.
 3. **It fits the worker and the maintainer.** Claude Code itself ships as a Bun executable, and the maintainer already works in TypeScript on Bun.
 
@@ -34,6 +34,8 @@ Bun workspaces. Every package is TypeScript ESM, scoped `@dipsaus-orchestrator/*
 | `tui` | The first client | `contract`, `client` |
 | `cli` | The binary. `dipo daemon` forms call `runDaemon`; everything else goes through `client` | `contract`, `client`, `tui`, `daemon` |
 | `testkit` | Private test helpers: clock, ids, temporary repositories, fake process | Used by tests only |
+
+Outside the workspace, `apps/mac` holds the SwiftUI Mac app (0030). It imports nothing of the workspace; it runs the `dipo` binary.
 
 The daemon-side forms of the binary are `dipo daemon --foreground` and `dipo daemon worker-host <run>`. Both call `runDaemon(argv)`.
 
@@ -114,3 +116,4 @@ bun run verify   # format:check, lint, typecheck, test; stops at the first failu
 - One domain layer holding every orchestration directory of the engine (2026-10-29), while those directories still imported each other both ways. Replaced by six bands, a fine layer order in the lint plugin and no directory cycles (2026-10-30, DIPO-381).
 - A copy of the daemon's runtime rules in `client/node`, kept equal by a parity test (2026-10-12). Replaced by the contract's runtime layout, which both import (2026-10-30).
 - A table of pinned versions in `CLAUDE.md` (2026-10-10). Replaced by `package.json` and `.bun-version` alone (2026-11-03), because the copy drifted.
+- One language end to end, with no exception (2026-10-10). The Mac app is Swift and reads the CLI's JSON (0030, 2026-12-29).

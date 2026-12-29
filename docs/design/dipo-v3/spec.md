@@ -1,6 +1,6 @@
 # dipo v3: spec
 
-Status: approved on 2026-12-29 (section 9), to be built as a native Mac app that is a shell on the CLI (0030). Where this file says "web view", read the Mac app; `designs/dipo-v3.html` and `frames/` show the screens as built. Written 2026-12-29 from three studies of the same day (`research.md`): an inventory of every user-facing feature on `main` (31a002789), research on agent orchestration tools and on supervising automation, and the maintainer's own use of dipo from October to December. It does not keep today's places because they exist: each feature is taken apart and rebuilt from what a developer who runs dipo needs to see. Where it brings back something an earlier decision dropped, or changes what an ADR says, section 9 names it as a decision; nothing here runs until the maintainer has answered.
+Status: approved on 2026-12-29 (section 9), to be built as a native Mac app that is a shell on the CLI (0030). Where this file says "web view", read the Mac app; `designs/dipo-v3.html` and `frames/` show the screens as built. Written 2026-12-29 from three studies of the same day (`research.md`): an inventory of every user-facing feature on `main` (31a002789), research on agent orchestration tools and on supervising automation, and the maintainer's own use of dipo from October to December. It does not keep today's places because they exist: each feature is taken apart and rebuilt from what a developer who runs dipo needs to see. Where it brings back something an earlier decision dropped, or changes what an ADR says, section 9 names it as a decision.
 
 ## 1. The problem in one sentence
 
@@ -299,8 +299,7 @@ The pages show facts dipo records today; most of v3 is reaching them. Every coun
 
 ## 9. Decisions for the maintainer
 
-Answered on 2026-12-29: the maintainer approved the design and asked to build it. 9.2 is replaced by a native SwiftUI Mac app that is a shell on the CLI (0030); 9.11 and 9.12 stay out of the first cut; every other item takes its recommended answer. The TUI stays as it is until the app works.
-
+Answered on 2026-12-29: the maintainer approved the design and asked to build it. 9.2 is replaced by a native SwiftUI Mac app that is a shell on the CLI (0030); 9.11 (the menu bar item) is in, as part of the one app, and 9.12 (the phone) stays out of the first cut; every other item takes its recommended answer. The TUI stays as it is until the app works.
 
 | # | Decision | Recommended | Touches |
 |---|---|---|---|

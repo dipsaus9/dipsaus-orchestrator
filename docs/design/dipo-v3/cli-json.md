@@ -1,82 +1,73 @@
 # dipo v3: the CLI's JSON, which the Mac app reads
 
-The Mac app is a shell on the CLI (0030). This file is the contract between them: every command the app runs, and the JSON it prints with `--json`. The engine computes every value; the CLI prints it; the app draws it.
+The Mac app is a shell on the CLI (0030). This file says which commands the app runs and what their `--json` prints. **The contract's zod schemas are the source of truth** (0004, 0005): each new read's result schema lives in `packages/contract`, and each command commits a golden JSON fixture under `packages/cli/test/fixtures/app/<command>.json` that `bun test` validates against the schema and the Swift tests decode. Where this prose and the schema differ, the schema wins and this file is corrected.
 
-## Rules for every command
+## Rules
 
-- `--office <id>` picks the office; without it the CLI picks as it does today.
-- With `--json` the command prints exactly one JSON object on stdout and nothing else. It always has `"v": 1` and `"at"` (epoch milliseconds when the engine built it).
-- On failure, the exit code is not 0 and stdout holds `{ "v": 1, "error": { "code": "<code>", "message": "<one sentence>" } }`. The message is written for the maintainer.
-- Times are epoch milliseconds. Money is US dollars as a number. Shares are 0 to 1.
-- `tone` is one of `"ok"`, `"warn"`, `"bad"`, `"dim"`, `"plain"`: the app colours by it and always shows the text too.
-- `story` is the display id (`"DIPO-643"`). An action is `{ "key": "A", "label": "Approve", "primary": true, "command": ["approve", "DIPO-641"], "needsText": false, "textFlag": "--note" }`: the app runs `dipo` with `command` (plus `textFlag` and the typed text when `needsText`, plus `--yes` where the CLI asks).
-- Unknown fields are ignored by the app; a field may be added without changing `v`.
+- **Office.** The app's working directory is never an office, so the app passes `--office <id>` (an `off_<ulid>` from `dipo offices`) on every office command. Commands that are not office commands (`offices`, `doctor`, `daemon …`, `--version`) take none.
+- **One object.** With `--json`, a new command prints exactly one JSON object on stdout, with `"at"` (epoch milliseconds when the engine built it). Compatibility follows the binary's version (`dipo --version --json`, 0005); there is no separate schema version. Existing commands keep their output; only the additions below change them.
+- **Failure.** An object with an `error` key (`{ "error": { "code": "…", "message": "…" } }`, the message written for the maintainer) marks a failure, on stdout. Exit codes are per command, as today (for example `daemon status` exits 1 or 3 with a status object, and `gate` and `run` exit 1 on a normal refusal); the app reads the object, not the exit code alone.
+- **No daemon start from a read.** With `DIPO_NO_DAEMON_START=1` in the environment, a command that would start the daemon fails with `error.code: "daemon.stopped"` instead. The app sets it on every read; only its explicit "Start dipo" runs `dipo daemon start`, without it.
+- **Units.** Times are epoch milliseconds in new fields (existing fields keep their format). Money is US dollars. Shares are 0 to 1. `tone` is `ok`, `warn`, `bad`, `dim` or `plain`; the app always shows the text too.
+- **Actions.** An action carries its whole argv: `{ "key": "A", "label": "Approve", "primary": true, "argv": ["approve", "DIPO-641", "--office", "off_…"], "text": null }`. `text` is null, or `{ "flag": "--note" }` / `{ "flag": "--text" }` when the typed text follows a flag, or `{ "position": "end" }` when it is a positional argument (`steer`). `--yes` is already in `argv` where the CLI would ask. The app appends nothing but the typed text. Commands that need the id typed at a terminal (`discard`, `drop --delete-branch`) are never offered as actions.
+- **Ids.** `story` is the display id (`"DIPO-643"`). Unknown fields are ignored by the app.
 
-## `dipo offices --json`
+## `dipo offices --json` (new; not an office command)
 
 ```json
-{ "v": 1, "at": 0, "spendTodayAll": 5.3,
-  "offices": [ { "id": "o1", "name": "dipsaus-orchestrator", "path": "/…", "current": true,
+{ "at": 0, "spendTodayAll": 5.3,
+  "offices": [ { "id": "off_01J…", "name": "dipsaus-orchestrator", "path": "/…",
                  "forYou": 3, "running": 2, "spendToday": 4.1 } ] }
 ```
 
-## `dipo pulse --json`
+## `dipo pulse --json` (new)
 
 The toolbar line and the menu bar count.
 
 ```json
-{ "v": 1, "at": 0, "office": "dipsaus-orchestrator",
-  "daemon": "live",                      // live | stopped | recovering | updating | unreachable
+{ "at": 0, "office": "dipsaus-orchestrator",
+  "daemon": "running",                   // starting | recovering | running | draining (0005), or stopped | unresponsive
   "forYou": 3, "running": 2,
-  "held": { "count": 1, "reason": "4 asks wait on you; your limit is 3" },   // or null
-  "paused": null,                        // or { "reason": "plan limit", "until": 0 }
-  "spendToday": 4.1, "planWindowShare": 0.38,                               // share or null
+  "held": null,                          // { "count": 1, "reason": "…" } once held-for-you is built
+  "paused": null,                        // { "reason": "plan limit", "until": 0 } while starts are paused
+  "spendToday": 4.1,
   "calm": "2 running, both on track · 1 slot free · nothing failed since 08:30" }
 ```
 
-## `dipo desk --json` (new fields)
+## `dipo desk --json` (existing; fields added to each item)
 
-The existing output stays; v3 adds `asks`, ordered by the engine, one per thing that waits.
+The output stays an array of `DeskItem`, in the engine's order. Each item gains:
 
-```json
-{ "asks": [
-  { "id": "desk-item-id", "kind": "MERGE", "story": "DIPO-641", "lane": "blocks",   // blocks | ready | later
-    "laneText": "holds up work", "since": 0,
-    "question": "Approve the wording of ADR 0029?",
-    "why": "It is a decision record, so its wording is yours to read. Review and CI are green.",
-    "rows": [ { "label": "Proof", "text": "Review approved in round 2 · CI 14 of 14", "tone": "ok" } ],
-    "options": [],                       // ANSWER: [ { "label": "Per run", "detail": "…" } ], free text always allowed
-    "recommended": null,                 // or { "action": "A", "rule": "review passed and checks green" }
-    "actions": [ { "key": "A", "label": "Approve", "primary": true, "command": ["approve", "DIPO-641"] } ],
-    "command": "dipo approve DIPO-641" } ],
-  "later": { "count": 4, "kinds": { "proposals": 2, "insights": 1, "rules": 1 } } }
-```
+- `key`: the item's stable key (`deskItemKey`, as the daemon's banner uses).
+- `lane`: `blocks`, `ready` or `later`, and `laneText` (`"holds up work"`, `"a worker waits"`, `"ready to judge"`).
+- `sinceMs`: `since` as epoch milliseconds (`since` keeps its ISO string).
+- `question` and `why`: the ask in one line and its reason in one line.
+- `rows`: `[{ "label": "Proof", "text": "…", "tone": "ok" }]`.
+- `options`: for an answer, `[{ "label": "Per run", "detail": "…" }]`; free text is always allowed.
+- `recommended`: `{ "key": "A", "rule": "…" }` only where a rule makes one; never on a gate that waits for the maintainer to read decision wording.
+- Each existing `DeskAction` gains `key`, `label`, `primary`, `argv` and `text` (above); its `command` and `cli` stay.
 
-For an ANSWER ask, the app sends the chosen option's label (or the typed text) with the ask's answer action, whose `command` ends where `--text` goes.
-
-## `dipo board --json`
+## `dipo board --json` (new)
 
 ```json
-{ "v": 1, "at": 0, "slots": { "used": 2, "total": 3 },
-  "held": null, "paused": null,
+{ "at": 0, "slots": { "used": 2, "total": 3 }, "held": null, "paused": null,
   "inFlight": [ { "story": "DIPO-643", "title": "…",
-      "cells": { "build": { "text": "loop 2 of 8 · 38% of budget", "tone": "plain" },
-                 "review": null, "ci": null, "merge": null },
+      "cells": { "build": { "text": "loop 2 of 8 · 38% of budget", "tone": "plain" }, "review": null, "ci": null, "merge": null },
       "waitingOn": { "who": "you", "text": "you: a question", "tone": "warn" } } ],
   "ready": [ { "story": "DIPO-644", "title": "…", "state": "next",    // next | ready | waits
       "reason": "Earliest milestone (m-7), priority high, shares no files with running stories",
-      "after": null, "actions": [ { "key": "S", "label": "Start", "primary": true, "command": ["run", "DIPO-644"] } ] } ],
+      "after": null, "actions": [ { "key": "S", "label": "Start", "primary": true, "argv": ["run", "DIPO-644", "--office", "off_…"], "text": null } ] } ],
   "notReady": [ { "story": "DIPO-650", "title": "…", "state": "gate",  // gate | refined
       "reason": "Ready gate rule R20 fails: it has no test plan", "actions": [] } ] }
 ```
 
-`who` is one of `you`, `ci`, `reviewer`, `slot`, `main`, `budget`, `backlog-pr`, `dependency`, `nothing`.
+`who` is `you`, `ci`, `reviewer`, `slot`, `main`, `budget`, `backlog-pr`, `dependency` or `nothing`.
 
-## `dipo story <id> --json`
+## `dipo story <id> --json` (new)
 
 ```json
-{ "v": 1, "at": 0, "story": "DIPO-643", "title": "…", "tier": "M", "milestone": "m-7", "role": "developer",
-  "lifecycle": "In Progress", "storyLine": "As maintainer I want …", "description": "…",
+{ "at": 0, "story": "DIPO-643", "title": "…", "tier": "M", "milestone": "m-7", "role": "developer",
+  "lifecycle": "In Progress", "storyLine": "…", "description": "…",
   "now": { "text": "Loop 2 · waiting on your answer since 10:02", "tone": "warn" },
   "timeline": [ { "step": "filed", "state": "done", "at": 0, "ref": "#1045" } ],   // done | now | todo | failed
   "criteria": [ { "n": 1, "text": "…", "proof": { "kind": "review", "text": "Review round 2", "tone": "ok" } } ],
@@ -85,81 +76,87 @@ For an ANSWER ask, the app sends the chosen option's label (or the typed text) w
               "ciAttempts": { "used": 0, "cap": 3 },
               "budget": { "share": 0.41, "tokens": 410000, "tokenLimit": 1000000,
                           "minutes": 27, "minuteCap": 60, "turns": 12, "turnCap": 80 } },
-  "steers": [ { "at": 0, "text": "…", "state": "read", "note": "acted on: changed views/story.ts" } ],
-  "history": [ { "at": 0, "text": "Verify failed: 2 tests in story-cost.test.ts", "actor": "dipo" } ],
+  "steers": [ { "at": 0, "text": "…", "state": "read" } ],           // pending | sent | read
+  "history": [ { "at": 0, "text": "…", "actor": "dipo" } ],
   "cost": [ { "role": "developer", "usd": 2.7, "tokens": 259000 } ],
-  "live": [ { "at": 0, "text": "bun test story-cost.test.ts · 2 pass" } ],
+  "live": [ { "at": 0, "text": "…" } ],
   "pr": { "number": 1047, "url": "…", "state": "open" },
-  "diagnosis": null,                    // the `dipo why` object when the story is stopped or not starting
-  "actions": [ { "key": "R", "label": "Resume", "primary": false, "command": ["resume", "DIPO-643"] } ] }
-```
-
-`proof.kind` is `test`, `ci`, `review`, `worker` (only the worker's word) or `none`. `actor` is `dipo`, `assistant`, `you`, a role name, or `outside`.
-
-## `dipo why <id> [--json]`
-
-One diagnosis: the first rule that matches in a fixed table of causes. Without `--json` it prints the same as plain lines.
-
-```json
-{ "v": 1, "at": 0, "story": "DIPO-535", "state": "stopped",           // stopped | not-starting | running | waiting | done
-  "cause": "The box's copy of the backlog froze at the run's start.",
-  "rule": "box-view-behind",              // the rule that matched, or "unknown"
-  "checked": [ "The box's view is 4 commits behind the base", "The stories it asks about exist on main" ],
-  "pattern": { "name": "retry-loop", "text": "the same question 3 times, with no new evidence" },   // or null
-  "tried": [ "Resume with a note at 08:40", "Resume with a note at 09:15" ],
-  "recommended": { "action": "F", "rule": "third stop with the same cause" },                    // or null
+  "diagnosis": null,
   "actions": [] }
 ```
 
-`pattern.name` is one of `stuck-alone`, `underspecified`, `retry-loop`, `environment`, `budget`.
+`proof.kind` is `review` (a reviewer finding or criterion result), `ci` (a CI-marked criterion), `worker` (only the worker's report) or `none`. `actor` is `dipo`, `assistant`, `you`, a role name, or `outside`. A value dipo does not record is null, never guessed.
 
-## `dipo logs <id> [--around-stop] [--lines <n>] [--json]`
+## `dipo why <id> [--json]` (new)
 
-The daemon log lines of the story's runs. JSON: `{ "v": 1, "at": 0, "story": "…", "lines": [ { "at": 0, "level": "info", "text": "…" } ] }`.
-
-## `dipo briefing [--since <time>] --json`
-
-`--since` takes an epoch, `HH:MM` (today) or a duration (`9h`); without it, the time the caller passes is required (the app keeps when the maintainer last looked).
+Built on the existing why digest (views/why.ts, 0025): the digest gains one diagnosis, the first rule that matches in a fixed table of causes. The chat's `why` tool reads the same digest, so the two never disagree; the TUI is unchanged.
 
 ```json
-{ "v": 1, "at": 0, "since": 0,
+{ "at": 0, "story": "DIPO-535", "state": "stopped",           // stopped | not-starting | running | waiting | done
+  "cause": "…", "rule": "box-view-behind",                     // or "unknown"
+  "checked": [ "…" ],
+  "pattern": { "name": "retry-loop", "text": "…" },             // stuck-alone | underspecified | retry-loop | environment | budget, or null
+  "tried": [ "…" ],
+  "recommended": { "key": "F", "rule": "third stop with the same cause" },   // or null
+  "actions": [] }
+```
+
+## `dipo daemon logs --story <id> [--around-stop] [--lines <n>] [--json]` (flags added)
+
+The log lines of the story's runs. JSON: `{ "at": 0, "story": "…", "lines": [ { "at": 0, "level": "info", "text": "…" } ] }`. Reads the log files; works with the daemon stopped.
+
+## `dipo briefing --since <time> --json` (new)
+
+`--since` is required: an epoch, `HH:MM` (today) or a duration (`9h`). The app passes when the maintainer last looked.
+
+```json
+{ "at": 0, "since": 0,
   "merged": [ { "story": "DIPO-645", "title": "…", "by": "rule" } ],
-  "stopped": [ { "story": "DIPO-651", "cause": "plan limit", "resolved": "resumed by rule at 07:00" } ],
+  "stopped": [ { "story": "DIPO-651", "cause": "…", "resolved": "…" } ],
   "byRule": [ "Reran 1 host-failed CI job" ],
   "spent": 11.4,
   "groups": [ { "title": "Merge gate", "detail": "TALK-14 wording", "count": 1, "kind": "MERGE" } ],
-  "order": [ 0, 1, 2 ], "orderReason": "the gate frees a finished story first" }
+  "order": [ 0, 1, 2 ], "orderReason": "…" }
 ```
 
-## `dipo doctor [--json]`
+## `dipo doctor [--json]` (new; not an office command)
+
+Built on `daemon status` (it does not repeat it) plus what the daemon reports when it runs, and the machine's load from the OS. Works with the daemon stopped.
 
 ```json
-{ "v": 1, "at": 0, "worst": "warn",
-  "parts": [ { "name": "daemon", "state": "ok", "word": "ok", "text": "Up 3 days · build cdbb19e",
-               "fix": { "text": "Update waits until no box runs", "command": ["update", "--yes"] } } ] }
+{ "at": 0, "worst": "warn",
+  "parts": [ { "name": "daemon", "state": "ok", "word": "ok", "text": "Running 3 days · build cdbb19e",
+               "fix": { "text": "Update waits until no box runs", "argv": ["update", "--yes", "--office", "off_…"] } } ] }
 ```
 
-`name` is `daemon`, `offices`, `boxes`, `machine`, `outside`; `state` is `ok`, `warn` or `down`. `dipo doctor` works when the daemon is stopped: the daemon part then says so and its fix is `["daemon", "start"]`.
+`name` is `daemon`, `offices`, `boxes`, `machine` or `outside`; `state` is `ok`, `warn` or `down`. `outside` holds only what dipo records (starts paused by the plan limit, the proxy and Safe-Chain state); a service dipo does not watch is not shown.
 
-## `dipo insights [--days <n>] --json`
+## `dipo insights [--days <n>] --json` (new)
 
 ```json
-{ "v": 1, "at": 0, "days": 30,
+{ "at": 0, "days": 30,
   "stages": [ { "story": "DIPO-641", "ms": { "ready": 0, "build": 0, "review": 0, "ci": 0, "merge": 0 } } ],
   "rounds": [ { "label": "1 review round", "count": 17 } ],
   "patterns": [ { "name": "environment", "count": 9 } ],
-  "findings": [ { "text": "Review was the slowest stage for 3 of the last 5 stories." } ] }
+  "findings": [ { "text": "…" } ] }
 ```
 
-## `dipo plan --json`
+## `dipo plan --json` (new)
 
 ```json
-{ "v": 1, "at": 0,
-  "milestones": [ { "id": "m-7", "title": "Assistant", "done": 20, "inFlight": 3, "left": 12, "note": "ADR 0029 waits on your answers" } ],
+{ "at": 0,
+  "milestones": [ { "id": "m-7", "title": "Assistant", "done": 20, "inFlight": 3, "left": 12,
+                    "blockedBy": [ "DIPO-641 waits on you" ] } ],
   "roles": [ { "name": "developer", "purpose": "…", "done": 30, "parked": 4 } ],
   "rules": [ { "text": "…" } ] }
 ```
 
-## Actions the app runs
+`rules` are the lines of the office's `.dipo/memory.md`; `blockedBy` lists the milestone's stories that wait, with what they wait on.
 
-The CLI's existing commands, unchanged: `approve`, `reject --note`, `answer --text`, `run`, `ready`, `resume [--note] [--budget]`, `steer`, `drop`, `test`, `test pass|fail`, `next confirm|decline`, `idea accept|dismiss`, `note dismiss`, `update --yes`, `daemon start`, `daemon resume-starts`.
+## Actions and their output
+
+The app runs the existing commands with each action's `argv` and shows the command's own message (stdout or stderr) after it: `approve`, `reject --note`, `answer --text`, `run`, `ready`, `resume [--note] [--budget]`, `steer`, `test`, `test pass|fail`, `next confirm|decline`, `idea accept|dismiss`, `note dismiss`, `update --yes`, `daemon start`, `daemon resume-starts`.
+
+## Not in the first cut
+
+No command exists yet for Shape (ADR 0029 is proposed), the chat, away rules, held-for-you, night quiet and the app's own settings. The app shows these places as clearly marked "later" states, and posts no notifications: the daemon's banner stays the one notifier (`desk-notify.ts`).
