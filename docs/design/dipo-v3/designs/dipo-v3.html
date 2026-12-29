@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dipo v3 design</title>
+<meta name="claude:search" content="A design direction for dipo, a terminal tool that runs AI coding agents for one developer. It shows mock terminal screens and a local web view: a decision desk, a board of stories by stage, a story page from idea to merge, a diagnosis of why work stopped, a briefing after being away, and a health page. Also called a UX spec, control room or mission control mockup.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f4f1,#1c1b19);--fg:light-dark(#2d2b2b,#ddd8cf);--hi:light-dark(#141312,#f6f2ea);--dim:light-dark(#6e6a66,#8f8a82);
+--faint:light-dark(#d3cfca,#3d3a35);--acc:light-dark(#7d5411,#e1ad66);--ok:light-dark(#3f6b2f,#a3c48e);--err:light-dark(#a33a2b,#e58b78);
+--sel:light-dark(#ebe6de,#2a2824);--term:light-dark(#fbfaf8,#141311);--paper:light-dark(#ffffff,#24221f);--blue:light-dark(#3654c9,#b1b9f9)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;color:var(--hi);margin:0 0 14px;letter-spacing:-.01em}
+h2{font-size:clamp(26px,3.2vw,36px);line-height:1.1;color:var(--hi);margin:0 0 10px}
+h3{font-size:18px;color:var(--hi);margin:18px 0 6px}
+p{max-width:68ch;margin:0 0 12px}
+.lead{font-size:18px;max-width:62ch}
+.quote{border-left:3px solid var(--acc);padding-left:14px;color:var(--hi);font-size:17px;max-width:64ch}
+.src{font-size:13px;color:var(--dim)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,48px);align-items:center}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+.term{background:var(--term);border:1px solid var(--faint);border-radius:10px;overflow:hidden;box-shadow:0 18px 40px -24px rgba(0,0,0,.45)}
+.term .bar{display:flex;gap:6px;padding:9px 12px;border-bottom:1px solid var(--faint);font:12px Inter,sans-serif;color:var(--dim);align-items:center}
+.term .bar i{width:10px;height:10px;border-radius:50%;background:var(--faint);display:inline-block}
+.term .bar b{margin-left:8px;font-weight:600}
+pre{margin:0;padding:14px 16px;overflow-x:auto;font:13px/1.5 'JetBrains Mono',ui-monospace,monospace;color:var(--fg)}
+.hi{color:var(--hi);font-weight:700}.d{color:var(--dim)}.f{color:var(--faint)}.a{color:var(--acc)}.ok{color:var(--ok)}.e{color:var(--err)}.s{background:var(--sel);display:inline-block;width:100%}.u{text-decoration:underline}.b{color:var(--blue)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.alt{background:var(--sel)}
+.pr{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:4px 10px;margin:0;padding:0;list-style:none;max-width:80ch}
+.pr li{display:contents}.pr .n{color:var(--acc);font-weight:700;font-size:20px;line-height:1.3}.pr .t{padding-bottom:10px}.pr .t b{color:var(--hi)}
+.nav{display:flex;gap:16px;overflow-x:auto;padding:12px max(5vw,16px);border-bottom:1px solid var(--faint);font-size:14px;white-space:nowrap}
+.nav a{color:var(--dim);text-decoration:none;flex:none}.nav a:hover{color:var(--acc)}
+.why{font-size:15px}.why b{color:var(--hi)}
+.browser{background:var(--paper);border:1px solid var(--faint);border-radius:10px;overflow:hidden;box-shadow:0 18px 40px -24px rgba(0,0,0,.45)}
+.browser .url{padding:8px 12px;border-bottom:1px solid var(--faint);font:12px 'JetBrains Mono',monospace;color:var(--dim);display:flex;gap:8px;align-items:center}
+.browser .url span{background:var(--bg);padding:3px 10px;border-radius:6px;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.page{padding:18px 20px;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px}
+@media(max-width:700px){.page{grid-template-columns:minmax(0,1fr)}}
+.page h4{margin:0 0 4px;color:var(--hi);font-size:17px}.page .meta{font-size:13px;color:var(--dim);margin-bottom:12px}
+.tl{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 14px;font-size:12px}
+.tl span{padding:3px 8px;border-radius:99px;background:var(--sel);color:var(--dim)}.tl .done{color:var(--ok)}.tl .now{background:var(--acc);color:var(--paper);font-weight:600}
+.crit{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:6px 10px;font-size:14px;margin-bottom:14px}
+.crit .st{font-weight:600;font-size:12px;padding-top:2px}.crit .p{color:var(--ok)}.crit .c{color:var(--acc)}
+.shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.shot{aspect-ratio:16/10;border-radius:6px;border:1px solid var(--faint);background:linear-gradient(135deg,var(--sel),var(--bg));position:relative;overflow:hidden}
+.shot::before{content:"";position:absolute;inset:14% 10% auto 10%;height:12%;background:var(--faint);border-radius:3px}
+.shot::after{content:"";position:absolute;inset:34% 10% 18% 10%;background:repeating-linear-gradient(180deg,var(--faint) 0 6%,transparent 6% 14%);opacity:.8;border-radius:3px}
+.shot b{position:absolute;left:8px;bottom:6px;font-size:11px;color:var(--dim);font-weight:600;z-index:1}
+.diff{font:12px/1.5 'JetBrains Mono',monospace;background:var(--bg);border-radius:6px;padding:8px 10px;overflow-x:auto;margin-top:8px}
+.add{color:var(--ok)}.del{color:var(--err)}
+.surf{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;margin-top:18px}
+.surf > div{border-top:2px solid var(--acc);padding-top:10px}
+.surf h3{margin-top:0}
+.phone{width:220px;max-width:100%;border:8px solid var(--hi);border-radius:28px;background:var(--paper);padding:14px 12px;font-size:13px;margin-top:8px}
+.phone .card{background:var(--sel);border-radius:10px;padding:10px;margin-top:8px}
+.phone .btn{display:inline-block;margin-top:8px;padding:6px 10px;border-radius:8px;background:var(--acc);color:var(--paper);font-weight:600;font-size:12px}
+.menubar{display:flex;justify-content:flex-end;gap:14px;background:var(--hi);color:var(--bg);font-size:12px;padding:5px 10px;border-radius:6px;margin-top:8px}
+.menubar b{color:var(--bg)}
+.dec{counter-reset:d;list-style:none;padding:0;margin:0;max-width:80ch}
+.dec li{counter-increment:d;padding:10px 0 10px 2.4em;position:relative;border-bottom:1px solid var(--faint)}
+.dec li::before{content:counter(d);position:absolute;left:0;top:8px;color:var(--acc);font-weight:700;font-size:20px}
+.dec b{color:var(--hi)}
+.small{font-size:13px;color:var(--dim)}
+</style>
+</head>
+<body>
+
+<section class="band">
+<div class="wrap hero">
+<div>
+<h1>dipo v3: the pass</h1>
+<p class="lead">The developer stands at the pass, the counter where every plate stops before it goes out. dipo runs the kitchen, and the design decides what reaches the counter, when, and in what form.</p>
+<p class="quote">“The biggest downside is keeping the overview. As a human we suddenly get the hardest questions back at a very fast pace.”</p>
+<p class="src">The maintainer, 2026-12-29. Evidence: 1,378 prompts, 544 session messages, an inventory of <code>main</code> and research on agent tools. See <code>research.md</code>.</p>
+</div>
+<div class="term" aria-label="Mock of the Desk in the terminal">
+<div class="bar"><i></i><i></i><i></i><b>2 for you · dipo</b></div>
+<pre><span class="hi">dipo</span> <span class="d">/ dipsaus-orchestrator</span>          <span class="a">▲ 2 for you</span> <span class="d">· 3 running · 1 held · $4.10 · plan ok until Thu</span>
+<span class="a u">1 Desk 2</span>   <span class="d">2 Board 7   3 Shape   4 Plan   5 Insights   6 Health</span> <span class="ok">●</span>
+<span class="f">────────────────────────────────────────────────────────────────────────────</span>
+<span class="e">BLOCKING NOW</span>
+<span class="s"><span class="a">▸ MERGE</span> <span class="hi">DIPO-641</span>  Decide in ADR 0029 how the assistant shapes…  <span class="d">since 09:12</span></span>
+  <span class="d">Why you</span>   it adds a decision record; the gate leaves wording to you
+  <span class="d">Proof</span>     <span class="ok">review approved r2 · CI 14/14 · no tests changed</span>
+  <span class="d">Choose</span>    <span class="hi">a</span> Approve  <span class="d">merges now; its 11 questions come to you next</span>
+            <span class="hi">r</span> Send back <span class="d">with one sentence, as your words</span>
+            <span class="hi">?</span> Ask the chat first <span class="d">(the card stays)</span>
+  <span class="a">dipo recommends a</span><span class="d">: the review found nothing; approving decides only wording</span>
+
+<span class="a">READY FOR YOU</span>
+  <span class="hi">TEST</span>  2 stories of one wave, together  <span class="d">· about 20 min · DIPO-648 649</span>
+
+<span class="d">WHEN YOU HAVE A MOMENT  4 folded · proposals 2 · insight 1 · rule 1</span>
+<span class="f">────────────────────────────────────────────────────────────────────────────</span>
+<span class="d">Nothing else needs you. Next result due: DIPO-643 review, about 14:20.</span>
+<span class="d">a approve  r send back  ⏎ story  ⇥ chat  ? keys</span></pre>
+</div>
+</div>
+</section>
+
+<nav class="nav scroll" aria-label="Sections">
+<a href="#principles">Principles</a><a href="#desk">Desk</a><a href="#board">Board</a><a href="#story">Story page</a><a href="#why">Why it stopped</a><a href="#brief">Briefing and away</a><a href="#health">Health</a><a href="#shape">Shape</a><a href="#surfaces">Surfaces</a><a href="#decide">Decisions</a>
+</nav>
+
+<section class="band" id="principles">
+<div class="wrap">
+<h2>Ten principles, each from the evidence</h2>
+<ol class="pr">
+<li><span class="n">1</span><span class="t"><b>Attention is the budget that matters.</b> dipo holds new starts when more reviews wait than you can take. Review, not agent count, is the bottleneck.</span></li>
+<li><span class="n">2</span><span class="t"><b>Quiet when normal, loud on a deviation.</b> An on-track story is one dim line; one key shows everything. “Status?” was asked 25 times because nothing said all is well.</span></li>
+<li><span class="n">3</span><span class="t"><b>One complete question at a good moment.</b> What, why, cause, options with effect, one recommendation, the exact action. Non-urgent asks wait for a break.</span></li>
+<li><span class="n">4</span><span class="t"><b>Facts by code, a model's words labelled.</b> 63% of done reports carry a deviation; a worker's claim is never the status.</span></li>
+<li><span class="n">5</span><span class="t"><b>One true cause.</b> Never a list of maybes. When dipo does not know, it says what it checked.</span></li>
+<li><span class="n">6</span><span class="t"><b>Show, don't claim.</b> Proof per criterion, and a picture of the behaviour: you test behaviour, you do not read code.</span></li>
+<li><span class="n">7</span><span class="t"><b>Everything has one home.</b> One page per story; a bare number jumps there. 15% of messages name a story by number.</span></li>
+<li><span class="n">8</span><span class="t"><b>Hand off, and take back.</b> A mandate when you leave, a briefing when you return, not 40 loose questions.</span></li>
+<li><span class="n">9</span><span class="t"><b>dipo answers for itself.</b> Its health, build, boxes and the machine's load in plain words, with the fix.</span></li>
+<li><span class="n">10</span><span class="t"><b>One model, the best surface per job.</b> Terminal for overview and steering; pictures and diffs in a local web view; the count in the tab title, menu bar and phone.</span></li>
+</ol>
+</div>
+</section>
+
+<section class="band alt" id="desk">
+<div class="wrap grid2">
+<div>
+<h2>The Desk is a counter with three lanes</h2>
+<p class="why"><b>Blocking now</b> may interrupt: a merge gate with green checks, a worker waiting on an answer, a park holding a box. <b>Ready for you</b> is what is at the pass, batched: one test session per wave. <b>When you have a moment</b> never interrupts and folds while the first lane has items.</p>
+<p class="why">Every item is a decision card in one shape. An item that is no longer true is gone within a poll: the engine re-checks it against GitHub and git before showing it. The last line says you are done.</p>
+<p class="small">Today: 20 desk kinds, ten with one glyph; counts in four places that disagree; a merge gate once sat 4 hours unseen.</p>
+</div>
+<div class="term">
+<div class="bar"><i></i><i></i><i></i><b>the decision card, any ask</b></div>
+<pre><span class="hi">ANSWER DIPO-643</span> <span class="d">· the worker waits · since 10:02</span>
+Should the retry cap count a cancelled job?
+<span class="d">Why</span>     CI cancelled a smoke job with no steps run; the
+        story is at 2 of 3 attempts
+<span class="d">Options</span> <span class="hi">a</span> No, a cancelled job is a host failure
+          <span class="d">rerun, attempt stays 2; matches 0016</span>
+        <span class="hi">b</span> Yes, count it
+          <span class="d">attempt 3; one more red parks the story</span>
+        <span class="hi">t</span> Type your own answer
+<span class="a">dipo recommends a</span> <span class="d">(rule: no steps ran = host)</span>
+<span class="d">Then    the worker reruns the job and goes on</span></pre>
+</div>
+</div>
+</section>
+
+<section class="band" id="board">
+<div class="wrap">
+<h2>The Board: one row per story, read left to right</h2>
+<p>Today's Floor and Queue become one place. Every cell is a fact; <b>waiting on</b> is always filled for a row that does not move. A deviation turns amber with its one cause. <code>Space</code> peeks, <code>⏎</code> opens the story, <code>g</code> shows the same stages for the last 20 stories.</p>
+<div class="term">
+<div class="bar"><i></i><i></i><i></i><b>2 Board</b></div>
+<pre><span class="d">            SHAPE   READY   BUILD            REVIEW      CI         MERGE    waiting on</span>
+<span class="d"> DIPO-642           ·       ▸ install 2:10                                   —</span>
+<span class="d"> DIPO-643           ·       ▸ loop 2 · 38%                                   —</span>
+<span class="s"> <span class="hi">DIPO-641</span>                                    <span class="ok">✓ round 2</span>   <span class="ok">✓ 14/14</span>    <span class="a">▲ you</span>    <span class="a">you, since 09:12</span></span>
+ <span class="hi">TALK-12</span>            <span class="a">▲ gate R12 fails: no test plan</span>                           <span class="d">you, when free</span>
+ <span class="hi">DIPO-644</span>           <span class="d">● next · starts when a slot frees</span>
+<span class="f">──────────────────────────────────────────────────────────────────────────────────────</span>
+<span class="d">3 of 3 slots · 1 start </span><span class="a">held for you</span><span class="d">: 2 reviews already wait on you (threshold 2)</span>
+
+<span class="hi">peek DIPO-643</span> <span class="d">loop 2 · verify · 4:12 in step · 27 of 60 min · 41% of budget · 12 of 80 turns</span>
+<span class="d">  last  bun test packages/engine/test/ci  ·  2 fail  ·  ci-retry.test.ts:88 expected 2, got 3</span>
+<span class="d">  steer ▸ </span><span class="d">type to queue a note; delivered at the next tool call</span></pre>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="story">
+<div class="wrap">
+<h2>One page per story, from idea to merge</h2>
+<p>Today no read carries a story's own text, and its history is spread over chat tools. The page shows everything dipo records, in the terminal and richer in the web view: the story, criteria with an evidence state, proof, changes by criterion, history with every fix round's feedback, cost per role, and who did each step.</p>
+<div class="grid2">
+<div class="term">
+<div class="bar"><i></i><i></i><i></i><b>DIPO-641 · terminal</b></div>
+<pre><span class="hi">DIPO-641</span>  Decide in ADR 0029 how the assistant…  <span class="d">L · m-7</span>
+<span class="ok">idea 12-21 ─ filed 12-23 ─ ready ─ build ─ review ✓ ─ CI ✓</span> <span class="a">─ ▲ merge</span>
+<span class="d">NOW</span>      waiting on you since 09:12 <span class="d">· the next step is yours</span>
+<span class="d">STORY</span>    We need to decide how the assistant shapes
+         a spec with helper agents, so that…
+<span class="d">CRITERIA</span> <span class="ok">✓ proven</span>  1 0029 written, each question answered
+                    <span class="d">review r2, sections 2 to 7</span>
+         <span class="ok">✓ proven</span>  2 lists the lines that would change
+         <span class="a">◐ claimed</span> 3 probes for each claim about a box
+                    <span class="d">the worker says; not run</span>
+<span class="d">PROOF</span>    review r2 approved · CI 14/14 · no tests changed
+<span class="d">HISTORY</span>  r1 blocked: 2 findings, both fixed · no parks
+<span class="d">COST</span>     $3.11 · developer $2.70 · reviewer $0.41
+<span class="d">WHO</span>      filed by <span class="b">assistant</span> on your yes · built by <span class="b">developer</span>
+<span class="d">d diff in web view  h history  s stream  ⇥ ask about it</span></pre>
+</div>
+<div class="browser" aria-label="Mock of the story page in the web view">
+<div class="url">● ● ●<span>127.0.0.1:7740/office/dipsaus-orchestrator/story/TALK-12</span></div>
+<div class="page">
+<div>
+<h4>TALK-12 Every layout's background fills the slide</h4>
+<div class="meta">tier S · role developer · in review · built 11:40</div>
+<div class="tl"><span class="done">idea</span><span class="done">filed</span><span class="done">ready</span><span class="done">build</span><span class="now">review</span><span>CI</span><span>merge</span></div>
+<div class="crit">
+<span class="st p">✓ proven</span><span>The background reaches every edge on every layout<br><span class="small">theme-background.test.ts, 7 layouts</span></span>
+<span class="st p">✓ proven</span><span>The letterbox takes the theme colour<br><span class="small">screenshot at 4:3 and 21:9</span></span>
+<span class="st c">◐ to test</span><span>Transitions show no black frame<br><span class="small">yours: recording below</span></span>
+</div>
+<div class="diff"><span class="d">styles/index.css · criterion 1</span>
+<span class="add">+ .slidev-layout { height: 100%; background: var(--color-bg) }</span>
+<span class="add">+ --slidev-slide-container-background: var(--color-bg);</span></div>
+</div>
+<div>
+<div class="small" style="margin-bottom:6px">Proof the worker recorded</div>
+<div class="shots"><div class="shot"><b>4:3</b></div><div class="shot"><b>21:9</b></div><div class="shot"><b>transition, 3 s</b></div><div class="shot"><b>live preview</b></div></div>
+<p class="small" style="margin-top:10px">Pictures, recordings and diffs go to the web view; the terminal links to them.</p>
+</div>
+</div>
+</div>
+</div>
+<p class="small" style="margin-top:12px">Sample content, drawn for the design.</p>
+</div>
+</section>
+
+<section class="band" id="why">
+<div class="wrap grid2">
+<div>
+<h2>Why it stopped: one cause, its evidence, its shape</h2>
+<p class="why">The most asked question (about 70 messages). Every stop, skip and refusal becomes a diagnosis: the first rule that matches in a fixed table of causes, with the evidence it checked. When none matches it says “cause unknown” and lists what it checked; the assistant may add a labelled guess.</p>
+<p class="why">A <b>shape</b> names the pattern from the run's own numbers: stuck alone, underspecified, retry loop, environment, budget. A third stop with the same cause is never offered “resume” first.</p>
+</div>
+<div class="term">
+<div class="bar"><i></i><i></i><i></i><b>diagnosis</b></div>
+<pre><span class="e">STOPPED</span> <span class="hi">DIPO-535</span> <span class="d">· parked 3rd time today · same cause</span>
+<span class="d">Cause</span>  the box's copy of the backlog froze at the
+       run's start
+       <span class="ok">checked</span><span class="d">: box view 4 commits behind the base;</span>
+       <span class="d">the stories it asks about exist on main</span>
+<span class="d">Shape</span>  <span class="a">retry loop</span><span class="d">: the same question 3 times</span>
+<span class="d">Tried</span>  resume with note 08:40 · resume with note 09:15
+<span class="d">Do</span>     <span class="hi">a</span> stop retrying, file a dipo bug with this
+         evidence <span class="a">(recommended)</span>
+       <span class="hi">r</span> resume once more with the base refreshed</pre>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="brief">
+<div class="wrap grid2">
+<div class="term">
+<div class="bar"><i></i><i></i><i></i><b>briefing · you were away 9 h 20 m</b></div>
+<pre><span class="hi">While you were away</span> <span class="d">(23:10 to 08:30, mandate: S-merge, gaps)</span>
+<span class="ok">MERGED  4</span>  DIPO-645 646 647 <span class="d">(S, under your mandate)</span> · TALK-13
+<span class="e">STOPPED 2</span>  same cause: plan limit 02:10 to 07:00 <span class="d">· resumed</span>
+<span class="a">DID     3</span>  filed 2 gaps it saw · retried 1 host-failed CI job
+<span class="d">SPENT</span>     $11.40 <span class="d">· plan ok until Thu</span>
+
+<span class="hi">Waiting on you: 14 asks in 5 groups</span>
+  1 <span class="hi">ADR 0029</span>       11 questions, one sitting  <span class="d">~15 min</span>
+  2 <span class="hi">Test wave</span>      DIPO-648 649 together      <span class="d">~20 min</span>
+  3 <span class="hi">Merge gate</span>     TALK-14 wording            <span class="d">~2 min</span>
+  4 <span class="hi">Proposals</span>      2 from the reviewer        <span class="d">when free</span>
+  5 <span class="hi">Insight</span>        M budget parks doubled     <span class="d">when free</span>
+<span class="a">Suggested order 3, 2, 1</span><span class="d">: the quick one frees a slot first</span></pre>
+</div>
+<div>
+<h2>Leave with a mandate, return to a briefing</h2>
+<p class="why">Today the maintainer hands a Claude session dated permissions in chat (about 18 times) and asks “what was the last status?” on return. In v3, <code>dipo away until 18:00</code> takes a mandate from fixed grants that the gates read: merge tier S stories that pass review and CI, approve decision-record wording, resume a host failure, file gaps it sees. Never releases.</p>
+<p class="why">On return the TUI opens on the briefing, built from the change log so it survives restarts. Forty loose questions become a few groups with one suggested path through them. Night hours are quiet by default.</p>
+</div>
+</div>
+</section>
+
+<section class="band" id="health">
+<div class="wrap grid2">
+<div>
+<h2>Health: dipo answers for itself</h2>
+<p class="why">About 42 messages asked whether dipo crashed, why it must update and restart, or why the machine was slow. Five parts, each a sentence and a fix; the same checks run as <code>dipo doctor</code>. The mark in the map turns amber only on a problem.</p>
+</div>
+<div class="term">
+<div class="bar"><i></i><i></i><i></i><b>6 Health</b></div>
+<pre><span class="ok">●</span> <span class="hi">Daemon</span>   up 3 d · build cdbb19e · <span class="a">main is 2 engine commits ahead</span>
+           <span class="d">u update now: nothing runs in the next 4 min</span>
+<span class="ok">●</span> <span class="hi">Offices</span>  2 loaded · scans current
+<span class="ok">●</span> <span class="hi">Boxes</span>    3 running · 2.1 GB · CPU 38%
+<span class="a">●</span> <span class="hi">Machine</span>  load 11 of 14 cores · <span class="a">one more box fits</span>
+<span class="ok">●</span> <span class="hi">Outside</span>  GitHub ok · proxy ok · Safe-Chain cert 41 min left
+           <span class="d">plan limit: at this pace Thu 14:00</span></pre>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="shape">
+<div class="wrap">
+<h2>Shape: work out the spec before the story</h2>
+<p>From ADR 0029: the spec draft beside the helpers, best in the web view. A readiness line computed by code. Remarks typed at the live preview go to the tryout as your words. “Write stories from this spec” ends the shape.</p>
+<div class="browser">
+<div class="url">● ● ●<span>127.0.0.1:7740/office/presentations/shape/talk-january</span></div>
+<div class="page">
+<div>
+<h4>Spec draft · version 7, proposed</h4>
+<div class="meta">goal: the 27 January talk, part 3 on orchestration</div>
+<div class="crit">
+<span class="st p">decided</span><span>Chapter 3 shows what code does and what AI does<br><span class="small">you, 10:12: “code driven, not AI driven”</span></span>
+<span class="st p">approved</span><span>Slides 40 to 44, tryout round 5<br><span class="small">preview kept as proof</span></span>
+<span class="st c">rejected</span><span>The orchestration diagram as a flow chart<br><span class="small">“too messy, too much at once”</span></span>
+</div>
+<div class="small">Readiness: 6 criteria with evidence · 0 unknowns · 2 references · similar past stories merged in 1 round</div>
+</div>
+<div>
+<div class="small" style="margin-bottom:6px">Tryout · round 6 running · live preview</div>
+<div class="shot" style="aspect-ratio:16/9"><b>slide 42</b></div>
+<div class="diff"><span class="d">/tryout</span> make the boxes smaller and put the worktree first</div>
+<div class="small" style="margin-top:8px">Researcher: 4 findings from talk research, allowed for this thread</div>
+</div>
+</div>
+</div>
+<p class="small" style="margin-top:12px">Sample content, drawn for the design.</p>
+</div>
+</section>
+
+<section class="band" id="surfaces">
+<div class="wrap">
+<h2>One model, the best surface per job</h2>
+<p>The same views and commands reach every surface; none is a second engine, and none acts without a command the CLI also has.</p>
+<div class="surf">
+<div><h3>Terminal</h3><p class="why">The counter: overview, decisions, steering, the chat in every place. Keyboard first, one action registry for footer, keys overlay, palette and CLI help.</p></div>
+<div><h3>Local web view</h3><p class="why">What a terminal draws badly: diffs, screenshots and recordings, a tryout's live preview, charts in Insights. Served by the daemon on 127.0.0.1 with a token.</p></div>
+<div><h3>Periphery</h3><p class="why">The count in the tab title and the menu bar. Silent banners in two classes: now (blocking) and later (at your next break).</p>
+<div class="menubar"><span>▲ <b>2</b> dipo</span><span>Mon 09:31</span></div></div>
+<div><h3>Phone, later</h3><p class="why">The Desk only: read a decision, answer it, read the briefing.</p>
+<div class="phone"><b>dipo · 2 for you</b><div class="card"><b>MERGE DIPO-641</b><br><span class="small">review approved · CI green</span><br><span class="btn">Approve</span></div></div></div>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="decide">
+<div class="wrap">
+<h2>Seven decisions for the maintainer</h2>
+<ol class="dec">
+<li><b>Names.</b> Keep Desk; one Board for Floor and Queue; Retro becomes Insights; add Shape, Plan and Health. Or keep today's names.</li>
+<li><b>The web view.</b> A token-guarded local port served by the daemon for pictures, diffs, previews and charts (touches 0006 and 0009).</li>
+<li><b>Held for you.</b> Hold new starts when the reviews and tests waiting on you pass a threshold. Default off, or on at 3?</li>
+<li><b>Away mode.</b> A mandate of fixed grants that gates read. Which grants come first?</li>
+<li><b>Night quiet.</b> Non-blocking asks wait for the morning. Which hours?</li>
+<li><b>The phone.</b> Through the web view over a private network, through Remote Control, or not in the first cut?</li>
+<li><b>Order.</b> Recommended: the story page and the diagnosis first, then the Desk's lanes and the briefing, the Board, Health, the web view, then Shape once ADR 0029 is accepted.</li>
+</ol>
+</div>
+</section>
+
+</body>
+</html>
