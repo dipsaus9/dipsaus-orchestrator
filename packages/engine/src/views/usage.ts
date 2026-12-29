@@ -5,8 +5,15 @@
 // progress). The limits and the level come from the software configuration; with no limit the
 // tokens still show, with no share and no alert. Alerts only inform: nothing here holds a pickup.
 
-import type { DayUsage, EvidenceMap, OfficeId, Clock } from "@dipsaus-orchestrator/contract";
+import {
+  type Clock,
+  type DayUsage,
+  type EvidenceMap,
+  type OfficeId,
+  usageToday,
+} from "@dipsaus-orchestrator/contract";
 
+import type { FeatureModule } from "../commands/registry";
 import type { StateDatabase } from "../db/database";
 
 /** The software configuration's `usage.alerts`; a limit left out keeps that window's alert off. */
@@ -163,6 +170,44 @@ export function summaryUsage(
     ...(monthUsage.estimatedCost === undefined ? {} : { "monthUsage.estimatedCost": "estimated" }),
   };
   return { dayUsage, monthUsage, evidence };
+}
+
+/** A window's cost in dollars; null when no row has one. */
+function dollars(sum: WindowSum): number | null {
+  return sum.costMicros === null ? null : sum.costMicros / 1_000_000;
+}
+
+/** The `usage.today` answer of a snapshot: each office's day cost and the all-office total. */
+export function usageTodayOf(
+  snapshot: UsageSnapshot | null,
+  at: number,
+): {
+  at: number;
+  spendToday: number | null;
+  offices: { office: OfficeId; spendToday: number | null }[];
+} {
+  if (snapshot === null) return { at, spendToday: null, offices: [] };
+  return {
+    at,
+    spendToday: dollars(snapshot.total.day),
+    offices: [...snapshot.offices].map(([office, sums]) => ({
+      office: office as OfficeId,
+      spendToday: dollars(sums.day),
+    })),
+  };
+}
+
+/** Registers `usage.today`, answered from the meter the office summaries use. */
+export function usageFeature(meter: UsageMeter): FeatureModule {
+  return {
+    name: "views",
+    register(registry) {
+      registry.addRead({
+        definition: usageToday,
+        handle: (ctx) => usageTodayOf(meter.snapshot(), ctx.clock.now()),
+      });
+    },
+  };
 }
 
 /**

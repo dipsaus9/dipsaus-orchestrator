@@ -19,7 +19,7 @@ export const appOfficeReadFixtures: Record<string, { args: unknown; result: unkn
     args: { office: OFFICE },
     result: {
       at: 1767002400000,
-      forYou: 3,
+      forYou: 7,
       later: { count: 1, kinds: { notes: 1 } },
       items: golden("desk"),
     },
@@ -32,4 +32,15 @@ export const appOfficeReadFixtures: Record<string, { args: unknown; result: unkn
   },
   "office.insights": { args: { office: OFFICE, days: 30 }, result: golden("insights") },
   "office.plan": { args: { office: OFFICE }, result: golden("plan") },
+  "usage.today": {
+    args: {},
+    result: {
+      at: 1767002400000,
+      spendToday: 5.3,
+      offices: [
+        { office: OFFICE, spendToday: 4.1 },
+        { office: "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C2E", spendToday: 1.2 },
+      ],
+    },
+  },
 };

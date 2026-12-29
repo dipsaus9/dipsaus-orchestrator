@@ -18,7 +18,7 @@ import {
 import type { FeatureModule, ReadContext } from "../commands/registry";
 import type { OfficeHandle } from "../db/office";
 
-import { asksOf, forYouOf, laterOf } from "./asks";
+import { asksOf, forYouOf, laterOf, loadingAsk } from "./asks";
 import { boardOf } from "./board";
 import { briefingOf } from "./briefing";
 import { desk, type DeskSources, implementedIn } from "./desk";
@@ -37,6 +37,8 @@ export interface AppSources {
   readonly roles?: (office: OfficeHandle) => readonly RoleView[];
   /** The office's memory at a time (`office.memory`); null without one. */
   readonly memory?: (office: OfficeHandle, now: number) => MemoryView | null;
+  /** The office's estimated cost of the UTC day from the usage meter; null without one (DIPO-311). */
+  readonly spendToday?: (office: OfficeHandle) => number | null;
   /** Where the milestone files are read (`office.milestones`). */
   readonly milestones?: MilestoneSource;
 }
@@ -69,6 +71,13 @@ export function appFeature(sources: AppSources): FeatureModule {
           const items = asks(ctx, office, sources, now);
           return { at: now, forYou: forYouOf(items), later: laterOf(items), items };
         },
+        // While the office loads, the desk's LOADING item, as `office.desk` answers (DIPO-380).
+        whileLoading: (_office, nowMs) => ({
+          at: nowMs,
+          forYou: 0,
+          later: { count: 0, kinds: {} },
+          items: [loadingAsk(nowMs)],
+        }),
       });
       registry.addRead({
         definition: officePulse,
@@ -78,9 +87,22 @@ export function appFeature(sources: AppSources): FeatureModule {
           return pulseOf(office, asks(ctx, office, sources, now), {
             paused: sources.desk.startsPaused?.(office) ?? null,
             slots: sources.slots?.(office) ?? null,
+            spendToday: sources.spendToday?.(office) ?? null,
             now,
           });
         },
+        // While the office loads nothing is counted yet; the line says so.
+        whileLoading: (office, nowMs) => ({
+          at: nowMs,
+          office,
+          forYou: 0,
+          running: 0,
+          held: null,
+          paused: null,
+          spendToday: null,
+          calm: "the office is loading",
+          later: { count: 0, text: "" },
+        }),
       });
       registry.addRead({
         definition: officeBoard,

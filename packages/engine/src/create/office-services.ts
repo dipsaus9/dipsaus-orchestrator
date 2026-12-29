@@ -27,6 +27,8 @@ export interface OfficeServices {
   readonly engineBehind: EngineBehindCache | null;
   readonly keepAwake: KeepAwake;
   readonly maintenance: MaintenanceScheduler;
+  /** Today's and this month's usage, the summaries' and `usage.today`'s one meter (DIPO-311). */
+  readonly usage: UsageMeter;
 }
 
 /**
@@ -144,5 +146,6 @@ export function buildOfficeServices(core: Core): OfficeServices {
     engineBehind: engineBehindOf(core),
     keepAwake: keepAwakeOf(core),
     maintenance: maintenanceOf(core),
+    usage,
   };
 }

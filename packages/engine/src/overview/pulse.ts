@@ -1,37 +1,21 @@
 // The pulse (spec 6.1, `office.pulse`): the office's one line, computed here so the toolbar, the
 // menu bar and any later surface read the same words. `forYou` is the desk's one count (`asks.ts`);
 // `held` stays null until held-for-you is built; `spendToday` is the office's estimated cost of the
-// UTC day, as the office summary counts it (`views/usage.ts`), from the day's final usage rows and
-// the live rows of open agents.
+// UTC day from the usage meter the office summary reads (`UsageMeter`, `views/usage.ts`).
 
 import type { AppDeskItem, AppPaused, officePulse, WorkView } from "@dipsaus-orchestrator/contract";
 import type { z } from "zod";
 
 import type { OfficeHandle } from "../db/office";
 import type { StartsPausedState } from "../run/starts-paused";
-import { utcDayKey } from "../views/usage";
 import { activeWorkViews } from "../views/work";
 
-import { forYouOf } from "./asks";
+import { forYouOf, laterLine, laterOf } from "./asks";
 import { runningStoryCount } from "./summary";
 
 type Pulse = z.input<typeof officePulse.result>;
 
 const DAY_MS = 86_400_000;
-
-/** The office's estimated cost of the UTC day of `at` in dollars; null when no row has a cost. */
-export function officeDayCost(office: OfficeHandle, at: number): number | null {
-  const day = utcDayKey(at);
-  const final = office.get<{ cost: number | null }>(
-    "select sum(cost_micros) as cost from usage_daily where office_id = $office_id and day = $day",
-    { day },
-  )?.cost;
-  const live = office.get<{ cost: number | null }>(
-    "select sum(cost_micros) as cost from usage_totals where office_id = $office_id and final = 0",
-  )?.cost;
-  if ((final ?? null) === null && (live ?? null) === null) return null;
-  return ((final ?? 0) + (live ?? 0)) / 1_000_000;
-}
 
 /** The office's starts paused as the app shows it. */
 export function pausedOf(state: StartsPausedState | null): AppPaused {
@@ -86,7 +70,12 @@ export function calmLine(
 export function pulseOf(
   office: OfficeHandle,
   items: readonly AppDeskItem[],
-  input: { paused: StartsPausedState | null; slots: number | null; now: number },
+  input: {
+    paused: StartsPausedState | null;
+    slots: number | null;
+    spendToday: number | null;
+    now: number;
+  },
 ): Pulse {
   const running = runningStoryCount(office);
   const paused = pausedOf(input.paused);
@@ -97,7 +86,8 @@ export function pulseOf(
     running,
     held: null,
     paused,
-    spendToday: officeDayCost(office, input.now),
+    spendToday: input.spendToday,
+    later: laterLine(laterOf(items)),
     calm: calmLine(office, { running, total: input.slots, paused, now: input.now }),
   };
 }

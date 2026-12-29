@@ -1,7 +1,7 @@
 // The board (spec 6.4, `office.board`): today's Floor and Queue in one answer. In flight are the
 // stories that hold a run slot or a park, with a cell per stage and what each waits on; ready are
-// the Ready stories in next-up order (`nextUpOrder`, as `office.milestones` orders them) with the
-// reason the first is next, taken from its NEXT UP offer when there is one, and the stories that
+// the Ready stories in next-up order (`nextUpOrder`, as `office.milestones` orders them), `next`
+// exactly for the stories the NEXT UP offers name, with the offer's reason, and the stories that
 // wait on a dependency; not ready are the Refined stories with the first Ready gate rule they fail.
 // Every value comes from the story and work views, the desk's asks and the offers; nothing here
 // re-derives what those decide.
@@ -194,18 +194,22 @@ export function boardOf(office: OfficeHandle, input: BoardInput): Board {
             at === 0,
           )
         : `${offer.why} · ${sharedText(offer.shared)}`;
-    const next = at === 0 && free;
-    const wait = free
+    // Next is exactly what next up offers for a free slot (0010): a declined, held, starting or
+    // fixing story is never next, even when it comes first in the order.
+    const next = offer !== undefined;
+    const wait = next
       ? ""
       : input.paused !== null
         ? "; starts are paused"
-        : "; waits for a free slot";
+        : free
+          ? "; not offered for the free slot"
+          : "; waits for a free slot";
     return [
       {
         story: view.story,
         title: view.title,
         state: next ? "next" : "ready",
-        reason: `${why}${at === 0 ? wait : ""}`,
+        reason: `${why}${wait}`,
         after: null,
         actions: action("work.run", `dipo run ${view.story}`, office, next),
       },
@@ -249,7 +253,11 @@ export function boardOf(office: OfficeHandle, input: BoardInput): Board {
     });
   return {
     at: input.now,
-    slots: { used, total: input.slots },
+    slots: {
+      used,
+      total: input.slots,
+      free: input.slots === null ? null : Math.max(0, input.slots - used),
+    },
     held: null,
     paused: pausedOf(input.paused),
     inFlight: inFlightOf(views, activeWorkViews(office), input.asks),

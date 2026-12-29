@@ -1,6 +1,6 @@
 // Insights (spec 6.10, `office.insights`): over the last days, where each merged story's time went,
-// how many review rounds the stories took, why runs stopped, and findings code builds from those
-// numbers. The stage times come from the run steps: ready from the story set Ready to its first
+// how many review rounds the stories that reached review took, why runs stopped, and findings code
+// builds from those numbers. The stage times come from the run steps: ready from the story set Ready to its first
 // run, build from the run's start to its first review phase, review from there to the first CI
 // watch (or the merge phase when no CI ran), CI from there to the merge phase, and merge from there
 // to the merge. A stage dipo recorded no start or end for is null. The park reasons are counted as
@@ -116,7 +116,7 @@ export function insightsOf(office: OfficeHandle, days: number, now: number): Ins
   const perStory = office.all<{ rounds: number }>(
     `select sum(review_rounds) as rounds from run_outcomes
       where office_id = $office_id and ended_at >= $since and story_id is not null
-      group by story_id`,
+      group by story_id having sum(review_rounds) > 0`,
     { since },
   );
   const histogram = new Map<number, number>();

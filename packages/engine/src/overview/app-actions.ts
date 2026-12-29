@@ -7,12 +7,15 @@
 
 import {
   type AppAction,
+  type AppChoice,
   type AppText,
   type CommandDefinition,
   type CommandName,
   findCommand,
   type OfficeId,
 } from "@dipsaus-orchestrator/contract";
+
+import { SUGGESTED_SHARE } from "../records/resume-policy";
 
 /** The key and label of each command the app offers; the keys follow spec 6.15. */
 const NAMES: Readonly<Record<string, { readonly key: string; readonly label: string }>> = {
@@ -44,13 +47,32 @@ export function words(line: string): string[] {
   return [...line.matchAll(/"[^"]*"|\S+/g)].map((match) => match[0]);
 }
 
-/** True for a placeholder such as `"<why>"`, which the maintainer's text replaces. */
+/** True for a placeholder such as `"<why>"` or `<command>`, which the maintainer's text replaces. */
 function placeholder(word: string): boolean {
-  return /^"<[^"]*>"$/.test(word);
+  return /^"<[^"]*>"$/.test(word) || /^<[^<>\s]+>$/.test(word);
+}
+
+/** The keys and labels of `dipo office confirm <action>` and `dipo office infer` (0013). */
+const PROFILE_NAMES: Readonly<Record<string, { readonly key: string; readonly label: string }>> = {
+  accept: { key: "A", label: "Accept" },
+  edit: { key: "E", label: "Edit the command" },
+  reject: { key: "X", label: "Reject" },
+  set: { key: "E", label: "Set the command" },
+  keep: { key: "K", label: "Keep" },
+  "nothing-to-start": { key: "N", label: "Nothing to start" },
+};
+
+/** The key and label of a profile action: `pick <capability> <n>` takes the digit n. */
+function profileName(argv: readonly string[]): { key: string; label: string } {
+  if (argv[0] === "office" && argv[1] === "infer") return { key: "I", label: "Infer the command" };
+  const action = argv[2] ?? "";
+  if (action === "pick") return { key: argv[4] ?? "1", label: `Pick ${argv[4] ?? "1"}` };
+  return PROFILE_NAMES[action] ?? { key: "C", label: "Confirm" };
 }
 
 /** The key and label of a command line: from the table, a test's pass or fail, or a top-up. */
 function nameOf(command: CommandName, argv: readonly string[]): { key: string; label: string } {
+  if (command === "office.confirm" || command === "office.infer") return profileName(argv);
   if (command === "test.record") {
     return argv[1] === "pass" ? { key: "P", label: "Pass" } : { key: "X", label: "Fail" };
   }
@@ -70,10 +92,9 @@ function softwareLine(argv: readonly string[]): boolean {
 }
 
 /**
- * The app action of one `dipo …` command line, or null when the app may not offer it (it needs the
- * id typed at a terminal, or the line is no dipo command).
+ * The argv of a command line's words after `dipo`, and where the typed text goes: after a text
+ * flag, or at the end for a positional placeholder (the tail after `--` included).
  */
-/** The argv of a command line's words after `dipo`, and where the typed text goes. */
 function argvOf(all: readonly string[]): { argv: string[]; text: AppText } {
   const argv: string[] = [];
   let text: AppText = null;
@@ -109,25 +130,71 @@ function asksFirst(definition: CommandDefinition | undefined, argv: readonly str
   );
 }
 
+/** Inserts `added` before a `--` that ends the options, else at the end. */
+function beforeDashes(argv: string[], added: readonly string[]): void {
+  const dashes = argv.indexOf("--");
+  argv.splice(dashes === -1 ? argv.length : dashes, 0, ...added);
+}
+
+/**
+ * The app action of one `dipo …` command line, or null when the app may not offer it (it needs the
+ * id typed at a terminal, or the line is no dipo command).
+ */
 export function appAction(
   command: CommandName,
   cli: string,
   office: OfficeId,
   primary = false,
 ): AppAction | null {
-  const all = words(cli);
-  if (all[0] !== "dipo" || all.length < 2) return null;
-  const { argv, text } = argvOf(all);
+  const line = words(cli);
+  if (line[0] !== "dipo" || line.length < 2) return null;
+  const { argv, text } = argvOf(line);
   const definition = findCommand(command);
   if (typedOnly(definition, argv)) return null;
-  if (!softwareLine(argv)) argv.push("--office", office);
+  if (!softwareLine(argv)) beforeDashes(argv, ["--office", office]);
   const asks = asksFirst(definition, argv);
-  if (asks) argv.push("--yes");
+  if (asks) beforeDashes(argv, ["--yes"]);
+  const name = nameOf(command, argv);
+  const choice = budgetChoice(argv);
   return {
-    ...nameOf(command, argv),
+    ...name,
     primary,
     argv,
-    text,
+    // The desk names a text only where the command needs it, so every text is required.
+    text: text === null ? null : { ...text, required: true },
+    ...(choice === null ? {} : { choice }),
     ...(asks ? { confirm: true as const } : {}),
   };
+}
+
+/** The top-ups the app offers a budget-exceeded park, the suggested share among them (0020). */
+export const BUDGET_SHARES = [25, SUGGESTED_SHARE, 100] as const;
+
+/**
+ * A top-up's `--budget <value>` taken out of `argv` as a choice of shares, so the maintainer picks
+ * one; null when the line has none.
+ */
+function budgetChoice(argv: string[]): AppChoice | null {
+  const at = argv.indexOf("--budget");
+  if (at === -1 || argv[at + 1] === undefined) return null;
+  argv.splice(at, 2);
+  return {
+    flag: "--budget",
+    options: BUDGET_SHARES.map((share) => ({
+      label: `+${share}%`,
+      detail: `the run's caps grow by ${share}%${share === SUGGESTED_SHARE ? " (suggested)" : ""}`,
+      value: `+${share}%`,
+    })),
+  };
+}
+
+/** The actions with each key once: a key taken earlier on the item moves to the first free digit. */
+export function uniqueKeys<T extends { readonly key: string }>(actions: readonly T[]): T[] {
+  const taken = new Set<string>();
+  return actions.map((action) => {
+    let key = action.key;
+    for (let digit = 1; taken.has(key) && digit <= 9; digit++) key = String(digit);
+    taken.add(key);
+    return key === action.key ? action : { ...action, key };
+  });
 }

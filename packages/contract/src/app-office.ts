@@ -19,14 +19,29 @@ const OfficeArgs = z.object({ office: OfficeId });
 export const AppTone = z.enum(["ok", "warn", "bad", "dim", "plain"]);
 export type AppTone = z.infer<typeof AppTone>;
 
-/** Where the typed text of an action goes: after a flag, at the end, or nowhere. */
+/**
+ * Where the typed text of an action goes: after a flag, at the end, or nowhere; `required` when the
+ * command refuses to run without it.
+ */
 export const AppText = z
   .union([
-    z.object({ flag: z.enum(["--note", "--text"]) }),
-    z.object({ position: z.literal("end") }),
+    z.object({ flag: z.enum(["--note", "--text"]), required: z.literal(true).optional() }),
+    z.object({ position: z.literal("end"), required: z.literal(true).optional() }),
   ])
   .nullable();
 export type AppText = z.infer<typeof AppText>;
+
+/**
+ * A value the maintainer picks before an action runs: the app appends `flag` and the chosen
+ * option's `value`, such as a top-up's `--budget +50%`.
+ */
+export const AppChoice = z.object({
+  flag: z.string().min(1),
+  options: z
+    .array(z.object({ label: z.string(), detail: z.string(), value: z.string().min(1) }))
+    .min(1),
+});
+export type AppChoice = z.infer<typeof AppChoice>;
 
 /**
  * One action the app offers: its key, label and whole argv (`--office` and, where the CLI would ask,
@@ -39,6 +54,7 @@ export const AppAction = z.object({
   primary: z.boolean(),
   argv: z.array(z.string()).min(1),
   text: AppText,
+  choice: AppChoice.optional(),
   confirm: z.literal(true).optional(),
 });
 export type AppAction = z.infer<typeof AppAction>;
@@ -83,6 +99,10 @@ export const AppDeskItem = DeskItemFields.extend({
 });
 export type AppDeskItem = z.infer<typeof AppDeskItem>;
 
+/** The later lane in one line for the pulse: how many items and the folded line ("" for none). */
+export const PulseLater = z.object({ count: Count, text: z.string() });
+export type PulseLater = z.infer<typeof PulseLater>;
+
 /** The later lane folded: how many items, by kind of thing. */
 export const DeskLater = z.object({ count: Count, kinds: z.record(z.string(), Count) });
 export type DeskLater = z.infer<typeof DeskLater>;
@@ -115,6 +135,7 @@ export const officePulse = defineRead({
     paused: AppPaused,
     spendToday: Money.nullable(),
     calm: z.string(),
+    later: PulseLater,
   }),
 });
 
@@ -143,10 +164,27 @@ export const PulseOutput = z.object({
   paused: AppPaused,
   spendToday: Money.nullable(),
   calm: z.string(),
+  later: PulseLater.nullable(),
 });
 export type PulseOutput = z.infer<typeof PulseOutput>;
 
-/** What `dipo offices --json` prints; `forYou` is null for an office that is not loaded. */
+// Today's spend (DIPO-311's usage meter, the same numbers as each office summary's `dayUsage`): each
+// listed office's estimated cost of the UTC day and the total over all offices, null where no run
+// reported a cost. Changes nothing [`offices`].
+export const usageToday = defineRead({
+  name: "usage.today",
+  args: z.object({}),
+  result: z.object({
+    at: Ms,
+    spendToday: Money.nullable(),
+    offices: z.array(z.object({ office: OfficeId, spendToday: Money.nullable() })),
+  }),
+});
+
+/**
+ * What `dipo offices --json` prints: each office's counts from its pulse (null when its pulse cannot
+ * be read, such as an office that is not loaded) and the total spend from `usage.today`.
+ */
 export const OfficesOutput = z.object({
   at: Ms,
   spendTodayAll: Money.nullable(),
@@ -156,7 +194,7 @@ export const OfficesOutput = z.object({
       name: z.string(),
       path: z.string(),
       forYou: Count.nullable(),
-      running: Count,
+      running: Count.nullable(),
       spendToday: Money.nullable(),
     }),
   ),
@@ -213,7 +251,8 @@ export const officeBoard = defineRead({
   args: OfficeArgs,
   result: z.object({
     at: Ms,
-    slots: z.object({ used: Count, total: Count.nullable() }),
+    // `free`: the slots no story holds; null without a valid configuration.
+    slots: z.object({ used: Count, total: Count.nullable(), free: Count.nullable() }),
     held: z.null(),
     paused: AppPaused,
     inFlight: z.array(BoardInFlight),
@@ -302,7 +341,7 @@ export const DoctorPart = z.object({
   state: DoctorState,
   word: z.string(),
   text: z.string(),
-  fix: z.object({ text: z.string(), argv: z.array(z.string()).min(1) }).nullable(),
+  fix: AppAction.nullable(),
 });
 export type DoctorPart = z.infer<typeof DoctorPart>;
 
@@ -327,6 +366,7 @@ export const appOfficeReads = [
   officeBriefing,
   officeInsights,
   officePlan,
+  usageToday,
 ] as const;
 
 export type AttentionResult = z.output<typeof officeAttention.result>;

@@ -21,13 +21,15 @@ import {
   type DeskLane,
   type DeskLater,
   type OfficeId,
+  type PulseLater,
 } from "@dipsaus-orchestrator/contract";
 
 import type { OfficeHandle } from "../db/office";
+import { mergeGate } from "../run-state/gates";
 import { openQuestions } from "../run-state/questions";
 
-import { appAction } from "./app-actions";
-import { deskLine, type NextUpDeskItem } from "./desk";
+import { appAction, uniqueKeys } from "./app-actions";
+import { deskLine, loadingDeskItem, type NextUpDeskItem } from "./desk";
 import { deskItemKey } from "./desk-notify";
 
 /** The kinds of the ready lane; a MERGE that waits on a test joins them. */
@@ -102,22 +104,15 @@ function laneTextOf(item: DeskItem, lane: DeskLane): string {
   return "holds up work";
 }
 
-/** The wait kinds stored on the item's merge gate; empty without a gate or for an older gate. */
-function gateWaits(office: OfficeHandle, item: DeskItem): string[] {
+/** The wait kinds stored on the item's merge gate (`mergeGate`); empty without them. */
+function gateWaits(office: OfficeHandle, item: DeskItem): readonly string[] {
   if (item.gate === undefined) return [];
-  const row = office.get<{ waits: string | null }>(
-    "select waits from gates where office_id = $office_id and gate_id = $gate",
-    { gate: item.gate },
-  );
-  if (row === null || row.waits === null) return [];
-  try {
-    const kinds = JSON.parse(row.waits) as unknown;
-    return Array.isArray(kinds)
-      ? kinds.filter((kind): kind is string => typeof kind === "string")
-      : [];
-  } catch {
-    return [];
-  }
+  return mergeGate(office, item.gate)?.waits ?? [];
+}
+
+/** True for a gate that exists so the maintainer reads something: no action is recommended or primary. */
+function readingGate(item: DeskItem, waits: readonly string[]): boolean {
+  return item.hand !== undefined || waits.some((wait) => READING_WAITS.has(wait));
 }
 
 function questionText(office: OfficeHandle, item: DeskItem): string | null {
@@ -132,14 +127,20 @@ type Ask = { ask: string; why: string };
 /** The ask of a park: the worker's question when it asked one, else resume or throw away. */
 function parkedAsk(office: OfficeHandle, item: DeskItem): Ask {
   const story = name(item);
-  const reason = item.reason === undefined ? "" : (REASON_WORDS[item.reason] ?? item.reason);
+  const reason = item.reason === undefined ? null : (REASON_WORDS[item.reason] ?? item.reason);
   const question = questionText(office, item);
   if (question !== null) {
-    return { ask: question, why: `${story} stopped because ${reason}; the worker asked this.` };
+    return {
+      ask: question,
+      why: `${story} stopped${reason === null ? "" : ` because ${reason}`}; the worker asked this.`,
+    };
   }
+  const stopped = `${story} stopped${reason === null ? "." : `: ${reason}.`}`;
   const resumes = item.actions.some((action) => action.command === "work.resume");
   return {
-    ask: `${story} stopped: ${reason}. ${resumes ? "Resume it?" : "Throw its work away?"}`,
+    ask: resumes
+      ? `${stopped} Resume it?`
+      : `${stopped} It cannot resume: discard it at a terminal with dipo discard ${story}.`,
     why: item.detail,
   };
 }
@@ -242,7 +243,7 @@ function rowsOf(item: DeskItem): AppRow[] {
 /** The action a rule recommends for an item, or null; never on a gate that waits for reading. */
 function recommendedOf(item: DeskItem, waits: readonly string[], facts: AskFacts): AppRecommended {
   if (item.kind === "MERGE") {
-    if (waits.some((wait) => READING_WAITS.has(wait)) || item.hand !== undefined) return null;
+    if (readingGate(item, waits)) return null;
     if (hasTest(item) || item.pr?.checks?.state !== "passed") return null;
     if (waits.length > 0 && waits.every((wait) => wait === "autoMergeOff")) {
       return {
@@ -261,14 +262,24 @@ function recommendedOf(item: DeskItem, waits: readonly string[], facts: AskFacts
   return null;
 }
 
-/** The item's actions with the app's fields; the recommended one is primary, else the first. */
-function actionsOf(item: DeskItem, office: OfficeId, recommended: AppRecommended): AppDeskAction[] {
-  const built = item.actions.flatMap((action) => {
-    const app = appAction(action.command, action.cli, office);
-    return app === null ? [] : [{ ...action, ...app }];
-  });
+/**
+ * The item's actions with the app's fields, each key once: the recommended one is primary, else the
+ * first; none is primary on a gate that exists so the maintainer reads something.
+ */
+function actionsOf(
+  item: DeskItem,
+  office: OfficeId,
+  recommended: AppRecommended,
+  reading: boolean,
+): AppDeskAction[] {
+  const built = uniqueKeys(
+    item.actions.flatMap((action) => {
+      const app = appAction(action.command, action.cli, office);
+      return app === null ? [] : [{ ...action, ...app }];
+    }),
+  );
   const primary = built.findIndex((action) => action.key === recommended?.key);
-  const at = primary === -1 ? 0 : primary;
+  const at = reading ? -1 : primary === -1 ? 0 : primary;
   return built.map((action, index) => ({ ...action, primary: index === at }));
 }
 
@@ -280,7 +291,12 @@ export function askItem(office: OfficeHandle, item: DeskItem, facts: AskFacts): 
   const recommended = recommendedOf(item, waits, facts);
   return {
     ...item,
-    actions: actionsOf(item, office.officeId, recommended),
+    actions: actionsOf(
+      item,
+      office.officeId,
+      recommended,
+      item.kind === "MERGE" && readingGate(item, waits),
+    ),
     itemKey: deskItemKey(item),
     lane,
     laneText: laneTextOf(item, lane),
@@ -290,6 +306,25 @@ export function askItem(office: OfficeHandle, item: DeskItem, facts: AskFacts): 
     rows: rowsOf(item),
     options: [],
     recommended,
+  };
+}
+
+/** The LOADING item as an ask, while the office loads and no database can be read (DIPO-380). */
+export function loadingAsk(nowMs: number): AppDeskItem {
+  const item = loadingDeskItem(nowMs);
+  return {
+    ...item,
+    fullDetail: item.detail,
+    actions: [],
+    itemKey: deskItemKey(item),
+    lane: "later",
+    laneText: "the office is loading",
+    sinceMs: nowMs,
+    ask: "The office is loading; its desk follows when the load ends.",
+    why: "",
+    rows: [],
+    options: [],
+    recommended: null,
   };
 }
 
@@ -304,7 +339,21 @@ export function laterOf(items: readonly AppDeskItem[]): DeskLater {
   return { count: later.length, kinds };
 }
 
-/** The one count of what waits on the maintainer: the items of the blocks and ready lanes. */
+/** The later lane in one line: "4 when you have a moment · proposals 2 · notes 2"; "" for none. */
+export function laterLine(later: DeskLater): PulseLater {
+  if (later.count === 0) return { count: 0, text: "" };
+  const kinds = Object.entries(later.kinds).map(([kind, n]) => `${kind} ${n}`);
+  return {
+    count: later.count,
+    text: [`${later.count} when you have a moment`, ...kinds].join(" · "),
+  };
+}
+
+/**
+ * The one count of what waits on the maintainer: the items of the blocks and ready lanes. It is the
+ * app's count (0030); `OfficeSummary.waitingOnMaintainer` stays for the TUI until the TUI is
+ * retired, and the two agree on the gates, questions and parks they both count.
+ */
 export function forYouOf(items: readonly AppDeskItem[]): number {
   return items.filter((item) => item.lane !== "later").length;
 }
