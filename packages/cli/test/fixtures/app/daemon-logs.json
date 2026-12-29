@@ -1,0 +1,12 @@
+{
+  "at": 1767000000000,
+  "story": "DIPO-535",
+  "runs": ["run_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"],
+  "lines": [
+    {
+      "at": 1766997600000,
+      "level": "info",
+      "text": "2026-12-29T08:40:00.000Z INFO  [runs run=run_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D] run parked reason=verify-failing"
+    }
+  ]
+}

@@ -55,7 +55,6 @@ import {
   CodeMapCache,
   symbolsOf,
 } from "./code-map";
-import { openQuestions } from "../run-state/questions";
 import { retro, retroLines } from "../records/retro";
 import { storedFeedbackOf } from "../records/open-feedback";
 import { storyFilesOf } from "../records/verify-records";
@@ -1330,7 +1329,6 @@ export const WHY_TOOL: ChatTool = {
         ? {}
         : { desk: () => context.desk?.(context.office, context.now) ?? [] }),
       ...(context.summary === undefined ? {} : { summary: context.summary }),
-      questions: (run: string) => openQuestions(context.office, run),
       fixStart: (key: StoryKey) => fixWhyOf(context.office, key),
       ...(context.journal === undefined
         ? {}

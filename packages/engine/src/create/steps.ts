@@ -19,6 +19,8 @@ import { RUN_TEMP_SWEEP_STEP } from "../run/temp-dirs";
 import { RECONCILE_STEP } from "../reconcile/feature";
 import { runningStoryCount, sessionRunCount } from "../overview/summary";
 import { branchDiff } from "../story-pr/git";
+import { storyTextOf } from "../views/story-page";
+import type { StoryTextSource } from "../overview/story-page";
 import type { CommandServices } from "./commands";
 import { controlFeature, sumOverOffices } from "./control";
 import { trackUpdate } from "../views/background";
@@ -113,6 +115,20 @@ function processFeatures(
  * The feature modules in their one order; the order of their load steps is the order an office
  * loads in. Each comment says why a module stands where it does.
  */
+/**
+ * The story page's own text (0030): the story's task file as the base holds it, read in the
+ * office's git queue as the Ready gate reads it.
+ */
+function storyTextSource(core: Core): StoryTextSource {
+  return async (handle, id, kind) => {
+    const git = core.gitOf(handle.officeId as OfficeId);
+    if (git === undefined) return null;
+    const base = await git.ensureBaseWorktree();
+    const view = await git.run(() => core.stories.view(base.path, id, kind));
+    return storyTextOf(view.description, view.acceptanceCriteria);
+  };
+}
+
 export function featureList(core: Core, services: Services): FeatureModule[] {
   const { story, commands, office } = services;
   const selfUpdate = selfUpdateOf(core, office, commands.runs.planning);
@@ -161,6 +177,8 @@ export function featureList(core: Core, services: Services): FeatureModule[] {
         const git = core.gitOf(handle.officeId as OfficeId);
         return git === undefined ? null : branchDiff(git, branch, maxBytes);
       },
+      storyText: storyTextSource(core),
+      config: (handle) => core.offices.config(handle.officeId as OfficeId),
     }),
     core.engineGit.feature,
     // Claims pin their worktree snapshots on the office git, so after it.
