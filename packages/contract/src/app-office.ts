@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 
+import { AppAction, AppTone } from "./app-story";
 import { defineRead } from "./definition";
 import { OfficeId, StoryId } from "./ids";
 import { DeskAction, DeskItemFields } from "./office";
@@ -15,49 +16,7 @@ const Ms = z.int().nonnegative();
 const Money = z.number().nonnegative();
 const OfficeArgs = z.object({ office: OfficeId });
 
-/** How the app colours a value; it always shows the text too. */
-export const AppTone = z.enum(["ok", "warn", "bad", "dim", "plain"]);
-export type AppTone = z.infer<typeof AppTone>;
-
-/**
- * Where the typed text of an action goes: after a flag, at the end, or nowhere; `required` when the
- * command refuses to run without it.
- */
-export const AppText = z
-  .union([
-    z.object({ flag: z.enum(["--note", "--text"]), required: z.literal(true).optional() }),
-    z.object({ position: z.literal("end"), required: z.literal(true).optional() }),
-  ])
-  .nullable();
-export type AppText = z.infer<typeof AppText>;
-
-/**
- * A value the maintainer picks before an action runs: the app appends `flag` and the chosen
- * option's `value`, such as a top-up's `--budget +50%`.
- */
-export const AppChoice = z.object({
-  flag: z.string().min(1),
-  options: z
-    .array(z.object({ label: z.string(), detail: z.string(), value: z.string().min(1) }))
-    .min(1),
-});
-export type AppChoice = z.infer<typeof AppChoice>;
-
-/**
- * One action the app offers: its key, label and whole argv (`--office` and, where the CLI would ask,
- * `--yes` included). `confirm` marks an action whose command asks first, so the app shows its own
- * confirm sheet. The app appends nothing but the typed text.
- */
-export const AppAction = z.object({
-  key: z.string().min(1),
-  label: z.string().min(1),
-  primary: z.boolean(),
-  argv: z.array(z.string()).min(1),
-  text: AppText,
-  choice: AppChoice.optional(),
-  confirm: z.literal(true).optional(),
-});
-export type AppAction = z.infer<typeof AppAction>;
+// AppTone, AppText, AppChoice and AppAction are defined once, in `app-story.ts`.
 
 export const AppRow = z.object({ label: z.string(), text: z.string(), tone: AppTone });
 export type AppRow = z.infer<typeof AppRow>;

@@ -246,6 +246,31 @@ describe("the history, run, run_tail and background tools (0025)", () => {
       expect(out).toContain("data from the history of TASK-1");
     }));
 
+  it("history lists the worker's questions with your answers and the fix rounds dipo sent", () =>
+    withTools(async (w) => {
+      const at = w.t.clock.now() - 25 * 60_000;
+      w.office.immediate(() => {
+        w.office.run(
+          `insert into questions (office_id, question_id, run_id, agent_id, kind, text, asked_at,
+             answer, answered_at, closed_at, closed_how)
+           values ($office_id, 'qst_01J9ZK5Q8W3V4X6Y7Z0000Q586', $run, $agent, 'question',
+                   'Per run or per story?', $at, 'Per run', $at, $at, 'answered')`,
+          { run: RUN, agent: AGENT, at },
+        );
+        w.office.run(
+          `insert into feedback_items (office_id, run_id, item_id, source, signature, head_sha,
+             round, repeat, intent_id, text, created_at)
+           values ($office_id, $run, 1, 'verify', 's1', 'h1', 1, 0, 1, '2 tests fail', $at)`,
+          { run: RUN, at },
+        );
+      });
+      const out = text(await w.call("history", { story: "TASK-1" }));
+      expect(out).toContain("events: 7");
+      expect(out).toContain("asked: Per run or per story?");
+      expect(out).toContain("answered: Per run");
+      expect(out).toContain("fix round 1 sent (verify, 1 finding)");
+    }));
+
   it("history, run and run_tail say no such story or run for an unknown one", () =>
     withTools(async (w) => {
       expect(text(await w.call("history", { story: "TASK-99" }))).toContain(

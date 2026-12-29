@@ -20,6 +20,9 @@ import { DESK_SOURCES, type DeskSources } from "./overview/desk";
 import type { OfficeHandle } from "./db/office";
 import { type AppSources, appFeature } from "./overview/app-feature";
 import { type BranchDiffSource, viewsFeatureWith } from "./overview/feature";
+import { liveEntries } from "./backlog/lane/journal";
+import type { OfficeConfig } from "./config";
+import { storyPageFeature, type StoryTextSource } from "./overview/story-page";
 
 export interface EngineFeatureOptions {
   /**
@@ -37,6 +40,10 @@ export interface EngineFeatureOptions {
   readonly branchDiff?: BranchDiffSource;
   /** What the app's reads take beyond the desk (0030): the slots, the roster and the memory. */
   readonly app?: Omit<AppSources, "desk" | "milestones">;
+  /** Where `story.page` reads a story's own text (0030); none: the page has no text. */
+  readonly storyText?: StoryTextSource;
+  /** The office's configuration in force, for the run slots `story.why` reads (0030). */
+  readonly config?: (office: OfficeHandle) => OfficeConfig | undefined;
 }
 
 /** The engine's own feature modules, with the daemon's tools. */
@@ -72,6 +79,13 @@ export function engineFeatures(options: EngineFeatureOptions): readonly FeatureM
       ...options.app,
       desk: { ...DESK_SOURCES, ...desk },
       milestones: readMilestoneDefs,
+    }),
+    // `story.page` and `story.why`, the Mac app's story reads (0030).
+    storyPageFeature({
+      desk: { ...DESK_SOURCES, ...desk },
+      journal: liveEntries,
+      ...(options.config === undefined ? {} : { config: options.config }),
+      ...(options.storyText === undefined ? {} : { text: options.storyText }),
     }),
   ];
 }

@@ -51,6 +51,7 @@ import { FieldBlock } from "./fieldblock";
 import { AsideBlock, AuditAnswer, IdeaView } from "./ideas";
 import { DeskItem, officeCommands, officeEvents, officeReads, OfficeSnapshot } from "./office";
 import { profileCommands, profileReads, ProfileView } from "./profile";
+import { appStoryReads } from "./app-story";
 import {
   Evidence,
   GateKind,
@@ -84,6 +85,7 @@ export const contractReads: readonly ReadDefinition[] = [
   ...officeReads,
   ...profileReads,
   ...appOfficeReads,
+  ...appStoryReads,
 ];
 export const contractEvents: readonly EventDefinition[] = [...softwareEvents, ...officeEvents];
 

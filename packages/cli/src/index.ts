@@ -9,6 +9,7 @@ import {
   dirRefusal,
   inspectDaemon,
   installDaemon,
+  logsDir,
   readSoftwareConfig,
   restartDaemon,
   startDaemon,
@@ -30,6 +31,8 @@ import {
   type DaemonControl,
 } from "./daemon-commands";
 import { deskCommand } from "./desk-command";
+import { storyCommand, whyCommand } from "./story-page-command";
+import { storyLogsCommand } from "./story-logs-command";
 import { ideasCommand } from "./ideas-command";
 import { gateCommand } from "./gate-command";
 import type { DaemonLogsDeps } from "./logs-command";
@@ -112,6 +115,10 @@ Usage:
                     print daemon.log and its rotated files, also with the daemon
                     stopped; -f keeps following, --level keeps that level and
                     the more severe ones
+  dipo daemon logs --story <id> [--around-stop] [--lines <n>] [--office <id>] [--json]
+                    the lines of the story's runs (asked of a running daemon;
+                    with none, the lines that name the story); --around-stop
+                    keeps the lines around its last stop, --lines the last n
   dipo daemon log-level <level>
                     set the running daemon's log level until it restarts
                     (error, warn, info, debug or trace)
@@ -216,6 +223,17 @@ Usage:
                     proposed stories and decision notes, the stories you hold and the stories next up for
                     a free run slot, each with the command to type; --json
                     prints the engine's list as it is
+  dipo story <id> [--office <id>] [--json]
+                    one story's page: its text, where it stands now, its
+                    timeline, criteria with what proves them, rounds against
+                    their caps, steers, history, cost per role, live lines, its
+                    diagnosis when it is stopped or not starting, and the
+                    commands to type; it never starts the daemon
+  dipo why <id> [--office <id>] [--json]
+                    the story's one diagnosis: the cause from dipo's fixed
+                    table of causes with what it checked, the run's pattern,
+                    what was tried and a recommendation where a rule makes one;
+                    it never starts the daemon
   dipo ideas [--state held|passed|rejected|watching] [--office <id>] [--json]
                     list the incoming ideas dipo audits before they reach you:
                     each held one with what it waits for, each passed one with
@@ -309,7 +327,8 @@ and the new --json reads print the error daemon.stopped.
 
 Commands that need the daemon start it unless daemon.autostart is false in
 <state>/config.yaml. Read-only commands never start it: dipo gate, dipo run
---dry-run, dipo stats, dipo desk and dipo watch say when no daemon is running.
+--dry-run, dipo stats, dipo desk, dipo story, dipo why and dipo watch say when
+no daemon is running.
 
 Options:
   --version         print the version, commit, Bun version and platform
@@ -455,6 +474,15 @@ export async function main(argv: readonly string[], deps: CliDeps): Promise<numb
   // Rewrites the office files of this repository at the current version (0017): daemon-side code, no
   // daemon.
   if (args[0] === "config") return configMigrate(args.slice(1), deps);
+  // The log lines of one story's runs (0030): an office read first, so it is routed apart.
+  if (args[0] === "daemon" && args[1] === "logs" && args.includes("--story")) {
+    const { version } = versionInfo(deps.stamp, deps.runtime);
+    return storyLogsCommand(args.slice(2), {
+      ...deps,
+      version,
+      logs: deps.logs ?? { dir: logsDir() },
+    });
+  }
   const subcommand = args[0] === "daemon" ? DAEMON_SUBCOMMANDS.get(args[1] ?? "") : undefined;
   if (subcommand !== undefined) {
     const { version } = versionInfo(deps.stamp, deps.runtime);
@@ -519,6 +547,14 @@ export async function main(argv: readonly string[], deps: CliDeps): Promise<numb
   if (args[0] === "desk") {
     const { version } = versionInfo(deps.stamp, deps.runtime);
     return deskCommand(args.slice(1), { ...deps, version });
+  }
+  if (args[0] === "story") {
+    const { version } = versionInfo(deps.stamp, deps.runtime);
+    return storyCommand(args.slice(1), { ...deps, version });
+  }
+  if (args[0] === "why") {
+    const { version } = versionInfo(deps.stamp, deps.runtime);
+    return whyCommand(args.slice(1), { ...deps, version });
   }
   if (args[0] === "ideas") {
     const { version } = versionInfo(deps.stamp, deps.runtime);

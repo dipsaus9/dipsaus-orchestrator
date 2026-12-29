@@ -1,0 +1,73 @@
+{
+  "at": 1767000000000,
+  "story": "DIPO-643",
+  "title": "Show the story page",
+  "tier": "M",
+  "milestone": "m-7",
+  "role": "developer",
+  "lifecycle": "In Progress",
+  "storyLine": "As maintainer I want one page per story so that I see where it stands.",
+  "description": "The page reads what dipo records.",
+  "now": { "text": "It runs: phase build, loop 2 of 8, 41% of its budget.", "tone": "plain" },
+  "timeline": [
+    { "step": "filed", "state": "done", "at": 1766800000000, "ref": null },
+    { "step": "ready", "state": "done", "at": 1766810000000, "ref": null },
+    { "step": "build", "state": "now", "at": 1766990000000, "ref": null },
+    { "step": "review", "state": "todo", "at": null, "ref": null },
+    { "step": "ci", "state": "todo", "at": null, "ref": null },
+    { "step": "merge", "state": "todo", "at": null, "ref": null }
+  ],
+  "criteria": [
+    {
+      "n": 1,
+      "text": "The page shows the rounds",
+      "proof": {
+        "kind": "worker",
+        "text": "The worker says it is met; nothing checked it",
+        "tone": "warn"
+      }
+    },
+    {
+      "n": 2,
+      "text": "The page shows the cost per role",
+      "proof": { "kind": "none", "text": "Nothing proves it yet", "tone": "dim" }
+    }
+  ],
+  "rounds": {
+    "loops": { "used": 2, "cap": 8 },
+    "reviewRounds": { "used": 0, "cap": 3, "failed": 0, "note": null },
+    "fixRounds": { "count": 1, "sources": { "verify": 1, "ci": 0, "review": 0, "conflict": 0 } },
+    "ciAttempts": { "used": 0, "cap": 3, "note": "runs after review" },
+    "budget": {
+      "share": 0.41,
+      "tokens": 410000,
+      "tokenLimit": 1000000,
+      "minutes": 27,
+      "minuteCap": 60,
+      "turns": 12,
+      "turnCap": 80
+    }
+  },
+  "steers": [{ "at": 1766995000000, "text": "Keep the old reader", "state": "read" }],
+  "history": [
+    {
+      "at": 1766990000000,
+      "text": "run run_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D started (role developer, sonnet)",
+      "actor": "dipo"
+    },
+    { "at": 1766993000000, "text": "fix round 1 sent (verify, 2 findings)", "actor": "dipo" }
+  ],
+  "cost": [{ "role": "developer", "usd": 2.7, "tokens": 259000 }],
+  "live": [{ "at": 1766999990000, "text": "bun test story-page.test.ts · 2 pass" }],
+  "pr": null,
+  "diagnosis": null,
+  "actions": [
+    {
+      "key": "M",
+      "label": "Steer",
+      "primary": false,
+      "argv": ["steer", "DIPO-643", "--office", "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"],
+      "text": { "position": "end" }
+    }
+  ]
+}
