@@ -172,7 +172,7 @@
     {
       "command": "work.steer",
       "cli": "dipo steer DIPO-643 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
-      "key": null,
+      "key": "M",
       "label": "Send steer",
       "primary": true,
       "argv": [

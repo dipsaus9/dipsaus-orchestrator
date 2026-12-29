@@ -86,7 +86,7 @@ enum ActionRunner {
       session.place = place
     case .ask:
       ui.sheet = PendingAction(
-        action: action, story: story, choice: action.choice?.options.first?.value,
+        action: action, story: story, choice: action.choice?.startValue,
         confirmOnly: false)
     case .confirm:
       ui.sheet = PendingAction(action: action, story: story, confirmOnly: true)

@@ -132,7 +132,7 @@
       "title": "The briefing groups the asks that wait on you",
       "state": "next",
       "reason": "Earliest milestone (m-7), priority high, shares no files with running stories",
-      "after": null,
+      "after": [],
       "actions": [
         {
           "command": "work.run",
@@ -155,7 +155,9 @@
       "title": "Every screen can copy its command",
       "state": "waits",
       "reason": "Needs DIPO-641 merged first; offered by itself after that",
-      "after": "after #641",
+      "after": [
+        "DIPO-641"
+      ],
       "actions": []
     },
     {
@@ -163,7 +165,9 @@
       "title": "Stage durations for the grid",
       "state": "waits",
       "reason": "Changes the same file as DIPO-643 (views/run-record.ts), so it waits to avoid a conflict",
-      "after": "after #643",
+      "after": [
+        "DIPO-643"
+      ],
       "actions": []
     }
   ],

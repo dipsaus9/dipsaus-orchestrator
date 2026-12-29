@@ -191,7 +191,8 @@ enum KeyContext {
     case .story(let id):
       guard let page = session.story(id).value else { return [] }
       let diag = page.diagnosis?.actions ?? []
-      return (diag + page.buttonActions).map { KeyedAction(action: $0, story: id) }
+      // All of the page's actions, the steer (M) included: it opens the sheet for its text.
+      return (diag + page.actions).map { KeyedAction(action: $0, story: id) }
     case .health:
       // A doctor fix keeps the key the JSON gives (none is made up here) and is always confirmed.
       return (session.doctor.value?.parts ?? []).compactMap { part in

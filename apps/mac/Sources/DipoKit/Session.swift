@@ -130,7 +130,8 @@ public final class DipoSession {
       } else {
         await pulse.refresh()
       }
-      let wait: Duration = windowVisible ? .seconds(3) : .seconds(30)
+      // Without an office, the offices are read at most every 30 seconds.
+      let wait: Duration = officeId != nil && windowVisible ? .seconds(3) : .seconds(30)
       do { try await Task.sleep(for: wait) } catch { return }
     }
   }

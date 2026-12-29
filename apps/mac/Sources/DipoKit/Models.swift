@@ -44,6 +44,26 @@ public struct ChoiceOption: Decodable, Sendable, Equatable {
   public var label: String
   public var detail: String?
   public var value: String
+  /// True when the data marks this option as the one to start with (`suggested` or `default`).
+  public var suggested: Bool?
+
+  private enum CodingKeys: String, CodingKey { case label, detail, value, suggested, isDefault = "default" }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    label = try c.decode(String.self, forKey: .label)
+    detail = try? c.decodeIfPresent(String.self, forKey: .detail)
+    value = try c.decode(String.self, forKey: .value)
+    let marked = (try? c.decodeIfPresent(Bool.self, forKey: .suggested)) ?? nil
+    let isDefault = (try? c.decodeIfPresent(Bool.self, forKey: .isDefault)) ?? nil
+    suggested = marked ?? isDefault
+  }
+}
+
+extension ActionChoice {
+  /// The value the sheet starts with: only one the data marks; else none, so nothing is chosen
+  /// for the maintainer.
+  public var startValue: String? { options.first { $0.suggested == true }?.value }
 }
 
 /// A fixed set of values for one flag, as the top-up's `--budget` offers them.
@@ -296,9 +316,28 @@ public struct StartRow: Decodable, Sendable, Equatable, Identifiable {
   public var title: String?
   public var state: String?
   public var reason: String?
-  public var after: String?
-  @Lossy public var actions: [DipoAction]
+  /// The stories it waits for (`["DIPO-644"]`); a single string from an older binary is one.
+  public var after: [String]
+  public var actions: [DipoAction]
   public var id: String { story }
+
+  private enum CodingKeys: String, CodingKey { case story, title, state, reason, after, actions }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    story = try c.decode(String.self, forKey: .story)
+    title = try? c.decodeIfPresent(String.self, forKey: .title)
+    state = try? c.decodeIfPresent(String.self, forKey: .state)
+    reason = try? c.decodeIfPresent(String.self, forKey: .reason)
+    if let list = try? c.decodeIfPresent([String].self, forKey: .after) {
+      after = list
+    } else if let one = try? c.decodeIfPresent(String.self, forKey: .after) {
+      after = [one]
+    } else {
+      after = []
+    }
+    actions = (try? c.decode(Lossy<DipoAction>.self, forKey: .actions).wrappedValue) ?? []
+  }
 }
 
 public struct Slots: Decodable, Sendable, Equatable {
@@ -541,7 +580,8 @@ public struct Doctor: Decodable, Sendable, Equatable {
 
 public struct StageRow: Decodable, Sendable, Equatable {
   public var story: String
-  public var ms: [String: Double]?
+  /// Milliseconds per stage; a stage the story did not pass through is null.
+  public var ms: [String: Double?]?
 }
 
 public struct LabelCount: Decodable, Sendable, Equatable {
@@ -567,7 +607,8 @@ public struct Insights: Decodable, Sendable, Equatable {
 // MARK: dipo plan
 
 public struct Milestone: Decodable, Sendable, Equatable {
-  public var id: String
+  /// Nil for the stories with no milestone.
+  public var id: String?
   public var title: String?
   public var done: Int?
   public var inFlight: Int?

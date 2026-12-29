@@ -198,8 +198,8 @@ private struct StartList: View {
               ActionRunner.trigger(action, story: r.story, session: session, ui: ui)
             }
           }
-          if r.actions.isEmpty, let after = r.after {
-            Text(after).font(.system(size: 12)).foregroundStyle(t.dim)
+          if r.actions.isEmpty, !r.after.isEmpty {
+            Text("after " + r.after.map { "#" + ($0.split(separator: "-").last.map(String.init) ?? $0) }.joined(separator: ", ")).font(.system(size: 12)).foregroundStyle(t.dim)
           }
           if r.actions.isEmpty, r.state == "gate" {
             KeyButton(label: "Fix it in the chat") { ui.chatOpen = true }

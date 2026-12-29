@@ -14,7 +14,7 @@
       "title": "The briefing groups the asks that wait on you",
       "state": "next",
       "reason": "Earliest milestone (m-7), priority high",
-      "after": null,
+      "after": [],
       "actions": [
         {
           "command": "work.run",
@@ -37,7 +37,7 @@
       "title": "Every screen can copy its command",
       "state": "ready",
       "reason": "No overlap with DIPO-644; can run beside it",
-      "after": null,
+      "after": [],
       "actions": [
         {
           "command": "work.run",
@@ -60,7 +60,7 @@
       "title": "Stage durations for the grid",
       "state": "ready",
       "reason": "No overlap; can run beside it",
-      "after": null,
+      "after": [],
       "actions": [
         {
           "command": "work.run",

@@ -281,7 +281,8 @@ private struct SteerBox: View {
         height: 62, fontSize: 15)
       HStack(spacing: 8) {
         KeyButton(
-          label: action.label, key: "⌘⏎", primary: true, running: session.isRunning(action.argv)
+          label: action.label, key: action.key ?? "⌘⏎", primary: action.isPrimary,
+          running: session.isRunning(action.argv)
         ) {
           let typed = text.wrappedValue
           Task {

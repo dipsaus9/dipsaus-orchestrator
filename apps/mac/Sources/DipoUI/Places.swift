@@ -216,7 +216,7 @@ struct PlanView: View {
       : "\(q(m.left)) left · " + m.blockedBy.joined(separator: " · ")
     return VStack(alignment: .leading, spacing: 6) {
       HStack {
-        Text("\(m.id) \(m.title ?? "")").bold().foregroundStyle(t.hi)
+        Text([m.id, m.title].compactMap { $0 }.joined(separator: " ")).bold().foregroundStyle(t.hi)
         Spacer()
         Text(note).font(.system(size: 12)).foregroundStyle(t.dim)
       }
@@ -301,7 +301,7 @@ struct InsightsView: View {
         }
       }
       ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-        let values = stages.map { row.ms?[$0] }
+        let values: [Double?] = stages.map { row.ms?[$0] ?? nil }
         let top = max(values.compactMap { $0 }.max() ?? 1, 1)
         GridRow {
           Text(row.story).font(Fonts.mono(11.5)).foregroundStyle(t.dim)

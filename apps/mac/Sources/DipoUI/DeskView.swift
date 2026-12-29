@@ -25,8 +25,9 @@ struct DeskView: View {
     if let calm = session.pulse.value?.calm { CalmPill(text: calm) }
     if let ask = session.deskFocus.current(in: items) ?? items.first {
       let index = items.firstIndex(of: ask) ?? 0
-      let total = session.pulse.value?.forYou.map(String.init) ?? "?"
-      Text("\(index + 1) of \(total) for you · \(ask.laneText ?? ask.lane?.rawValue ?? "")")
+      // The position within the list shown here (the engine's order) and that list's length; the
+      // office's total stays the pulse's, in the toolbar. Never mixed, so never "5 of 3".
+      Text("\(index + 1) of \(items.count) here · \(ask.laneText ?? ask.lane?.rawValue ?? "")")
         .font(.system(size: 12.5)).foregroundStyle(t.dim)
         .padding(.top, 22).padding(.bottom, 8)
       AskHero(session: session, ui: ui, ask: ask)
@@ -55,7 +56,8 @@ struct DeskView: View {
           ui.laterOpen.toggle()
         } label: {
           HStack {
-            Text(session.pulse.value?.later?.text ?? "\(folded.count) when you have a moment")
+            // The engine's line, or no count at all: the app does not count the folded asks.
+            Text(session.pulse.value?.later?.text ?? "When you have a moment")
             Spacer()
             Text(ui.laterOpen ? "hide" : "show").font(.system(size: 12))
           }

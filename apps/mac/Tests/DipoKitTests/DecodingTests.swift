@@ -45,7 +45,9 @@ func jsonFiles(under dir: URL) -> [URL] {
     for file in files {
       let name = file.deletingPathExtension().lastPathComponent
       do {
-        try decodeFixture(named: name, data: try Data(contentsOf: file))
+        let data = try Data(contentsOf: file)
+        try decodeFixture(named: name, data: data)
+        try expectNothingDropped(named: name, data: data)
       } catch {
         Issue.record("\(file.path): \(error)")
       }
@@ -64,7 +66,9 @@ func jsonFiles(under dir: URL) -> [URL] {
     for file in files {
       let name = file.deletingPathExtension().lastPathComponent
       do {
-        try decodeFixture(named: name, data: try Data(contentsOf: file))
+        let data = try Data(contentsOf: file)
+        try decodeFixture(named: name, data: data)
+        try expectNothingDropped(named: name, data: data)
       } catch {
         Issue.record("\(file.path): \(error)")
       }
@@ -249,5 +253,98 @@ func jsonFiles(under dir: URL) -> [URL] {
     #expect(wholeNumber(.nan) == nil)
     #expect(wholeNumber(.infinity) == nil)
     #expect(wholeNumber(1e300) == 9_000_000_000_000_000)
+  }
+}
+
+/// The items and actions a raw JSON list holds, counted without the app's decoding: an action
+/// counts when its argv is not empty (the contract's runnable actions).
+private func rawCount(_ value: Any?) -> Int { (value as? [Any])?.count ?? 0 }
+private func rawActions(_ value: Any?) -> Int {
+  ((value as? [[String: Any]]) ?? []).filter { !(($0["argv"] as? [Any]) ?? []).isEmpty }.count
+}
+private func rawObject(_ data: Data) -> [String: Any] {
+  ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any]) ?? [:]
+}
+
+/// Fails when decoding silently dropped an item or an action of a golden fixture.
+func expectNothingDropped(named name: String, data: Data) throws {
+  let decoder = DipoJSON.decoder()
+  func has(_ prefix: String) -> Bool { name == prefix || name.hasPrefix(prefix + "-") }
+  if DipoJSON.errorEnvelope(in: data) != nil { return }
+  if has("desk") {
+    let raw = ((try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]]) ?? []
+    let desk = try decoder.decode(Desk.self, from: data)
+    #expect(desk.items.count == raw.count, "\(name): items")
+    for (item, rawItem) in zip(desk.items, raw) {
+      #expect(item.actions.count == rawActions(rawItem["actions"]), "\(name): actions of \(item.kind)")
+      #expect(item.rows.count == rawCount(rawItem["rows"]), "\(name): rows of \(item.kind)")
+      #expect(item.options.count == rawCount(rawItem["options"]), "\(name): options of \(item.kind)")
+    }
+  } else if has("board") {
+    let raw = rawObject(data)
+    let board = try decoder.decode(Board.self, from: data)
+    #expect(board.inFlight.count == rawCount(raw["inFlight"]), "\(name): inFlight")
+    for (key, rows) in [("ready", board.ready), ("notReady", board.notReady)] {
+      let rawRows = (raw[key] as? [[String: Any]]) ?? []
+      #expect(rows.count == rawRows.count, "\(name): \(key)")
+      for (row, rawRow) in zip(rows, rawRows) {
+        #expect(row.actions.count == rawActions(rawRow["actions"]), "\(name): actions of \(row.story)")
+      }
+    }
+  } else if name.hasPrefix("story") {
+    let raw = rawObject(data)
+    let page = try decoder.decode(StoryPage.self, from: data)
+    #expect(page.timeline.count == rawCount(raw["timeline"]), "\(name): timeline")
+    #expect(page.criteria.count == rawCount(raw["criteria"]), "\(name): criteria")
+    #expect(page.steers.count == rawCount(raw["steers"]), "\(name): steers")
+    #expect(page.history.count == rawCount(raw["history"]), "\(name): history")
+    #expect(page.cost.count == rawCount(raw["cost"]), "\(name): cost")
+    #expect(page.live.count == rawCount(raw["live"]), "\(name): live")
+    #expect(page.actions.count == rawActions(raw["actions"]), "\(name): actions")
+    let rawDiag = raw["diagnosis"] as? [String: Any]
+    #expect((page.diagnosis == nil) == (rawDiag == nil), "\(name): diagnosis")
+    if let rawDiag {
+      #expect(page.diagnosis?.actions.count == rawActions(rawDiag["actions"]), "\(name): diagnosis actions")
+    }
+  } else if name.hasPrefix("why") {
+    let raw = rawObject(data)
+    let why = try decoder.decode(Diagnosis.self, from: data)
+    #expect(why.checked.count == rawCount(raw["checked"]), "\(name): checked")
+    #expect(why.tried.count == rawCount(raw["tried"]), "\(name): tried")
+    #expect(why.actions.count == rawActions(raw["actions"]), "\(name): actions")
+  } else if has("doctor") {
+    let raw = rawObject(data)
+    let doctor = try decoder.decode(Doctor.self, from: data)
+    let rawParts = (raw["parts"] as? [[String: Any]]) ?? []
+    #expect(doctor.parts.count == rawParts.count, "\(name): parts")
+    for (part, rawPart) in zip(doctor.parts, rawParts) {
+      let runnable = !((((rawPart["fix"] as? [String: Any])?["argv"]) as? [Any]) ?? []).isEmpty
+      #expect((part.fix != nil) == runnable, "\(name): fix of \(part.name)")
+    }
+  } else if has("offices") {
+    let raw = rawObject(data)
+    #expect(try decoder.decode(OfficesView.self, from: data).offices.count == rawCount(raw["offices"]))
+  } else if has("plan") {
+    let raw = rawObject(data)
+    let plan = try decoder.decode(Plan.self, from: data)
+    #expect(plan.milestones.count == rawCount(raw["milestones"]), "\(name): milestones")
+    #expect(plan.roles.count == rawCount(raw["roles"]), "\(name): roles")
+    #expect(plan.rules.count == rawCount(raw["rules"]), "\(name): rules")
+  } else if has("insights") {
+    let raw = rawObject(data)
+    let ins = try decoder.decode(Insights.self, from: data)
+    #expect(ins.stages.count == rawCount(raw["stages"]), "\(name): stages")
+    #expect(ins.rounds.count == rawCount(raw["rounds"]), "\(name): rounds")
+    #expect(ins.patterns.count == rawCount(raw["patterns"]), "\(name): patterns")
+    #expect(ins.findings.count == rawCount(raw["findings"]), "\(name): findings")
+  } else if has("briefing") {
+    let raw = rawObject(data)
+    let b = try decoder.decode(Briefing.self, from: data)
+    #expect(b.merged.count == rawCount(raw["merged"]), "\(name): merged")
+    #expect(b.stopped.count == rawCount(raw["stopped"]), "\(name): stopped")
+    #expect(b.groups.count == rawCount(raw["groups"]), "\(name): groups")
+  } else if has("daemon-logs") || name == "logs" {
+    let raw = rawObject(data)
+    #expect(try decoder.decode(Logs.self, from: data).lines.count == rawCount(raw["lines"]))
   }
 }
