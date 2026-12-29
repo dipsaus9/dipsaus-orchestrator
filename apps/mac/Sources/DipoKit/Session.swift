@@ -94,29 +94,55 @@ public final class DipoSession {
 
   // MARK: Offices
 
-  /// Reads the offices and picks the saved one, else the first.
+  /// Reads the offices and picks the saved one, else the first. With no office, office reads do
+  /// not run and the window shows that no office is picked.
   public func bootstrap() async {
     await offices.refresh()
     let list = offices.value?.offices ?? []
     let saved = defaults.string(forKey: "officeId")
     let pick = list.first { $0.id == saved }?.id ?? list.first?.id
     if pick != officeId { officeId = pick }
-    await pulse.refresh()
+    bootstrapped = true
     await doctor.refresh()
+    guard officeId != nil else { return }
+    await pulse.refresh()
     if !daemonDown {
       await desk.refresh()
       for id in pinned { await story(id).refresh() }
     }
   }
 
-  /// What stays current off screen: the desk for the menu bar list (every 15 seconds while
-  /// another place is on screen) and the offices list (every 30).
+  /// True once the first read of the offices finished.
+  public private(set) var bootstrapped = false
+  /// True when the offices were read and none could be picked.
+  public var noOffice: Bool { bootstrapped && officeId == nil }
+
+  /// True while the window is on screen and not hidden, minimised or covered; set by the window.
+  public var windowVisible = true
+
+  /// Keeps the pulse current for as long as the app runs, so the menu bar count stays live:
+  /// every 3 seconds while the window is visible, every 30 while it is not. With no office it
+  /// reads the offices instead, until one appears.
+  public func pollPulse() async {
+    while !Task.isCancelled {
+      if officeId == nil {
+        await bootstrap()
+      } else {
+        await pulse.refresh()
+      }
+      let wait: Duration = windowVisible ? .seconds(3) : .seconds(30)
+      do { try await Task.sleep(for: wait) } catch { return }
+    }
+  }
+
+  /// What stays current off screen: the desk for the menu bar list (every 15 seconds while it is
+  /// not on screen) and the offices list (every 30).
   public func pollBackground() async {
     var tick = 0
     while !Task.isCancelled {
       do { try await Task.sleep(for: .seconds(15)) } catch { return }
       tick += 1
-      if place != .desk, !daemonDown { await desk.refresh() }
+      if officeId != nil, !(windowVisible && place == .desk), !daemonDown { await desk.refresh() }
       if tick % 2 == 0 { await offices.refresh() }
     }
   }
@@ -177,9 +203,10 @@ public final class DipoSession {
 
   public var updating: Bool { pulse.value?.daemon == .draining }
 
-  /// The stores the place on screen needs, besides the pulse.
+  /// The stores the place on screen needs. The pulse is not among them: it polls for the whole app.
   public func stores(for place: Place) -> [any PollingStore] {
     if daemonDown { return [doctor] }
+    if officeId == nil { return place == .health ? [doctor] : [] }
     switch place {
     case .desk: return [desk]
     case .board: return [board]
@@ -192,12 +219,14 @@ public final class DipoSession {
     }
   }
 
-  /// Keeps the pulse and the place on screen current until the calling task is cancelled (the
-  /// window's task restarts it when the place changes). Each store polls at its own interval.
+  /// Keeps the place on screen current until the calling task is cancelled (the window's task
+  /// restarts it when the place, the office, the daemon's state or the window's visibility
+  /// changes, and does not run it while the window is hidden). Each store polls at its own
+  /// interval.
   public func pollPlace() async {
     let place = self.place
     let down = daemonDown
-    var started: [Task<Void, Never>] = [Task { @MainActor in await self.pulse.poll() }]
+    var started: [Task<Void, Never>] = []
     for store in stores(for: place) {
       started.append(Task { @MainActor in await store.poll() })
     }
@@ -216,7 +245,7 @@ public final class DipoSession {
 
   /// Reads the pulse and the place on screen once.
   public func refreshPlace(force: Bool = false) async {
-    await pulse.refresh(force: force)
+    if officeId != nil { await pulse.refresh(force: force) }
     for store in stores(for: place) { await store.refresh(force: force) }
     deskFocus.reconcile(with: desk.value?.focused ?? [])
   }
@@ -233,9 +262,12 @@ public final class DipoSession {
 
   /// Runs an action with the typed text, then reads the place on screen again at once.
   @discardableResult
-  public func perform(_ action: DipoAction, text: String? = nil) async -> Bool {
-    guard let argv = Argv.action(action, text: text) else {
-      lastFailure = (action.argv, .command(code: nil, message: "Type the text first."))
+  public func perform(_ action: DipoAction, text: String? = nil, choice: String? = nil) async
+    -> Bool
+  {
+    guard let argv = Argv.action(action, text: text, choice: choice) else {
+      let missing = action.choice != nil && choice == nil ? "Choose an option first." : "Type the text first."
+      lastFailure = (action.argv, .command(code: nil, message: missing))
       return false
     }
     return await perform(argv: argv)

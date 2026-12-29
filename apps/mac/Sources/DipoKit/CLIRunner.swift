@@ -30,6 +30,8 @@ public enum DipoError: Error, Equatable, Sendable {
   case launch(String)
   case decoding(String)
   case timedOut([String])
+  /// An office command was asked for before an office was picked.
+  case noOffice
 
   public var message: String {
     switch self {
@@ -39,6 +41,7 @@ public enum DipoError: Error, Equatable, Sendable {
     case .launch(let why): "dipo could not be started: \(why)"
     case .decoding(let why): "dipo printed something the app cannot read: \(why)"
     case .timedOut(let argv): "\(ShellLine.render(argv)) did not finish in time."
+    case .noOffice: "No office is picked yet. dipo offices lists none, or did not answer."
     }
   }
 
@@ -62,12 +65,12 @@ public enum ShellLine {
     (["dipo"] + argv.map(quote)).joined(separator: " ")
   }
 
+  /// A word as a shell reads it: as is when it is safe, else in single quotes with each quote
+  /// written as '\''.
   static func quote(_ word: String) -> String {
-    let safe = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_./:=+%#@,"))
+    let safe = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_./:=+%@,"))
     if !word.isEmpty, word.unicodeScalars.allSatisfy({ safe.contains($0) }) { return word }
-    return "\""
-      + word.replacingOccurrences(of: "\\", with: "\\\\")
-      .replacingOccurrences(of: "\"", with: "\\\"") + "\""
+    return "'" + word.replacingOccurrences(of: "'", with: "'\\''") + "'"
   }
 }
 
@@ -76,31 +79,53 @@ public enum Argv {
   /// Commands that are not office commands take no `--office` (cli-json.md).
   public static let officeFree: Set<String> = ["offices", "doctor", "daemon", "--version"]
 
-  /// `words` plus `--office <id>` on an office command, plus `--json`.
-  public static func read(_ words: [String], office: String?) -> [String] {
+  public static func isOfficeCommand(_ words: [String]) -> Bool {
+    guard let first = words.first else { return false }
+    return !officeFree.contains(first)
+  }
+
+  /// `words` plus `--office <id>` on an office command, plus `--json`. Nil for an office command
+  /// without an office: the read must not run against whatever office the CLI would pick.
+  public static func read(_ words: [String], office: String?) -> [String]? {
     var argv = words
-    if let office, !office.isEmpty, let first = words.first, !officeFree.contains(first) {
+    if isOfficeCommand(words) {
+      guard let office, !office.isEmpty else { return nil }
       argv += ["--office", office]
     }
     argv.append("--json")
     return argv
   }
 
-  /// An action's argv with the typed text appended where its `text` says, and nothing else.
-  /// Nil when the action takes text and none was typed.
-  public static func action(_ action: DipoAction, text: String?) -> [String]? {
-    guard action.needsText else { return action.argv }
+  /// The command line a read shows, also when it cannot run yet.
+  public static func display(_ words: [String], office: String?) -> [String] {
+    read(words, office: office) ?? (words + ["--office", "<office>", "--json"])
+  }
+
+  /// An action's argv with the chosen value after its choice's flag and the typed text where its
+  /// `text` says, and nothing else. Nil when a required piece is missing.
+  public static func action(_ action: DipoAction, text: String?, choice: String? = nil)
+    -> [String]?
+  {
+    var argv = action.argv
+    if let flag = action.choice?.flag {
+      guard let value = choice, !value.isEmpty else { return nil }
+      argv += [flag, value]
+    }
+    guard action.needsText else { return argv }
     let typed = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !typed.isEmpty else { return nil }
-    if let flag = action.text?.flag { return action.argv + [flag, typed] }
-    return action.argv + [typed]
+    if typed.isEmpty { return action.textRequired ? nil : argv }
+    if let flag = action.text?.flag { return argv + [flag, typed] }
+    return argv + [typed]
   }
 
   /// Every command runs with `DIPO_NO_DAEMON_START=1`, so nothing the app reads or does starts the
   /// daemon by the way; only the explicit "Start dipo" (`daemon start`) runs without it.
   public static func environment(for argv: [String]) -> [String: String] {
-    argv.starts(with: ["daemon", "start"]) ? [:] : ["DIPO_NO_DAEMON_START": "1"]
+    argv == startDaemon ? [:] : ["DIPO_NO_DAEMON_START": "1"]
   }
+
+  /// The one command that may start the daemon; no argv from data replaces it.
+  public static let startDaemon = ["daemon", "start"]
 }
 
 /// Reads and actions over a runner, with the contract's error rules.
@@ -112,7 +137,7 @@ public struct DipoClient: Sendable {
   public func read<T: Decodable>(_ type: T.Type, _ words: [String], office: String?)
     async throws -> T
   {
-    let argv = Argv.read(words, office: office)
+    guard let argv = Argv.read(words, office: office) else { throw DipoError.noOffice }
     let result = try await runner.run(argv, environment: Argv.environment(for: argv))
     return try Self.decode(type, from: result)
   }

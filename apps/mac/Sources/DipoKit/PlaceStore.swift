@@ -46,9 +46,11 @@ public final class PlaceStore<Value: Sendable & Equatable> {
         if next != value { value = next }
         if error != nil { error = nil }
       } catch let failure as DipoError {
+        guard mine == generation else { return }
         error = failure
       } catch is CancellationError {
       } catch {
+        guard mine == generation else { return }
         self.error = .launch(error.localizedDescription)
       }
       loadedAt = Date()

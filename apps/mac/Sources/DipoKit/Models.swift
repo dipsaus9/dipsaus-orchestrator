@@ -22,55 +22,104 @@ public struct ToneText: Decodable, Sendable, Equatable {
   public var tone: Tone?
 }
 
-/// Where the typed text goes: after a flag (`--note`, `--text`) or at the end of the argv.
+/// Where the typed text goes: after a flag (`--note`, `--text`) or at the end of the argv
+/// (`position: "end"`). `required` says the action cannot run without it.
 public struct ActionText: Decodable, Sendable, Equatable {
   public var flag: String?
   public var position: String?
+  public var required: Bool?
+
+  public init(flag: String? = nil, position: String? = nil, required: Bool? = nil) {
+    self.flag = flag
+    self.position = position
+    self.required = required
+  }
+
+  /// True when the text has a place in the argv: after a flag, or at the end.
+  public var hasPlace: Bool { flag != nil || position == "end" }
+}
+
+/// One choice of an action (`--budget +25%`): the label and detail to show, the value to send.
+public struct ChoiceOption: Decodable, Sendable, Equatable {
+  public var label: String
+  public var detail: String?
+  public var value: String
+}
+
+/// A fixed set of values for one flag, as the top-up's `--budget` offers them.
+public struct ActionChoice: Decodable, Sendable, Equatable {
+  public var flag: String
+  @Lossy public var options: [ChoiceOption]
+
+  public init(flag: String, options: [ChoiceOption]) {
+    self.flag = flag
+    self._options = Lossy(wrappedValue: options)
+  }
 }
 
 /// An action: the whole argv the app runs, `--office` and `--yes` included where the CLI needs them.
+/// An action with an empty argv does not decode, so a list drops it.
 public struct DipoAction: Decodable, Sendable, Equatable, Identifiable {
   public var key: String?
   public var label: String
   public var primary: Bool?
   public var argv: [String]
   public var text: ActionText?
+  public var choice: ActionChoice?
   /// True when the app shows its own confirm sheet before it runs the action.
   public var confirm: Bool?
-  /// The existing desk fields (`command`, `cli`, `consequence`), kept for display.
+  /// The existing desk fields (`cli`, `consequence`), and a doctor fix's line of text.
   public var cli: String?
   public var consequence: String?
+  public var note: String?
 
   public var id: String { (key ?? "") + label + argv.joined(separator: " ") }
-  public var needsText: Bool { text?.flag != nil || text?.position != nil }
+  /// True when the typed text has a place in the argv.
+  public var needsText: Bool { text?.hasPlace ?? false }
+  /// True when the action cannot run without typed text: `required`, or, from a binary that does
+  /// not say, any text an action without a choice takes.
+  public var textRequired: Bool {
+    guard needsText else { return false }
+    return text?.required ?? (choice == nil)
+  }
+  /// True when the action asks for text or a choice before it runs.
+  public var needsInput: Bool { needsText || choice != nil }
   public var isPrimary: Bool { primary ?? false }
   public var needsConfirm: Bool { confirm ?? false }
 
   public init(
     key: String? = nil, label: String, primary: Bool? = nil, argv: [String],
-    text: ActionText? = nil
+    text: ActionText? = nil, choice: ActionChoice? = nil, confirm: Bool? = nil
   ) {
     self.key = key
     self.label = label
     self.primary = primary
     self.argv = argv
     self.text = text
+    self.choice = choice
+    self.confirm = confirm
   }
 
   private enum CodingKeys: String, CodingKey {
-    case key, label, primary, argv, text, cli, consequence, command, confirm
+    case key, label, primary, argv, text, choice, cli, consequence, command, confirm
   }
+
+  struct EmptyArgv: Error {}
 
   public init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
-    key = try? c.decodeIfPresent(String.self, forKey: .key)
     argv = (try? c.decodeIfPresent([String].self, forKey: .argv)) ?? []
+    guard !argv.isEmpty else { throw EmptyArgv() }
+    key = try? c.decodeIfPresent(String.self, forKey: .key)
     cli = try? c.decodeIfPresent(String.self, forKey: .cli)
+    // A doctor fix from an older binary carries its line as a string in `text`.
+    note = try? c.decodeIfPresent(String.self, forKey: .text)
+    text = try? c.decodeIfPresent(ActionText.self, forKey: .text)
+    choice = try? c.decodeIfPresent(ActionChoice.self, forKey: .choice)
     let command = try? c.decodeIfPresent(String.self, forKey: .command)
     label =
-      (try? c.decodeIfPresent(String.self, forKey: .label)) ?? cli ?? command ?? "Run"
+      (try? c.decodeIfPresent(String.self, forKey: .label)) ?? note ?? cli ?? command ?? "Run"
     primary = try? c.decodeIfPresent(Bool.self, forKey: .primary)
-    text = try? c.decodeIfPresent(ActionText.self, forKey: .text)
     consequence = try? c.decodeIfPresent(String.self, forKey: .consequence)
     confirm = try? c.decodeIfPresent(Bool.self, forKey: .confirm)
   }
@@ -137,6 +186,13 @@ public struct Pulse: Decodable, Sendable, Equatable {
   public var paused: Paused?
   public var spendToday: Double?
   public var calm: String?
+  /// The later lane in one engine-built line: `{ "count": 4, "text": "4 when you have a moment · …" }`.
+  public var later: LaterLine?
+}
+
+public struct LaterLine: Decodable, Sendable, Equatable {
+  public var count: Int?
+  public var text: String?
 }
 
 // MARK: dipo desk
@@ -246,8 +302,10 @@ public struct StartRow: Decodable, Sendable, Equatable, Identifiable {
 }
 
 public struct Slots: Decodable, Sendable, Equatable {
-  public var used: Int
-  public var total: Int
+  public var used: Int?
+  public var total: Int?
+  /// The free slots as the engine counts them.
+  public var free: Int?
 }
 
 public struct Board: Decodable, Sendable, Equatable {
@@ -285,6 +343,8 @@ public struct Capped: Decodable, Sendable, Equatable {
   public var used: Int?
   public var cap: Int?
   public var failed: Int?
+  /// The engine's line for the tile (`not reviewed yet`), or nil.
+  public var note: String?
 }
 
 public struct FixRounds: Decodable, Sendable, Equatable {
@@ -444,17 +504,29 @@ public struct Briefing: Decodable, Sendable, Equatable {
 
 // MARK: dipo doctor
 
-public struct HealthFix: Decodable, Sendable, Equatable {
-  public var text: String?
-  @Lossy public var argv: [String]
-}
-
 public struct HealthPart: Decodable, Sendable, Equatable {
   public var name: String
   public var state: String?
   public var word: String?
   public var text: String?
-  public var fix: HealthFix?
+  /// The fix as an action; a fix without an argv does not decode.
+  public var fix: DipoAction?
+  /// The fix's line when it has no command to run.
+  public var fixText: String?
+
+  private enum CodingKeys: String, CodingKey { case name, state, word, text, fix }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    name = try c.decode(String.self, forKey: .name)
+    state = try? c.decodeIfPresent(String.self, forKey: .state)
+    word = try? c.decodeIfPresent(String.self, forKey: .word)
+    text = try? c.decodeIfPresent(String.self, forKey: .text)
+    fix = try? c.decodeIfPresent(DipoAction.self, forKey: .fix)
+    struct Line: Decodable { var text: String?; var label: String? }
+    let line = try? c.decodeIfPresent(Line.self, forKey: .fix)
+    fixText = fix?.note ?? line?.text ?? line?.label
+  }
 }
 
 public struct Doctor: Decodable, Sendable, Equatable {

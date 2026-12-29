@@ -5,7 +5,8 @@ import Foundation
 /// by `-` (`story-DIPO-643.json`, `board.json`); `daemon logs --story DIPO-535` also tries
 /// `daemon-logs-DIPO-535.json`. Lookup order: `states/<state>/` (from `DIPO_APP_FIXTURE_STATE`),
 /// `offices/<office id>/` (from `--office`), then the directory itself. A file holding an
-/// `error` object answers as a failed command. An action without a file succeeds with a message.
+/// `error` object answers as a failed command, and a `$printed` file as a command that printed
+/// text and exited (see `Printed`). An action without a file succeeds with a message.
 public final class FixtureCLIRunner: CLIRunner, @unchecked Sendable {
   public let directory: URL
   private let lock = NSLock()
@@ -35,6 +36,11 @@ public final class FixtureCLIRunner: CLIRunner, @unchecked Sendable {
       _environments.append(environment)
     }
     if let data = fixture(for: argv) {
+      if let printed = try? JSONDecoder().decode(Printed.self, from: data) {
+        return ProcessResult(
+          stdout: Data((printed.stdout ?? "").utf8), stderr: Data((printed.stderr ?? "").utf8),
+          exitCode: printed.exit ?? 1)
+      }
       let failed = DipoJSON.errorEnvelope(in: data) != nil
       return ProcessResult(stdout: data, exitCode: failed ? 1 : 0)
     }
@@ -45,6 +51,16 @@ public final class FixtureCLIRunner: CLIRunner, @unchecked Sendable {
     }
     let done = "Done (fixture): \(ShellLine.render(argv))"
     return ProcessResult(stdout: Data(done.utf8), exitCode: 0)
+  }
+
+  /// A fixture for an existing command that prints its error on stderr:
+  /// `{ "$printed": true, "stderr": "…", "exit": 1 }`.
+  private struct Printed: Decodable {
+    var printed: Bool
+    var stdout: String?
+    var stderr: String?
+    var exit: Int32?
+    enum CodingKeys: String, CodingKey { case printed = "$printed", stdout, stderr, exit }
   }
 
   public func fixture(for argv: [String]) -> Data? {
