@@ -29,15 +29,15 @@
     ],
     "options": [],
     "recommended": null,
-    "itemKey": "PROFILE:presentations",
+    "itemKey": "[\"PROFILE\",null,null,null,null,null,null,null]",
     "lane": "blocks",
     "laneText": "before the first story can start",
     "ask": "Confirm how dipo runs this repository",
     "why": "dipo read the repository. Three things it is sure of, one it is not.",
     "actions": [
       {
-        "command": "office",
-        "cli": "dipo office profile --confirm --office off_01JPRESENTAT10NS000000000",
+        "command": "office.confirm",
+        "cli": "dipo office profile --confirm --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C2P",
         "key": null,
         "label": "Confirm",
         "primary": true,
@@ -46,7 +46,7 @@
           "profile",
           "--confirm",
           "--office",
-          "off_01JPRESENTAT10NS000000000"
+          "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C2P"
         ],
         "text": null
       }

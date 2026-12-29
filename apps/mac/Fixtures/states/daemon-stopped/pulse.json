@@ -7,5 +7,6 @@
   "held": null,
   "paused": null,
   "spendToday": null,
-  "calm": null
+  "calm": "dipo's daemon is not running; start it with `dipo daemon start`",
+  "later": null
 }

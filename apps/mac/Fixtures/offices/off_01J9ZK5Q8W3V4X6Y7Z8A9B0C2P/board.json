@@ -2,7 +2,8 @@
   "at": 1798535040000,
   "slots": {
     "used": 0,
-    "total": 2
+    "total": 2,
+    "free": 2
   },
   "held": null,
   "paused": null,

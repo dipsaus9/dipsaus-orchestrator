@@ -2,7 +2,8 @@
   "at": 1798535040000,
   "slots": {
     "used": 2,
-    "total": 3
+    "total": 3,
+    "free": 1
   },
   "held": null,
   "paused": {
@@ -169,8 +170,8 @@
       "reason": "Passes the gate; you have not set it Ready",
       "actions": [
         {
-          "command": "ready",
-          "cli": "dipo ready DIPO-654 --office off_01JDIPSAUS0RCHESTRAT0R00",
+          "command": "story.ready",
+          "cli": "dipo ready DIPO-654 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
           "key": "Y",
           "label": "Set Ready",
           "primary": false,
@@ -178,7 +179,7 @@
             "ready",
             "DIPO-654",
             "--office",
-            "off_01JDIPSAUS0RCHESTRAT0R00"
+            "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
           ],
           "text": null
         }

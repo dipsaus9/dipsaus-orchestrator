@@ -2,7 +2,8 @@
   "at": 1798535040000,
   "slots": {
     "used": 0,
-    "total": 3
+    "total": 3,
+    "free": 3
   },
   "held": null,
   "paused": null,
@@ -16,8 +17,8 @@
       "after": null,
       "actions": [
         {
-          "command": "run",
-          "cli": "dipo run DIPO-644 --office off_01JDIPSAUS0RCHESTRAT0R00",
+          "command": "work.run",
+          "cli": "dipo run DIPO-644 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
           "key": "S",
           "label": "Start",
           "primary": true,
@@ -25,7 +26,7 @@
             "run",
             "DIPO-644",
             "--office",
-            "off_01JDIPSAUS0RCHESTRAT0R00"
+            "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
           ],
           "text": null
         }
@@ -39,8 +40,8 @@
       "after": null,
       "actions": [
         {
-          "command": "run",
-          "cli": "dipo run DIPO-652 --office off_01JDIPSAUS0RCHESTRAT0R00",
+          "command": "work.run",
+          "cli": "dipo run DIPO-652 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
           "key": null,
           "label": "Start",
           "primary": false,
@@ -48,7 +49,7 @@
             "run",
             "DIPO-652",
             "--office",
-            "off_01JDIPSAUS0RCHESTRAT0R00"
+            "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
           ],
           "text": null
         }
@@ -62,8 +63,8 @@
       "after": null,
       "actions": [
         {
-          "command": "run",
-          "cli": "dipo run DIPO-653 --office off_01JDIPSAUS0RCHESTRAT0R00",
+          "command": "work.run",
+          "cli": "dipo run DIPO-653 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
           "key": null,
           "label": "Start",
           "primary": false,
@@ -71,7 +72,7 @@
             "run",
             "DIPO-653",
             "--office",
-            "off_01JDIPSAUS0RCHESTRAT0R00"
+            "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
           ],
           "text": null
         }

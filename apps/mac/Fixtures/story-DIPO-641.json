@@ -99,7 +99,8 @@
     "reviewRounds": {
       "used": 2,
       "cap": 3,
-      "failed": 1
+      "failed": 1,
+      "note": "round 1 blocked: 2 findings"
     },
     "fixRounds": {
       "count": 1,
@@ -112,7 +113,8 @@
     },
     "ciAttempts": {
       "used": 1,
-      "cap": 3
+      "cap": 3,
+      "note": "green first time"
     },
     "budget": {
       "share": 0.13,
@@ -173,22 +175,22 @@
   "diagnosis": null,
   "actions": [
     {
-      "command": "approve",
-      "cli": "dipo approve DIPO-641 --office off_01JDIPSAUS0RCHESTRAT0R00",
+      "command": "gate.approve",
+      "cli": "dipo approve DIPO-641 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
       "key": "A",
       "label": "Approve",
-      "primary": true,
+      "primary": false,
       "argv": [
         "approve",
         "DIPO-641",
         "--office",
-        "off_01JDIPSAUS0RCHESTRAT0R00"
+        "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
       ],
       "text": null
     },
     {
-      "command": "reject",
-      "cli": "dipo reject DIPO-641 --yes --office off_01JDIPSAUS0RCHESTRAT0R00",
+      "command": "gate.reject",
+      "cli": "dipo reject DIPO-641 --yes --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
       "key": "B",
       "label": "Send back…",
       "primary": false,
@@ -197,11 +199,12 @@
         "DIPO-641",
         "--yes",
         "--office",
-        "off_01JDIPSAUS0RCHESTRAT0R00"
+        "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
       ],
       "text": {
         "flag": "--note"
-      }
+      },
+      "confirm": true
     }
   ]
 }

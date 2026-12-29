@@ -3,7 +3,7 @@
   "spendTodayAll": 5.3,
   "offices": [
     {
-      "id": "off_01JDIPSAUS0RCHESTRAT0R00",
+      "id": "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
       "name": "dipsaus-orchestrator",
       "path": "/Users/you/Projects/dipsaus-orchestrator",
       "forYou": 3,
@@ -11,7 +11,7 @@
       "spendToday": 4.1
     },
     {
-      "id": "off_01JPRESENTAT10NS000000000",
+      "id": "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C2P",
       "name": "presentations",
       "path": "/Users/you/Projects/presentations",
       "forYou": 1,
@@ -19,7 +19,7 @@
       "spendToday": 1.2
     },
     {
-      "id": "off_01JS1AYD0KU0000000000000",
+      "id": "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C3S",
       "name": "slaydoku",
       "path": "/Users/you/Projects/slaydoku",
       "forYou": 0,

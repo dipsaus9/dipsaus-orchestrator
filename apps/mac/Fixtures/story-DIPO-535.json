@@ -78,7 +78,8 @@
     "reviewRounds": {
       "used": 0,
       "cap": 3,
-      "failed": 0
+      "failed": 0,
+      "note": "not reviewed yet"
     },
     "fixRounds": {
       "count": 0,
@@ -91,7 +92,8 @@
     },
     "ciAttempts": {
       "used": 0,
-      "cap": 3
+      "cap": 3,
+      "note": "runs after review"
     },
     "budget": {
       "share": 0.68,
@@ -164,8 +166,8 @@
     },
     "actions": [
       {
-        "command": "idea",
-        "cli": "dipo idea dipo bug: a box's copy of the backlog froze at the run's start (rule box-view-behind) --story DIPO-535 --office off_01JDIPSAUS0RCHESTRAT0R00",
+        "command": "idea.add",
+        "cli": "dipo idea dipo bug: a box's copy of the backlog froze at the run's start (rule box-view-behind) --story DIPO-535 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
         "key": "F",
         "label": "File a dipo bug with this evidence",
         "primary": true,
@@ -175,13 +177,13 @@
           "--story",
           "DIPO-535",
           "--office",
-          "off_01JDIPSAUS0RCHESTRAT0R00"
+          "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
         ],
         "text": null
       },
       {
-        "command": "resume",
-        "cli": "dipo resume DIPO-535 --office off_01JDIPSAUS0RCHESTRAT0R00",
+        "command": "work.resume",
+        "cli": "dipo resume DIPO-535 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
         "key": "R",
         "label": "Resume with a note",
         "primary": false,
@@ -189,7 +191,7 @@
           "resume",
           "DIPO-535",
           "--office",
-          "off_01JDIPSAUS0RCHESTRAT0R00"
+          "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
         ],
         "text": {
           "flag": "--note"
@@ -199,8 +201,8 @@
   },
   "actions": [
     {
-      "command": "idea",
-      "cli": "dipo idea dipo bug: a box's copy of the backlog froze at the run's start (rule box-view-behind) --story DIPO-535 --office off_01JDIPSAUS0RCHESTRAT0R00",
+      "command": "idea.add",
+      "cli": "dipo idea dipo bug: a box's copy of the backlog froze at the run's start (rule box-view-behind) --story DIPO-535 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
       "key": "F",
       "label": "File a dipo bug with this evidence",
       "primary": true,
@@ -210,13 +212,13 @@
         "--story",
         "DIPO-535",
         "--office",
-        "off_01JDIPSAUS0RCHESTRAT0R00"
+        "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
       ],
       "text": null
     },
     {
-      "command": "resume",
-      "cli": "dipo resume DIPO-535 --office off_01JDIPSAUS0RCHESTRAT0R00",
+      "command": "work.resume",
+      "cli": "dipo resume DIPO-535 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
       "key": "R",
       "label": "Resume with a note",
       "primary": false,
@@ -224,7 +226,7 @@
         "resume",
         "DIPO-535",
         "--office",
-        "off_01JDIPSAUS0RCHESTRAT0R00"
+        "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
       ],
       "text": {
         "flag": "--note"

@@ -78,7 +78,8 @@
     "reviewRounds": {
       "used": 0,
       "cap": 3,
-      "failed": 0
+      "failed": 0,
+      "note": "not reviewed yet"
     },
     "fixRounds": {
       "count": 1,
@@ -91,7 +92,8 @@
     },
     "ciAttempts": {
       "used": 0,
-      "cap": 3
+      "cap": 3,
+      "note": "runs after review"
     },
     "budget": {
       "share": 0.41,
@@ -168,8 +170,8 @@
   "diagnosis": null,
   "actions": [
     {
-      "command": "steer",
-      "cli": "dipo steer DIPO-643 --office off_01JDIPSAUS0RCHESTRAT0R00",
+      "command": "work.steer",
+      "cli": "dipo steer DIPO-643 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
       "key": null,
       "label": "Send steer",
       "primary": true,
@@ -177,7 +179,7 @@
         "steer",
         "DIPO-643",
         "--office",
-        "off_01JDIPSAUS0RCHESTRAT0R00"
+        "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
       ],
       "text": {
         "position": "end"

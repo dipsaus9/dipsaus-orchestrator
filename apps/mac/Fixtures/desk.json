@@ -2,7 +2,7 @@
   {
     "kind": "MERGE",
     "story": "DIPO-641",
-    "key": "DIPO-641",
+    "key": "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C1A",
     "detail": "Approve the wording of ADR 0029?",
     "since": "2026-12-29T08:12:00.000Z",
     "sinceMs": 1798531920000,
@@ -21,7 +21,8 @@
     ],
     "options": [],
     "recommended": null,
-    "itemKey": "MERGE:DIPO-641",
+    "gate": "gat_01J9ZK5Q8W3V4X6Y7Z8A9B0C1A",
+    "itemKey": "[\"MERGE\",\"DIPO-641\",\"sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C1A\",null,\"gat_01J9ZK5Q8W3V4X6Y7Z8A9B0C1A\",null,null,null]",
     "lane": "blocks",
     "laneText": "holds up work",
     "ask": "Approve the wording of ADR 0029?",
@@ -32,8 +33,8 @@
     },
     "actions": [
       {
-        "command": "story",
-        "cli": "dipo story DIPO-641 --office off_01JDIPSAUS0RCHESTRAT0R00",
+        "command": "story.detail",
+        "cli": "dipo story DIPO-641 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
         "key": "d",
         "label": "Read the ADR",
         "primary": false,
@@ -41,27 +42,27 @@
           "story",
           "DIPO-641",
           "--office",
-          "off_01JDIPSAUS0RCHESTRAT0R00"
+          "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
         ],
         "text": null
       },
       {
-        "command": "approve",
-        "cli": "dipo approve DIPO-641 --office off_01JDIPSAUS0RCHESTRAT0R00",
+        "command": "gate.approve",
+        "cli": "dipo approve DIPO-641 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
         "key": "A",
         "label": "Approve",
-        "primary": true,
+        "primary": false,
         "argv": [
           "approve",
           "DIPO-641",
           "--office",
-          "off_01JDIPSAUS0RCHESTRAT0R00"
+          "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
         ],
         "text": null
       },
       {
-        "command": "reject",
-        "cli": "dipo reject DIPO-641 --yes --office off_01JDIPSAUS0RCHESTRAT0R00",
+        "command": "gate.reject",
+        "cli": "dipo reject DIPO-641 --yes --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
         "key": "B",
         "label": "Send back…",
         "primary": false,
@@ -70,18 +71,19 @@
           "DIPO-641",
           "--yes",
           "--office",
-          "off_01JDIPSAUS0RCHESTRAT0R00"
+          "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
         ],
         "text": {
           "flag": "--note"
-        }
+        },
+        "confirm": true
       }
     ]
   },
   {
     "kind": "QUESTION",
     "story": "DIPO-643",
-    "key": "DIPO-643",
+    "key": "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C1B",
     "detail": "Show the cost per run, or split by role?",
     "since": "2026-12-29T09:02:00.000Z",
     "sinceMs": 1798534920000,
@@ -104,24 +106,24 @@
       }
     ],
     "recommended": null,
-    "itemKey": "QUESTION:q_01JCOSTPERRUN",
-    "question": "q_01JCOSTPERRUN",
+    "itemKey": "[\"QUESTION\",\"DIPO-643\",\"sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C1B\",\"qst_01J9ZK5Q8W3V4X6Y7Z8A9B0C1B\",null,null,null,null]",
+    "question": "qst_01J9ZK5Q8W3V4X6Y7Z8A9B0C1B",
     "lane": "blocks",
     "laneText": "a worker waits",
     "ask": "Show the cost per run, or split by role?",
     "why": "The worker waits since 10:02. Criterion 2 says “show the cost” and names neither.",
     "actions": [
       {
-        "command": "answer",
-        "cli": "dipo answer q_01JCOSTPERRUN --office off_01JDIPSAUS0RCHESTRAT0R00",
+        "command": "work.answer",
+        "cli": "dipo answer qst_01J9ZK5Q8W3V4X6Y7Z8A9B0C1B --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
         "key": null,
         "label": "Send answer",
         "primary": true,
         "argv": [
           "answer",
-          "q_01JCOSTPERRUN",
+          "qst_01J9ZK5Q8W3V4X6Y7Z8A9B0C1B",
           "--office",
-          "off_01JDIPSAUS0RCHESTRAT0R00"
+          "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
         ],
         "text": {
           "flag": "--text"
@@ -132,7 +134,7 @@
   {
     "kind": "TEST",
     "story": "DIPO-648",
-    "key": "DIPO-648",
+    "key": "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C1C",
     "detail": "Test DIPO-648 and 649 together",
     "since": "2026-12-29T08:48:00.000Z",
     "sinceMs": 1798534080000,
@@ -146,15 +148,15 @@
     ],
     "options": [],
     "recommended": null,
-    "itemKey": "TEST:DIPO-648",
+    "itemKey": "[\"TEST\",\"DIPO-648\",\"sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C1C\",null,null,null,null,null]",
     "lane": "ready",
     "laneText": "ready to judge",
     "ask": "Test DIPO-648 and 649 together",
     "why": "One wave, both green. 8 of 10 entries are already proven; 6 steps are yours.",
     "actions": [
       {
-        "command": "test",
-        "cli": "dipo test DIPO-648 --office off_01JDIPSAUS0RCHESTRAT0R00",
+        "command": "test.start",
+        "cli": "dipo test DIPO-648 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
         "key": null,
         "label": "Start the test session",
         "primary": true,
@@ -162,7 +164,7 @@
           "test",
           "DIPO-648",
           "--office",
-          "off_01JDIPSAUS0RCHESTRAT0R00"
+          "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
         ],
         "text": null
       }
@@ -177,39 +179,39 @@
     "rows": [],
     "options": [],
     "recommended": null,
-    "itemKey": "IDEA:idea_01JA",
+    "itemKey": "[\"PROPOSED STORY\",null,null,null,null,null,null,\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0123456789abcdef01234567\"]",
     "lane": "later",
     "laneText": "when you have a moment",
     "ask": "File “The Board's grid shows the last 20 stories”?",
     "why": "The reviewer raised it on DIPO-640; it serves m-7.",
     "actions": [
       {
-        "command": "idea",
-        "cli": "dipo idea accept idea_01JA --office off_01JDIPSAUS0RCHESTRAT0R00",
+        "command": "idea.accept",
+        "cli": "dipo idea accept aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0123456789abcdef01234567 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
         "key": null,
         "label": "Accept",
         "primary": true,
         "argv": [
           "idea",
           "accept",
-          "idea_01JA",
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0123456789abcdef01234567",
           "--office",
-          "off_01JDIPSAUS0RCHESTRAT0R00"
+          "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
         ],
         "text": null
       },
       {
-        "command": "idea",
-        "cli": "dipo idea dismiss idea_01JA --office off_01JDIPSAUS0RCHESTRAT0R00",
+        "command": "idea.dismiss",
+        "cli": "dipo idea dismiss aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0123456789abcdef01234567 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
         "key": null,
         "label": "Dismiss",
         "primary": false,
         "argv": [
           "idea",
           "dismiss",
-          "idea_01JA",
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0123456789abcdef01234567",
           "--office",
-          "off_01JDIPSAUS0RCHESTRAT0R00"
+          "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
         ],
         "text": null
       }
@@ -224,39 +226,39 @@
     "rows": [],
     "options": [],
     "recommended": null,
-    "itemKey": "IDEA:idea_01JB",
+    "itemKey": "[\"PROPOSED STORY\",null,null,null,null,null,null,\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0123456789abcdef01234567\"]",
     "lane": "later",
     "laneText": "when you have a moment",
     "ask": "File “Copy every card's command with one key”?",
     "why": "A worker proposed it while building DIPO-639.",
     "actions": [
       {
-        "command": "idea",
-        "cli": "dipo idea accept idea_01JB --office off_01JDIPSAUS0RCHESTRAT0R00",
+        "command": "idea.accept",
+        "cli": "dipo idea accept bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0123456789abcdef01234567 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
         "key": null,
         "label": "Accept",
         "primary": true,
         "argv": [
           "idea",
           "accept",
-          "idea_01JB",
+          "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0123456789abcdef01234567",
           "--office",
-          "off_01JDIPSAUS0RCHESTRAT0R00"
+          "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
         ],
         "text": null
       },
       {
-        "command": "idea",
-        "cli": "dipo idea dismiss idea_01JB --office off_01JDIPSAUS0RCHESTRAT0R00",
+        "command": "idea.dismiss",
+        "cli": "dipo idea dismiss bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0123456789abcdef01234567 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
         "key": null,
         "label": "Dismiss",
         "primary": false,
         "argv": [
           "idea",
           "dismiss",
-          "idea_01JB",
+          "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0123456789abcdef01234567",
           "--office",
-          "off_01JDIPSAUS0RCHESTRAT0R00"
+          "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
         ],
         "text": null
       }
@@ -271,24 +273,24 @@
     "rows": [],
     "options": [],
     "recommended": null,
-    "itemKey": "INSIGHT:budget-tier-m",
+    "itemKey": "[\"IDEA\",null,null,null,null,null,\"note_budget_tier_m\",null]",
     "lane": "later",
     "laneText": "when you have a moment",
     "ask": "Budget stops on tier M doubled this month. Raise the tier M budget?",
     "why": "4 of the last 9 tier M runs stopped on budget while still making progress.",
     "actions": [
       {
-        "command": "note",
-        "cli": "dipo note dismiss note_01JM --office off_01JDIPSAUS0RCHESTRAT0R00",
+        "command": "note.dismiss",
+        "cli": "dipo note dismiss note_budget_tier_m --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
         "key": null,
         "label": "Dismiss",
         "primary": false,
         "argv": [
           "note",
           "dismiss",
-          "note_01JM",
+          "note_budget_tier_m",
           "--office",
-          "off_01JDIPSAUS0RCHESTRAT0R00"
+          "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
         ],
         "text": null
       }
@@ -303,15 +305,15 @@
     "rows": [],
     "options": [],
     "recommended": null,
-    "itemKey": "NOTE:note_01JR",
+    "itemKey": "[\"DECISION NOTE\",null,null,null,null,null,\"note_01JR\",null]",
     "lane": "later",
     "laneText": "when you have a moment",
     "ask": "A rule for .dipo/memory.md: run bun run format:fix before each commit",
     "why": "Two fix rounds this week came from formatting alone.",
     "actions": [
       {
-        "command": "note",
-        "cli": "dipo note dismiss note_01JR --office off_01JDIPSAUS0RCHESTRAT0R00",
+        "command": "note.dismiss",
+        "cli": "dipo note dismiss note_01JR --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
         "key": null,
         "label": "Dismiss",
         "primary": false,
@@ -320,7 +322,7 @@
           "dismiss",
           "note_01JR",
           "--office",
-          "off_01JDIPSAUS0RCHESTRAT0R00"
+          "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
         ],
         "text": null
       }

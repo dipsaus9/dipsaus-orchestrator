@@ -99,7 +99,8 @@
     "reviewRounds": {
       "used": 2,
       "cap": 3,
-      "failed": 1
+      "failed": 1,
+      "note": "round 1 blocked: 2 findings"
     },
     "fixRounds": {
       "count": 1,
@@ -112,7 +113,8 @@
     },
     "ciAttempts": {
       "used": 1,
-      "cap": 3
+      "cap": 3,
+      "note": "green first time"
     },
     "budget": {
       "share": 0.13,

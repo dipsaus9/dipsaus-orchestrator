@@ -59,7 +59,8 @@
     "reviewRounds": {
       "used": 0,
       "cap": 3,
-      "failed": 0
+      "failed": 0,
+      "note": "not reviewed yet"
     },
     "fixRounds": {
       "count": 2,
@@ -72,7 +73,8 @@
     },
     "ciAttempts": {
       "used": 0,
-      "cap": 3
+      "cap": 3,
+      "note": "runs after review"
     },
     "budget": {
       "share": 1,
@@ -125,21 +127,37 @@
   },
   "actions": [
     {
-      "command": "resume",
-      "cli": "dipo resume DIPO-655 --yes --office off_01JDIPSAUS0RCHESTRAT0R00 --budget",
+      "command": "work.resume",
+      "cli": "dipo resume DIPO-655 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D --yes",
       "key": "T",
       "label": "Top up and resume",
       "primary": true,
       "argv": [
         "resume",
         "DIPO-655",
-        "--yes",
         "--office",
-        "off_01JDIPSAUS0RCHESTRAT0R00",
-        "--budget"
+        "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
+        "--yes"
       ],
       "text": {
-        "position": "end"
+        "flag": "--note",
+        "required": true
+      },
+      "confirm": true,
+      "choice": {
+        "flag": "--budget",
+        "options": [
+          {
+            "label": "+25%",
+            "detail": "250k tokens · about one more loop",
+            "value": "+25%"
+          },
+          {
+            "label": "+50%",
+            "detail": "500k tokens · room for review fixes",
+            "value": "+50%"
+          }
+        ]
       }
     }
   ]

@@ -7,5 +7,9 @@
   "held": null,
   "paused": null,
   "spendToday": 0,
-  "calm": "Nothing running · 3 slots free · the last story merged at 09:20"
+  "calm": "Nothing running · 3 slots free · the last story merged at 09:20",
+  "later": {
+    "count": 0,
+    "text": null
+  }
 }

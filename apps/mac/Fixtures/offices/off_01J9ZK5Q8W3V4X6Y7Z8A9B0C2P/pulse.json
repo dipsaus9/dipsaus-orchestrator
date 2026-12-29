@@ -7,5 +7,9 @@
   "held": null,
   "paused": null,
   "spendToday": 1.2,
-  "calm": "Nothing running · a new office"
+  "calm": "Nothing running · a new office",
+  "later": {
+    "count": 4,
+    "text": "4 when you have a moment · proposals 2 · insight 1 · rule 1"
+  }
 }
