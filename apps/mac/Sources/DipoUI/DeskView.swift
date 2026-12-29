@@ -12,9 +12,9 @@ struct DeskView: View {
       if let desk = session.desk.value {
         content(desk)
       } else if let error = session.desk.error {
-        ReadFailure(error: error, argv: Argv.read(["desk"], office: session.officeId))
+        ReadFailure(error: error, argv: Argv.display(["desk"], office: session.officeId))
       } else {
-        Loading(argv: Argv.read(["desk"], office: session.officeId))
+        Loading(argv: Argv.display(["desk"], office: session.officeId))
       }
     }
   }
@@ -25,7 +25,8 @@ struct DeskView: View {
     if let calm = session.pulse.value?.calm { CalmPill(text: calm) }
     if let ask = session.deskFocus.current(in: items) ?? items.first {
       let index = items.firstIndex(of: ask) ?? 0
-      Text("\(index + 1) of \(items.count) for you · \(ask.laneText ?? ask.lane?.rawValue ?? "")")
+      let total = session.pulse.value?.forYou.map(String.init) ?? "?"
+      Text("\(index + 1) of \(total) for you · \(ask.laneText ?? ask.lane?.rawValue ?? "")")
         .font(.system(size: 12.5)).foregroundStyle(t.dim)
         .padding(.top, 22).padding(.bottom, 8)
       AskHero(session: session, ui: ui, ask: ask)
@@ -34,7 +35,7 @@ struct DeskView: View {
       NothingNeedsYou(session: session, folded: desk.folded)
     }
     if let error = session.desk.error {
-      ReadFailure(error: error, argv: Argv.read(["desk"], office: session.officeId))
+      ReadFailure(error: error, argv: Argv.display(["desk"], office: session.officeId))
         .padding(.top, 14)
     }
   }
@@ -54,7 +55,7 @@ struct DeskView: View {
           ui.laterOpen.toggle()
         } label: {
           HStack {
-            Text(foldedSummary(folded))
+            Text(session.pulse.value?.later?.text ?? "\(folded.count) when you have a moment")
             Spacer()
             Text(ui.laterOpen ? "hide" : "show").font(.system(size: 12))
           }
@@ -73,17 +74,6 @@ struct DeskView: View {
     }
     .padding(.top, 26)
     .opacity(ui.laterOpen ? 0.9 : 0.42)
-  }
-
-  private func foldedSummary(_ folded: [DeskItem]) -> String {
-    var order: [String] = []
-    var counts: [String: Int] = [:]
-    for item in folded {
-      if counts[item.kind] == nil { order.append(item.kind) }
-      counts[item.kind, default: 0] += 1
-    }
-    let kinds = order.map { "\($0.lowercased()) \(counts[$0] ?? 0)" }.joined(separator: " · ")
-    return "\(folded.count) when you have a moment · \(kinds)"
   }
 }
 
@@ -188,7 +178,7 @@ struct AskHero: View {
         ForEach(ask.actions) { action in
           CommandBar(argv: action.argv + (action.needsText ? ["…"] : []))
         }
-        CommandBar(argv: Argv.read(["desk"], office: session.officeId))
+        CommandBar(argv: Argv.display(["desk"], office: session.officeId))
       }
     }
     .padding(.top, 14)
@@ -223,7 +213,7 @@ private struct AnswerBlock: View {
       }
       FlowRow {
         KeyButton(
-          label: action.label, key: action.key ?? "⌘⏎", primary: true,
+          label: action.label, key: action.key ?? "⌘⏎", primary: action.isPrimary,
           running: session.isRunning(action.argv)
         ) { send(choice) }
         .keyboardShortcut(.return, modifiers: .command)
@@ -291,7 +281,7 @@ private struct NothingNeedsYou: View {
         .padding(.top, 28).padding(.bottom, 6)
       Text("When something waits on you, it shows here, one thing at a time.")
         .font(.system(size: 15)).foregroundStyle(t.dim)
-      CommandBar(argv: Argv.read(["desk"], office: session.officeId)).padding(.top, 30)
+      CommandBar(argv: Argv.display(["desk"], office: session.officeId)).padding(.top, 30)
     }
     .frame(maxWidth: .infinity)
   }

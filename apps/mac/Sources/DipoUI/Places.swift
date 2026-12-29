@@ -8,7 +8,7 @@ struct BriefingView: View {
   let session: DipoSession
 
   var body: some View {
-    let argv = Argv.read(["briefing", "--since", session.briefingSince], office: session.officeId)
+    let argv = Argv.display(["briefing", "--since", session.briefingSince], office: session.officeId)
     PlacePage {
       if let b = session.briefing.value {
         PageTitle(title: "While you were away", sub: subtitle(b))
@@ -73,7 +73,8 @@ struct BriefingView: View {
 
   private func subtitle(_ b: Briefing) -> String {
     guard let since = b.since else { return "Built from the change log, so it survives restarts" }
-    let minutes = Int(((b.at ?? Date().timeIntervalSince1970 * 1000) - since) / 60000)
+    guard let minutes = wholeNumber(((b.at ?? Date().timeIntervalSince1970 * 1000) - since) / 60000)
+    else { return "Built from the change log, so it survives restarts" }
     return
       "Since \(clock(since)) · \(minutes / 60) hours \(minutes % 60) minutes · built from the change log, so it survives restarts"
   }
@@ -96,7 +97,7 @@ struct HealthView: View {
   let ui: AppUI
 
   var body: some View {
-    let argv = Argv.read(["doctor"], office: nil)
+    let argv = Argv.display(["doctor"], office: nil)
     PlacePage {
       PageTitle(
         title: "Health", sub: "dipo itself, in plain words. Every line is the output of dipo doctor.")
@@ -132,18 +133,15 @@ private struct HealthRow: View {
       Text(part.name.capitalized).bold().foregroundStyle(t.hi).frame(width: 90, alignment: .leading)
       VStack(alignment: .leading, spacing: 4) {
         Text(part.text ?? "").fixedSize(horizontal: false, vertical: true)
-        if let fix = part.fix {
-          HStack(spacing: 10) {
-            if let text = fix.text { Text(text).foregroundStyle(t.dim) }
-            if !fix.argv.isEmpty {
-              let action = DipoAction(
-                key: fix.argv.first == "update" ? "U" : nil, label: "Run", argv: fix.argv)
-              KeyButton(
-                label: ShellLine.render(fix.argv), key: action.key,
-                running: session.isRunning(fix.argv)
-              ) {
-                ActionRunner.trigger(action, story: nil, session: session, ui: ui)
-              }
+        HStack(spacing: 10) {
+          if let line = part.fixText { Text(line).foregroundStyle(t.dim) }
+          if let fix = part.fix {
+            // A fix keeps the key the JSON gives and is always confirmed before it runs.
+            KeyButton(
+              label: fix.label == part.fixText ? ShellLine.render(fix.argv) : fix.label,
+              key: fix.key, running: session.isRunning(fix.argv)
+            ) {
+              ActionRunner.trigger(fix, story: nil, session: session, ui: ui, forceConfirm: true)
             }
           }
         }
@@ -169,7 +167,7 @@ struct PlanView: View {
   let session: DipoSession
 
   var body: some View {
-    let argv = Argv.read(["plan"], office: session.officeId)
+    let argv = Argv.display(["plan"], office: session.officeId)
     PlacePage {
       PageTitle(title: "Plan", sub: "The road ahead, and what is left in each milestone.")
       if let plan = session.plan.value {
@@ -184,7 +182,7 @@ struct PlanView: View {
               if let purpose = role.purpose {
                 Text(purpose).font(.system(size: 13)).padding(.top, 4)
               }
-              Text("\(role.done ?? 0) done · \(role.parked ?? 0) parked")
+              Text("\(q(role.done)) done · \(q(role.parked)) parked")
                 .font(.system(size: 12.5)).foregroundStyle(t.dim).padding(.top, 4)
             }
           }
@@ -214,8 +212,8 @@ struct PlanView: View {
     let total = max(done + flight + Double(m.left ?? 0), 1)
     let note =
       m.blockedBy.isEmpty
-      ? "\(m.left ?? 0) left"
-      : "\(m.left ?? 0) left · " + m.blockedBy.joined(separator: " · ")
+      ? "\(q(m.left)) left"
+      : "\(q(m.left)) left · " + m.blockedBy.joined(separator: " · ")
     return VStack(alignment: .leading, spacing: 6) {
       HStack {
         Text("\(m.id) \(m.title ?? "")").bold().foregroundStyle(t.hi)
@@ -244,7 +242,7 @@ struct InsightsView: View {
   private let stages = ["ready", "build", "review", "ci", "merge"]
 
   var body: some View {
-    let argv = Argv.read(["insights", "--days", "30"], office: session.officeId)
+    let argv = Argv.display(["insights", "--days", "30"], office: session.officeId)
     PlacePage {
       if let ins = session.insights.value {
         PageTitle(title: "Insights", sub: "Measured, not felt. Last \(ins.days ?? 30) days.")
@@ -256,9 +254,9 @@ struct InsightsView: View {
           }
         }
         SectionLabel("Rounds per story")
-        bars(ins.rounds.map { ($0.title, $0.count ?? 0) })
+        bars(ins.rounds.map { ($0.title, $0.count) })
         SectionLabel("Patterns in stopped runs")
-        bars(ins.patterns.map { (patternName($0.title), $0.count ?? 0) })
+        bars(ins.patterns.map { (patternName($0.title), $0.count) })
         ForEach(Array(ins.findings.dropFirst().enumerated()), id: \.offset) { _, f in
           Card {
             KindBadge(text: "Insight")
@@ -281,12 +279,13 @@ struct InsightsView: View {
     raw.replacingOccurrences(of: "-", with: " ").capitalized
   }
 
-  private func bars(_ rows: [(String, Int)]) -> some View {
-    let top = Double(rows.map(\.1).max() ?? 1)
+  private func bars(_ rows: [(String, Int?)]) -> some View {
+    let top = Double(rows.compactMap(\.1).max() ?? 1)
     return Card {
       VStack(spacing: 7) {
         ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-          BarRow(label: row.0, share: Double(row.1) / max(top, 1) * 0.6, value: "\(row.1)")
+          BarRow(
+            label: row.0, share: Double(row.1 ?? 0) / max(top, 1) * 0.6, value: q(row.1))
         }
       }
     }
@@ -302,14 +301,14 @@ struct InsightsView: View {
         }
       }
       ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-        let values = stages.map { row.ms?[$0] ?? 0 }
-        let top = max(values.max() ?? 1, 1)
+        let values = stages.map { row.ms?[$0] }
+        let top = max(values.compactMap { $0 }.max() ?? 1, 1)
         GridRow {
           Text(row.story).font(Fonts.mono(11.5)).foregroundStyle(t.dim)
             .frame(width: 90, alignment: .leading)
           ForEach(Array(values.enumerated()), id: \.offset) { _, v in
             RoundedRectangle(cornerRadius: 4)
-              .fill(t.acc.opacity(0.12 + 0.8 * v / top))
+              .fill(v == nil ? t.sel : t.acc.opacity(0.12 + 0.8 * (v ?? 0) / top))
               .frame(height: 28)
               .overlay(
                 Text(duration(v)).font(.system(size: 10.5)).foregroundStyle(t.hi.opacity(0.75)))
@@ -319,8 +318,8 @@ struct InsightsView: View {
     }
   }
 
-  private func duration(_ ms: Double) -> String {
-    let minutes = Int(ms / 60000)
+  private func duration(_ ms: Double?) -> String {
+    guard let minutes = wholeNumber(ms.map { $0 / 60000 }) else { return "?" }
     return minutes >= 60 ? "\(minutes / 60)h \(minutes % 60)m" : "\(minutes)m"
   }
 }
@@ -345,7 +344,8 @@ struct DaemonDownView: View {
 
   var body: some View {
     let part = session.doctor.value?.part("daemon")
-    let start = (part?.fix?.argv).flatMap { $0.isEmpty ? nil : $0 } ?? ["daemon", "start"]
+    // Only `daemon start` may start the daemon; no argv from the data replaces it.
+    let start = Argv.startDaemon
     VStack(spacing: 0) {
       Text("dipo isn't running").font(.system(size: 30, weight: .semibold)).foregroundStyle(t.hi)
         .padding(.bottom, 8)
@@ -417,3 +417,29 @@ struct NotFoundView: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
   }
 }
+
+/// No office is picked: `dipo offices` listed none or did not answer. Office reads wait.
+struct NoOfficeView: View {
+  @Environment(\.theme) private var t
+  let session: DipoSession
+
+  var body: some View {
+    VStack(spacing: 12) {
+      Text("No office yet").font(.system(size: 26, weight: .semibold)).foregroundStyle(t.hi)
+      Text(
+        session.offices.error?.message
+          ?? "dipo offices lists no office. Register a repository as an office, and it shows here."
+      )
+      .font(.system(size: 15)).foregroundStyle(t.dim).multilineTextAlignment(.center)
+      KeyButton(label: "Read again", primary: true) { Task { await session.bootstrap() } }
+      CommandBar("dipo offices --json")
+      CommandBar("dipo office open <path>")
+    }
+    .frame(maxWidth: 560)
+    .padding(.top, 90)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+  }
+}
+
+/// A count the JSON may leave out: "?" when it does, never a 0 the engine did not say.
+func q(_ value: Int?) -> String { value.map(String.init) ?? "?" }

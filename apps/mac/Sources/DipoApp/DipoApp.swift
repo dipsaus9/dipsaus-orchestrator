@@ -21,14 +21,29 @@ struct DipoMacApp: App {
       defaults: defaults,
       pinned: pins ?? (fixtures ? ["DIPO-643", "DIPO-641", "DIPO-535"] : []))
     _session = State(initialValue: session)
+    Self.startAppWork(session)
+  }
+
+  @MainActor private static var started = false
+
+  /// The work that runs for as long as the app does, window or not: the offices, the pulse (so
+  /// the menu bar count stays live; slower while the window is hidden) and the desk for the menu
+  /// bar list.
+  @MainActor private static func startAppWork(_ session: DipoSession) {
+    guard !started else { return }
+    started = true
+    Task { @MainActor in
+      await session.bootstrap()
+      async let pulse: Void = session.pollPulse()
+      async let background: Void = session.pollBackground()
+      _ = await (pulse, background)
+    }
   }
 
   var body: some Scene {
     Window("dipo", id: "main") {
       RootView(session: session, ui: ui)
         .frame(minWidth: 1100, minHeight: 700)
-        .task { await session.bootstrap() }
-        .task { await session.pollBackground() }
     }
     .windowStyle(.hiddenTitleBar)
     .defaultSize(width: 1440, height: 900)

@@ -17,10 +17,10 @@ struct StoryView: View {
         StoryContent(session: session, ui: ui, page: page)
       } else if let error = store.error {
         PageTitle(title: id)
-        ReadFailure(error: error, argv: Argv.read(["story", id], office: session.officeId))
+        ReadFailure(error: error, argv: Argv.display(["story", id], office: session.officeId))
       } else {
         PageTitle(title: id)
-        Loading(argv: Argv.read(["story", id], office: session.officeId))
+        Loading(argv: Argv.display(["story", id], office: session.officeId))
       }
     }
   }
@@ -84,7 +84,7 @@ private struct StoryContent: View {
       }
       .padding(.top, 18)
     }
-    CommandBar(argv: Argv.read(["story", page.story], office: session.officeId))
+    CommandBar(argv: Argv.display(["story", page.story], office: session.officeId))
   }
 
   private func nowCard(_ now: ToneText) -> some View {
@@ -220,9 +220,7 @@ private struct RoundTiles: View {
       if let review = rounds.reviewRounds {
         RoundTile(
           value: capped(review), label: "review rounds",
-          note: review.used == 0
-            ? "not reviewed yet" : (review.failed ?? 0) > 0 ? "\(review.failed ?? 0) blocked" : "approved",
-          noteColor: (review.failed ?? 0) > 0 ? t.acc : (review.used == 0 ? t.dim : t.ok),
+          note: review.note, noteColor: (review.failed ?? 0) > 0 ? t.acc : t.dim,
           meter: share(review))
       }
       if let fix = rounds.fixRounds {
@@ -236,14 +234,14 @@ private struct RoundTiles: View {
       if let ci = rounds.ciAttempts {
         RoundTile(
           value: capped(ci), label: "CI attempts",
-          note: ci.used == 0 ? "runs after review" : nil, meter: share(ci))
+          note: ci.note, meter: share(ci))
       }
       if let budget = rounds.budget {
         let parts = [
           pair(budget.minutes, budget.minuteCap, "min"), pair(budget.turns, budget.turnCap, "turns"),
         ].compactMap { $0 }.joined(separator: " · ")
         RoundTile(
-          value: budget.share.map { "\(Int(($0 * 100).rounded()))%" } ?? "?",
+          value: wholeNumber(budget.share.map { ($0 * 100).rounded() }).map { "\($0)%" } ?? "?",
           label: "budget used",
           note: parts.isEmpty
             ? "\(shortCount(budget.tokens)) of \(shortCount(budget.tokenLimit)) tokens" : parts,
@@ -261,8 +259,8 @@ private struct RoundTiles: View {
     return Double(used) / Double(cap)
   }
   private func pair(_ a: Double?, _ b: Double?, _ unit: String) -> String? {
-    guard let a, let b else { return nil }
-    return "\(Int(a)) of \(Int(b)) \(unit)"
+    guard let a = wholeNumber(a), let b = wholeNumber(b) else { return nil }
+    return "\(a) of \(b) \(unit)"
   }
 }
 
@@ -376,7 +374,7 @@ struct DiagnosisCard: View {
         Text("Recommended by rule\(rec.key.map { " (\($0))" } ?? ""): \(rule)")
           .font(.system(size: 12.5)).foregroundStyle(t.dim).padding(.top, 10)
       }
-      CommandBar(argv: Argv.read(["why", story], office: session.officeId))
+      CommandBar(argv: Argv.display(["why", story], office: session.officeId))
       LogsBlock(session: session, ui: ui, story: story)
     }
     .padding(.top, 10)
@@ -420,7 +418,7 @@ private struct LogsBlock: View {
         } else if let error = store.error {
           Text(error.message).font(.system(size: 12.5)).foregroundStyle(t.err).padding(.top, 10)
         }
-        CommandBar(argv: Argv.read(words, office: session.officeId))
+        CommandBar(argv: Argv.display(words, office: session.officeId))
       } else {
         Button("Show the log around the stop") {
           ui.showLogs.insert(story)

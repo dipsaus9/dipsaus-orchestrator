@@ -54,23 +54,29 @@ private struct Shell: View {
       .overlay(alignment: .bottom) { Toast(session: session) }
     }
     .background(t.bg)
+    .environment(ui)
     .focusable()
     .focusEffectDisabled()
     .focused($keysFocused)
     .onKeyPress(phases: .down) { press in handle(press) }
+    .background { if !isSnapshot { WindowVisibility(session: session) } }
     .task {
       if !isSnapshot { keysFocused = true }
     }
-    .task(id: PollKey(place: session.place, office: session.officeId, down: session.daemonDown))
-    {
-      guard !isSnapshot else { return }
+    .task(
+      id: PollKey(
+        place: session.place, office: session.officeId, down: session.daemonDown,
+        visible: session.windowVisible)
+    ) {
+      // The place polls only while the window is visible; the pulse polls for the whole app.
+      guard !isSnapshot, session.windowVisible else { return }
       await session.pollPlace()
     }
   }
 
   private func handle(_ press: KeyPress) -> KeyPress.Result {
     if press.key == .escape { return ui.closeOverlays() ? .handled : .ignored }
-    if ui.sheet != nil || ui.paletteOpen { return .ignored }
+    if ui.overlayOpen || ui.textFocused { return .ignored }
     if press.modifiers.contains(.command) { return .ignored }
     if session.place == .desk {
       let items = session.desk.value?.focused ?? []
@@ -84,17 +90,19 @@ private struct Shell: View {
       }
     }
     let typed = press.characters
-    guard typed.count == 1 else { return .ignored }
     if typed == "#" {
       ui.paletteQuery = "#"
       ui.paletteOpen = true
       return .handled
     }
-    for (action, story) in KeyContext.actions(session: session) where action.key == typed {
-      ActionRunner.trigger(action, story: story, session: session, ui: ui)
-      return .handled
-    }
-    return .ignored
+    let keyed = KeyContext.actions(session: session).map { ($0.action, $0) }
+    guard
+      let (action, entry) = ActionKeys.match(
+        typed, in: keyed, textFocused: ui.textFocused, overlayOpen: ui.overlayOpen)
+    else { return .ignored }
+    ActionRunner.trigger(
+      action, story: entry.story, session: session, ui: ui, forceConfirm: entry.forceConfirm)
+    return .handled
   }
 }
 
@@ -102,29 +110,92 @@ private struct PollKey: Hashable {
   var place: Place
   var office: String?
   var down: Bool
+  var visible: Bool
+}
+
+/// Tells the session whether the window is on screen: not closed, minimised, hidden or covered.
+private struct WindowVisibility: NSViewRepresentable {
+  let session: DipoSession
+
+  func makeNSView(context: Context) -> NSView {
+    let view = Probe()
+    view.onChange = { visible in
+      Task { @MainActor in
+        if session.windowVisible != visible { session.windowVisible = visible }
+      }
+    }
+    return view
+  }
+
+  func updateNSView(_ nsView: NSView, context: Context) {}
+
+  final class Probe: NSView {
+    var onChange: ((Bool) -> Void)?
+    private var observers: [NSObjectProtocol] = []
+
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      for o in observers { NotificationCenter.default.removeObserver(o) }
+      observers = []
+      guard let window else {
+        onChange?(false)
+        return
+      }
+      let names: [Notification.Name] = [
+        NSWindow.didChangeOcclusionStateNotification, NSWindow.didMiniaturizeNotification,
+        NSWindow.didDeminiaturizeNotification, NSWindow.willCloseNotification,
+      ]
+      for name in names {
+        observers.append(
+          NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) {
+            [weak self] note in
+            let closing = note.name == NSWindow.willCloseNotification
+            self?.report(closing: closing)
+          })
+      }
+      report(closing: false)
+    }
+
+    private func report(closing: Bool) {
+      guard let window, !closing else {
+        onChange?(false)
+        return
+      }
+      onChange?(window.occlusionState.contains(.visible) && !window.isMiniaturized)
+    }
+  }
+}
+
+/// An action the keys reach on the place on screen, with its story and whether the app always
+/// confirms it.
+struct KeyedAction {
+  var action: DipoAction
+  var story: String?
+  var forceConfirm = false
 }
 
 /// The actions the keys reach on the place on screen, first match wins.
 @MainActor
 enum KeyContext {
-  static func actions(session: DipoSession) -> [(DipoAction, String?)] {
+  static func actions(session: DipoSession) -> [KeyedAction] {
     switch session.place {
     case .desk:
       let items = session.desk.value?.focused ?? []
       guard let ask = session.deskFocus.current(in: items) else { return [] }
-      return ask.actions.map { ($0, ask.story) }
+      return ask.actions.map { KeyedAction(action: $0, story: ask.story) }
     case .board:
       guard let board = session.board.value else { return [] }
-      return (board.ready + board.notReady).flatMap { row in row.actions.map { ($0, row.story) } }
+      return (board.ready + board.notReady).flatMap { row in
+        row.actions.map { KeyedAction(action: $0, story: row.story) }
+      }
     case .story(let id):
       guard let page = session.story(id).value else { return [] }
       let diag = page.diagnosis?.actions ?? []
-      return (diag + page.buttonActions).map { ($0, id) }
+      return (diag + page.buttonActions).map { KeyedAction(action: $0, story: id) }
     case .health:
+      // A doctor fix keeps the key the JSON gives (none is made up here) and is always confirmed.
       return (session.doctor.value?.parts ?? []).compactMap { part in
-        guard let fix = part.fix, !fix.argv.isEmpty else { return nil }
-        let key = fix.argv.first == "update" ? "U" : nil
-        return (DipoAction(key: key, label: fix.text ?? "Fix", argv: fix.argv), nil)
+        part.fix.map { KeyedAction(action: $0, story: nil, forceConfirm: true) }
       }
     default:
       return []
@@ -156,7 +227,7 @@ private struct TopBar: View {
         ui.officesOpen.toggle()
       } label: {
         HStack(spacing: 4) {
-          Text(session.currentOffice?.name ?? session.pulse.value?.office ?? "office")
+          Text(session.currentOffice?.name ?? session.pulse.value?.office ?? "no office")
           Text("⌄").foregroundStyle(t.dim)
         }
         .font(.system(size: 13))
@@ -339,8 +410,10 @@ private struct MainArea: View {
 
   var body: some View {
     Group {
-      if session.pulse.error == .binaryNotFound {
+      if session.pulse.error == .binaryNotFound || session.offices.error == .binaryNotFound {
         NotFoundView(session: session)
+      } else if session.noOffice, session.place != .health {
+        NoOfficeView(session: session)
       } else if session.daemonDown {
         DaemonDownView(session: session, ui: ui)
       } else if session.updating {

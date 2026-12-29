@@ -176,16 +176,21 @@ struct Palette: View {
           badge: nil
         ) { session.place = place })
     }
-    for (action, story) in KeyContext.actions(session: session)
-    where lower.isEmpty || action.label.lowercased().contains(lower)
-      || action.commandLine.lowercased().contains(lower)
+    for entry in KeyContext.actions(session: session)
+    where lower.isEmpty || entry.action.label.lowercased().contains(lower)
+      || entry.action.commandLine.lowercased().contains(lower)
     {
+      let action = entry.action
+      let story = entry.story
       out.append(
         Entry(
           id: "act-\(action.id)", group: "Actions", key: action.key ?? "",
           title: action.label + (story.map { " · \($0)" } ?? ""),
           detail: action.commandLine, badge: nil
-        ) { ActionRunner.trigger(action, story: story, session: session, ui: ui) })
+        ) {
+          ActionRunner.trigger(
+            action, story: story, session: session, ui: ui, forceConfirm: entry.forceConfirm)
+        })
     }
     if lower.isEmpty || "health check doctor".contains(lower) {
       out.append(
@@ -248,9 +253,18 @@ struct OfficesPopover: View {
   }
 
   private func line(_ o: Office) -> String {
-    let waits =
-      (o.forYou ?? 0) > 0 ? "▲ \(o.forYou ?? 0) for you" : "✓ nothing for you"
-    let runs = (o.running ?? 0) > 0 ? "\(o.running ?? 0) running" : "nothing running"
+    let waits: String =
+      switch o.forYou {
+      case nil: "? for you"
+      case 0?: "✓ nothing for you"
+      case let n?: "▲ \(n) for you"
+      }
+    let runs: String =
+      switch o.running {
+      case nil: "? running"
+      case 0?: "nothing running"
+      case let n?: "\(n) running"
+      }
     return "\(waits) · \(runs)"
   }
 }
@@ -295,8 +309,9 @@ struct ChatInspector: View {
   }
 }
 
-/// The sheet for an action that takes text (send back, a resume note, a top-up) or asks to
-/// confirm. It shows the exact command that will run.
+/// The sheet for an action that takes text (send back, a resume note), a choice (a top-up's
+/// `--budget`) or asks to confirm. It shows the exact command that will run, and runs nothing
+/// until the maintainer presses its button.
 struct ActionSheetView: View {
   @Environment(\.theme) private var t
   let session: DipoSession
@@ -305,9 +320,10 @@ struct ActionSheetView: View {
 
   var body: some View {
     let action = pending.action
-    let text = Binding(
-      get: { ui.sheet?.text ?? "" }, set: { ui.sheet?.text = $0 })
-    let argv = Argv.action(action, text: text.wrappedValue) ?? action.argv + ["…"]
+    let text = Binding(get: { ui.sheet?.text ?? "" }, set: { ui.sheet?.text = $0 })
+    let chosen = ui.sheet?.choice
+    let ready = Argv.action(action, text: text.wrappedValue, choice: chosen)
+    let preview = ready ?? previewArgv(action, text: text.wrappedValue, choice: chosen)
     ZStack(alignment: .top) {
       t.overlay.onTapGesture { ui.sheet = nil }
       VStack(alignment: .leading, spacing: 0) {
@@ -316,29 +332,32 @@ struct ActionSheetView: View {
           .padding(.top, 6).padding(.bottom, 10)
           .fixedSize(horizontal: false, vertical: true)
         if !pending.confirmOnly {
-          if isBudget {
-            ForEach(["+25%", "+50%"], id: \.self) { preset in
-              OptionRow(label: preset, selected: text.wrappedValue == preset) {
-                text.wrappedValue = preset
+          if let choice = action.choice {
+            ForEach(Array(choice.options.enumerated()), id: \.offset) { _, option in
+              OptionRow(label: option.label, detail: option.detail, selected: chosen == option.value)
+              {
+                ui.sheet?.choice = option.value
               }
               .padding(.bottom, 7)
             }
-          } else {
-            TextBox(placeholder: placeholder, text: text, height: 74)
+          }
+          if action.needsText {
+            TextBox(
+              placeholder: action.textRequired ? "Your note (required)" : "Your note (optional)",
+              text: text, height: 74)
           }
         }
-        CommandBar(argv: argv)
+        CommandBar(argv: preview)
         HStack(spacing: 8) {
           Spacer()
           KeyButton(label: "Cancel") { ui.sheet = nil }
           KeyButton(
-            label: action.label.replacingOccurrences(of: "…", with: ""), key: "⌘⏎", primary: true,
-            running: session.isRunning(argv),
-            disabled: !pending.confirmOnly && Argv.action(action, text: text.wrappedValue) == nil
+            label: buttonLabel, key: "⌘⏎", primary: true,
+            running: session.isRunning(preview), disabled: ready == nil
           ) {
-            let typed = pending.confirmOnly ? nil : text.wrappedValue
+            let typed = text.wrappedValue
             ui.sheet = nil
-            Task { await session.perform(action, text: typed) }
+            Task { await session.perform(action, text: typed, choice: chosen) }
           }
           .keyboardShortcut(.return, modifiers: .command)
         }
@@ -346,7 +365,9 @@ struct ActionSheetView: View {
       }
       .padding(.horizontal, 20).padding(.vertical, 18)
       .frame(width: 560)
-      .background(t.card, in: UnevenRoundedRectangle(bottomLeadingRadius: 12, bottomTrailingRadius: 12))
+      .background(
+        t.card, in: UnevenRoundedRectangle(bottomLeadingRadius: 12, bottomTrailingRadius: 12)
+      )
       .overlay(
         UnevenRoundedRectangle(bottomLeadingRadius: 12, bottomTrailingRadius: 12).stroke(t.line)
       )
@@ -354,23 +375,37 @@ struct ActionSheetView: View {
     }
   }
 
-  private var isBudget: Bool { pending.action.argv.last == "--budget" || pending.action.text?.flag == "--budget" }
+  /// The command with a placeholder for what is still missing.
+  private func previewArgv(_ action: DipoAction, text: String, choice: String?) -> [String] {
+    var argv = action.argv
+    if let flag = action.choice?.flag { argv += [flag, choice ?? "…"] }
+    if action.needsText {
+      let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+      let shown = typed.isEmpty ? "…" : typed
+      if let flag = action.text?.flag { argv += [flag, shown] } else { argv.append(shown) }
+    }
+    return argv
+  }
+
+  /// A fix from an older binary has only its line as label; the button then just says Run.
+  private var labelIsNote: Bool { pending.action.note != nil && pending.action.label == pending.action.note }
+
+  private var buttonLabel: String {
+    labelIsNote ? "Run" : pending.action.label.replacingOccurrences(of: "…", with: "")
+  }
 
   private var title: String {
-    let label = pending.action.label.replacingOccurrences(of: "…", with: "")
+    let label = labelIsNote ? "Run this fix" : pending.action.label.replacingOccurrences(of: "…", with: "")
     return [label, pending.story].compactMap { $0 }.joined(separator: " · ")
   }
 
   private var explanation: String {
+    if let consequence = pending.action.consequence { return consequence }
+    if let note = pending.action.note { return note }
     if pending.confirmOnly { return "This runs the command below. Go ahead?" }
-    if isBudget { return "A top-up lets the same session go on with its context." }
-    if pending.action.text?.flag == "--note" {
-      return "One sentence is enough. It goes to the worker as your words."
+    if pending.action.choice != nil {
+      return "Choose one; the command below shows what runs."
     }
     return "Your text goes with the command below, as your words."
-  }
-
-  private var placeholder: String {
-    pending.action.text?.flag == "--note" ? "Why, in one sentence" : "Your text"
   }
 }

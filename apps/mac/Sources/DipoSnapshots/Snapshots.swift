@@ -57,7 +57,9 @@ struct Snapshots {
     Scene(name: "20-story-done", state: "story-done", place: .story("DIPO-641")),
     Scene(name: "21-story-budget", place: .story("DIPO-655")) { session, ui in
       if let action = session.story("DIPO-655").value?.actions.first {
-        ui.sheet = PendingAction(action: action, story: "DIPO-655", text: "+50%", confirmOnly: false)
+        ui.sheet = PendingAction(
+          action: action, story: "DIPO-655", text: "Keep going; criteria 1 and 2 are met.",
+          choice: "+50%", confirmOnly: false)
       }
     },
     Scene(name: "23-chat", place: .story("DIPO-643")) { _, ui in ui.chatOpen = true },
@@ -68,13 +70,19 @@ struct Snapshots {
     Scene(name: "25-offices", place: .desk) { _, ui in ui.officesOpen = true },
     Scene(name: "26-daemon-down", state: "daemon-stopped", place: .desk),
     Scene(name: "27-updating", state: "updating", place: .desk),
-    Scene(name: "28-first-run", office: "off_01JPRESENTAT10NS000000000", place: .desk),
+    Scene(name: "28-first-run", office: "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C2P", place: .desk),
     Scene(name: "30-health-problem", state: "health-problem", place: .health),
     Scene(name: "32-action-failed", place: .board) { session, _ in
       if let action = session.board.value?.notReady.last?.actions.first {
         await session.perform(action)
       }
     },
+    Scene(name: "34-health-fix-confirm", place: .health) { session, ui in
+      if let fix = session.doctor.value?.part("daemon")?.fix {
+        ui.sheet = PendingAction(action: fix, story: nil, confirmOnly: true)
+      }
+    },
+    Scene(name: "35-no-office", state: "no-office", place: .desk),
     Scene(name: "33-story-535-log", place: .story("DIPO-535")) { session, ui in
       ui.showLogs.insert("DIPO-535")
       await session.logs("DIPO-535").refresh()

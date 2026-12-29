@@ -20,7 +20,7 @@ struct BoardView: View {
     }
   }
 
-  private var argv: [String] { Argv.read(["board"], office: session.officeId) }
+  private var argv: [String] { Argv.display(["board"], office: session.officeId) }
 
   @ViewBuilder
   private func content(_ board: Board) -> some View {
@@ -40,7 +40,7 @@ struct BoardView: View {
         VStack(spacing: 4) {
           Text("No story in flight").font(.system(size: 18)).foregroundStyle(t.hi)
           if let slots = board.slots {
-            Text("\(slots.total - slots.used) of \(slots.total) slots free")
+            Text(slotsLine(slots))
               .font(.system(size: 13.5)).foregroundStyle(t.dim)
           }
         }
@@ -78,14 +78,22 @@ private struct SlotPills: View {
   let slots: Slots
   var body: some View {
     HStack(spacing: 6) {
-      ForEach(0..<max(slots.total, 0), id: \.self) { i in
-        RoundedRectangle(cornerRadius: 4).fill(i < slots.used ? t.acc : t.line)
-          .frame(width: 22, height: 8)
+      if let total = slots.total, let used = slots.used, (0...12).contains(total) {
+        ForEach(0..<total, id: \.self) { i in
+          RoundedRectangle(cornerRadius: 4).fill(i < used ? t.acc : t.line)
+            .frame(width: 22, height: 8)
+        }
       }
-      Text("\(max(slots.total - slots.used, 0)) of \(slots.total) slots free")
-        .font(.system(size: 12.5)).foregroundStyle(t.dim)
+      Text(slotsLine(slots)).font(.system(size: 12.5)).foregroundStyle(t.dim)
     }
   }
+}
+
+/// The slots as the engine gives them: its free count, else used of total, never a sum of ours.
+func slotsLine(_ slots: Slots) -> String {
+  let total = slots.total.map(String.init) ?? "?"
+  if let free = slots.free { return "\(free) of \(total) slots free" }
+  return "\(slots.used.map(String.init) ?? "?") of \(total) slots used"
 }
 
 private struct FlightTable: View {

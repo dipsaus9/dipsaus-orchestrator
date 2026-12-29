@@ -2,19 +2,25 @@ import DipoKit
 import Foundation
 import Observation
 
-/// An action waiting for the maintainer's text or confirmation in a sheet.
+/// An action waiting for the maintainer's text, choice or confirmation in a sheet.
 public struct PendingAction: Identifiable, Equatable {
   public let id = UUID()
   public var action: DipoAction
   public var story: String?
   public var text: String = ""
-  /// True for an action with `confirm: true` and no text: the sheet only asks to go ahead.
+  /// The chosen option's value, for an action with a `choice`.
+  public var choice: String?
+  /// True when the sheet only asks to go ahead (no text, no choice).
   public var confirmOnly: Bool
 
-  public init(action: DipoAction, story: String?, text: String = "", confirmOnly: Bool) {
+  public init(
+    action: DipoAction, story: String?, text: String = "", choice: String? = nil,
+    confirmOnly: Bool
+  ) {
     self.action = action
     self.story = story
     self.text = text
+    self.choice = choice
     self.confirmOnly = confirmOnly
   }
 }
@@ -36,6 +42,12 @@ public final class AppUI {
   public var showLogs: Set<String> = []
   public var moreOpen: Set<String> = []
   public var laterOpen = false
+  /// How many text fields and editors have the focus (0 or 1); single-letter keys wait while
+  /// one has it.
+  public var focusedInputs = 0
+
+  public var textFocused: Bool { focusedInputs > 0 }
+  public var overlayOpen: Bool { sheet != nil || paletteOpen }
 
   public init() {}
 
@@ -60,41 +72,26 @@ public final class AppUI {
   }
 }
 
-/// Commands that only read: an action naming one opens its place instead of running it.
-enum ReadCommand {
-  static func place(for argv: [String]) -> Place? {
-    guard let first = argv.first else { return nil }
-    let positional = argv.dropFirst().first { !$0.hasPrefix("-") }
-    switch first {
-    case "story", "why": return positional.map(Place.story)
-    case "desk": return .desk
-    case "board": return .board
-    case "doctor": return .health
-    case "plan": return .plan
-    case "insights": return .insights
-    case "briefing": return .briefing
-    default: return nil
-    }
-  }
-}
-
 @MainActor
 enum ActionRunner {
-  /// What pressing an action's button or key does: open a read, ask for text, ask to confirm, or
-  /// run it.
-  static func trigger(_ action: DipoAction, story: String?, session: DipoSession, ui: AppUI) {
-    if let place = ReadCommand.place(for: action.argv) {
+  /// What pressing an action's button or key does, as `ActionPlan` decides it: open a read, ask
+  /// for text or a choice, ask to confirm, or run. `forceConfirm` is for a doctor fix, which the
+  /// app always confirms.
+  static func trigger(
+    _ action: DipoAction, story: String?, session: DipoSession, ui: AppUI,
+    forceConfirm: Bool = false
+  ) {
+    switch ActionPlan.decide(action, forceConfirm: forceConfirm) {
+    case .open(let place):
       session.place = place
-      return
-    }
-    if action.needsText {
-      ui.sheet = PendingAction(action: action, story: story, confirmOnly: false)
-      return
-    }
-    if action.needsConfirm {
+    case .ask:
+      ui.sheet = PendingAction(
+        action: action, story: story, choice: action.choice?.options.first?.value,
+        confirmOnly: false)
+    case .confirm:
       ui.sheet = PendingAction(action: action, story: story, confirmOnly: true)
-      return
+    case .run:
+      Task { await session.perform(action) }
     }
-    Task { await session.perform(action) }
   }
 }

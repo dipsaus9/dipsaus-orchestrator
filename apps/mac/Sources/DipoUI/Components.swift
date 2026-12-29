@@ -375,6 +375,9 @@ struct PlaceScroll<Content: View>: View {
 struct TextBox: View {
   @Environment(\.theme) private var t
   @Environment(\.isSnapshot) private var isSnapshot
+  /// Told while this editor has the focus, so single-letter action keys wait (ActionKeys).
+  @Environment(AppUI.self) private var ui: AppUI?
+  @FocusState private var focused: Bool
   let placeholder: String
   @Binding var text: String
   var height: CGFloat = 64
@@ -389,6 +392,14 @@ struct TextBox: View {
       } else {
         TextEditor(text: $text)
           .scrollContentBackground(.hidden)
+          .focused($focused)
+          .onChange(of: focused) { _, now in
+            guard let ui else { return }
+            ui.focusedInputs = max(0, ui.focusedInputs + (now ? 1 : -1))
+          }
+          .onDisappear {
+            if focused, let ui { ui.focusedInputs = max(0, ui.focusedInputs - 1) }
+          }
           .padding(.horizontal, 6).padding(.vertical, 7)
         if text.isEmpty {
           Text(placeholder).foregroundStyle(t.dim).padding(.horizontal, 11).padding(.vertical, 9)
