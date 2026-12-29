@@ -4,373 +4,561 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>dipo v3 design</title>
-<meta name="claude:search" content="A design direction for dipo, a terminal tool that runs AI coding agents for one developer. It shows mock terminal screens and a local web view: a decision desk, a board of stories by stage, a story page from idea to merge, a diagnosis of why work stopped, a briefing after being away, and a health page. Also called a UX spec, control room or mission control mockup.">
+<meta name="claude:search" content="The design document for dipo v3, a native Mac app that runs AI coding agents for one developer, plus a clickable prototype. It explains the problem with figures, the idea of the pass, ten principles and the architecture, then shows each screen in a Mac window: a focused desk, a board with stories ready to start, story pages with rounds and steering, a diagnosis, a briefing, health, shaping, plan, insights and the menu bar. Also called a UX spec, design review or product pitch.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
---bg:light-dark(#f6f4f1,#1c1b19);--fg:light-dark(#2d2b2b,#ddd8cf);--hi:light-dark(#141312,#f6f2ea);--dim:light-dark(#6e6a66,#8f8a82);
---faint:light-dark(#d3cfca,#3d3a35);--acc:light-dark(#7d5411,#e1ad66);--ok:light-dark(#3f6b2f,#a3c48e);--err:light-dark(#a33a2b,#e58b78);
---sel:light-dark(#ebe6de,#2a2824);--term:light-dark(#fbfaf8,#141311);--paper:light-dark(#ffffff,#24221f);--blue:light-dark(#3654c9,#b1b9f9)}
+--bg:light-dark(#f6f4f1,#1c1b19);--paper:light-dark(#fbfaf8,#201f1c);--card:light-dark(#ffffff,#26241f);--line:light-dark(#e2ddd6,#36332d);
+--fg:light-dark(#2d2b2b,#ddd8cf);--hi:light-dark(#141312,#f6f2ea);--dim:light-dark(#6e6a66,#8f8a82);
+--acc:light-dark(#8a5d12,#e1ad66);--accbg:light-dark(#f6ead6,#3a2f1f);--ok:light-dark(#3f6b2f,#a3c48e);--okbg:light-dark(#e6efe0,#253021);
+--err:light-dark(#a33a2b,#e58b78);--errbg:light-dark(#f6e2dd,#3a2420);--blue:light-dark(#3654c9,#b1b9f9);--sel:light-dark(#ece7df,#2c2a25);
+--wall:linear-gradient(160deg,light-dark(#cdd8e3,#1d2631),light-dark(#eadccb,#2b2219));
+--sys:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:72px}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 Inter,system-ui,sans-serif}
-.band{padding-block:clamp(28px,4vw,64px);padding-inline:max(5vw,16px)}
-.wrap{max-width:1240px;margin:0 auto}
-h1{font-size:clamp(34px,5vw,52px);line-height:1.05;color:var(--hi);margin:0 0 14px;letter-spacing:-.01em}
-h2{font-size:clamp(26px,3.2vw,36px);line-height:1.1;color:var(--hi);margin:0 0 10px}
-h3{font-size:18px;color:var(--hi);margin:18px 0 6px}
-p{max-width:68ch;margin:0 0 12px}
-.lead{font-size:18px;max-width:62ch}
-.quote{border-left:3px solid var(--acc);padding-left:14px;color:var(--hi);font-size:17px;max-width:64ch}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 var(--sys)}
+a{color:inherit}button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,summary:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+code,.mono{font-family:var(--mono);font-size:.86em}
+.docnav{position:sticky;top:0;z-index:4;display:flex;gap:18px;align-items:center;padding:10px max(4vw,16px);background:light-dark(rgba(246,244,241,.9),rgba(28,27,25,.9));backdrop-filter:blur(16px);border-bottom:1px solid var(--line);overflow-x:auto;white-space:nowrap;font-size:14px}
+.docnav b{color:var(--hi)}.docnav a{text-decoration:none;color:var(--dim);flex:none}.docnav a:hover{color:var(--acc)}
+.docnav .try{margin-left:auto;color:var(--card);background:var(--acc);padding:6px 14px;border-radius:8px;font-weight:600}
+.band{padding:clamp(40px,6vw,88px) max(4vw,16px)}
+.band.alt{background:var(--paper);border-block:1px solid var(--line)}
+.wrap{max-width:1180px;margin:0 auto}
+h1.title{font-size:clamp(40px,6vw,64px);line-height:1.02;color:var(--hi);margin:0 0 16px;letter-spacing:-.02em}
+h2{font-size:clamp(28px,3.6vw,40px);line-height:1.08;color:var(--hi);margin:0 0 14px;letter-spacing:-.01em}
+h3{font-size:19px;color:var(--hi);margin:0 0 6px}
+p{margin:0 0 14px;max-width:68ch}
+.lead{font-size:clamp(18px,2vw,21px);max-width:58ch}
+.quote{border-left:3px solid var(--acc);padding:4px 0 4px 18px;font-size:clamp(18px,2vw,22px);color:var(--hi);max-width:60ch;margin:24px 0 8px}
 .src{font-size:13px;color:var(--dim)}
-.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,48px);align-items:center}
-@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
-.term{background:var(--term);border:1px solid var(--faint);border-radius:10px;overflow:hidden;box-shadow:0 18px 40px -24px rgba(0,0,0,.45)}
-.term .bar{display:flex;gap:6px;padding:9px 12px;border-bottom:1px solid var(--faint);font:12px Inter,sans-serif;color:var(--dim);align-items:center}
-.term .bar i{width:10px;height:10px;border-radius:50%;background:var(--faint);display:inline-block}
-.term .bar b{margin-left:8px;font-weight:600}
-pre{margin:0;padding:14px 16px;overflow-x:auto;font:13px/1.5 'JetBrains Mono',ui-monospace,monospace;color:var(--fg)}
-.hi{color:var(--hi);font-weight:700}.d{color:var(--dim)}.f{color:var(--faint)}.a{color:var(--acc)}.ok{color:var(--ok)}.e{color:var(--err)}.s{background:var(--sel);display:inline-block;width:100%}.u{text-decoration:underline}.b{color:var(--blue)}
-.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
-@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
-.alt{background:var(--sel)}
-.pr{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:4px 10px;margin:0;padding:0;list-style:none;max-width:80ch}
-.pr li{display:contents}.pr .n{color:var(--acc);font-weight:700;font-size:20px;line-height:1.3}.pr .t{padding-bottom:10px}.pr .t b{color:var(--hi)}
-.nav{display:flex;gap:16px;overflow-x:auto;padding:12px max(5vw,16px);border-bottom:1px solid var(--faint);font-size:14px;white-space:nowrap}
-.nav a{color:var(--dim);text-decoration:none;flex:none}.nav a:hover{color:var(--acc)}
-.why{font-size:15px}.why b{color:var(--hi)}
-.browser{background:var(--paper);border:1px solid var(--faint);border-radius:10px;overflow:hidden;box-shadow:0 18px 40px -24px rgba(0,0,0,.45)}
-.browser .url{padding:8px 12px;border-bottom:1px solid var(--faint);font:12px 'JetBrains Mono',monospace;color:var(--dim);display:flex;gap:8px;align-items:center}
-.browser .url span{background:var(--bg);padding:3px 10px;border-radius:6px;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.page{padding:18px 20px;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px}
-@media(max-width:700px){.page{grid-template-columns:minmax(0,1fr)}}
-.page h4{margin:0 0 4px;color:var(--hi);font-size:17px}.page .meta{font-size:13px;color:var(--dim);margin-bottom:12px}
-.tl{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 14px;font-size:12px}
-.tl span{padding:3px 8px;border-radius:99px;background:var(--sel);color:var(--dim)}.tl .done{color:var(--ok)}.tl .now{background:var(--acc);color:var(--paper);font-weight:600}
-.crit{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:6px 10px;font-size:14px;margin-bottom:14px}
-.crit .st{font-weight:600;font-size:12px;padding-top:2px}.crit .p{color:var(--ok)}.crit .c{color:var(--acc)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:24px;margin:40px 0 8px}
+.fig b{display:block;font-size:clamp(36px,4.6vw,52px);line-height:1;color:var(--acc);font-weight:700;letter-spacing:-.02em}
+.fig span{display:block;margin-top:8px;font-size:15px;max-width:26ch}
+.split{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:center}
+.split.rev{grid-template-columns:minmax(0,7fr) minmax(0,4fr)}
+@media(max-width:980px){.split,.split.rev{grid-template-columns:minmax(0,1fr)}.split.rev>:first-child{order:2}}
+.pts{list-style:none;padding:0;margin:16px 0 0}.pts li{padding:9px 0;border-top:1px solid var(--line);font-size:15px}.pts b{color:var(--hi)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}.chips code{background:var(--sel);border-radius:6px;padding:3px 8px;font-size:12.5px}
+.pr{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:4px 40px;margin-top:20px}
+.pr div{padding:14px 0;border-top:1px solid var(--line)}.pr .n{color:var(--acc);font-weight:700;margin-right:8px}.pr b{color:var(--hi)}.pr p{font-size:15px;margin:4px 0 0}
+.dec{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:20px}
+.dec div{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--card);font-size:15px}
+.dec .st{font:600 11px var(--mono);padding:2px 7px;border-radius:5px;margin-bottom:8px;display:inline-block}
+.dec .st.d{background:var(--okbg);color:var(--ok)}.dec .st.o{background:var(--accbg);color:var(--acc)}.dec b{color:var(--hi)}
+svg text{font-family:var(--sys)}.diagram{width:100%;height:auto;display:block}
+.stage{background:var(--wall);border-radius:18px;padding:clamp(10px,2.4vw,30px)}
+.mac{border-radius:11px;overflow:hidden;border:1px solid light-dark(rgba(0,0,0,.16),rgba(255,255,255,.12));box-shadow:0 28px 60px -24px rgba(0,0,0,.55);background:var(--bg);color:var(--fg);font:14px/1.5 var(--sys);display:flex;flex-direction:column}
+.fit{position:relative;width:100%;aspect-ratio:1440/900;overflow:hidden;border-radius:12px}
+.fit>.mac,.fit>.scene{position:absolute;top:0;left:0;width:1440px;height:900px;transform-origin:0 0}
+.scene{background:var(--wall);font:14px/1.5 var(--sys)}
+.scene .osbar{display:flex;gap:18px;align-items:center;height:30px;padding:0 16px;background:light-dark(rgba(255,255,255,.55),rgba(20,20,20,.55));backdrop-filter:blur(20px);font-size:13px;color:var(--hi)}
+.scene .osbar b{font-weight:700}.scene .osbar .r{margin-left:auto;display:flex;gap:16px;align-items:center}
+.scene .osbar .me{background:light-dark(rgba(0,0,0,.12),rgba(255,255,255,.18));border-radius:5px;padding:0 8px;font-weight:600}
+.scene .behind{position:absolute;left:130px;top:80px;width:1000px;height:700px;opacity:.55;filter:saturate(.6)}
+.scene .behind>.mac{width:1440px;height:1000px;transform:scale(.6944);transform-origin:0 0}
+.scene .pop{position:absolute;right:118px;top:36px;margin:0;width:360px}
+.scene .notif{position:absolute;right:16px;top:300px;margin:0;width:370px}
+.sec .head{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,4fr);gap:clamp(20px,4vw,56px);align-items:start;margin-bottom:28px}
+@media(max-width:980px){.sec .head{grid-template-columns:minmax(0,1fr)}}
+.sec .links{display:flex;gap:16px;flex-wrap:wrap;margin-top:14px;font-size:15px}
+body.frame{margin:0;padding:0;background:var(--bg);overflow:hidden}
+body.frame .docnav,body.frame .doc,body.frame #proto,body.frame #present{display:none}
+#frames{display:none}body.frame #frames{display:block}
+.one{width:1440px;height:900px;position:relative;overflow:hidden;break-after:page}
+.one>.mac{width:1440px;height:900px;border-radius:0;border:0;box-shadow:none}
+.one>.scene{width:1440px;height:900px}
+@page{size:1440px 900px;margin:0}
+.sheetbg{position:absolute;inset:0;background:rgba(0,0,0,.32);display:flex;justify-content:center;align-items:flex-start;padding-top:0;z-index:4}
+.sheet{width:560px;background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;padding:18px 20px;box-shadow:0 24px 50px -20px rgba(0,0,0,.6)}
+.ta{width:100%;margin-top:10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:9px 11px;font:14px/1.5 var(--sys);color:var(--fg);resize:none;height:74px}
+.banner{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:10px;background:var(--accbg);border:1px solid color-mix(in srgb,var(--acc) 40%,transparent);font-size:13.5px;margin-bottom:14px}
+.banner.q{background:var(--sel);border-color:var(--line)}
+.field{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:2px 10px;background:var(--bg)}
+.chk{display:block;padding:3px 0 3px 24px;position:relative}.chk::before{content:"";position:absolute;left:0;top:6px;width:14px;height:14px;border:1.5px solid var(--dim);border-radius:4px}
+.chk.on::before{background:var(--acc);border-color:var(--acc)}.chk.on::after{content:"✓";position:absolute;left:3px;top:2px;font-size:11px;color:var(--card)}
+.pal{width:640px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;box-shadow:0 30px 60px -20px rgba(0,0,0,.6)}
+.palin{font-size:20px;padding:8px 10px 12px;border-bottom:1px solid var(--line);color:var(--hi)}.caret{display:inline-block;width:2px;height:22px;background:var(--acc);vertical-align:-4px;margin-left:2px}
+.pg{font-size:11px;color:var(--dim);font-weight:600;margin:10px 8px 4px}
+.pi{display:grid;grid-template-columns:5.5em minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border-radius:8px;font-size:13.5px}.pi.on{background:var(--accbg)}
+.pop2{position:absolute;left:96px;top:4px;width:300px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 24px 50px -20px rgba(0,0,0,.6);z-index:4}
+.pop2 .pi{grid-template-columns:1.4em minmax(0,1fr)}
+.body.dim .sb{opacity:.45}
+.btn[disabled]{cursor:default}
+.legend{position:absolute;left:60px;bottom:60px;width:520px;font-size:15px;color:var(--hi);background:light-dark(rgba(255,255,255,.7),rgba(20,20,20,.6));border-radius:14px;padding:16px 20px}
+.legend p{margin:6px 0}
+.sgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-top:24px}
+@media(max-width:900px){.sgrid{grid-template-columns:minmax(0,1fr)}}
+.sgrid h3{font-size:16px;margin:12px 0 2px}.sgrid p{font-size:14px;margin:0;color:var(--dim)}
+body.present{background:#111;color:#eee;height:100vh;overflow:hidden}
+body.present .docnav,body.present .doc,body.present #proto{display:none}
+#present{display:none}body.present #present{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;gap:14px;padding:16px}
+#present .cap2{display:flex;gap:16px;align-items:baseline;width:var(--pw);color:#bbb;font-size:15px}
+#present .cap2 b{color:#fff;font-size:20px}#present .cap2 .nav2{margin-left:auto;display:flex;gap:8px}
+#present .nav2 a{color:#ddd;text-decoration:none;border:1px solid #444;border-radius:8px;padding:4px 12px}
+#present .fit{width:var(--pw);border-radius:14px;box-shadow:0 30px 80px -30px #000}
+#present .say{width:var(--pw);color:#aaa;font-size:15px;margin:0;max-width:none}
+.tb{display:flex;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid var(--line);background:light-dark(rgba(246,244,241,.94),rgba(38,36,32,.94));flex-wrap:wrap;font-size:13px}
+.lights{display:flex;gap:7px}.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.lights i:nth-child(1){background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.tb .office{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:2px 9px}
+.tb .pulse{display:flex;gap:11px;color:var(--dim);flex-wrap:wrap}.tb .pulse b{color:var(--acc)}
+.tb .jump{margin-left:auto;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:3px 10px;color:var(--dim);min-width:170px}
+.kbd{font:11px var(--mono);border:1px solid var(--line);border-radius:4px;padding:0 5px;color:var(--dim);background:var(--bg)}
+.body{display:grid;grid-template-columns:196px minmax(0,1fr);flex:1;min-height:0;position:relative}
+.sb{background:light-dark(rgba(232,228,222,.85),rgba(30,29,26,.8));border-right:1px solid var(--line);padding:10px 8px;overflow-y:auto;font-size:13px}
+.sb h6{margin:12px 8px 4px;font-size:11px;color:var(--dim);font-weight:600}
+.sb a{display:flex;gap:8px;align-items:center;padding:5px 8px;border-radius:6px;text-decoration:none;min-height:29px}
+.sb a .g{width:16px;text-align:center;color:var(--acc)}.sb a .t{flex:1}
+.sb a.on{background:light-dark(rgba(0,0,0,.09),rgba(255,255,255,.1));color:var(--hi);font-weight:600}
+.sb a:hover{background:light-dark(rgba(0,0,0,.05),rgba(255,255,255,.06))}
+.sb .n{font-size:11px;color:var(--dim);background:light-dark(rgba(0,0,0,.07),rgba(255,255,255,.09));border-radius:99px;padding:0 7px}.sb .n.a{color:#fff;background:var(--acc)}
+.main{overflow-y:auto;padding:20px clamp(14px,2.6vw,30px) 40px}
+@media(max-width:760px){body.proto .body{grid-template-columns:minmax(0,1fr)}body.proto .sb{display:none}body.proto .tb .jump{display:none}}
+.v h1{font-size:24px;line-height:1.15;color:var(--hi);margin:0 0 4px}
+.v .sub{color:var(--dim);margin:0 0 16px;font-size:13px}
+.v h4{font-size:13px;color:var(--dim);font-weight:600;margin:22px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+.kind{font:600 11px var(--mono);padding:2px 7px;border-radius:5px;background:var(--accbg);color:var(--acc);white-space:nowrap}
+.kind.ok{background:var(--okbg);color:var(--ok)}.kind.e{background:var(--errbg);color:var(--err)}.kind.q{background:var(--sel);color:var(--dim)}
+.ch{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.ch .w{margin-left:auto;font-size:12px;color:var(--dim)}
+.rows{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:5px 12px;margin-top:10px;font-size:13.5px}.rows .l{color:var(--dim)}
+.okt{color:var(--ok)}.at{color:var(--acc)}.et{color:var(--err)}.dimt{color:var(--dim)}.hit{color:var(--hi)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:7px;padding:6px 12px;font-size:13px;min-height:34px;display:inline-flex;align-items:center;gap:8px}
+.btn.p{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:600}.btn.p .kbd{color:var(--card);background:transparent;border-color:color-mix(in srgb,var(--card) 45%,transparent)}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border:1px solid var(--line);border-radius:9px;margin-top:7px;font-size:14px;cursor:pointer}
+.opt.on{border-color:var(--acc);background:var(--accbg)}
+.opt .r{width:15px;height:15px;border-radius:50%;border:2px solid var(--dim);margin-top:3px;flex:none}.opt.on .r{border-color:var(--acc);background:radial-gradient(var(--acc) 45%,transparent 50%)}
+.opt small{display:block;color:var(--dim);font-size:12.5px}
+.cli{display:flex;align-items:center;gap:8px;margin-top:12px;padding:5px 5px 5px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line);font:12px var(--mono);color:var(--dim);overflow-x:auto}
+.cli code{flex:1;white-space:nowrap;font-size:12px}.cli button{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:2px 9px;font:12px var(--sys);flex:none}
+.focus{max-width:700px;margin:0 auto}
+.calm{font-size:12.5px;color:var(--dim);padding:6px 11px;border-radius:99px;background:var(--sel);display:inline-flex;gap:8px;align-items:center}
+.count{margin:22px 0 8px;font-size:12.5px;color:var(--dim)}
+.hero{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 24px;box-shadow:0 16px 36px -26px rgba(0,0,0,.45)}
+.hero .q{font-size:23px;line-height:1.2;margin:12px 0 6px;color:var(--hi);font-weight:600}
+.hero .why{margin:0;font-size:14.5px}
+.more{margin-top:14px;font-size:13.5px}.more summary{color:var(--dim);cursor:pointer}
+.later{margin-top:26px;opacity:.42;transition:opacity .2s}.later:hover,.later:focus-within{opacity:.85}
+.later .lab{font-size:12px;color:var(--dim);margin:0 0 4px}
+.next{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;padding:9px 10px;border:0;border-top:1px solid var(--line);background:none;font-size:13.5px}
+.next .w{margin-left:auto;font-size:12px;color:var(--dim)}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:13px;min-width:720px}
+th{font-size:11.5px;font-weight:500;color:var(--dim);text-align:left;padding:8px 11px;border-bottom:1px solid var(--line)}
+td{padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}tr:last-child td{border-bottom:0}
+tr.quiet td{color:var(--dim)}td.id{font-family:var(--mono);font-size:12.5px;white-space:nowrap}
+.rs{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 14px;border-top:1px solid var(--line)}
+.rs:first-child{border-top:0}.rs .t{font-size:13.5px}.rs .t small{display:block;color:var(--dim);font-size:12.5px}.rs.up{background:var(--accbg)}
+.slots{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--dim);font-weight:400}.slots i{width:22px;height:8px;border-radius:4px;background:var(--acc);display:block}.slots i.free{background:var(--line)}
+.steps{display:flex;flex-wrap:wrap;margin:12px 0 6px}
+.steps span{font-size:11.5px;padding:5px 12px 5px 17px;background:var(--sel);color:var(--dim);clip-path:polygon(0 0,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,0 100%,8px 50%);margin-right:-4px}
+.steps span:first-child{padding-left:11px;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,0 100%)}
+.steps .d{background:var(--okbg);color:var(--ok)}.steps .now{background:var(--acc);color:var(--card);font-weight:600}.steps .x{background:var(--errbg);color:var(--err);font-weight:600}
+.cols{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px}@media(max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}}
+.crit{display:grid;grid-template-columns:1.5em minmax(0,1fr);gap:4px 10px;font-size:13.5px;padding:9px 0;border-bottom:1px solid var(--line)}.crit:last-child{border:0}
+.crit .n{color:var(--dim);font-family:var(--mono)}.crit .pf{font-size:12.5px;margin-top:2px}
+.diff{font:12px/1.6 var(--mono);background:var(--bg);border:1px solid var(--line);border-radius:10px;overflow-x:auto}
+.diff div{padding:0 12px;white-space:pre}.diff .h{color:var(--dim);background:var(--sel);padding:5px 12px}.diff .a{background:var(--okbg);color:var(--ok)}
+.hist{list-style:none;margin:0;padding:0;font-size:13px}.hist li{display:grid;grid-template-columns:4em minmax(0,1fr);gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}.hist li:last-child{border:0}.hist time{color:var(--dim)}
+.who{display:inline-block;font-size:10.5px;padding:0 7px;border-radius:99px;background:var(--sel);color:var(--blue);margin-left:6px;vertical-align:1px}
+.bars{display:grid;gap:7px}.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.5em;gap:10px;align-items:center;font-size:12.5px}
+.bar i{display:block;height:9px;border-radius:5px;background:var(--acc)}.bar span:last-child{text-align:right;color:var(--dim)}
+.diag{background:var(--errbg);border-color:color-mix(in srgb,var(--err) 35%,transparent)}
+.rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.rounds>div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.rounds b{display:block;font-size:22px;line-height:1.1;color:var(--hi)}.rounds span{display:block;font-size:12px;color:var(--dim)}.rounds small{display:block;font-size:11.5px;margin-top:3px}
+.meter{height:6px;border-radius:3px;background:var(--sel);margin-top:6px;overflow:hidden}.meter i{display:block;height:100%;background:var(--acc)}
+.steer textarea{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:9px 11px;font:16px var(--sys);color:var(--fg);resize:none;height:62px}
+.sline{display:grid;grid-template-columns:4em minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.sst{display:flex;gap:6px;margin-top:4px;flex-wrap:wrap}.sst span{font-size:11px;padding:0 7px;border-radius:99px;background:var(--sel);color:var(--dim)}.sst span.y{background:var(--okbg);color:var(--ok)}
 .shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.shot{aspect-ratio:16/10;border-radius:6px;border:1px solid var(--faint);background:linear-gradient(135deg,var(--sel),var(--bg));position:relative;overflow:hidden}
-.shot::before{content:"";position:absolute;inset:14% 10% auto 10%;height:12%;background:var(--faint);border-radius:3px}
-.shot::after{content:"";position:absolute;inset:34% 10% 18% 10%;background:repeating-linear-gradient(180deg,var(--faint) 0 6%,transparent 6% 14%);opacity:.8;border-radius:3px}
-.shot b{position:absolute;left:8px;bottom:6px;font-size:11px;color:var(--dim);font-weight:600;z-index:1}
-.diff{font:12px/1.5 'JetBrains Mono',monospace;background:var(--bg);border-radius:6px;padding:8px 10px;overflow-x:auto;margin-top:8px}
-.add{color:var(--ok)}.del{color:var(--err)}
-.surf{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;margin-top:18px}
-.surf > div{border-top:2px solid var(--acc);padding-top:10px}
-.surf h3{margin-top:0}
-.phone{width:220px;max-width:100%;border:8px solid var(--hi);border-radius:28px;background:var(--paper);padding:14px 12px;font-size:13px;margin-top:8px}
-.phone .card{background:var(--sel);border-radius:10px;padding:10px;margin-top:8px}
-.phone .btn{display:inline-block;margin-top:8px;padding:6px 10px;border-radius:8px;background:var(--acc);color:var(--paper);font-weight:600;font-size:12px}
-.menubar{display:flex;justify-content:flex-end;gap:14px;background:var(--hi);color:var(--bg);font-size:12px;padding:5px 10px;border-radius:6px;margin-top:8px}
-.menubar b{color:var(--bg)}
-.dec{counter-reset:d;list-style:none;padding:0;margin:0;max-width:80ch}
-.dec li{counter-increment:d;padding:10px 0 10px 2.4em;position:relative;border-bottom:1px solid var(--faint)}
-.dec li::before{content:counter(d);position:absolute;left:0;top:8px;color:var(--acc);font-weight:700;font-size:20px}
-.dec b{color:var(--hi)}
-.small{font-size:13px;color:var(--dim)}
+.shot{aspect-ratio:16/10;border-radius:8px;border:1px solid var(--line);background:linear-gradient(140deg,var(--sel),var(--bg));position:relative;overflow:hidden}
+.shot::before{content:"";position:absolute;inset:14% 10% auto 10%;height:12%;background:var(--line);border-radius:3px}
+.shot::after{content:"";position:absolute;inset:34% 10% 18% 10%;background:repeating-linear-gradient(180deg,var(--line) 0 7%,transparent 7% 15%);border-radius:3px}
+.shot b{position:absolute;left:8px;bottom:5px;font-size:10.5px;color:var(--dim);z-index:1;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.hrow{display:grid;grid-template-columns:5.5em 6.5em minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13.5px}.hrow:last-child{border:0}
+.state{font:600 12px var(--mono)}
+.ms{margin-bottom:14px}.ms .track{height:10px;border-radius:5px;background:var(--sel);overflow:hidden;display:flex;margin-top:6px}.ms .track i{display:block;height:100%}
+.heat{display:grid;grid-template-columns:6.5em repeat(5,minmax(0,1fr));gap:3px;font-size:11.5px}
+.heat div{padding:7px 4px;border-radius:4px;text-align:center}.heat .lab{text-align:left;color:var(--dim);font-family:var(--mono)}
+.chat{position:absolute;right:0;top:0;bottom:0;width:min(340px,100%);background:var(--card);border-left:1px solid var(--line);box-shadow:-12px 0 28px -20px rgba(0,0,0,.5);display:none;flex-direction:column;z-index:3}
+.chat.open{display:flex}.chat header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-weight:600;color:var(--hi);font-size:13px}
+.chat .msgs{flex:1;overflow-y:auto;padding:12px 14px;font-size:13.5px}.msg{margin-bottom:12px}.msg.me{background:var(--sel);border-radius:10px;padding:7px 11px}.msg .tool{font:11.5px var(--mono);color:var(--dim);margin:3px 0}
+.chat textarea{margin:10px 14px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:9px;font:16px var(--sys);color:var(--fg);resize:none;height:64px}
+.mbar{display:flex;justify-content:flex-end;gap:16px;align-items:center;background:light-dark(rgba(255,255,255,.72),rgba(30,30,30,.78));backdrop-filter:blur(20px);padding:4px 14px;border-radius:8px;font-size:13px;color:var(--hi)}
+.mbar .me{background:light-dark(rgba(0,0,0,.1),rgba(255,255,255,.16));border-radius:5px;padding:0 8px;font-weight:600}
+.pop{width:330px;max-width:100%;margin:6px 0 0 auto;background:light-dark(rgba(250,249,247,.96),rgba(42,40,36,.96));border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:0 20px 40px -18px rgba(0,0,0,.5);font-size:13px}
+.pop .it{display:flex;gap:8px;align-items:baseline;padding:7px 6px;border-radius:7px}
+.notif{width:350px;max-width:100%;margin:12px 0 0 auto;background:light-dark(rgba(250,249,247,.97),rgba(46,44,40,.97));border:1px solid var(--line);border-radius:14px;padding:11px 13px;box-shadow:0 20px 40px -18px rgba(0,0,0,.5);font-size:13px}
+.notif .acts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px}.notif .acts span{text-align:center;padding:5px;border-radius:7px;background:var(--sel);font-weight:500}
+.phone{width:280px;max-width:100%;border:10px solid var(--hi);border-radius:36px;background:var(--bg);padding:16px 12px;margin:0 auto;font:14px/1.5 var(--sys)}
+body.proto{background:var(--wall);height:100vh;overflow:hidden;padding:clamp(0px,2vw,24px)}
+body.proto .docnav,body.proto .doc{display:none}
+#proto{display:none;height:100%}body.proto #proto{display:flex;flex-direction:column}#proto .mac{flex:1;min-height:0}
+.back{font-size:12px;color:var(--dim);text-decoration:none}
+@media(max-width:760px){body.proto{padding:0}#proto .mac{border-radius:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-
+<nav class="docnav" aria-label="Sections">
+<b>dipo v3</b><a href="#problem">Problem</a><a href="#idea">The pass</a><a href="#principles">Principles</a><a href="#shape-of-it">How it fits</a><a href="#s-desk">Screens</a><a href="#s-states">States</a><a href="#building">Building it</a><a href="#decisions">Decisions</a><a href="#screen-desk">Present the screens</a><a class="try" href="#app-desk">Try the prototype</a>
+</nav>
+<div class="doc">
 <section class="band">
-<div class="wrap hero">
+<div class="wrap">
+<div class="split" style="align-items:end;margin-bottom:32px">
 <div>
-<h1>dipo v3: the pass</h1>
-<p class="lead">The developer stands at the pass, the counter where every plate stops before it goes out. dipo runs the kitchen, and the design decides what reaches the counter, when, and in what form.</p>
-<p class="quote">“The biggest downside is keeping the overview. As a human we suddenly get the hardest questions back at a very fast pace.”</p>
-<p class="src">The maintainer, 2026-12-29. Evidence: 1,378 prompts, 544 session messages, an inventory of <code>main</code> and research on agent tools. See <code>research.md</code>. All screens below hold sample content drawn for the design.</p>
+<h1 class="title">dipo v3: the pass</h1>
+<p class="lead" style="margin:0">A native Mac app for one developer who runs a team of AI agents. It protects the scarcest thing in the office: your attention.</p>
 </div>
-<div class="term" role="figure" aria-label="Mock of the Desk in the terminal">
-<div class="bar"><i></i><i></i><i></i><b>3 for you · dipo</b></div>
-<pre><span class="hi">dipo</span> <span class="d">/ dipsaus-orchestrator</span>        <span class="a">▲ 3 for you</span> <span class="d">· 2 running · ‖ 1 held · $4.10 today</span>
-<span class="a u">1 Desk 3</span>   <span class="d">2 Board 7   3 Shape   4 Plan   5 Insights   6 Health ok   0 Offices</span>
-<span class="f">────────────────────────────────────────────────────────────────────────────</span>
-<span class="e">BLOCKING NOW</span>
-<span class="s"><span class="a">▸ MERGE</span> <span class="hi">DIPO-641</span>  Decide in ADR 0029 how the assistant shapes…  <span class="d">since 09:12</span></span>
-  <span class="d">Why you</span>   it adds a decision record; its wording is yours to read
-  <span class="d">Proof</span>     <span class="ok">review approved, round 2 · CI 14/14 · no test file changed</span>
-  <span class="d">Read</span>      <span class="hi">d</span> the ADR in the web view <span class="d">· 528 lines, 11 questions</span>
-  <span class="d">Choose</span>    <span class="hi">A</span> approve   <span class="d">merges; the ADR lands as proposed</span>
-            <span class="hi">B</span> send back <span class="d">with one sentence, as your words</span>
-            <span class="hi">⇥</span> ask the chat first <span class="d">(the card stays)</span>
-  <span class="s"><span class="a">▸ ANSWER</span> <span class="hi">DIPO-643</span>  the worker waits on a question       <span class="d">since 10:02</span></span>
-
-<span class="a">READY FOR YOU</span>
-  <span class="hi">TEST</span>  2 stories of one wave, together  <span class="d">· DIPO-648 649</span>
-
-<span class="d">WHEN YOU HAVE A MOMENT  4 folded · proposals 2 · insight 1 · rule 1</span>
-<span class="f">────────────────────────────────────────────────────────────────────────────</span>
-<span class="d">Nothing else needs you.</span>
-<span class="d">A approve  B send back  d read  ⏎ story  ⇥ chat  ? keys</span></pre>
+<div><p class="quote" style="margin-top:0">“The biggest downside is keeping the overview. As a human we suddenly get the hardest questions back at a very fast pace.”</p><p class="src">The maintainer, 2026-12-29</p></div>
 </div>
+<div class="stage" id="hero-shot"></div>
 </div>
 </section>
 
-<nav class="nav" aria-label="Sections">
-<a href="#principles">Principles</a><a href="#desk">Desk</a><a href="#board">Board</a><a href="#story">Story page</a><a href="#why">Why it stopped</a><a href="#brief">Away and back</a><a href="#health">Health</a><a href="#shape">Shape</a><a href="#surfaces">Surfaces</a><a href="#decide">Decisions</a>
-</nav>
+<section class="band alt" id="problem">
+<div class="wrap">
+<h2>Today, one “Status?” takes six sources</h2>
+<p class="lead">Three months of real use: 1,378 prompts and 544 session messages, plus an inventory of every screen dipo has. The work gets done. Keeping track of it does not.</p>
+<div class="figs">
+<div class="fig"><b>6</b><span>sources joined to answer one “Status?”: the desk, the daemon, its logs, GitHub, the process list and dipo's raw database</span></div>
+<div class="fig"><b>~70</b><span>messages asking why a story stopped, the most asked question; dipo often gave a list of possible causes</span></div>
+<div class="fig"><b>4</b><span>places that count “what needs me”, and they can disagree</span></div>
+<div class="fig"><b>0</b><span>screens that show a story's own text, criteria or test plan</span></div>
+</div>
+<p class="src">Command counts in the Claude session that drove dipo, Nov–Dec 2026: <code>gh pr view</code> 371, <code>ps</code> 282, <code>dipo desk</code> 269, <code>sqlite3</code> on dipo's database 184.</p>
+</div>
+</section>
 
-<section class="band" id="principles">
+<section class="band" id="idea">
+<div class="wrap split">
+<div>
+<h2>The idea: the pass</h2>
+<p>In a kitchen the head chef does not cook and does not watch every pan. They stand at the pass, the counter where every plate stops before it goes out. Tickets come in on a rail, the cooks work, and a plate reaches the chef only when it is ready to judge. When the kitchen runs well, the pass is quiet.</p>
+<p>dipo v3 is that counter. dipo runs the kitchen: agents build stories in their own boxes, a reviewer tastes, CI checks. The design decides what reaches you, when, and in what form.</p>
+</div>
+<svg class="diagram" viewBox="0 0 640 300" role="img" aria-label="Ready stories on a rail go into the kitchen of boxes and a reviewer; a plate comes to the pass where you judge it; then it goes out merged">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="var(--acc)"/></marker><marker id="ar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="var(--ok)"/></marker></defs>
+<rect x="0" y="0" width="640" height="300" rx="18" fill="var(--paper)"/>
+<text x="44" y="38" fill="var(--dim)" font-size="13">Ready stories on the rail</text>
+<line x1="30" y1="54" x2="610" y2="54" stroke="var(--dim)" stroke-width="3"/>
+<rect x="44" y="60" width="64" height="74" rx="4" fill="var(--card)" stroke="var(--line)"/><rect x="118" y="60" width="64" height="74" rx="4" fill="var(--card)" stroke="var(--line)"/><rect x="192" y="60" width="64" height="74" rx="4" fill="var(--card)" stroke="var(--line)"/>
+<g fill="var(--line)"><rect x="52" y="74" width="46" height="5" rx="2"/><rect x="52" y="86" width="34" height="5" rx="2"/><rect x="126" y="74" width="46" height="5" rx="2"/><rect x="126" y="86" width="30" height="5" rx="2"/><rect x="200" y="74" width="46" height="5" rx="2"/><rect x="200" y="86" width="38" height="5" rx="2"/></g>
+<rect x="44" y="160" width="250" height="110" rx="12" fill="var(--sel)"/>
+<text x="60" y="186" fill="var(--hi)" font-size="15" font-weight="600">The kitchen</text>
+<rect x="60" y="200" width="66" height="52" rx="8" fill="var(--card)" stroke="var(--line)"/><rect x="136" y="200" width="66" height="52" rx="8" fill="var(--card)" stroke="var(--line)"/><rect x="212" y="200" width="66" height="52" rx="8" fill="var(--card)" stroke="var(--line)"/>
+<text x="93" y="231" text-anchor="middle" fill="var(--dim)" font-size="11">box</text><text x="169" y="231" text-anchor="middle" fill="var(--dim)" font-size="11">box</text><text x="245" y="231" text-anchor="middle" fill="var(--dim)" font-size="11">reviewer</text>
+<path d="M300 214 H370" stroke="var(--acc)" stroke-width="3" fill="none" marker-end="url(#ar)"/>
+<rect x="378" y="150" width="140" height="128" rx="12" fill="var(--accbg)" stroke="var(--acc)"/>
+<text x="448" y="176" text-anchor="middle" fill="var(--hi)" font-size="15" font-weight="600">The pass</text>
+<ellipse cx="448" cy="222" rx="42" ry="13" fill="var(--card)" stroke="var(--line)"/><ellipse cx="448" cy="219" rx="24" ry="6" fill="var(--acc)" opacity=".5"/>
+<text x="448" y="262" text-anchor="middle" fill="var(--acc)" font-size="13" font-weight="600">you judge one plate</text>
+<path d="M524 214 H596" stroke="var(--ok)" stroke-width="3" fill="none" marker-end="url(#ar2)"/>
+<text x="560" y="200" text-anchor="middle" fill="var(--ok)" font-size="13" font-weight="600">merged</text>
+</svg>
+</div>
+</section>
+
+<section class="band alt" id="principles">
 <div class="wrap">
 <h2>Ten principles, each from the evidence</h2>
-<ol class="pr">
-<li><span class="n">1</span><span class="t"><b>Attention is the budget that matters.</b> dipo can hold new starts when more tests and reviews wait than you can take. Review, not agent count, is the bottleneck.</span></li>
-<li><span class="n">2</span><span class="t"><b>Quiet when normal, loud on a deviation.</b> An on-track story is one dim line; one key shows everything. “Status?” was asked 25 times because nothing said all is well.</span></li>
-<li><span class="n">3</span><span class="t"><b>One complete question at a good moment.</b> What, why, cause, options with their effect, a recommendation where code can make one, the exact action. Non-urgent asks wait for a break.</span></li>
-<li><span class="n">4</span><span class="t"><b>Facts by code, a model's words labelled.</b> 63% of later done reports carry a deviation; a worker's claim is never the status.</span></li>
-<li><span class="n">5</span><span class="t"><b>One true cause.</b> Never a list of maybes. When dipo does not know, it says what it checked.</span></li>
-<li><span class="n">6</span><span class="t"><b>Show, don't claim.</b> What proves each criterion, and a picture of the behaviour: you test behaviour, you do not read code.</span></li>
-<li><span class="n">7</span><span class="t"><b>Everything has one home.</b> One page per story; <code>#535</code> jumps there. 15% of messages name a story by number.</span></li>
-<li><span class="n">8</span><span class="t"><b>Hand off, and take back.</b> Know what dipo will do while you are away, and come back to a briefing, not a pile of loose questions.</span></li>
-<li><span class="n">9</span><span class="t"><b>dipo answers for itself.</b> Its health, build, boxes and the machine's load in plain words, with the fix.</span></li>
-<li><span class="n">10</span><span class="t"><b>One model, the best surface per job.</b> Terminal for overview and steering; pictures and diffs in a local web view; the count in the tab title.</span></li>
-</ol>
+<div class="pr">
+<div><span class="n">1</span><b>Attention is the budget that matters.</b><p>dipo can hold new starts when more tests and reviews wait than you can take. Review, not agent count, is the bottleneck.</p></div>
+<div><span class="n">2</span><b>Quiet when normal, loud on a deviation.</b><p>An on-track story is one dim line. “Status?” was asked 25 times because nothing said all is well.</p></div>
+<div><span class="n">3</span><b>One question at a time.</b><p>Complete, with the cause, the options and their effect. The rest waits, out of focus.</p></div>
+<div><span class="n">4</span><b>Facts by code, a model's words labelled.</b><p>63% of later done reports carry a deviation; a worker's claim is never the status.</p></div>
+<div><span class="n">5</span><b>One true cause.</b><p>Never a list of maybes. When dipo does not know, it says what it checked.</p></div>
+<div><span class="n">6</span><b>Show, don't claim.</b><p>What proves each criterion, and a picture of the behaviour. You test behaviour; you do not read code.</p></div>
+<div><span class="n">7</span><b>Everything has one home.</b><p>One page per story, from idea to merge, with every round and every steer; <code>#535</code> jumps there.</p></div>
+<div><span class="n">8</span><b>Hand off, and take back.</b><p>Know what dipo will do while you are away, and come back to a briefing.</p></div>
+<div><span class="n">9</span><b>dipo answers for itself.</b><p>Its health, build, boxes and the machine's load in plain words, with the fix.</p></div>
+<div><span class="n">10</span><b>The app is a shell on the CLI.</b><p>Every screen and action is a <code>dipo</code> command first, so Claude sessions keep driving dipo and troubleshooting stays fast.</p></div>
+</div>
 </div>
 </section>
 
-<section class="band alt" id="desk">
-<div class="wrap grid2">
+<section class="band" id="shape-of-it">
+<div class="wrap split rev">
+<svg class="diagram" viewBox="0 0 640 320" role="img" aria-label="The dipo daemon runs the engine. The CLI talks to it with every command. The Mac app, Claude sessions and the menu bar all use the same commands.">
+<rect x="0" y="0" width="640" height="320" rx="18" fill="var(--paper)"/>
+<rect x="230" y="130" width="180" height="64" rx="12" fill="var(--accbg)" stroke="var(--acc)"/>
+<text x="320" y="158" text-anchor="middle" fill="var(--hi)" font-size="15" font-weight="600">dipo daemon</text><text x="320" y="178" text-anchor="middle" fill="var(--dim)" font-size="12">the engine · boxes · gates</text>
+<rect x="245" y="36" width="150" height="48" rx="10" fill="var(--card)" stroke="var(--line)"/><text x="320" y="66" text-anchor="middle" fill="var(--hi)" font-size="14" font-weight="600">dipo CLI</text>
+<line x1="320" y1="84" x2="320" y2="130" stroke="var(--acc)" stroke-width="2.5"/><text x="330" y="112" fill="var(--dim)" font-size="11">every command, --json</text>
+<rect x="30" y="236" width="160" height="56" rx="10" fill="var(--card)" stroke="var(--line)"/><text x="110" y="262" text-anchor="middle" fill="var(--hi)" font-size="14" font-weight="600">Mac app</text><text x="110" y="280" text-anchor="middle" fill="var(--dim)" font-size="11">SwiftUI shell</text>
+<rect x="240" y="246" width="160" height="56" rx="10" fill="var(--card)" stroke="var(--line)"/><text x="320" y="272" text-anchor="middle" fill="var(--hi)" font-size="14" font-weight="600">Claude sessions</text><text x="320" y="290" text-anchor="middle" fill="var(--dim)" font-size="11">through the CLI</text>
+<rect x="450" y="236" width="160" height="56" rx="10" fill="var(--card)" stroke="var(--line)"/><text x="530" y="262" text-anchor="middle" fill="var(--hi)" font-size="14" font-weight="600">Menu bar, alerts</text><text x="530" y="280" text-anchor="middle" fill="var(--dim)" font-size="11">the count, quick answers</text>
+<path d="M110 236 C110 200 200 190 230 176" stroke="var(--dim)" stroke-width="2" fill="none" stroke-dasharray="5 4"/>
+<path d="M320 246 V194" stroke="var(--dim)" stroke-width="2" fill="none" stroke-dasharray="5 4"/>
+<path d="M530 236 C530 200 440 190 410 176" stroke="var(--dim)" stroke-width="2" fill="none" stroke-dasharray="5 4"/>
+<text x="320" y="226" text-anchor="middle" fill="var(--dim)" font-size="11">the same commands, the same names</text>
+</svg>
 <div>
-<h2>The Desk is a counter with three lanes</h2>
-<p class="why"><b>Blocking now</b> may interrupt: a merge gate with green checks, a worker waiting on an answer, a park holding a box. <b>Ready for you</b> is what is at the pass, batched: one test session per wave. <b>When you have a moment</b> never interrupts and folds while the first lane has items.</p>
-<p class="why">Every item is a decision card in one shape. A recommendation appears only where a rule makes it, and names the rule; a gate that exists so you read something carries none. An item that is no longer true is gone within a poll.</p>
-<p class="small">Today: 21 desk kinds, ten with one glyph; “for you” counted in four places that disagree; a merge gate once sat 4 hours unseen.</p>
-</div>
-<div class="term" role="figure" aria-label="Mock of a decision card">
-<div class="bar"><i></i><i></i><i></i><b>the decision card, any ask</b></div>
-<pre><span class="hi">ANSWER DIPO-643</span> <span class="d">· the worker waits · since 10:02</span>
-Criterion 2 says “show the cost”. Per run,
-or split by role?
-<span class="d">Why</span>      the run record has both; the story's
-         context names neither
-<span class="d">Options</span>  <span class="s"><span class="a">▸</span> <span class="hi">per run</span></span>
-           <span class="d">one number on the page; matches the Board</span>
-           split by role
-           <span class="d">developer, reviewer, fix rounds</span>
-           type your own answer
-         <span class="d">↑↓ choose · ⏎ send</span>
-<span class="d">Then</span>     the worker gets your answer as your
-         words and goes on</pre>
+<h2>One engine, every way in</h2>
+<p>The app is nothing more than a shell on the CLI. Every view and every action is a <code>dipo</code> command first, with the same name and machine-readable output. A test keeps the two equal.</p>
+<ul class="pts">
+<li><b>Claude sessions keep driving dipo</b> through the CLI, the way they do today.</li>
+<li><b>Troubleshooting is one command away:</b> <code>dipo why</code>, <code>dipo logs</code>, <code>dipo doctor</code>. Every screen shows its command, ready to copy.</li>
+<li><b>Native where it touches the Mac:</b> the window, the menu bar, alerts you can answer, a global shortcut.</li>
+</ul>
 </div>
 </div>
 </section>
+<div id="screens"></div>
+</div>
+<div id="proto"></div><div id="present"></div><div id="frames"></div>
+<script>
+{
+const sideNav=[{g:"dipsaus-orchestrator"},{h:"desk",t:"Desk",n:"3",a:1,i:"▲"},{h:"board",t:"Board",n:"7",i:"▦"},{h:"shape",t:"Shape",n:"1",i:"◇"},{h:"plan",t:"Plan",i:"◔"},{h:"insights",t:"Insights",i:"▤"},{h:"health",t:"Health",n:"ok",i:"♡"},
+{g:"Pinned"},{h:"story-643",t:"#643 running",i:"#"},{h:"story-641",t:"#641 at the gate",i:"#"},{h:"story-535",t:"#535 stopped",i:"#"},{g:"Moments"},{h:"briefing",t:"Briefing",i:"☾"}];
+const cli=c=>`<div class="cli"><code>$ ${c}</code><button type="button" data-copy="${c.replace(/"/g,"&quot;")}">Copy</button></div>`;
+const asks=[
+{k:"MERGE",kc:"",id:"DIPO-641",lane:"holds up work",q:"Approve the wording of ADR 0029?",why:"It is a decision record, so its wording is yours to read. Review and CI are green.",
+ acts:`<button class="btn" type="button">Read the ADR <span class="kbd">D</span></button><button class="btn p" type="button">Approve <span class="kbd">A</span></button><button class="btn" type="button">Send back… <span class="kbd">B</span></button>`,
+ more:`<div class="rows"><span class="l">Proof</span><span class="okt">Review approved in round 2 · CI 14 of 14 · no test file changed</span><span class="l">Then</span><span>It merges; the ADR lands as proposed and its 11 questions come to you next.</span></div>`,cmd:"dipo approve DIPO-641"},
+{k:"ANSWER",kc:"",id:"DIPO-643",lane:"a worker waits",q:"Show the cost per run, or split by role?",why:"The worker waits since 10:02. Criterion 2 says “show the cost” and names neither.",
+ acts:`<div style="flex-basis:100%"><div class="opt on"><span class="r"></span><span>Per run<small>One number on the page; matches the Board.</small></span></div><div class="opt"><span class="r"></span><span>Split by role<small>Developer, reviewer and fix rounds.</small></span></div><div class="opt"><span class="r"></span><span>Type your own answer</span></div></div><button class="btn p" type="button">Send answer <span class="kbd">⏎</span></button>`,
+ more:`<div class="rows"><span class="l">Why it asks</span><span>The run record has both; the story's context names neither.</span></div>`,cmd:'dipo answer DIPO-643 --text "per run"'},
+{k:"TEST",kc:"ok",id:"DIPO-648",lane:"ready to judge",q:"Test DIPO-648 and 649 together",why:"One wave, both green. 8 of 10 entries are already proven; 6 steps are yours.",
+ acts:`<button class="btn p" type="button">Start the test session <span class="kbd">T</span></button>`,
+ more:`<div class="rows"><span class="l">Attached</span><span>3 screenshots of the behaviour the criteria describe</span></div>`,cmd:"dipo test DIPO-648 DIPO-649"}];
+let fi=0;
+const V={};
+V.desk=()=>{const a=asks[fi];const rest=asks.map((x,i)=>i===fi?"":`<button type="button" class="next" data-fi="${i}"><span class="kind ${x.kc}">${x.k}</span><span class="mono">${x.id}</span><span>${x.q}</span><span class="w">${x.lane}</span></button>`).join("");
+return `<div class="v focus"><span class="calm"><span class="okt">●</span>2 running, both on track · 1 slot free · nothing failed since 08:30</span>
+<p class="count">${fi+1} of ${asks.length} for you · ${a.lane}</p>
+<div class="hero"><div class="ch"><span class="kind ${a.kc}">${a.k}</span><a class="mono" href="#app-story-${a.id.slice(5)}">${a.id}</a></div>
+<p class="q">${a.q}</p><p class="why">${a.why}</p>
+<div class="btns">${a.acts}<button class="btn" type="button" data-chat>Ask about it</button></div>
+<details class="more"><summary>More</summary>${a.more}${cli(a.cmd)}</details></div>
+<div class="later"><p class="lab">Then</p>${rest}<div class="next dimt" style="cursor:default">4 when you have a moment · proposals 2 · insight 1 · rule 1</div></div></div>`};
+V.board=()=>`<div class="v"><h1>Board</h1><p class="sub">What the kitchen is doing, and what you can start.</p>
+<h4>In flight</h4><div class="tbl"><table><thead><tr><th>Story</th><th>Build</th><th>Review</th><th>CI</th><th>Merge</th><th>Waiting on</th></tr></thead><tbody>
+<tr class="quiet"><td class="id">DIPO-642</td><td>▸ install · 2:10</td><td></td><td></td><td></td><td>nothing</td></tr>
+<tr><td class="id"><a href="#app-story-643">DIPO-643</a></td><td>▸ loop 2 of 8 · 38% of budget</td><td></td><td></td><td></td><td class="at">▲ you: a question</td></tr>
+<tr><td class="id"><a href="#app-story-641">DIPO-641</a></td><td class="dimt">✓</td><td class="okt">✓ round 2</td><td class="okt">✓ 14/14</td><td class="at">▲ gate</td><td class="at">▲ you, since 09:12</td></tr>
+<tr><td class="id">DIPO-648</td><td class="dimt">✓</td><td class="okt">✓ round 1</td><td class="okt">✓ 14/14</td><td class="at">▲ test</td><td class="at">▲ you: hand test</td></tr>
+<tr><td class="id">DIPO-649</td><td class="dimt">✓</td><td class="okt">✓ round 1</td><td class="okt">✓ 14/14</td><td class="at">▲ test</td><td class="at">▲ you: hand test</td></tr>
+</tbody></table></div>
+<h4 style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">Ready to start <span class="slots"><i></i><i></i><i class="free"></i>1 of 3 slots free</span></h4>
+<div class="card" style="padding:0;overflow:hidden">
+<div class="rs up"><span class="kind">NEXT</span><span class="t"><b class="hit">DIPO-644</b> The briefing groups the asks that wait on you<small>Earliest milestone (m-7), priority high, shares no files with running stories</small></span><button class="btn p" type="button">Start <span class="kbd">S</span></button></div>
+<div class="rs"><span class="kind q">WAITS</span><span class="t"><b class="hit">DIPO-652</b> Every screen can copy its command<small>Needs DIPO-641 merged first; offered by itself after that</small></span><span class="dimt" style="font-size:12px">after #641</span></div>
+<div class="rs"><span class="kind q">WAITS</span><span class="t"><b class="hit">DIPO-653</b> Stage durations for the grid<small>Changes the same file as DIPO-643 (views/run-record.ts), so it waits to avoid a conflict</small></span><span class="dimt" style="font-size:12px">after #643</span></div>
+</div>
+<h4>Not ready yet</h4>
+<div class="card" style="padding:0;overflow:hidden">
+<div class="rs"><span class="kind e">GATE</span><span class="t"><b class="hit">DIPO-650</b> Health shows the machine's load<small>Ready gate rule R20 fails: it has no test plan</small></span><button class="btn" type="button" data-chat>Fix it in the chat</button></div>
+<div class="rs"><span class="kind q">REFINED</span><span class="t"><b class="hit">DIPO-654</b> The menu bar shows the count<small>Passes the gate; you have not set it Ready</small></span><button class="btn" type="button">Set Ready <span class="kbd">Y</span></button></div>
+</div>
+<p class="sub" style="margin-top:12px">dipo offers the next story when a slot frees; starting one yourself is always allowed. It holds its own offers while more asks wait on you than your limit.</p>
+${cli("dipo board --json")}</div>`;
+const roundsCard=r=>`<div class="rounds">${r.map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span>${x[2]?`<small class="${x[3]||"dimt"}">${x[2]}</small>`:""}${x[4]!=null?`<div class="meter"><i style="width:${x[4]}%"></i></div>`:""}</div>`).join("")}</div>`;
+V["story-643"]=()=>`<div class="v"><p class="sub mono" style="margin:0">DIPO-643 · tier M · m-7 · role developer</p><h1>Show what each story cost on its page</h1>
+<div class="steps"><span class="d">filed</span><span class="d">ready</span><span class="now">build · loop 2</span><span>review</span><span>CI</span><span>merged</span></div>
+<div class="card" style="border-color:var(--acc)"><div class="rows" style="margin:0"><span class="l">Now</span><span>Loop 2 · waiting on your answer since 10:02 · 4 min in this step. <a href="#app-desk">Answer it</a></span></div></div>
+<h4>Rounds</h4>${roundsCard([["2 of 8","loops","verify failed once","at",25],["0 of 3","review rounds","not reviewed yet"],["1","fix rounds","from verify: 2 failing tests","at"],["0 of 3","CI attempts","runs after review",null,0],["41%","budget used","27 of 60 min · 12 of 80 turns","dimt",41]])}
+<div class="cols"><div>
+<h4>Steer the worker</h4><div class="card steer">
+<textarea aria-label="Steer note" placeholder="Tell the worker something; it reads it at its next tool call"></textarea>
+<div class="btns" style="margin-top:8px"><button class="btn p" type="button">Send steer <span class="kbd">⌘⏎</span></button><button class="btn" type="button">Stop the run <span class="kbd">X</span></button></div>
+<div class="sline" style="margin-top:12px"><span class="dimt">09:40</span><span>Use the run record for cost, not the daily totals.<div class="sst"><span class="y">sent</span><span class="y">read 09:41</span><span class="y">acted on: changed views/story.ts</span></div></span></div>
+<div class="sline"><span class="dimt">09:58</span><span>Keep the Board's number and the page's number the same.<div class="sst"><span class="y">sent</span><span class="y">read 09:59</span><span>no change yet</span></div></span></div>
+${cli('dipo steer DIPO-643 "…"')}</div>
+</div><div>
+<h4>What happened</h4><ul class="hist"><li><time>09:31</time><span>Build started in box 2<span class="who">dipo</span></span></li><li><time>09:40</time><span>Your steer<span class="who">you</span></span></li><li><time>09:52</time><span>Verify failed: 2 tests in story-cost.test.ts<span class="who">dipo</span></span></li><li><time>09:53</time><span>Fix round 1 sent: the 2 failing tests, from verify<span class="who">dipo</span></span></li><li><time>10:02</time><span>Asked you: per run or by role?<span class="who">developer</span></span></li></ul>
+<h4>Live</h4><div class="card mono" style="font-size:12px;line-height:1.7">10:01 edit packages/engine/src/views/story.ts<br>10:01 bun test story-cost.test.ts · 2 pass<br><span class="at">10:02 asked a question, waiting</span></div>
+</div></div>${cli("dipo story DIPO-643 --json")}</div>`;
+V["story-641"]=()=>`<div class="v"><p class="sub mono" style="margin:0">DIPO-641 · tier L · m-7 · role developer</p><h1>Decide in ADR 0029 how the assistant shapes a spec with helper agents</h1>
+<div class="steps"><span class="d">idea 12-21</span><span class="d">filed · #1045</span><span class="d">ready · #1046</span><span class="d">build</span><span class="d">review ✓</span><span class="d">CI ✓</span><span class="now">gate · you</span><span>merged</span></div>
+<div class="card" style="border-color:var(--acc)"><div class="rows" style="margin:0"><span class="l">Now</span><span>Waiting on you since 09:12: the wording is yours to read. <a href="#app-desk">Open the card</a></span></div></div>
+<h4>Rounds</h4>${roundsCard([["1 of 8","loops","no verify failure","okt",12],["2 of 3","review rounds","round 1 blocked: 2 findings","at",66],["1","fix rounds","from review","dimt"],["1 of 3","CI attempts","green first time","okt",33],["13%","budget used","259k of 2.0M tokens","dimt",13]])}
+<div class="cols"><div>
+<h4>The story</h4><p style="font-size:14px">We need to decide how the assistant shapes a spec with the maintainer, starting helper agents that research, try out and test, before any story is filed, so that dipo files stories an agent can build without asking.</p>
+<h4>Criteria and what proves them</h4><div class="card" style="padding:2px 14px">
+<div class="crit"><span class="n">1</span><span>0029 is written, status proposed, and answers each question<div class="pf okt">Review round 2: sections 2 to 7</div></span></div>
+<div class="crit"><span class="n">2</span><span>0029 lists the lines it would change, and changes none of them<div class="pf okt">Review round 2: section 11 · the diff touches 2 files</div></span></div>
+<div class="crit"><span class="n">3</span><span>Probes cover each claim about Claude Code or a box<div class="pf at">The worker says so; nothing ran them</div></span></div></div>
+<h4>Changes, by criterion</h4><div class="diff"><div class="h">docs/decisions/0029-shaping.md · criterion 1</div><div class="a">+ ## 2. The helpers</div><div class="a">+ ### 2.1 Which kinds, and why a separate researcher</div><div class="a">+ - A. Three fixed kinds, each a worker kind (recommended)</div></div>
+</div><div>
+<h4>What happened</h4><ul class="hist"><li><time>09:02</time><span>Build started<span class="who">dipo</span></span></li><li><time>09:05</time><span>Review round 1 blocked: 2 questions weighed one option<span class="who">reviewer</span></span></li><li><time>09:06</time><span>Fix round 1: 2 findings sent, from the review<span class="who">dipo</span></span></li><li><time>09:12</time><span>Review round 2 approved<span class="who">reviewer</span></span></li><li><time>09:12</time><span>The merge gate waits on decision wording<span class="who">dipo</span></span></li></ul>
+<h4>Cost</h4><div class="bars"><div class="bar"><span>Developer</span><i style="width:80%"></i><span>$2.70</span></div><div class="bar"><span>Reviewer</span><i style="width:13%"></i><span>$0.41</span></div></div>
+<h4>Who</h4><p style="font-size:13px">Filed by <span class="who">assistant</span> on your yes · built by <span class="who">developer</span> · gate: <span class="who">you</span></p>
+</div></div>${cli("dipo story DIPO-641 --json")}</div>`;
+V["story-535"]=()=>`<div class="v"><p class="sub mono" style="margin:0">DIPO-535 · tier M · m-5 · role developer</p><h1>The Queue explains why a Ready story did not start</h1>
+<div class="steps"><span class="d">filed</span><span class="d">ready</span><span class="x">build · stopped 3×</span><span>review</span><span>CI</span><span>merged</span></div>
+<div class="card diag"><div class="ch"><span class="kind e">STOPPED</span><b class="hit">Parked the 3rd time today, with the same cause</b></div>
+<div class="rows"><span class="l">Cause</span><span>The box's copy of the backlog froze at the run's start.</span>
+<span class="l">Checked</span><span>The box's view is 4 commits behind the base; the stories the worker asks about exist on main.</span>
+<span class="l">Pattern</span><span class="at">Retry loop: the same question 3 times, with no new evidence</span>
+<span class="l">Tried</span><span>Resume with a note at 08:40 and at 09:15</span></div>
+<div class="btns"><button class="btn p" type="button">File a dipo bug with this evidence <span class="kbd">F</span></button><button class="btn" type="button">Resume with the base refreshed <span class="kbd">R</span></button><button class="btn" type="button" data-chat>Ask about it</button></div>
+<p class="sub" style="margin:10px 0 0">Recommended by rule: a third stop with the same cause files the cause, not another resume.</p></div>
+<h4>Rounds</h4>${roundsCard([["3","runs today","each parked","et"],["5 of 8","loops","in the last run","at",62],["3","questions","the same one each time","et"],["68%","budget used","across the 3 runs","at",68]])}
+${cli("dipo why DIPO-535")}${cli("dipo logs DIPO-535 --around-stop")}</div>`;
+V.briefing=()=>`<div class="v"><h1>While you were away</h1><p class="sub">Since 23:10 · 9 hours 20 minutes · built from the change log, so it survives restarts</p>
+<div class="grid"><div class="card"><span class="kind ok">MERGED 4</span><p style="margin:8px 0 0;font-size:13.5px">DIPO-645, 646, 647 and TALK-13, each by rule: review and CI passed.</p></div>
+<div class="card"><span class="kind e">STOPPED 2</span><p style="margin:8px 0 0;font-size:13.5px">Same cause: the plan limit, 02:10 to 07:00. Both resumed by rule at 07:00.</p></div>
+<div class="card"><span class="kind">BY RULE 2</span><p style="margin:8px 0 0;font-size:13.5px">Reran 1 host-failed CI job. Resumed DIPO-651 after a lost box (your away rule).</p></div>
+<div class="card"><span class="kind ok">SPENT</span><p style="margin:6px 0 0;font-size:22px;color:var(--hi);font-weight:600">$11.40</p></div></div>
+<h4>Waiting on you: 17 asks in 5 groups</h4><div class="card" style="padding:2px 16px">
+${[["1","Merge gate","TALK-14 wording","1 ask"],["2","Test wave","DIPO-648 and 649 together","2 asks"],["3","ADR 0029","its questions, in one sitting","11 asks"],["4","Gaps dipo saw","to file on your yes","2 asks"],["5","Insight","budget stops on tier M doubled","1 ask"]].map(r=>`<div class="hrow"><span class="state at">${r[0]}</span><b class="hit">${r[1]}</b><span>${r[2]} <span class="dimt">· ${r[3]}</span></span></div>`).join("")}</div>
+<div class="btns"><button class="btn p" type="button">Start with 1</button><span class="dimt" style="font-size:12.5px">Suggested order 1, 2, 3: the gate frees a finished story first.</span></div>${cli("dipo briefing --since 23:10")}</div>`;
+V.health=()=>`<div class="v"><h1>Health</h1><p class="sub">dipo itself, in plain words. Every line is the output of <code>dipo doctor</code>.</p>
+<div class="card" style="padding:2px 16px">${[["✓ ok","okt","Daemon","Up 3 days · build cdbb19e · main is 2 engine commits ahead","Update waits until no box runs"],["✓ ok","okt","Offices","2 loaded · scans current",""],["✓ ok","okt","Boxes","2 running · 1.6 GB · CPU 31%",""],["▲ load","at","Machine","Load 11 of 14 cores · one more box fits","Starts above 4 boxes wait"],["✓ ok","okt","Outside","GitHub · proxy · Safe-Chain certificate 41 min left · plan 38% of this window",""]].map(r=>`<div class="hrow"><span class="state ${r[1]}">${r[0]}</span><b class="hit">${r[2]}</b><span>${r[3]}${r[4]?`<br><span class="dimt">${r[4]}</span>`:""}</span></div>`).join("")}</div>${cli("dipo doctor --json")}</div>`;
+V.shape=()=>`<div class="v"><p class="sub" style="margin:0">Office presentations · thread “orchestration chapter”</p><h1>Shape: work out the spec before the story</h1>
+<div class="cols"><div><h4>Spec draft · version 7, proposed</h4><div class="card"><div class="rows" style="margin:0"><span class="l">Goal</span><span>A talk's chapter on orchestration</span>
+<span class="l okt">Decided</span><span>Show what code does and what the AI does <span class="dimt">· your remark, round 3</span></span>
+<span class="l okt">Approved</span><span>Slides 40 to 44, tryout round 5 <span class="dimt">· the preview is kept as proof</span></span>
+<span class="l et">Rejected</span><span>The diagram as a flow chart <span class="dimt">· too busy for one slide</span></span></div>
+<p class="sub" style="margin:12px 0 0">Readiness, by code: 6 criteria with what proves them · 0 unknowns · 2 references · no overlap</p>
+<div class="btns"><button class="btn p" type="button">Write stories from this spec</button></div></div></div>
+<div><h4>Tryout · round 6 running</h4><div class="shot" style="aspect-ratio:16/9"><b>live preview · slide 42</b></div>
+<div class="card" style="margin-top:10px"><span class="dimt mono" style="font-size:11.5px">your remark for the tryout</span><p style="margin:4px 0 0;font-size:13.5px">Make the boxes smaller and put the worktree first.</p></div>
+<p class="sub">Researcher: 4 findings from sources you allowed for this thread</p></div></div>${cli("dipo shape show orchestration-chapter")}</div>`;
+V.plan=()=>`<div class="v"><h1>Plan</h1><p class="sub">The road to v0.1, and what is left in each milestone.</p>
+${[["m-7 Assistant",62,10,"12 left · ADR 0029 waits on your answers"],["m-8 Onboarding",0,0,"not started · needs m-7"],["m-9 Field test",0,0,"not started"],["m-10 Release v0.1.0",0,0,"not started"],["m-11 Tech debt",40,5,"standing · 9 open"]].map(m=>`<div class="ms"><div class="ch"><b class="hit">${m[0]}</b><span class="w">${m[3]}</span></div><div class="track"><i style="width:${m[1]}%;background:var(--ok)"></i><i style="width:${m[2]}%;background:var(--acc)"></i></div></div>`).join("")}
+<h4>The office's setup</h4><div class="grid"><div class="card"><b class="hit">Roles</b><p style="margin:4px 0 0;font-size:13px">developer, reviewer and 2 more, each with its recent outcomes</p></div><div class="card"><b class="hit">Rules</b><p style="margin:4px 0 0;font-size:13px">14 standing rules from <code>.dipo/memory.md</code>, with when and why</p></div></div>${cli("dipo plan --json")}</div>`;
+V.insights=()=>{const c=v=>`background:color-mix(in srgb,var(--acc) ${v}%,var(--sel))`;const rows=[["DIPO-641",[10,20,15,30,70]],["DIPO-640",[10,60,20,25,10]],["DIPO-639",[10,30,80,20,10]],["DIPO-638",[10,25,70,15,10]],["DIPO-637",[10,20,60,30,10]]];
+return `<div class="v"><h1>Insights</h1><p class="sub">Measured, not felt. Last 30 days.</p>
+<h4>Where the time went, per stage</h4><div class="card"><div class="heat"><div class="lab"></div>${["ready","build","review","CI","merge"].map(s=>`<div class="lab" style="text-align:center">${s}</div>`).join("")}${rows.map(r=>`<div class="lab">${r[0]}</div>${r[1].map(v=>`<div style="${c(v)}">&nbsp;</div>`).join("")}`).join("")}</div><p class="sub" style="margin:10px 0 0">Review was the slowest stage for 3 of the last 5 stories.</p></div>
+<h4>Rounds per story, last 30 stories</h4><div class="card bars">${[["1 review round",57,"17"],["2 rounds",30,"9"],["3, at the cap",13,"4"]].map(b=>`<div class="bar"><span>${b[0]}</span><i style="width:${b[1]}%"></i><span>${b[2]}</span></div>`).join("")}</div>
+<h4>Patterns in stopped runs</h4><div class="card bars">${[["Environment",60,"9"],["Retry loop",33,"5"],["Budget",27,"4"],["Underspecified",13,"2"],["Stuck alone",7,"1"]].map(b=>`<div class="bar"><span>${b[0]}</span><i style="width:${b[1]}%"></i><span>${b[2]}</span></div>`).join("")}</div>
+<div class="card"><span class="kind">INSIGHT</span><p style="margin:8px 0 0;font-size:14px">Budget stops on tier M doubled this month, while those runs kept making progress. Raise the tier M budget?</p><div class="btns"><button class="btn" type="button">Send to the Desk</button></div></div>${cli("dipo insights --days 30 --json")}</div>`};
+const chatPanel=`<aside class="chat" aria-label="Chat"><header>Chat · about DIPO-643 <button class="btn" type="button" data-chatx style="min-height:26px;padding:2px 9px">Close</button></header><div class="msgs"><div class="msg me">Why does 643 ask about cost?</div><div class="msg"><div class="tool">dipo story DIPO-643 --json</div>Criterion 2 says “show the cost” but the story names neither per run nor per role. The run record has both, so either is cheap. The Board shows one number per run, so <b>per run</b> keeps them the same. That is my reading; the choice is yours.</div></div><textarea aria-label="Message" placeholder="Ask about what you are looking at"></textarea></aside>`;
+const mac=(view,mode,o={})=>{const side=o.side||view;const main=o.main||V[view]();
+const inner=`<div class="mac"${o.light?' style="color-scheme:light"':''}><div class="tb"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>${mode==="app"?`<a class="back" href="#problem">← the design</a>`:""}<span class="office">dipsaus-orchestrator ⌄</span><span class="pulse">${o.pulse||'<b>▲ 3 for you</b><span>2 running</span><span>$4.10 today</span>'}</span><span class="jump">⌕ Jump to #535 or an action <span class="kbd">⌘K</span></span><button class="btn" type="button" data-chatt style="min-height:26px;padding:2px 10px">Chat <span class="kbd">⌘J</span></button></div>
+<div class="body${o.dim?" dim":""}"><nav class="sb" aria-label="Places">${sideNav.map(i=>i.g?`<h6>${i.g}</h6>`:`<a href="#app-${i.h}" class="${i.h===side?"on":""}"><span class="g">${i.i}</span><span class="t">${i.t}</span>${i.n?`<span class="n ${i.a?"a":""}">${i.n}</span>`:""}</a>`).join("")}</nav><div class="main">${main}</div>${o.chat?chatPanel.replace('class="chat"','class="chat open"'):chatPanel}${o.overlay||""}</div></div>`;
+return mode==="doc"?`<div class="fit">${inner}</div>`:inner};
+const scene=()=>`<div class="fit"><div class="scene"><div class="osbar"><b></b><b>dipo</b><span>File</span><span>Edit</span><span>View</span><span>Story</span><span>Window</span><span class="r"><span>Wi-Fi</span><span class="me">▲ 3</span><span>Mon 10:04</span></span></div>
+<div class="behind">${mac("board","scene")}</div>
+<div class="pop"><b class="hit">dipo · dipsaus-orchestrator</b><div class="dimt" style="font-size:12px;margin-bottom:4px">2 running · 1 slot free · $4.10 today</div><div class="it"><span class="kind">MERGE</span><span>DIPO-641 decision wording</span></div><div class="it"><span class="kind">ANSWER</span><span>DIPO-643 per run or by role?</span></div><div class="it"><span class="kind ok">TEST</span><span>DIPO-648 and 649, one wave</span></div><div class="btns" style="margin-top:6px"><button class="btn p" type="button">Open dipo <span class="kbd">⌥⌘D</span></button></div></div>
+<div class="notif"><b class="hit">dipo</b> <span class="dimt">· now</span><div style="margin-top:3px"><b>DIPO-643 asks a question</b><br>Criterion 2 says “show the cost”. Per run, or split by role?</div><div class="acts"><span>Per run</span><span>By role</span></div></div></div></div>`;
+const outside={
+menubar:()=>`<div class="stage"><div class="mbar"><span>Wi-Fi</span><span class="me">▲ 3</span><span>Mon 10:04</span></div>
+<div class="pop"><b class="hit">dipo · dipsaus-orchestrator</b><div class="dimt" style="font-size:12px;margin-bottom:4px">2 running · 1 slot free · $4.10 today</div><div class="it"><span class="kind">MERGE</span><span>DIPO-641 decision wording</span></div><div class="it"><span class="kind">ANSWER</span><span>DIPO-643 per run or by role?</span></div><div class="it"><span class="kind ok">TEST</span><span>DIPO-648 and 649, one wave</span></div><div class="btns" style="margin-top:6px"><button class="btn p" type="button">Open dipo <span class="kbd">⌥⌘D</span></button></div></div>
+<div class="notif"><b class="hit">dipo</b> <span class="dimt">· now</span><div style="margin-top:3px"><b>DIPO-643 asks a question</b><br>Criterion 2 says “show the cost”. Per run, or split by role?</div><div class="acts"><span>Per run</span><span>By role</span></div></div></div>`,
+phone:()=>`<div class="stage" style="display:flex;justify-content:center"><div class="phone"><b class="hit">dipo · 3 for you</b>
+<div class="card" style="margin-top:12px;padding:12px"><span class="kind">ANSWER</span> <span class="mono">DIPO-643</span><p style="margin:8px 0;font-size:14px">Show the cost per run, or split by role?</p><div class="opt on"><span class="r"></span><span>Per run</span></div><div class="opt"><span class="r"></span><span>Split by role</span></div><div class="btns"><button class="btn p" type="button">Send</button></div></div>
+<div class="card" style="padding:12px"><span class="kind">MERGE</span> <span class="mono">DIPO-641</span><p style="margin:6px 0 0;font-size:13px" class="dimt">Decision wording: open it on your Mac</p></div></div></div>`};
+const sheet=(title,body,acts)=>`<div class="sheetbg"><div class="sheet"><b class="hit" style="font-size:15px">${title}</b>${body}<div class="btns" style="justify-content:flex-end">${acts}</div></div></div>`;
+const banner=(k,kc,text,act)=>`<div class="banner ${kc}"><span class="kind ${kc}">${k}</span><span>${text}</span>${act?`<span style="margin-left:auto">${act}</span>`:""}</div>`;
+const deskWith=(top,heroHtml,restHtml)=>`<div class="v focus">${top}<p class="count">${heroHtml[0]}</p><div class="hero">${heroHtml[1]}</div><div class="later"><p class="lab">Then</p>${restHtml}</div></div>`;
+const restLines=`<button type="button" class="next"><span class="kind">ANSWER</span><span class="mono">DIPO-643</span><span>Show the cost per run, or split by role?</span><span class="w">a worker waits</span></button><button type="button" class="next"><span class="kind ok">TEST</span><span class="mono">DIPO-648</span><span>Test DIPO-648 and 649 together</span><span class="w">ready to judge</span></button>`;
+const mergeHero=`<div class="ch"><span class="kind">MERGE</span><span class="mono">DIPO-641</span></div><p class="q">Approve the wording of ADR 0029?</p><p class="why">It is a decision record, so its wording is yours to read. Review and CI are green.</p><div class="btns"><button class="btn" type="button">Read the ADR <span class="kbd">D</span></button><button class="btn p" type="button">Approve <span class="kbd">A</span></button><button class="btn" type="button">Send back… <span class="kbd">B</span></button></div>`;
+const calm=t=>`<span class="calm"><span class="okt">●</span>${t}</span>`;
+const ST={
+"st-desk-clear":()=>mac("desk","doc",{pulse:`<b class="okt">✓ nothing for you</b><span>2 running</span><span>$4.10 today</span>`,main:`<div class="v focus" style="text-align:center;padding-top:90px">${calm("2 running, both on track · nothing failed today")}
+<p style="font-size:34px;font-weight:600;color:var(--hi);margin:28px 0 6px">Nothing needs you.</p><p class="dimt" style="margin:0 auto;font-size:15px">DIPO-642 and DIPO-643 are building. The next ask is likely a review, after DIPO-643's loop.</p>
+<div class="card" style="text-align:left;margin-top:40px"><p class="dimt" style="font-size:12px;margin:0 0 6px">Done today</p><div class="next" style="border:0"><span class="kind ok">MERGED</span><span class="mono">DIPO-641</span><span>Decide in ADR 0029 how the assistant shapes a spec</span><span class="w">09:20</span></div><div class="next"><span class="kind ok">MERGED</span><span class="mono">TALK-13</span><span>Every layout's background fills the slide</span><span class="w">08:02</span></div></div>${cli("dipo desk --json")}</div>`}),
+"st-desk-own":()=>mac("desk","doc",{main:deskWith(calm("2 running, both on track · 1 slot free"),["2 of 3 for you · a worker waits",`<div class="ch"><span class="kind">ANSWER</span><span class="mono">DIPO-643</span></div><p class="q">Show the cost per run, or split by role?</p><p class="why">The worker waits since 10:02. Criterion 2 says “show the cost” and names neither.</p>
+<div class="opt"><span class="r"></span><span>Per run</span></div><div class="opt"><span class="r"></span><span>Split by role</span></div><div class="opt on"><span class="r"></span><span>Type your own answer</span></div>
+<textarea class="ta" aria-label="Your answer">Per run on the Board, split by role on the story page. Keep the totals equal.</textarea><div class="btns"><button class="btn p" type="button">Send answer <span class="kbd">⌘⏎</span></button><span class="dimt" style="font-size:12.5px">The worker gets it as your words.</span></div>`],`<button type="button" class="next"><span class="kind">MERGE</span><span class="mono">DIPO-641</span><span>Approve the wording of ADR 0029?</span><span class="w">holds up work</span></button><button type="button" class="next"><span class="kind ok">TEST</span><span class="mono">DIPO-648</span><span>Test DIPO-648 and 649 together</span><span class="w">ready to judge</span></button>`)}),
+"st-desk-sendback":()=>mac("desk","doc",{main:deskWith(calm("2 running, both on track · 1 slot free"),["1 of 3 for you · holds up work",mergeHero],restLines),overlay:sheet("Send DIPO-641 back",`<p class="dimt" style="font-size:13px;margin:6px 0 10px">One sentence is enough. It goes to the worker as your words and starts fix round 1 of 3.</p><textarea class="ta" aria-label="Why">Q6 needs a fourth option: no files handed in at all, for a thread without sources.</textarea>${cli('dipo reject DIPO-641 --note "…"')}`,`<button class="btn" type="button">Cancel</button><button class="btn p" type="button">Send back <span class="kbd">⌘⏎</span></button>`)}),
+"st-desk-away":()=>mac("desk","doc",{pulse:`<b>☾ away until 18:00</b><span>2 running</span><span>$4.10 today</span>`,main:`<div class="v focus">${banner("AWAY","q","Until 18:00. dipo may resume host failures, top up stories that make progress, and update when idle. Alerts wait for the briefing.",`<button class="btn" type="button">I'm back</button>`)}<p class="count">3 asks wait for your return · none is urgent</p><div class="hero" style="opacity:.55">${mergeHero}</div><div class="later"><p class="lab">Then</p>${restLines}</div></div>`}),
+"st-away-sheet":()=>mac("desk","doc",{main:deskWith(calm("2 running, both on track · 1 slot free"),["1 of 3 for you · holds up work",mergeHero],restLines),overlay:sheet("Going away",`<div class="rows" style="grid-template-columns:7em minmax(0,1fr)"><span class="l">Until</span><span><span class="field">18:00 today</span></span><span class="l">dipo may</span><span><label class="chk on">Resume a park whose cause is a host failure, once per story</label><label class="chk on">Top up a story that still makes progress, by up to 25%</label><label class="chk">Run an update when nothing runs</label></span><span class="l">Always yours</span><span class="dimt">Decision wording, protected paths, releases, filing</span><span class="l">Alerts</span><span>Only what blocks; the rest goes to the briefing</span></div>${cli("dipo away --until 18:00 --allow resume-host,top-up:25")}`,`<button class="btn" type="button">Cancel</button><button class="btn p" type="button">Go away</button>`)}),
+"st-board-quiet":()=>mac("board","doc",{pulse:`<b class="okt">✓ nothing for you</b><span>nothing running</span><span>$0.00 today</span>`,main:`<div class="v"><h1>Board</h1><p class="sub">Nothing is running. The kitchen is ready.</p><div class="card" style="text-align:center;padding:30px"><p style="font-size:18px;color:var(--hi);margin:0 0 4px">No story in flight</p><p class="dimt" style="margin:0 auto;font-size:13.5px">3 slots free · the last story merged at 09:20</p></div>
+<h4 style="display:flex;justify-content:space-between;align-items:center">Ready to start <span class="slots"><i class="free"></i><i class="free"></i><i class="free"></i>3 of 3 slots free</span></h4><div class="card" style="padding:0;overflow:hidden">
+<div class="rs up"><span class="kind">NEXT</span><span class="t"><b class="hit">DIPO-644</b> The briefing groups the asks that wait on you<small>Earliest milestone (m-7), priority high</small></span><button class="btn p" type="button">Start <span class="kbd">S</span></button></div>
+<div class="rs"><span class="kind q">READY</span><span class="t"><b class="hit">DIPO-652</b> Every screen can copy its command<small>No overlap with DIPO-644; can run beside it</small></span><button class="btn" type="button">Start</button></div>
+<div class="rs"><span class="kind q">READY</span><span class="t"><b class="hit">DIPO-653</b> Stage durations for the grid<small>No overlap; can run beside it</small></span><button class="btn" type="button">Start</button></div></div>
+<div class="btns"><button class="btn p" type="button">Start all three</button><span class="dimt" style="font-size:12.5px">They share no files, so they can run at once.</span></div>${cli("dipo run --ready --max 3")}</div>`}),
+"st-board-paused":()=>mac("board","doc",{pulse:`<b>‖ starts paused</b><span>2 running</span><span>$9.80 today</span>`,main:V.board().replace('<h4>In flight</h4>',banner("PAUSED","","New starts wait: the plan limit is reached. They resume at 14:00. Stories in flight keep running.",`<span class="dimt" style="font-size:12px">dipo daemon resume-starts</span>`)+'<h4>In flight</h4>').replace('<button class="btn p" type="button">Start <span class="kbd">S</span></button>','<button class="btn" type="button" disabled style="opacity:.5">Starts at 14:00</button>')}),
+"st-story-done":()=>mac("story-641","doc",{side:"story-641",pulse:`<b>▲ 2 for you</b><span>2 running</span><span>$4.10 today</span>`,main:`<div class="v"><p class="sub mono" style="margin:0">DIPO-641 · tier L · m-7 · Done</p><h1>Decide in ADR 0029 how the assistant shapes a spec with helper agents</h1>
+<div class="steps"><span class="d">idea 12-21</span><span class="d">filed</span><span class="d">ready</span><span class="d">build</span><span class="d">review ✓</span><span class="d">CI ✓</span><span class="d">gate ✓ you</span><span class="d">merged 09:20 · #1047</span></div>
+<div class="card" style="border-color:var(--ok)"><div class="rows" style="margin:0"><span class="l okt">Done</span><span>Merged at 09:20 by your approval. 18 minutes from start to merge, 1 review round failed, CI green first time.</span></div></div>
+<h4>Rounds</h4>${roundsCard([["1 of 8","loops","no verify failure","okt",12],["2 of 3","review rounds","1 blocked, then approved","at",66],["1","fix rounds","from review","dimt"],["1 of 3","CI attempts","green first time","okt",33],["$3.11","total cost","developer $2.70 · reviewer $0.41","dimt"]])}
+<h4>Criteria and what proved them</h4><div class="card" style="padding:2px 14px"><div class="crit"><span class="n">1</span><span>0029 is written, status proposed, and answers each question<div class="pf okt">Review round 2</div></span></div><div class="crit"><span class="n">2</span><span>0029 lists the lines it would change<div class="pf okt">Review round 2 · 2 files</div></span></div><div class="crit"><span class="n">3</span><span>Probes cover each claim about a box<div class="pf at">The worker said so; nothing ran them</div></span></div></div>
+<h4>What came after</h4><p style="font-size:13.5px">ADR 0029 is proposed; its 11 questions wait on you in the Desk's third lane.</p>${cli("dipo story DIPO-641 --json")}</div>`}),
+"st-story-budget":()=>mac("story-535","doc",{side:"story-535",main:`<div class="v"><p class="sub mono" style="margin:0">DIPO-655 · tier M · m-7 · role developer</p><h1>Insights names the pattern of each stopped run</h1>
+<div class="steps"><span class="d">filed</span><span class="d">ready</span><span class="x">build · out of budget</span><span>review</span><span>CI</span><span>merged</span></div>
+<div class="card diag" style="background:var(--accbg);border-color:var(--acc)"><div class="ch"><span class="kind">STOPPED</span><b class="hit">Out of budget while still making progress</b></div><div class="rows"><span class="l">Cause</span><span>The run used its 1.0M tokens of tier M.</span><span class="l">Checked</span><span>4 commits in the last 20 minutes; criteria 1 and 2 of 3 met; verify green.</span><span class="l">Pattern</span><span class="at">Budget: it ran out while moving</span></div></div>
+<h4>Rounds</h4>${roundsCard([["4 of 8","loops","verify green","okt",50],["0 of 3","review rounds","not reviewed yet"],["2","fix rounds","from verify","dimt"],["100%","budget used","1.0M of 1.0M tokens","et",100]])}${cli("dipo resume DIPO-655 --budget +25%")}</div>`,overlay:sheet("Top up DIPO-655",`<p class="dimt" style="font-size:13px;margin:6px 0 10px">It was making progress, so a top-up is the usual way on. The same session goes on with its context.</p><div class="opt"><span class="r"></span><span>+25%<small>250k tokens · about one more loop</small></span></div><div class="opt on"><span class="r"></span><span>+50%<small>500k tokens · room for review fixes</small></span></div><div class="opt"><span class="r"></span><span>Stop here<small>Keeps the branch; you decide later</small></span></div>`,`<button class="btn" type="button">Cancel</button><button class="btn p" type="button">Top up and resume <span class="kbd">T</span></button>`)}),
+"st-test":()=>mac("desk","doc",{main:`<div class="v"><p class="sub mono" style="margin:0">Test session · DIPO-648 and DIPO-649 · one wave</p><h1>Step 3 of 6</h1>
+<div class="cols"><div><div class="card" style="padding:4px 14px">${[["✓","okt","Open the Board; DIPO-643 shows its loop and budget"],["✓","okt","Steer DIPO-643; the steer shows sent, then read"],["▸","at","Restart the app; the steer keeps its state"],["○","dimt","Open #535; the diagnosis names one cause"],["○","dimt","Copy the command under the diagnosis"],["○","dimt","Run it in a terminal; the output matches"]].map(r=>`<div class="crit"><span class="${r[1]}">${r[0]}</span><span class="${r[1]==="dimt"?"dimt":""}">${r[2]}</span></div>`).join("")}</div>
+<div class="btns"><button class="btn p" type="button">Pass <span class="kbd">P</span></button><button class="btn" type="button">Fail… <span class="kbd">F</span></button><button class="btn" type="button">Skip</button></div><p class="dimt" style="font-size:12.5px">A fail goes to the worker as your words, with the step.</p></div>
+<div><h4 style="margin-top:0">What the worker recorded for this step</h4><div class="shot" style="aspect-ratio:16/10"><b>after restart · steer still “read”</b></div><p class="sub" style="margin-top:8px">The product runs at <span class="mono">localhost:4100</span> in the test box · 4 of 10 entries already proven by tests</p></div></div>${cli("dipo test DIPO-648 DIPO-649")}</div>`}),
+"st-palette":()=>mac("board","doc",{overlay:`<div class="sheetbg" style="padding-top:70px"><div class="pal"><div class="palin">#5<span class="caret"></span></div>
+<p class="pg">Stories</p><div class="pi on"><span class="mono">DIPO-535</span><span>The Queue explains why a Ready story did not start</span><span class="kind e">STOPPED</span></div><div class="pi"><span class="mono">DIPO-554</span><span>The ticker keeps the last events after a restart</span><span class="kind ok">DONE</span></div><div class="pi"><span class="mono">DIPO-580</span><span>Probe that the chat's box can call dipo's tools</span><span class="kind ok">DONE</span></div>
+<p class="pg">Actions</p><div class="pi"><span class="mono">⌘⏎</span><span>Why did DIPO-535 stop?</span><span class="dimt mono" style="font-size:11px">dipo why DIPO-535</span></div><div class="pi"><span class="mono">R</span><span>Resume DIPO-535</span><span class="dimt mono" style="font-size:11px">dipo resume DIPO-535</span></div><div class="pi"><span class="mono"></span><span>Run the health check</span><span class="dimt mono" style="font-size:11px">dipo doctor</span></div></div></div>`}),
+"st-chat":()=>mac("story-643","doc",{chat:true}),
+"st-offices":()=>mac("desk","doc",{overlay:`<div class="pop2"><p class="pg" style="margin-top:0">Offices</p>${[["dipsaus-orchestrator","▲ 3 for you · 2 running",1],["presentations","▲ 1 for you · nothing running",0],["slaydoku","✓ nothing for you · idle",0]].map(o=>`<div class="pi${o[2]?" on":""}"><span>${o[2]?"✓":""}</span><span><b class="hit">${o[0]}</b><br><span class="dimt" style="font-size:12px">${o[1]}</span></span></div>`).join("")}<div class="pi"><span>+</span><span>Add an office…</span></div><p class="dimt" style="font-size:12px;margin:8px 8px 0">$5.30 today across offices</p></div>`}),
+"st-daemon-down":()=>mac("desk","doc",{pulse:`<b class="et">✗ daemon stopped</b>`,main:`<div class="v" style="max-width:560px;margin:90px auto 0;text-align:center"><p style="font-size:30px;font-weight:600;color:var(--hi);margin:0 0 8px">dipo isn't running</p><p style="font-size:15px">The daemon stopped at 10:41. Its last log line: <span class="mono">update: restarting on cdbb19e</span>. No story was lost; runs resume when it starts.</p><div class="btns" style="justify-content:center"><button class="btn p" type="button">Start dipo</button><button class="btn" type="button">Show the log</button></div><div style="text-align:left">${cli("dipo daemon start")}${cli("dipo doctor")}</div></div>`,dim:true}),
+"st-updating":()=>mac("desk","doc",{pulse:`<b>◌ updating</b><span>nothing running</span>`,main:`<div class="v" style="max-width:560px;margin:90px auto 0"><p style="font-size:26px;font-weight:600;color:var(--hi);margin:0 0 6px;text-align:center">Updating dipo</p><p class="dimt" style="text-align:center;margin:0 auto 22px">cdbb19e → 1db469b · 2 engine commits · nothing was running</p>
+<div class="card" style="padding:4px 14px">${[["✓","okt","Build the new base"],["✓","okt","Check it starts"],["▸","at","Swap the binary"],["○","dimt","Restart and reconnect"]].map(r=>`<div class="crit"><span class="${r[1]}">${r[0]}</span><span>${r[2]}</span></div>`).join("")}</div><p class="dimt" style="font-size:13px;text-align:center">The app reconnects by itself.</p>${cli("dipo update")}</div>`,dim:true}),
+"st-first-run":()=>mac("desk","doc",{pulse:`<b>▲ 1 for you</b><span>new office</span>`,main:`<div class="v focus"><p class="count">1 of 1 for you · before the first story can start</p><div class="hero"><div class="ch"><span class="kind">PROFILE</span><span class="mono">presentations</span></div><p class="q">Confirm how dipo runs this repository</p><p class="why">dipo read the repository. Three things it is sure of, one it is not.</p>
+<div class="card" style="margin-top:14px;padding:4px 14px">${[["✓","okt","Install","pnpm install","from package.json and pnpm-lock.yaml"],["✓","okt","Verify","pnpm verify","from package.json scripts"],["✓","okt","Node","26 LTS","from .nvmrc"],["?","at","Dev server","pnpm dev on port 3030","guessed from slidev.config; not confirmed"]].map(r=>`<div class="crit" style="grid-template-columns:1.5em 6em minmax(0,1fr)"><span class="${r[1]}">${r[0]}</span><span class="dimt">${r[2]}</span><span><span class="mono">${r[3]}</span><div class="pf dimt">${r[4]}</div></span></div>`).join("")}</div>
+<div class="btns"><button class="btn p" type="button">Confirm</button><button class="btn" type="button">Change the dev server</button></div>${cli("dipo office profile --confirm")}</div></div>`}),
+"st-shape-allow":()=>mac("shape","doc",{overlay:sheet("Allow a source for this thread",`<p class="dimt" style="font-size:13px;margin:6px 0 10px">Only you can allow a source; the assistant cannot. It holds for this thread until it ends or you revoke it.</p><div class="opt on"><span class="r"></span><span>Another office, read-only<small>dipsaus-ai · its base, copied into the researcher's box</small></span></div><div class="opt"><span class="r"></span><span>Files you hand in<small>Copied read-only into the helper's box at its start</small></span></div>${cli("/allow dipsaus-ai")}`,`<button class="btn" type="button">Cancel</button><button class="btn p" type="button">Allow</button>`)}),
+"st-health-problem":()=>mac("health","doc",{pulse:`<b class="et">✗ GitHub unreachable</b><span>2 running</span>`,main:`<div class="v"><h1>Health</h1><p class="sub">dipo itself, in plain words. Every line is the output of <code>dipo doctor</code>.</p>
+<div class="card" style="padding:2px 16px">${[["✓ ok","okt","Daemon","Up 3 days · build 1db469b, current",""],["✓ ok","okt","Offices","2 loaded · scans current",""],["✓ ok","okt","Boxes","2 running · 1.6 GB · CPU 31%",""],["✓ ok","okt","Machine","Load 6 of 14 cores",""],["✗ down","et","Outside","GitHub has not answered for 6 minutes. CI results and merges wait; builds go on.","dipo retries every minute · status: githubstatus.com"]].map(r=>`<div class="hrow"><span class="state ${r[1]}">${r[0]}</span><b class="hit">${r[2]}</b><span>${r[3]}${r[4]?`<br><span class="dimt">${r[4]}</span>`:""}</span></div>`).join("")}</div>${cli("dipo doctor --json")}</div>`}),
+"st-desk-light":()=>mac("desk","doc",{light:true})};
+const sceneAlerts=()=>`<div class="fit"><div class="scene"><div class="osbar"><b></b><b>Finder</b><span>File</span><span>Edit</span><span>View</span><span class="r"><span>Wi-Fi</span><span class="me">▲ 4</span><span>Mon 14:12</span></span></div>
+<div class="notif" style="top:44px"><b class="hit">dipo</b> <span class="dimt">· now</span><div style="margin-top:3px"><b>DIPO-656 is stuck: the box was lost</b><br>Its run holds a slot. Resume once with a new box?</div><div class="acts"><span>Resume</span><span>Open</span></div></div>
+<div class="notif" style="top:190px"><b class="hit">dipo</b> <span class="dimt">· 14:00</span><div style="margin-top:3px"><b>3 asks wait when you have a moment</b><br>2 proposals from the reviewer · 1 insight</div><div class="acts" style="grid-template-columns:1fr"><span>Open the Desk</span></div></div>
+<div class="legend"><p><b class="hit">Now</b>: something blocks a lane or holds a slot. Silent, at once, with buttons only when the answer fits whole.</p><p><b class="hit">Later</b>: everything else joins one alert per interval you set, and none at night.</p></div></div></div>`;
+ST["st-alerts"]=sceneAlerts;
+const states=[["st-desk-clear","Desk · nothing needs you","When the counter is empty it says so, and what is likely next."],["st-desk-own","Desk · your own answer","Choose an option, or type your own; it reaches the worker as your words."],["st-desk-sendback","Desk · send back","One sentence; it starts a fix round and shows which one."],["st-desk-away","Desk · away","While you are away the asks wait quietly; the rules dipo may use are in view."],["st-away-sheet","Going away","Pick the rules from a fixed list; what stays yours is listed."],["st-desk-light","Desk · light mode","The same screen in the Mac's light appearance."],["st-board-quiet","Board · nothing running","Three free slots and what can start at once."],["st-board-paused","Board · starts paused","The plan limit pauses new starts; work in flight goes on."],["st-story-done","Story · done","The whole life of a merged story, with what proved it."],["st-story-budget","Story · out of budget","It ran out while moving: a top-up is the usual way on."],["st-test","Test session","Your steps one by one, beside what the worker recorded."],["st-chat","Story · chat open","Ask about what you are looking at; the chat knows the story."],["st-palette","Jump and act · ⌘K","A number, a title or an action; each shows its command."],["st-offices","Offices","Every office with what waits in it."],["st-daemon-down","dipo isn't running","What happened, that nothing was lost, and how to start it."],["st-updating","Updating dipo","Steps instead of a silent wait; the app reconnects by itself."],["st-first-run","A new office","Confirm how dipo runs the repository before the first story."],["st-shape-allow","Shape · allow a source","Only you can allow a source, and only for this thread."],["st-health-problem","Health · a problem outside","GitHub is down: what waits, what goes on, what dipo does."],["st-alerts","Alerts · now and later","Two kinds of alert, and when each comes."]];
+const frameHtml=v=>v==="menubar"?scene():ST[v]?ST[v]():mac(v,"doc");
+const rawFrame=h=>h.replace(/^<div class="fit">/,"").replace(/<\/div>$/,"");
 
-<section class="band" id="board">
-<div class="wrap">
-<h2>The Board: one row per story, read left to right</h2>
-<p>Today's Floor and Queue become one place. Every cell is a fact; <b>waiting on</b> is always filled for a row that does not move. A deviation carries a glyph, a word and colour, with its one cause. <code>Space</code> peeks, <code>⏎</code> opens the story, <code>g</code> shows the same stages for the last 20 stories.</p>
-<div class="term" role="figure" aria-label="Mock of the Board">
-<div class="bar"><i></i><i></i><i></i><b>2 Board</b></div>
-<pre><span class="d">            READY       BUILD            REVIEW      CI          MERGE     waiting on</span>
-<span class="d"> DIPO-642   ·           ▸ install 2:10                                     —</span>
-<span class="s"> <span class="hi">DIPO-643</span>   <span class="d">·</span>           <span class="d">▸ loop 2 · 38%</span>                                     <span class="a">you: a question</span></span>
- <span class="hi">DIPO-641</span>                                <span class="ok">✓ round 2</span>   <span class="ok">✓ 14/14</span>     <span class="a">▲ gate</span>    <span class="a">you, since 09:12</span>
- <span class="hi">DIPO-648</span>                                <span class="ok">✓ round 1</span>   <span class="ok">✓ 14/14</span>     <span class="a">▲ test</span>    <span class="a">you: hand test</span>
- <span class="hi">DIPO-649</span>                                <span class="ok">✓ round 1</span>   <span class="ok">✓ 14/14</span>     <span class="a">▲ test</span>    <span class="a">you: hand test</span>
- <span class="hi">DIPO-650</span>   <span class="a">▲ gate R20: no test plan</span>                                        <span class="d">you, when free</span>
- <span class="hi">DIPO-644</span>   <span class="a">‖ held for you</span><span class="d">: 4 asks already wait on you (your limit 3)</span>
-<span class="f">──────────────────────────────────────────────────────────────────────────────────────</span>
-<span class="d">2 of 3 slots in use · 1 start held for you · 0 held for a slot</span>
-
-<span class="hi">peek DIPO-643</span> <span class="d">loop 2 · waiting on your answer · 27 of 60 min · 41% of budget · 12 of 80 turns</span>
-<span class="d">  last  asked: “Criterion 2 says show the cost. Per run, or split by role?”</span>
-<span class="d">  steer ▸ type to queue a note; the worker reads it at its next tool call</span></pre>
-</div>
-</div>
-</section>
-
-<section class="band alt" id="story">
-<div class="wrap">
-<h2>One page per story, from idea to merge</h2>
-<p>Today no read carries a story's own text, and its history is spread over chat tools. The page shows everything dipo records, in the terminal and richer in the web view: the story, what proves each criterion, changes by criterion, history with every fix round's feedback, cost per role, the backlog PRs it waited in, and who did each step.</p>
-<div class="grid2">
-<div class="term" role="figure" aria-label="Mock of the story page in the terminal">
-<div class="bar"><i></i><i></i><i></i><b>DIPO-641 · terminal</b></div>
-<pre><span class="hi">DIPO-641</span>  Decide in ADR 0029 how the assistant…  <span class="d">L · m-7</span>
-<span class="ok">idea 12-21 ─ filed (#1045) ─ ready (#1046) ─ build ─ review ✓ ─ CI ✓</span>
-<span class="a">─ ▲ gate: you</span>
-<span class="d">NOW</span>      waiting on you since 09:12: the wording is
-         yours to read
-<span class="d">STORY</span>    We need to decide how the assistant shapes
-         a spec with helper agents, so that…
-<span class="d">CRITERIA</span> 1 0029 written, each question answered
-           <span class="ok">review round 2: sections 2 to 7</span>
-         2 lists the lines that would change
-           <span class="ok">review round 2: section 11</span>
-         3 probes for each claim about a box
-           <span class="a">the worker says; nothing ran it</span>
-<span class="d">PROOF</span>    review round 2 approved · CI 14/14
-<span class="d">HISTORY</span>  round 1 blocked: 2 findings, both fixed
-<span class="d">COST</span>     developer · reviewer · fix rounds
-<span class="d">WHO</span>      filed by <span class="b">assistant</span> on your yes · built by
-         <span class="b">developer</span> · gate: <span class="b">you</span>
-<span class="d">d diff  h history  l stream  ⇥ ask about it</span></pre>
-</div>
-<div class="browser" role="figure" aria-label="Mock of a story page in the web view">
-<div class="url">● ● ●<span>127.0.0.1/office/presentations/story/TALK-12</span></div>
-<div class="page">
-<div>
-<h4>TALK-12 Every layout's background fills the slide</h4>
-<div class="meta">tier S · role developer · in review · office presentations</div>
-<div class="tl"><span class="done">idea</span><span class="done">filed</span><span class="done">ready</span><span class="done">build</span><span class="now">review</span><span>CI</span><span>merge</span></div>
-<div class="crit">
-<span class="st p">test</span><span>The background reaches every edge on every layout<br><span class="small">theme-background.test.ts, 7 layouts</span></span>
-<span class="st p">picture</span><span>The letterbox takes the theme colour<br><span class="small">screenshots at 4:3 and 21:9</span></span>
-<span class="st c">yours</span><span>Transitions show no black frame<br><span class="small">the recording below, for your hand test</span></span>
-</div>
-<div class="diff"><span class="d">styles/index.css · criterion 1</span>
-<span class="add">+ .slidev-layout { height: 100%; background: var(--color-bg) }</span>
-<span class="add">+ --slidev-slide-container-background: var(--color-bg);</span></div>
-</div>
-<div>
-<div class="small" style="margin-bottom:6px">Pictures the worker attached</div>
-<div class="shots"><div class="shot"><b>4:3</b></div><div class="shot"><b>21:9</b></div><div class="shot"><b>transition, 3 s</b></div><div class="shot"><b>live preview</b></div></div>
-<p class="small" style="margin-top:10px">Pictures, recordings and diffs go to the web view; the terminal links to them.</p>
-</div>
-</div>
-</div>
-</div>
-</div>
-</section>
-
-<section class="band" id="why">
-<div class="wrap grid2">
-<div>
-<h2>Why it stopped: one cause, its evidence, its pattern</h2>
-<p class="why">The most asked question (about 70 messages). Every stop, skip and refusal becomes one diagnosis: the first rule that matches in a fixed table of causes, with the evidence it checked. It replaces the park detail, the skip list of <code>--dry-run</code> and the chat's own reasoning in <code>why</code>. When no rule matches it says “cause unknown” and lists what it checked.</p>
-<p class="why">A <b>pattern</b> names the run's shape from its own numbers: stuck alone, underspecified, retry loop, environment, budget. A third stop with the same cause never offers “resume” first.</p>
-</div>
-<div class="term" role="figure" aria-label="Mock of a diagnosis">
-<div class="bar"><i></i><i></i><i></i><b>diagnosis</b></div>
-<pre><span class="e">✗ STOPPED</span> <span class="hi">DIPO-535</span> <span class="d">· parked 3rd time today · same cause</span>
-<span class="d">Cause</span>    the box's copy of the backlog froze at the
-         run's start
-         <span class="ok">checked</span><span class="d">: the box's view is 4 commits behind</span>
-         <span class="d">the base; the stories it asks about exist</span>
-<span class="d">Pattern</span>  <span class="a">retry loop</span><span class="d">: the same question 3 times</span>
-<span class="d">Tried</span>    resume with note 08:40 · 09:15
-<span class="d">Do</span>       <span class="hi">F</span> file a dipo bug with this evidence
-           <span class="d">rule: third stop, same cause</span>
-         <span class="hi">R</span> resume once more with the base refreshed</pre>
-</div>
-</div>
-</section>
-
-<section class="band alt" id="brief">
-<div class="wrap grid2">
-<div class="term" role="figure" aria-label="Mock of the briefing">
-<div class="bar"><i></i><i></i><i></i><b>briefing · since you last looked, 23:10</b></div>
-<pre><span class="hi">Since 23:10</span> <span class="d">(away until 08:30)</span>
-<span class="ok">✓ MERGED  4</span>  DIPO-645 646 647 · TALK-13 <span class="d">(by rule: review, CI)</span>
-<span class="e">✗ STOPPED 2</span>  same cause: plan limit 02:10 to 07:00
-             <span class="d">resumed by rule at 07:00</span>
-<span class="a">▸ DID     2</span>  reran 1 host-failed CI job <span class="d">(rule)</span>
-             resumed DIPO-651 after a lost box <span class="d">(away rule)</span>
-<span class="d">  SPENT</span>      $11.40
-
-<span class="hi">Waiting on you: 17 asks in 5 groups</span>
-  1 <span class="hi">Merge gate</span>   TALK-14 wording                1 ask
-  2 <span class="hi">Test wave</span>    DIPO-648 649 together          2 asks
-  3 <span class="hi">ADR 0029</span>     its questions, in one sitting 11 asks
-  4 <span class="hi">Gaps seen</span>    2 to file on your yes          2 asks
-  5 <span class="hi">Insight</span>      budget stops on M doubled      1 ask
-<span class="a">Suggested order 1, 2, 3</span><span class="d">: the gate frees a finished story</span></pre>
-</div>
-<div>
-<h2>Leave knowing what dipo will do, come back to a briefing</h2>
-<p class="why">dipo already merges a story by rule when review and CI pass, reruns host-failed CI and resumes after a plan limit. <code>dipo away until 08:30</code> makes that visible and adds a few rules you pick from a fixed list, each one code can check: resume a park whose cause is a host failure, top up a story that is still making progress, run an update when nothing runs.</p>
-<p class="why">Decision wording, protected paths, releases and filing stay yours. Gaps dipo sees become cards in the briefing. The briefing is built by the engine from the change log since the time the TUI passes in, so it survives restarts.</p>
-</div>
-</div>
-</section>
-
-<section class="band" id="health">
-<div class="wrap grid2">
-<div>
-<h2>Health: dipo answers for itself</h2>
-<p class="why">About 42 messages asked whether dipo crashed, why it must update and restart, or why the machine was slow. Five parts, each a glyph, a word, a sentence and a fix; the same checks run as <code>dipo doctor</code>. The map shows the word of the worst part.</p>
-</div>
-<div class="term" role="figure" aria-label="Mock of the Health place">
-<div class="bar"><i></i><i></i><i></i><b>6 Health ▲ load</b></div>
-<pre><span class="ok">✓ ok</span>    <span class="hi">Daemon</span>   up 3 d · build cdbb19e
-                  <span class="a">main is 2 engine commits ahead</span>
-                  <span class="d">U update: waits until no box runs</span>
-<span class="ok">✓ ok</span>    <span class="hi">Offices</span>  2 loaded · scans current
-<span class="ok">✓ ok</span>    <span class="hi">Boxes</span>    3 running · 2.1 GB · CPU 38%
-<span class="a">▲ load</span>  <span class="hi">Machine</span>  load 11 of 14 cores · one more box fits
-<span class="ok">✓ ok</span>    <span class="hi">Outside</span>  GitHub · proxy · Safe-Chain cert 41 min left
-                  <span class="d">plan limit: 38% of this window used</span></pre>
-</div>
-</div>
-</section>
-
-<section class="band alt" id="shape">
-<div class="wrap">
-<h2>Shape: work out the spec before the story</h2>
-<p>From ADR 0029: the spec draft beside the helpers, best in the web view, with a readiness line computed by code. Remarks typed at the live preview go to the tryout as your words. “Write stories from this spec” ends the shape.</p>
-<div class="browser" role="figure" aria-label="Mock of the Shape place in the web view">
-<div class="url">● ● ●<span>127.0.0.1/office/presentations/shape/orchestration-chapter</span></div>
-<div class="page">
-<div>
-<h4>Spec draft · version 7, proposed</h4>
-<div class="meta">goal: a talk's chapter on orchestration</div>
-<div class="crit">
-<span class="st p">decided</span><span>The chapter shows what code does and what the AI does<br><span class="small">your remark in round 3</span></span>
-<span class="st p">approved</span><span>Slides 40 to 44, tryout round 5<br><span class="small">the preview is kept as proof</span></span>
-<span class="st c">rejected</span><span>The orchestration diagram as a flow chart<br><span class="small">too busy for one slide</span></span>
-</div>
-<div class="small">Readiness: 6 criteria with what proves them · 0 unknowns · 2 references · no overlap</div>
-</div>
-<div>
-<div class="small" style="margin-bottom:6px">Tryout · round 6 running · live preview</div>
-<div class="shot" style="aspect-ratio:16/9"><b>slide 42</b></div>
-<div class="diff"><span class="d">/tryout</span> make the boxes smaller and put the worktree first</div>
-<div class="small" style="margin-top:8px">Researcher: 4 findings from sources you allowed for this thread</div>
-</div>
-</div>
-</div>
-</div>
-</section>
-
-<section class="band" id="surfaces">
-<div class="wrap">
-<h2>One model, the best surface per job</h2>
-<p>The same views and commands reach every surface; none is a second engine, and none acts without a command the CLI also has.</p>
-<div class="surf">
-<div><h3>Terminal</h3><p class="why">The counter: overview, decisions, steering, the chat in every place. One action registry for footer, keys overlay, palette and CLI help.</p></div>
-<div><h3>Local web view</h3><p class="why">What a terminal draws badly: diffs, screenshots and recordings, a tryout's live preview, charts in Insights. Served by the daemon on 127.0.0.1 with a token.</p></div>
-<div><h3>Periphery</h3><p class="why">The count in the tab title. Silent banners in two classes from one notifier: now (blocking) at once, later joined into one banner per interval, none at night.</p>
-<div class="menubar"><span>▲ <b>3 for you</b> · dipo</span></div></div>
-<div><h3>Phone, later</h3><p class="why">Only asks that fit a phone whole, such as an answer, and the briefing. Never decision wording or a diff.</p>
-<div class="phone"><b>dipo · 3 for you</b><div class="card"><b>ANSWER DIPO-643</b><br><span class="small">Show the cost per run, or split by role?</span><br><span class="btn">Per run</span> <span class="btn">By role</span></div></div></div>
-</div>
-</div>
-</section>
-
-<section class="band alt" id="decide">
-<div class="wrap">
-<h2>Thirteen decisions for the maintainer</h2>
-<p class="small">The full table, with what each touches, is in <code>spec.md</code> section 9.</p>
-<ol class="dec">
-<li><b>Names.</b> Keep Desk; one Board for Floor and Queue; Retro becomes Insights; add Shape, Plan and Health; Offices on <code>0</code>.</li>
-<li><b>The web view.</b> A token-guarded local port served by the daemon, after the terminal parts.</li>
-<li><b>Three Desk lanes</b> in place of today's desk order.</li>
-<li><b>Held for you.</b> Hold new starts when the tests and reviews waiting on you pass your limit. Recommended: on, at 3.</li>
-<li><b>Away rules and night quiet.</b> Which rules first, and which hours hold banners.</li>
-<li><b>Presence stays in the client:</b> the TUI keeps when you last looked on disk; later banners are joined on an interval.</li>
-<li><b>Evidence and rework come back:</b> what proves each criterion; rework later.</li>
-<li><b>Estimates come back:</b> only the plan-limit forecast and “next result due”, each marked.</li>
-<li><b>One diagnosis</b> replacing the park detail, <code>--dry-run</code>'s skip list and the chat's reasoning in <code>why</code>.</li>
-<li><b>Pictures of behaviour,</b> and a code check for deleted or weakened tests.</li>
-<li><b>The menu bar item:</b> not in the first cut.</li>
-<li><b>The phone:</b> not in the first cut.</li>
-<li><b>Order:</b> the story page and the diagnosis first, then the Desk, the briefing and getting work started, then the Board, Health, the web view, and Shape once ADR 0029 is accepted.</li>
-</ol>
-</div>
-</section>
-
+const sections=[
+{id:"s-desk",v:"desk",h:"The Desk: one thing at a time",p:"Everything asked for attention at once. Now the Desk shows one ask, large: what it is, one line of why, and only its buttons. The rest waits below, out of focus, until it is its turn. One quiet line on top says the kitchen is fine.",pts:["<b>Order by the engine:</b> first what holds up work, then what is ready to judge, then what can wait.","<b>A recommendation only where a rule makes one.</b> Decision wording gets none: it is yours to read.","<b>Details behind “More”:</b> the proof, what happens next, and the command."],cmds:["dipo desk --json","dipo approve <id>","dipo answer <id> --text …"]},
+{id:"s-board",v:"board",h:"The Board: what runs, and what you can start",p:"Today's Floor and Queue in one place. In flight, every row says what it waits on. Ready to start shows the next story and why, what has to wait and on what, with a Start button when a slot is free. Not ready yet shows the gate rule that fails, with the fix.",pts:["<b>Waiting on</b> is always filled for a row that does not move.","<b>Why next:</b> milestone, priority and no overlap with running work.","<b>Held for you:</b> dipo stops offering starts while more asks wait on you than your limit; starting one yourself is always allowed."],cmds:["dipo board --json","dipo run <id>","dipo ready <id>"]},
+{id:"s-steer",v:"story-643",h:"A running story: its rounds, and how you steer",p:"How many loops, review rounds, fix rounds and CI attempts a story took, each against its cap, and where each fix round came from. Steering is one box: your note reaches the worker at its next tool call, and the page shows that it was read and what the worker did with it.",pts:["<b>Rounds against their caps:</b> loops, review rounds, fix rounds with their source, CI attempts, budget, minutes and turns.","<b>Every steer keeps its state:</b> sent, read, acted on, also after a restart.","<b>Stop the run</b> sits next to it, as a capital key: it destroys work."],cmds:["dipo story <id> --json","dipo steer <id> \"…\""]},
+{id:"s-story",v:"story-641",h:"One page per story, from idea to merge",p:"No screen shows a story's own text today. The story page holds its whole life: the timeline with each backlog PR it waited in, the story, what proves each criterion, changes by criterion, every round, cost per role, and who did each step.",pts:["<b>What proves each criterion:</b> a test, a CI job, a review finding, or “the worker says”.","<b>Who:</b> dipo, the assistant, a role, you, or an outside agent.","<b><code>#641</code> jumps here</b> from anywhere."],cmds:["dipo story <id> --json"]},
+{id:"s-why",v:"story-535",h:"Why it stopped: one cause, with its evidence",p:"The most asked question. Every stop becomes one diagnosis: the first rule that matches in a fixed table of causes, what it checked, and the pattern of the run: stuck alone, underspecified, retry loop, environment, budget. A third stop with the same cause never offers “resume” first.",pts:["<b>When no rule matches</b> it says “cause unknown” and lists what it checked.","<b>For a Claude session:</b> the same diagnosis as JSON, and the log around the stop."],cmds:["dipo why <id>","dipo logs <id> --around-stop"]},
+{id:"s-brief",v:"briefing",h:"Leave knowing what dipo does; come back to a briefing",p:"dipo already merges by rule, reruns host failures and resumes after a plan limit. Away rules you pick add a few more, each one code can check. On return, the night becomes a briefing: what merged, what stopped and why, and the asks grouped with a suggested order.",pts:["<b>Yours, always:</b> decision wording, protected paths, releases, filing.","<b>Built from the change log,</b> so it survives restarts."],cmds:["dipo away --until 08:30","dipo briefing --since <time>"]},
+{id:"s-health",v:"health",h:"Health: dipo answers for itself",p:"Is the daemon up, is the build current, are the boxes fine, is the machine coping, is the plan limit close. Each line is a glyph, a word, a sentence and a fix, and the whole place is the output of one command.",pts:["<b>Five parts:</b> daemon, offices, boxes, machine, outside.","<b>Colour is never the only signal.</b>"],cmds:["dipo doctor --json"]},
+{id:"s-shape",v:"shape",h:"Shape: work out the spec before the story",p:"From ADR 0029: some work is found by trying. The spec draft grows beside helpers that research, try out with a live preview and test. A readiness line computed by code says when it can become stories.",pts:["<b>Remarks at the preview</b> go to the tryout as your words.","<b>“Write stories from this spec”</b> ends the shape."],cmds:["dipo shape show <thread>"]},
+{id:"s-plan",v:"plan",h:"Plan and Insights: how far, and what to change",p:"Milestones as progress with what is left and what blocks. Insights measures where time and money went, how many rounds stories need, names the patterns of stopped runs, and turns a finding into a card for the Desk.",pts:["<b>Roles and rules</b> live under Plan as the office's standing setup."],cmds:["dipo plan --json","dipo insights --json"],extra:"insights"}];
+const docScreens=()=>`<section class="band alt"><div class="wrap"><h2>The screens</h2><p class="lead">Each place answers one question a developer asks while dipo runs. Every one is a dipo command first; each window shows the command it is made of.</p></div></section>`+
+sections.map((s,i)=>`<section class="band sec${i%2?" alt":""}" id="${s.id}"><div class="wrap"><div class="head"><div><h2>${s.h}</h2><p>${s.p}</p><div class="chips">${s.cmds.map(c=>`<code>${c}</code>`).join("")}</div><div class="links"><a href="#screen-${s.v}">Present this screen</a><a href="#app-${s.v}">Open it in the prototype</a></div></div><ul class="pts" style="margin:0">${s.pts.map(x=>`<li>${x}</li>`).join("")}</ul></div><div class="stage">${mac(s.v,"doc")}</div>${s.extra?`<div class="stage" style="margin-top:24px">${mac(s.extra,"doc")}</div>`:""}</div></section>`).join("")+
+`<section class="band" id="s-states"><div class="wrap"><h2>States and options</h2><p class="lead">The same places when nothing waits, when you act, when you are away, and when something outside goes wrong.</p><div class="sgrid">${states.map(x=>`<div><div class="stage" style="padding:clamp(8px,1.4vw,16px)">${frameHtml(x[0])}</div><h3>${x[1]}</h3><p>${x[2]} <a href="#screen-${x[0]}">Present</a></p></div>`).join("")}</div></div></section>`+`<section class="band alt sec" id="s-outside"><div class="wrap"><div class="stage" style="margin-bottom:28px">${scene()}</div><div class="split" style="align-items:start"><div><h2>Outside the window</h2><p>The count lives in the menu bar, and an alert can be answered where it lands. Silent. A now alert for what blocks; later asks join one alert per interval, none at night. Only asks that fit whole get buttons.</p><p>The phone comes later: an iPhone app from the same SwiftUI code, for asks that fit a phone whole and the briefing.</p><p><a href="#screen-menubar">Present this screen</a></p></div><div>${outside.phone()}</div></div></div></section>
+<section class="band" id="building"><div class="wrap split"><div><h2>Building it</h2><p>A fully native SwiftUI app over the Bun daemon, which stays the engine. It is a shell on the CLI: the same commands, the same names, a test that keeps them equal.</p>
+<ul class="pts"><li><b>The open question for the spike:</b> dipo's agents work in Linux boxes, where SwiftUI cannot build or test. Options: a macOS VM as a box, a check on the Mac itself, or your test at the gate.</li><li><b>Also in the spike:</b> how the app talks to the daemon, contract types from TypeScript to Swift, CI on macOS, signing and notarization.</li><li><b>The TUI stays until the app works,</b> then goes. The CLI stays, and grows the commands the screens need: board, story, steer state, why, logs, briefing, doctor.</li></ul></div>
+<div class="card" style="font-size:15px"><b class="hit">ADRs this touches</b><p style="margin:8px 0 0">0004 stack · 0005 contract · 0006 daemon and IPC · 0009 the interface, rewritten · 0016 CI and release · 0017 testing · 0020 the Desk's order · 0021 isolation, if a macOS box · 0025 the chat's tools</p></div></div></section>
+<section class="band alt" id="decisions"><div class="wrap"><h2>Decisions</h2><p class="lead">What the maintainer decided on 2026-12-29, and what is still open.</p><div class="dec">
+${[["d","One interface: a native Mac app","SwiftUI over the Bun daemon. The TUI stays until the app works, then goes."],["d","The app is a shell on the CLI","Every screen and action is a dipo command first; Claude sessions keep driving dipo through the CLI."],["d","The Desk shows one thing at a time","The rest waits out of focus."],["d","No terminal plugin for now","Claude sessions use the CLI."],["o","Names","Desk, Board (Floor and Queue), Shape, Plan, Insights (Retro), Health."],["o","Held for you","Stop offering starts when the asks waiting on you pass a limit. Recommended: on, at 3."],["o","Away rules and night quiet","Which rules first, and which hours hold alerts."],["o","Evidence and estimates come back","What proves each criterion; only the plan-limit forecast and “next result due”, each marked."],["o","One diagnosis","Replacing the park detail, the dry run's skip list and the chat's own reasoning."],["o","Pictures of behaviour","Workers attach screenshots or recordings; a code check flags weakened tests."],["o","How dipo builds Swift","A macOS VM box, a check on the Mac, or your test at the gate. A spike decides."],["o","Order of building","Recommended: the story page and the diagnosis first, then the Desk and the briefing, the Board, Health, Shape."]].map(d=>`<div><span class="st ${d[0]}">${d[0]==="d"?"DECIDED":"OPEN"}</span><br><b>${d[1]}</b><p style="margin:4px 0 0">${d[2]}</p></div>`).join("")}</div>
+<p class="src" style="margin-top:28px">All screens hold sample content drawn for the design. Sources: <code>docs/design/dipo-v3/</code> in the repository.</p></div></section>`;
+document.getElementById("screens").innerHTML=docScreens();
+const proto=document.getElementById("proto");
+const bind=root=>{root.querySelectorAll("[data-copy]").forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent="Copied"}catch(e){b.textContent="Select it"}});
+root.querySelectorAll(".opt").forEach(o=>o.onclick=()=>{o.parentElement.querySelectorAll(".opt").forEach(x=>x.classList.remove("on"));o.classList.add("on")});
+root.querySelectorAll("[data-fi]").forEach(b=>b.onclick=()=>{fi=+b.dataset.fi;route()});
+root.querySelectorAll(".mac").forEach(m=>{const c=m.querySelector(".chat");m.querySelectorAll("[data-chat]").forEach(b=>b.onclick=()=>c.classList.add("open"));m.querySelectorAll("[data-chatt]").forEach(b=>b.onclick=()=>c.classList.toggle("open"));m.querySelectorAll("[data-chatx]").forEach(b=>b.onclick=()=>c.classList.remove("open"))})};
+const deck=[["desk","The Desk: one thing at a time","One ask in focus; the rest waits out of focus. One quiet line says the kitchen is fine."],["board","The Board: what runs, and what you can start","In flight with what each row waits on; the next story to start and why; what is not ready and the rule that fails."],["story-643","A running story: its rounds, and how you steer","Rounds against their caps, and a steer that shows it was read and acted on."],["story-641","One page per story, from idea to merge","The story, what proves each criterion, every round, cost per role, and who did what."],["story-535","Why it stopped","One cause, what was checked, the pattern, and the recommended next step by rule."],["briefing","While you were away","What merged, what stopped and why, what dipo did by rule, and the asks grouped."],["health","Health","dipo itself in plain words; every line is the output of dipo doctor."],["shape","Shape","The spec draft beside a live tryout, with readiness computed by code."],["plan","Plan","The road to v0.1 and the office's standing setup."],["insights","Insights","Where the time went, rounds per story, patterns in stopped runs."],["menubar","Menu bar and alerts","The count in the menu bar; an alert you can answer where it lands."]];
+deck.push(...states);
+const pres=document.getElementById("present");
+const fitAll=()=>document.querySelectorAll(".fit").forEach(f=>{const m=f.firstElementChild;if(m)m.style.transform="scale("+(f.clientWidth/1440)+")"});
+const ro=new ResizeObserver(fitAll);
+const watch=()=>document.querySelectorAll(".fit").forEach(f=>ro.observe(f));
+const presentSize=()=>{const w=Math.min(innerWidth-48,(innerHeight-150)*1.6);document.documentElement.style.setProperty("--pw",Math.max(320,w)+"px")};
+const frames=document.getElementById("frames");
+const oneFrame=v=>rawFrame(frameHtml(v));
+const route=()=>{const h=location.hash.slice(1);
+if(h.startsWith("frame-")||h==="frames"){document.body.classList.remove("proto","present");document.body.classList.add("frame");const list=h==="frames"?deck.map(d=>d[0]):[h.slice(6)];frames.innerHTML=list.map(v=>`<div class="one">${oneFrame(v)}</div>`).join("");return}
+document.body.classList.remove("frame");
+if(h.startsWith("screen-")){let i=deck.findIndex(d=>d[0]===h.slice(7));if(i<0)i=0;const d=deck[i];document.body.classList.remove("proto");document.body.classList.add("present");presentSize();
+pres.innerHTML=`<div class="cap2"><b>${d[1]}</b><span>${i+1} of ${deck.length}</span><span class="nav2"><a href="#screen-${deck[(i+deck.length-1)%deck.length][0]}">←</a><a href="#screen-${deck[(i+1)%deck.length][0]}">→</a><a href="#s-desk">Esc</a></span></div>${frameHtml(d[0])}<p class="say">${d[2]}</p>`;bind(pres);watch();fitAll();return}
+document.body.classList.remove("present");
+if(h.startsWith("app-")){const v=h.slice(4);const view=V[v]?v:"desk";document.body.classList.add("proto");proto.innerHTML=mac(view,"app");bind(proto)}else{document.body.classList.remove("proto");document.getElementById("hero-shot").innerHTML=mac("desk","doc");bind(document.querySelector(".doc"))}watch();fitAll()};addEventListener("resize",()=>{if(document.body.classList.contains("present"))route()});
+addEventListener("hashchange",route);route();
+const order=["desk","board","shape","plan","insights","health"];
+addEventListener("keydown",e=>{if(document.body.classList.contains("present")){const i=deck.findIndex(d=>"#screen-"+d[0]===location.hash);if(e.key==="ArrowRight"){location.hash="screen-"+deck[(i+1)%deck.length][0]}if(e.key==="ArrowLeft"){location.hash="screen-"+deck[(i+deck.length-1)%deck.length][0]}if(e.key==="Escape"){location.hash="s-desk"}return}if(!document.body.classList.contains("proto"))return;if(e.target.tagName==="TEXTAREA")return;
+if(e.metaKey&&/^[1-6]$/.test(e.key)){e.preventDefault();location.hash="app-"+order[+e.key-1];return}
+if(e.metaKey&&e.key==="j"){e.preventDefault();const c=proto.querySelector(".chat");if(c)c.classList.toggle("open");return}
+if(e.key==="Escape"){const c=proto.querySelector(".chat");if(c)c.classList.remove("open")}
+if(location.hash==="#app-desk"){if(e.key==="ArrowDown"){e.preventDefault();fi=(fi+1)%asks.length;route()}if(e.key==="ArrowUp"){e.preventDefault();fi=(fi+asks.length-1)%asks.length;route()}}});
+}
+</script>
 </body>
 </html>

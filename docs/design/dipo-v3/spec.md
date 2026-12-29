@@ -1,6 +1,6 @@
 # dipo v3: spec
 
-Status: direction, for the maintainer's decisions (section 9). Written 2026-12-29 from three studies of the same day (`research.md`): an inventory of every user-facing feature on `main` (31a002789), research on agent orchestration tools and on supervising automation, and the maintainer's own use of dipo from October to December. It does not keep today's places because they exist: each feature is taken apart and rebuilt from what a developer who runs dipo needs to see. Where it brings back something an earlier decision dropped, or changes what an ADR says, section 9 names it as a decision; nothing here runs until the maintainer has answered.
+Status: approved on 2026-12-29 (section 9), to be built as a native Mac app that is a shell on the CLI (0030). Where this file says "web view", read the Mac app; `designs/dipo-v3.html` and `frames/` show the screens as built. Written 2026-12-29 from three studies of the same day (`research.md`): an inventory of every user-facing feature on `main` (31a002789), research on agent orchestration tools and on supervising automation, and the maintainer's own use of dipo from October to December. It does not keep today's places because they exist: each feature is taken apart and rebuilt from what a developer who runs dipo needs to see. Where it brings back something an earlier decision dropped, or changes what an ADR says, section 9 names it as a decision; nothing here runs until the maintainer has answered.
 
 ## 1. The problem in one sentence
 
@@ -40,7 +40,7 @@ Each principle names its evidence (see `research.md`; [S] marks a secondary sour
 | Surface | What it is for | Never |
 |---|---|---|
 | **Terminal (TUI)** | The counter: overview, decisions, steering, the chat. Keyboard first. | A place where only the TUI can act: every action is a contract command the CLI has too |
-| **Local web view** (`dipo open`, served by the daemon on `127.0.0.1` with a per-session token) | What a terminal draws badly: the story page with a real diff viewer, screenshots and recordings, a tryout's live preview, charts in Insights, the spec draft | A second engine. It reads the same views and sends the same commands |
+| **Mac app** (SwiftUI, `apps/mac`, 0030) | The one interface: every place in this spec, pictures, diffs, previews and charts included | A second engine, or a way into the daemon the CLI lacks: it runs `dipo <command> --json` (`cli-json.md`) |
 | **Peripheral signals** | The terminal tab title (`2 for you · dipo`), silent banners by urgency class, and optionally a menu bar item | Sound, a banner for routine progress, an action button that spends, merges or approves |
 | **Phone** (later) | The Desk's asks that fit a phone whole (an answer, a resume note), and the briefing | A decision whose material a phone cannot show, such as decision wording or a diff |
 | **CLI** | Scripts, the agent sessions that drive dipo, and every action of the TUI with the same name | A different vocabulary from the TUI |
@@ -298,6 +298,9 @@ The pages show facts dipo records today; most of v3 is reaching them. Every coun
 - Colour is never the only signal; every state has a glyph and a word; nothing the developer must judge is cut.
 
 ## 9. Decisions for the maintainer
+
+Answered on 2026-12-29: the maintainer approved the design and asked to build it. 9.2 is replaced by a native SwiftUI Mac app that is a shell on the CLI (0030); 9.11 and 9.12 stay out of the first cut; every other item takes its recommended answer. The TUI stays as it is until the app works.
+
 
 | # | Decision | Recommended | Touches |
 |---|---|---|---|
