@@ -149,7 +149,7 @@ function printStart(deps: DaemonCommandDeps, result: StartResult): number {
   }
 }
 
-function formatUptime(ms: number): string {
+export function formatUptime(ms: number): string {
   let seconds = Math.floor(ms / 1000);
   const days = Math.floor(seconds / 86_400);
   seconds -= days * 86_400;

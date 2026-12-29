@@ -1,6 +1,6 @@
 // `dipo desk [--office <id>] [--json]` (DIPO-158; 0020): reads `office.desk` and prints a
 // count line, one line per item with an indented command line, and the stories parked by you apart; an
-// empty desk prints `Nothing waits on you.`; `--json` prints the read's result; the exit code is 0.
+// empty desk prints `Nothing waits on you.`; `--json` prints the items of `office.attention`; the exit code is 0.
 
 import { describe, expect, it } from "bun:test";
 
@@ -71,6 +71,14 @@ function fake(reply: (sent: Sent) => unknown, workspace: FakeWorkspaceOptions = 
     workspace: ws,
   };
   return { deps, out, err, sent, modes, questions: ws.questions };
+}
+
+/** The `office.attention` answer of `items`; the CLI prints its items as they come. */
+function attention(items: readonly unknown[]) {
+  return {
+    ok: true,
+    result: { at: NOW, forYou: items.length, later: { count: 0, kinds: {} }, items },
+  };
 }
 
 function ago(minutes: number): string {
@@ -379,7 +387,7 @@ describe("dipo desk", () => {
     expect(ctx.out).toEqual(formatDesk("dipsaus-orchestrator", [merge], NOW));
     expect(ctx.out.filter((line) => line.startsWith("MERGE"))).toHaveLength(1);
     expect(ctx.out.join("\n")).toContain("dipo approve DIPO-489");
-    const json = fake(() => ({ ok: true, result: [merge] }));
+    const json = fake(() => attention([merge]));
     expect(await main(["desk", "--json"], json.deps)).toBe(0);
     expect(JSON.parse(json.out[0] ?? "")).toEqual([merge]);
   });
@@ -396,9 +404,10 @@ describe("dipo desk", () => {
     expect(ctx.out[0]).toBe(`${OFFICE} · desk 1 · parked by you 0`);
   });
 
-  it("prints the read's result with --json", async () => {
-    const ctx = fake(() => ({ ok: true, result: EXAMPLE }));
+  it("prints the items of office.attention with --json (0030)", async () => {
+    const ctx = fake(() => attention(EXAMPLE));
     expect(await main(["desk", "--json"], ctx.deps)).toBe(0);
+    expect(ctx.sent.map((sent) => sent.name)).toEqual(["office.attention"]);
     expect(ctx.out).toHaveLength(1);
     expect(JSON.parse(ctx.out[0] ?? "")).toEqual(EXAMPLE);
   });
@@ -414,7 +423,7 @@ describe("dipo desk", () => {
       blocks: [],
       actions: [],
     });
-    const ctx = fake(() => ({ ok: true, result: [item] }));
+    const ctx = fake(() => attention([item]));
     expect(await main(["desk", "--json"], ctx.deps)).toBe(0);
     expect(JSON.parse(ctx.out[0] ?? "")[0].fullDetail).toBe(whole);
   });
