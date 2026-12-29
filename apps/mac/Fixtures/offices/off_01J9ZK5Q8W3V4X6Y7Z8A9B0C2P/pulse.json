@@ -1,0 +1,15 @@
+{
+  "at": 1798535040000,
+  "office": "presentations",
+  "daemon": "running",
+  "forYou": 1,
+  "running": 0,
+  "held": null,
+  "paused": null,
+  "spendToday": 1.2,
+  "calm": "Nothing running · a new office",
+  "later": {
+    "count": 4,
+    "text": "4 when you have a moment · proposals 2 · insight 1 · rule 1"
+  }
+}

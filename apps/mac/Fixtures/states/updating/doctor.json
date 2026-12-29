@@ -1,0 +1,41 @@
+{
+  "at": 1798535040000,
+  "worst": "warn",
+  "parts": [
+    {
+      "name": "daemon",
+      "state": "warn",
+      "word": "updating",
+      "text": "Updating cdbb19e → 1db469b · 2 engine commits · nothing was running. The app reconnects by itself.",
+      "fix": null
+    },
+    {
+      "name": "offices",
+      "state": "ok",
+      "word": "ok",
+      "text": "3 loaded",
+      "fix": null
+    },
+    {
+      "name": "boxes",
+      "state": "ok",
+      "word": "ok",
+      "text": "none running",
+      "fix": null
+    },
+    {
+      "name": "machine",
+      "state": "ok",
+      "word": "ok",
+      "text": "Load 4 of 14 cores",
+      "fix": null
+    },
+    {
+      "name": "outside",
+      "state": "ok",
+      "word": "ok",
+      "text": "Proxy up",
+      "fix": null
+    }
+  ]
+}

@@ -19,7 +19,11 @@
     "recordings:refresh": "bun tools/recordings/refresh.ts",
     "recordings:status": "bun tools/recordings/status.ts",
     "test": "bun scripts/test.ts",
-    "verify": "bun run check && bun run test"
+    "verify": "bun run check && bun run test",
+    "mac:build": "sh apps/mac/scripts/bundle.sh",
+    "mac:test": "sh apps/mac/scripts/test.sh",
+    "mac:run": "cd apps/mac && DIPO_APP_FIXTURES=Fixtures swift run DipoApp",
+    "mac:snapshots": "cd apps/mac && swift run DipoSnapshots dist/snapshots Fixtures"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",

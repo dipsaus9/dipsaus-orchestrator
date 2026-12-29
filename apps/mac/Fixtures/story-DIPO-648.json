@@ -1,0 +1,68 @@
+{
+  "at": 1798535040000,
+  "story": "DIPO-648",
+  "title": "The steer keeps its state after a restart",
+  "tier": "S",
+  "milestone": "m-7",
+  "role": "developer",
+  "lifecycle": "In Review",
+  "storyLine": null,
+  "description": null,
+  "now": {
+    "text": "Waiting on your hand test",
+    "tone": "warn"
+  },
+  "timeline": [
+    {
+      "step": "filed",
+      "state": "done",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "ready",
+      "state": "done",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "build",
+      "state": "done",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "review ✓",
+      "state": "done",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "CI ✓",
+      "state": "done",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "test · you",
+      "state": "now",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "merged",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    }
+  ],
+  "criteria": [],
+  "rounds": null,
+  "steers": [],
+  "history": [],
+  "cost": [],
+  "live": [],
+  "pr": null,
+  "diagnosis": null,
+  "actions": []
+}

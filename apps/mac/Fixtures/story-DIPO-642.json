@@ -1,0 +1,62 @@
+{
+  "at": 1798535040000,
+  "story": "DIPO-642",
+  "title": "The briefing survives a restart",
+  "tier": "S",
+  "milestone": "m-7",
+  "role": "developer",
+  "lifecycle": "In Progress",
+  "storyLine": null,
+  "description": null,
+  "now": {
+    "text": "Installing in box 1 · 2:10",
+    "tone": "plain"
+  },
+  "timeline": [
+    {
+      "step": "filed",
+      "state": "done",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "ready",
+      "state": "done",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "build · install",
+      "state": "now",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "review",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "CI",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "merged",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    }
+  ],
+  "criteria": [],
+  "rounds": null,
+  "steers": [],
+  "history": [],
+  "cost": [],
+  "live": [],
+  "pr": null,
+  "diagnosis": null,
+  "actions": []
+}

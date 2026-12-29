@@ -1,0 +1,15 @@
+{
+  "at": 1798535040000,
+  "office": "dipsaus-orchestrator",
+  "daemon": "draining",
+  "forYou": 3,
+  "running": 0,
+  "held": null,
+  "paused": null,
+  "spendToday": 4.1,
+  "calm": "Updating: cdbb19e → 1db469b · nothing was running",
+  "later": {
+    "count": 4,
+    "text": "4 when you have a moment · proposals 2 · insight 1 · rule 1"
+  }
+}

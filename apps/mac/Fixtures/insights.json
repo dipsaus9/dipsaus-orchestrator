@@ -1,0 +1,100 @@
+{
+  "at": 1798535040000,
+  "days": 30,
+  "stages": [
+    {
+      "story": "DIPO-641",
+      "ms": {
+        "ready": 720000,
+        "build": 1440000,
+        "review": 1080000,
+        "ci": 2160000,
+        "merge": 5040000
+      }
+    },
+    {
+      "story": "DIPO-640",
+      "ms": {
+        "ready": 720000,
+        "build": 4320000,
+        "review": 1440000,
+        "ci": 1800000,
+        "merge": 720000
+      }
+    },
+    {
+      "story": "DIPO-639",
+      "ms": {
+        "ready": 720000,
+        "build": 2160000,
+        "review": 5760000,
+        "ci": 1440000,
+        "merge": 720000
+      }
+    },
+    {
+      "story": "DIPO-638",
+      "ms": {
+        "ready": 720000,
+        "build": 1800000,
+        "review": 5040000,
+        "ci": 1080000,
+        "merge": 720000
+      }
+    },
+    {
+      "story": "DIPO-637",
+      "ms": {
+        "ready": 720000,
+        "build": 1440000,
+        "review": 4320000,
+        "ci": 2160000,
+        "merge": 720000
+      }
+    }
+  ],
+  "rounds": [
+    {
+      "label": "1 review round",
+      "count": 17
+    },
+    {
+      "label": "2 rounds",
+      "count": 9
+    },
+    {
+      "label": "3, at the cap",
+      "count": 4
+    }
+  ],
+  "patterns": [
+    {
+      "name": "environment",
+      "count": 9
+    },
+    {
+      "name": "retry-loop",
+      "count": 5
+    },
+    {
+      "name": "budget",
+      "count": 4
+    },
+    {
+      "name": "underspecified",
+      "count": 2
+    },
+    {
+      "name": "stuck-alone",
+      "count": 1
+    }
+  ],
+  "findings": [
+    {
+      "text": "Review was the slowest stage for 3 of the last 5 stories."
+    },
+    {
+      "text": "Budget stops on tier M doubled this month, while those runs kept making progress."
+    }
+  ]
+}

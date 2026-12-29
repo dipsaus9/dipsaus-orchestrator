@@ -1,0 +1,5 @@
+{
+  "$printed": true,
+  "stderr": "dipo: the daemon is not running; start it with dipo daemon start",
+  "exit": 1
+}

@@ -1,0 +1,15 @@
+{
+  "at": 1798535040000,
+  "office": "dipsaus-orchestrator",
+  "daemon": "running",
+  "forYou": 0,
+  "running": 2,
+  "held": null,
+  "paused": null,
+  "spendToday": 4.1,
+  "calm": "2 running, both on track · nothing failed today",
+  "later": {
+    "count": 0,
+    "text": null
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "at": 1798535040000,
+  "spendTodayAll": 5.3,
+  "offices": [
+    {
+      "id": "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
+      "name": "dipsaus-orchestrator",
+      "path": "/Users/you/Projects/dipsaus-orchestrator",
+      "forYou": 3,
+      "running": 2,
+      "spendToday": 4.1
+    },
+    {
+      "id": "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C2P",
+      "name": "presentations",
+      "path": "/Users/you/Projects/presentations",
+      "forYou": 1,
+      "running": 0,
+      "spendToday": 1.2
+    },
+    {
+      "id": "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C3S",
+      "name": "slaydoku",
+      "path": "/Users/you/Projects/slaydoku",
+      "forYou": 0,
+      "running": 0,
+      "spendToday": 0
+    }
+  ]
+}

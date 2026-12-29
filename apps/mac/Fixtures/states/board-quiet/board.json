@@ -1,0 +1,83 @@
+{
+  "at": 1798535040000,
+  "slots": {
+    "used": 0,
+    "total": 3,
+    "free": 3
+  },
+  "held": null,
+  "paused": null,
+  "inFlight": [],
+  "ready": [
+    {
+      "story": "DIPO-644",
+      "title": "The briefing groups the asks that wait on you",
+      "state": "next",
+      "reason": "Earliest milestone (m-7), priority high",
+      "after": [],
+      "actions": [
+        {
+          "command": "work.run",
+          "cli": "dipo run DIPO-644 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
+          "key": "S",
+          "label": "Start",
+          "primary": true,
+          "argv": [
+            "run",
+            "DIPO-644",
+            "--office",
+            "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
+          ],
+          "text": null
+        }
+      ]
+    },
+    {
+      "story": "DIPO-652",
+      "title": "Every screen can copy its command",
+      "state": "ready",
+      "reason": "No overlap with DIPO-644; can run beside it",
+      "after": [],
+      "actions": [
+        {
+          "command": "work.run",
+          "cli": "dipo run DIPO-652 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
+          "key": null,
+          "label": "Start",
+          "primary": false,
+          "argv": [
+            "run",
+            "DIPO-652",
+            "--office",
+            "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
+          ],
+          "text": null
+        }
+      ]
+    },
+    {
+      "story": "DIPO-653",
+      "title": "Stage durations for the grid",
+      "state": "ready",
+      "reason": "No overlap; can run beside it",
+      "after": [],
+      "actions": [
+        {
+          "command": "work.run",
+          "cli": "dipo run DIPO-653 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
+          "key": null,
+          "label": "Start",
+          "primary": false,
+          "argv": [
+            "run",
+            "DIPO-653",
+            "--office",
+            "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
+          ],
+          "text": null
+        }
+      ]
+    }
+  ],
+  "notReady": []
+}

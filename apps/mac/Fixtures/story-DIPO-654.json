@@ -1,0 +1,77 @@
+{
+  "at": 1798535040000,
+  "story": "DIPO-654",
+  "title": "The menu bar shows the count",
+  "tier": "S",
+  "milestone": "m-7",
+  "role": "developer",
+  "lifecycle": "Refined",
+  "storyLine": null,
+  "description": null,
+  "now": {
+    "text": "Passes the gate; you have not set it Ready",
+    "tone": "plain"
+  },
+  "timeline": [
+    {
+      "step": "filed",
+      "state": "done",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "ready",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "build",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "review",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "CI",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "merged",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    }
+  ],
+  "criteria": [],
+  "rounds": null,
+  "steers": [],
+  "history": [],
+  "cost": [],
+  "live": [],
+  "pr": null,
+  "diagnosis": null,
+  "actions": [
+    {
+      "command": "story.ready",
+      "cli": "dipo ready DIPO-654 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
+      "key": "Y",
+      "label": "Set Ready",
+      "primary": false,
+      "argv": [
+        "ready",
+        "DIPO-654",
+        "--office",
+        "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
+      ],
+      "text": null
+    }
+  ]
+}

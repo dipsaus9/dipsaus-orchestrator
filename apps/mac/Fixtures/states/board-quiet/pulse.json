@@ -1,0 +1,15 @@
+{
+  "at": 1798535040000,
+  "office": "dipsaus-orchestrator",
+  "daemon": "running",
+  "forYou": 0,
+  "running": 0,
+  "held": null,
+  "paused": null,
+  "spendToday": 0,
+  "calm": "Nothing running · 3 slots free · the last story merged at 09:20",
+  "later": {
+    "count": 0,
+    "text": null
+  }
+}

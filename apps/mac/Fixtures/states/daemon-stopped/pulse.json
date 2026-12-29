@@ -1,0 +1,12 @@
+{
+  "at": 1798535040000,
+  "office": "dipsaus-orchestrator",
+  "daemon": "stopped",
+  "forYou": null,
+  "running": null,
+  "held": null,
+  "paused": null,
+  "spendToday": null,
+  "calm": "dipo's daemon is not running; start it with `dipo daemon start`",
+  "later": null
+}

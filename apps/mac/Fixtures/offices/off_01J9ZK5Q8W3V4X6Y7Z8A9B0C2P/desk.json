@@ -1,0 +1,55 @@
+[
+  {
+    "kind": "PROFILE",
+    "detail": "Confirm how dipo runs this repository",
+    "since": "2026-12-29T08:58:00.000Z",
+    "sinceMs": 1798534680000,
+    "blocks": [],
+    "rows": [
+      {
+        "label": "Install",
+        "text": "pnpm install · from package.json and pnpm-lock.yaml",
+        "tone": "ok"
+      },
+      {
+        "label": "Verify",
+        "text": "pnpm verify · from package.json scripts",
+        "tone": "ok"
+      },
+      {
+        "label": "Node",
+        "text": "26 LTS · from .nvmrc",
+        "tone": "ok"
+      },
+      {
+        "label": "Dev server",
+        "text": "pnpm dev on port 3030 · guessed from slidev.config; not confirmed",
+        "tone": "warn"
+      }
+    ],
+    "options": [],
+    "recommended": null,
+    "itemKey": "[\"PROFILE\",null,null,null,null,null,null,null]",
+    "lane": "blocks",
+    "laneText": "before the first story can start",
+    "ask": "Confirm how dipo runs this repository",
+    "why": "dipo read the repository. Three things it is sure of, one it is not.",
+    "actions": [
+      {
+        "command": "office.confirm",
+        "cli": "dipo office profile --confirm --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C2P",
+        "key": null,
+        "label": "Confirm",
+        "primary": true,
+        "argv": [
+          "office",
+          "profile",
+          "--confirm",
+          "--office",
+          "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C2P"
+        ],
+        "text": null
+      }
+    ]
+  }
+]

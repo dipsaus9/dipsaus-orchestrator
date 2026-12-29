@@ -1,0 +1,53 @@
+{
+  "at": 1798535040000,
+  "worst": "warn",
+  "parts": [
+    {
+      "name": "daemon",
+      "state": "ok",
+      "word": "ok",
+      "text": "Running 3 days · build cdbb19e · main is 2 engine commits ahead",
+      "fix": {
+        "text": "Update waits until no box runs",
+        "argv": [
+          "update",
+          "--yes",
+          "--office",
+          "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
+        ],
+        "confirm": true
+      }
+    },
+    {
+      "name": "offices",
+      "state": "ok",
+      "word": "ok",
+      "text": "3 loaded · scans current",
+      "fix": null
+    },
+    {
+      "name": "boxes",
+      "state": "ok",
+      "word": "ok",
+      "text": "2 running · 1.6 GB · CPU 31%",
+      "fix": null
+    },
+    {
+      "name": "machine",
+      "state": "warn",
+      "word": "load",
+      "text": "Load 11 of 14 cores · one more box fits",
+      "fix": {
+        "text": "Starts above 4 boxes wait",
+        "argv": []
+      }
+    },
+    {
+      "name": "outside",
+      "state": "ok",
+      "word": "ok",
+      "text": "Proxy up · Safe-Chain certificate 41 min left · starts not paused",
+      "fix": null
+    }
+  ]
+}

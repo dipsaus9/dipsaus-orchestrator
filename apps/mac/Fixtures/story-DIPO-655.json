@@ -1,0 +1,164 @@
+{
+  "at": 1798535040000,
+  "story": "DIPO-655",
+  "title": "Insights names the pattern of each stopped run",
+  "tier": "M",
+  "milestone": "m-7",
+  "role": "developer",
+  "lifecycle": "Parked",
+  "storyLine": "As maintainer I want Insights to name the pattern of each stopped run, so that I see what to change.",
+  "description": null,
+  "now": {
+    "text": "Out of budget while still making progress",
+    "tone": "warn"
+  },
+  "timeline": [
+    {
+      "step": "filed",
+      "state": "done",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "ready",
+      "state": "done",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "build · out of budget",
+      "state": "failed",
+      "at": 1798534200000,
+      "ref": null
+    },
+    {
+      "step": "review",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "CI",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "merged",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    }
+  ],
+  "criteria": [],
+  "rounds": {
+    "loops": {
+      "used": 4,
+      "cap": 8
+    },
+    "reviewRounds": {
+      "used": 0,
+      "cap": 3,
+      "failed": 0,
+      "note": "not reviewed yet"
+    },
+    "fixRounds": {
+      "count": 2,
+      "sources": {
+        "verify": 2,
+        "ci": 0,
+        "review": 0,
+        "conflict": 0
+      }
+    },
+    "ciAttempts": {
+      "used": 0,
+      "cap": 3,
+      "note": "runs after review"
+    },
+    "budget": {
+      "share": 1,
+      "tokens": 1000000,
+      "tokenLimit": 1000000,
+      "minutes": 48,
+      "minuteCap": 60,
+      "turns": 70,
+      "turnCap": 80
+    }
+  },
+  "steers": [],
+  "history": [
+    {
+      "at": 1798534200000,
+      "text": "Parked: budget exceeded",
+      "actor": "dipo"
+    }
+  ],
+  "cost": [
+    {
+      "role": "developer",
+      "usd": 3.9,
+      "tokens": 1000000
+    }
+  ],
+  "live": [],
+  "pr": null,
+  "diagnosis": {
+    "at": 1798535040000,
+    "story": "DIPO-655",
+    "state": "stopped",
+    "cause": "The run used its 1.0M tokens of tier M.",
+    "rule": "budget-exceeded",
+    "checked": [
+      "4 commits in the last 20 minutes",
+      "criteria 1 and 2 of 3 met",
+      "verify green"
+    ],
+    "pattern": {
+      "name": "budget",
+      "text": "Budget: it ran out while moving"
+    },
+    "tried": [],
+    "recommended": {
+      "key": "T",
+      "rule": "a run that still makes progress gets a top-up"
+    },
+    "actions": []
+  },
+  "actions": [
+    {
+      "command": "work.resume",
+      "cli": "dipo resume DIPO-655 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D --yes",
+      "key": "T",
+      "label": "Top up and resume",
+      "primary": true,
+      "argv": [
+        "resume",
+        "DIPO-655",
+        "--office",
+        "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
+        "--yes"
+      ],
+      "text": {
+        "flag": "--note",
+        "required": true
+      },
+      "confirm": true,
+      "choice": {
+        "flag": "--budget",
+        "options": [
+          {
+            "label": "+25%",
+            "detail": "250k tokens · about one more loop",
+            "value": "+25%"
+          },
+          {
+            "label": "+50%",
+            "detail": "500k tokens · room for review fixes",
+            "value": "+50%"
+          }
+        ]
+      }
+    }
+  ]
+}

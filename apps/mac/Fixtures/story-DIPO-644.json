@@ -1,0 +1,77 @@
+{
+  "at": 1798535040000,
+  "story": "DIPO-644",
+  "title": "The briefing groups the asks that wait on you",
+  "tier": "S",
+  "milestone": "m-7",
+  "role": "developer",
+  "lifecycle": "Ready",
+  "storyLine": null,
+  "description": null,
+  "now": {
+    "text": "Next to start: earliest milestone, priority high",
+    "tone": "plain"
+  },
+  "timeline": [
+    {
+      "step": "filed",
+      "state": "done",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "ready",
+      "state": "done",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "build",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "review",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "CI",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    },
+    {
+      "step": "merged",
+      "state": "todo",
+      "at": null,
+      "ref": null
+    }
+  ],
+  "criteria": [],
+  "rounds": null,
+  "steers": [],
+  "history": [],
+  "cost": [],
+  "live": [],
+  "pr": null,
+  "diagnosis": null,
+  "actions": [
+    {
+      "command": "work.run",
+      "cli": "dipo run DIPO-644 --office off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
+      "key": "S",
+      "label": "Start",
+      "primary": true,
+      "argv": [
+        "run",
+        "DIPO-644",
+        "--office",
+        "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
+      ],
+      "text": null
+    }
+  ]
+}

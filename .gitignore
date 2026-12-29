@@ -3,6 +3,9 @@
 node_modules/
 .tsbuild/
 *.tsbuildinfo
+# The Mac app's build output (0030).
+apps/mac/.build/
+apps/mac/dist/
 
 # Files that hold secrets never enter the repository (DIPO-321), for example the release App's
 # private key (docs/release.md). Checked by scripts/release-path.test.ts.

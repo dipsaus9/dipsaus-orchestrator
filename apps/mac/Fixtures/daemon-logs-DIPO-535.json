@@ -1,0 +1,21 @@
+{
+  "at": 1798535040000,
+  "story": "DIPO-535",
+  "lines": [
+    {
+      "at": 1798533480000,
+      "level": "info",
+      "text": "run r_535c: worker turn 52 asks question qst_01J9ZK5Q8W3V4X6Y7Z8A9B0C9Q"
+    },
+    {
+      "at": 1798533540000,
+      "level": "warn",
+      "text": "run r_535c: box backlog view at 8f2a1c0, base at 3e91d4b (4 behind)"
+    },
+    {
+      "at": 1798533600000,
+      "level": "info",
+      "text": "run r_535c: parked, reason question, same question as r_535b"
+    }
+  ]
+}
