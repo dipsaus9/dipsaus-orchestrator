@@ -1,6 +1,10 @@
 {
   "at": 1767002400000,
-  "slots": { "used": 2, "total": 3 },
+  "slots": {
+    "used": 2,
+    "total": 3,
+    "free": 1
+  },
   "held": null,
   "paused": null,
   "inFlight": [
@@ -8,23 +12,46 @@
       "story": "DIPO-643",
       "title": "Show the cost of a story",
       "cells": {
-        "build": { "text": "loop 2 of 8 · 38% of budget", "tone": "plain" },
+        "build": {
+          "text": "loop 2 of 8 · 38% of budget",
+          "tone": "plain"
+        },
         "review": null,
         "ci": null,
         "merge": null
       },
-      "waitingOn": { "who": "nothing", "text": "moving", "tone": "dim" }
+      "waitingOn": {
+        "who": "nothing",
+        "text": "moving",
+        "tone": "dim"
+      }
     },
     {
       "story": "DIPO-641",
       "title": "Decide how the assistant shapes a spec",
       "cells": {
-        "build": { "text": "done", "tone": "ok" },
-        "review": { "text": "round 2 of 3 · 1 failed", "tone": "ok" },
-        "ci": { "text": "14 of 14 passed", "tone": "ok" },
-        "merge": { "text": "gate", "tone": "warn" }
+        "build": {
+          "text": "done",
+          "tone": "ok"
+        },
+        "review": {
+          "text": "round 2 of 3 · 1 failed",
+          "tone": "ok"
+        },
+        "ci": {
+          "text": "14 of 14 passed",
+          "tone": "ok"
+        },
+        "merge": {
+          "text": "gate",
+          "tone": "warn"
+        }
       },
-      "waitingOn": { "who": "you", "text": "you: the merge gate", "tone": "warn" }
+      "waitingOn": {
+        "who": "you",
+        "text": "you: the merge gate",
+        "tone": "warn"
+      }
     }
   ],
   "ready": [

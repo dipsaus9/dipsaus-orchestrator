@@ -9,6 +9,7 @@ import { basename } from "node:path";
 
 import {
   type DaemonState,
+  type EngineError,
   type OfficeId,
   officeBoard,
   officeBriefing,
@@ -21,6 +22,7 @@ import {
   type BriefingResult,
   type InsightsResult,
   type PlanResult,
+  usageToday,
 } from "@dipsaus-orchestrator/contract";
 import type { ReadOutcome } from "@dipsaus-orchestrator/client";
 
@@ -87,6 +89,7 @@ export function pulseLine(pulse: PulseOutput): string {
     ...(pulse.paused === null ? [] : [`starts paused: ${pulse.paused.reason}`]),
     dollars(pulse.spendToday),
     pulse.calm,
+    ...(pulse.later === null || pulse.later.count === 0 ? [] : [pulse.later.text]),
   ].join(" · ");
 }
 
@@ -117,6 +120,7 @@ export const pulseCommand: Command = async (args, deps) => {
       paused: null,
       spendToday: null,
       calm: NOT_COUNTED[daemon],
+      later: null,
     });
     return 0;
   }
@@ -144,29 +148,29 @@ export const pulseCommand: Command = async (args, deps) => {
   );
 };
 
-/** Every office of the hello with its pulse; an office whose pulse cannot be read counts no asks. */
-async function officesOf(session: DaemonSession, now: number): Promise<OfficesOutput> {
-  const summaries = session.hello?.offices ?? [];
+/**
+ * Every office of the hello with the counts of its pulse, null when its pulse cannot be read; the
+ * total spend is the engine's (`usage.today`), never summed here.
+ */
+async function officesOf(
+  session: DaemonSession,
+  now: number,
+): Promise<OfficesOutput | EngineError> {
+  const spend = await session.read(usageToday, {});
+  if (!spend.ok) return spend.error;
   const offices: OfficesOutput["offices"] = [];
-  for (const summary of summaries) {
+  for (const summary of session.hello?.offices ?? []) {
     const pulse = await session.read(officePulse, { office: summary.office });
     offices.push({
       id: summary.office,
       name: summary.name,
       path: summary.path,
       forYou: pulse.ok ? pulse.result.forYou : null,
-      running: pulse.ok ? pulse.result.running : summary.running,
-      spendToday: pulse.ok ? pulse.result.spendToday : (summary.dayUsage?.estimatedCost ?? null),
+      running: pulse.ok ? pulse.result.running : null,
+      spendToday: pulse.ok ? pulse.result.spendToday : null,
     });
   }
-  const spends = offices.flatMap((office) =>
-    office.spendToday === null ? [] : [office.spendToday],
-  );
-  return {
-    at: now,
-    spendTodayAll: spends.length === 0 ? null : spends.reduce((sum, usd) => sum + usd, 0),
-    offices,
-  };
+  return { at: now, spendTodayAll: spend.result.spendToday, offices };
 }
 
 /** `dipo offices [--json]`: not an office command. */
@@ -179,6 +183,7 @@ export const officesCommand: Command = async (args, deps) => {
       out,
       async (session) => {
         const result = await officesOf(session, out.clock.now());
+        if ("code" in result) return engineFailure(out, result);
         if (json) {
           out.writeLine(JSON.stringify(result));
           return 0;
@@ -187,7 +192,7 @@ export const officesCommand: Command = async (args, deps) => {
           out.writeLine("No office yet: `dipo office open` opens one.");
         for (const office of result.offices) {
           out.writeLine(
-            `${office.name} (${office.id}) · ${office.forYou ?? "?"} for you · ${office.running} running · ${dollars(office.spendToday)}`,
+            `${office.name} (${office.id}) · ${office.forYou ?? "?"} for you · ${office.running ?? "?"} running · ${dollars(office.spendToday)}`,
           );
         }
         return 0;

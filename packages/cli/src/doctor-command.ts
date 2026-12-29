@@ -10,6 +10,7 @@ import { cpus, freemem, loadavg, totalmem } from "node:os";
 
 import type { DaemonStatusResult } from "@dipsaus-orchestrator/client/node";
 import {
+  type AppAction,
   type DoctorOutput,
   type DoctorPart,
   type DoctorState,
@@ -53,10 +54,22 @@ interface Reported {
   readonly paused: readonly { readonly name: string; readonly reason: string }[];
 }
 
+/** A part's fix as the app's action; `confirm` where the command asks first (`update`). */
+function fix(key: string, label: string, argv: readonly string[], confirm = false): AppAction {
+  return {
+    key,
+    label,
+    primary: true,
+    argv: [...argv],
+    text: null,
+    ...(confirm ? { confirm: true as const } : {}),
+  };
+}
+
 function unknown(name: DoctorPart["name"]): DoctorPart {
   return {
     name,
-    state: "down",
+    state: "warn",
     word: "unknown",
     text: "Not known without a daemon that answers.",
     fix: null,
@@ -92,10 +105,7 @@ function runningDaemon(status: DaemonStatusResult): DoctorPart {
     state: "warn",
     word: "update",
     text: `${text} · ${behind.commits} engine ${behind.commits === 1 ? "commit" : "commits"} behind the base${behind.name === undefined ? "" : ` of ${behind.name}`}`,
-    fix: {
-      text: "Update waits until no box runs",
-      argv: ["update", "--yes", "--office", behind.office],
-    },
+    fix: fix("U", "Update when no box runs", ["update", "--yes", "--office", behind.office], true),
   };
 }
 
@@ -109,7 +119,7 @@ function officesPart(reported: Reported): DoctorPart {
       state: "ok",
       word: "ok",
       text: total === 0 ? "No office yet." : `${total} of ${total} loaded`,
-      fix: total === 0 ? { text: "Open this folder as an office", argv: ["office", "open"] } : null,
+      fix: null,
     };
   }
   return {
@@ -156,7 +166,7 @@ function outsidePart(paused: Reported["paused"]): DoctorPart {
     state: "warn",
     word: "paused",
     text: paused.map((entry) => `Starts paused in ${entry.name}: ${entry.reason}`).join(" · "),
-    fix: { text: "Lift the pause, only if the cause is gone", argv: ["daemon", "resume-starts"] },
+    fix: fix("L", "Lift the pause, only if the cause is gone", ["daemon", "resume-starts"]),
   };
 }
 
@@ -190,7 +200,7 @@ export function formatDoctor(doctor: DoctorOutput): string[] {
     `${part.name.padEnd(8)} ${part.word.padEnd(10)} ${part.text}`,
     ...(part.fix === null
       ? []
-      : [`${" ".repeat(20)}${part.fix.text}: dipo ${part.fix.argv.join(" ")}`]),
+      : [`${" ".repeat(20)}${part.fix.label}: dipo ${part.fix.argv.join(" ")}`]),
   ]);
 }
 
@@ -244,7 +254,7 @@ export async function doctorCommand(args: readonly string[], deps: DoctorDeps): 
           state: "warn",
           word: "other version",
           text: `The daemon runs dipo ${observed.version ?? "of another version"}, not this binary's.`,
-          fix: { text: "Restart it on this binary", argv: ["daemon", "restart"] },
+          fix: fix("R", "Restart it on this binary", ["daemon", "restart"]),
         };
         break;
       case "unresponsive":
@@ -253,7 +263,7 @@ export async function doctorCommand(args: readonly string[], deps: DoctorDeps): 
           state: "down",
           word: "unresponsive",
           text: `pid ${observed.record.pid} is a dipo daemon but does not answer.`,
-          fix: { text: "Stop it, then start it again", argv: ["daemon", "stop", "--force"] },
+          fix: fix("F", "Stop it, then start it again", ["daemon", "stop", "--force"]),
         };
         break;
       default: {
@@ -266,7 +276,7 @@ export async function doctorCommand(args: readonly string[], deps: DoctorDeps): 
             refused.length === 0
               ? "dipo's daemon is not running."
               : `dipo's daemon is not running and refuses to start: ${refused.map((error) => error.message).join("; ")}`,
-          fix: { text: "Start dipo", argv: ["daemon", "start"] },
+          fix: fix("S", "Start dipo", ["daemon", "start"]),
         };
       }
     }

@@ -7,18 +7,24 @@
       "state": "down",
       "word": "stopped",
       "text": "dipo's daemon is not running.",
-      "fix": { "text": "Start dipo", "argv": ["daemon", "start"] }
+      "fix": {
+        "key": "S",
+        "label": "Start dipo",
+        "primary": true,
+        "argv": ["daemon", "start"],
+        "text": null
+      }
     },
     {
       "name": "offices",
-      "state": "down",
+      "state": "warn",
       "word": "unknown",
       "text": "Not known without a daemon that answers.",
       "fix": null
     },
     {
       "name": "boxes",
-      "state": "down",
+      "state": "warn",
       "word": "unknown",
       "text": "Not known without a daemon that answers.",
       "fix": null
@@ -32,7 +38,7 @@
     },
     {
       "name": "outside",
-      "state": "down",
+      "state": "warn",
       "word": "unknown",
       "text": "Not known without a daemon that answers.",
       "fix": null

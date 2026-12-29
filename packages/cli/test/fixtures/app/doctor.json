@@ -8,12 +8,28 @@
       "word": "update",
       "text": "Running 3d 2h 5m 0s · build cdbb19e · 4 engine commits behind the base of dipsaus-orchestrator",
       "fix": {
-        "text": "Update waits until no box runs",
-        "argv": ["update", "--yes", "--office", "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"]
+        "key": "U",
+        "label": "Update when no box runs",
+        "primary": true,
+        "argv": ["update", "--yes", "--office", "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"],
+        "text": null,
+        "confirm": true
       }
     },
-    { "name": "offices", "state": "ok", "word": "ok", "text": "2 of 2 loaded", "fix": null },
-    { "name": "boxes", "state": "ok", "word": "ok", "text": "2 stories hold a box", "fix": null },
+    {
+      "name": "offices",
+      "state": "ok",
+      "word": "ok",
+      "text": "2 of 2 loaded",
+      "fix": null
+    },
+    {
+      "name": "boxes",
+      "state": "ok",
+      "word": "ok",
+      "text": "2 stories hold a box",
+      "fix": null
+    },
     {
       "name": "machine",
       "state": "ok",

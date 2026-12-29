@@ -303,8 +303,9 @@ Usage:
 
 Office commands use --office, else the office of the current directory.
 
-With DIPO_NO_DAEMON_START=1 no command starts the daemon, as with daemon.autostart
-false: one that would start it fails, and the new --json reads print daemon.stopped.
+With DIPO_NO_DAEMON_START=1 this process starts no daemon, as with daemon.autostart
+false (dipo tui keeps its own autostart): a command that would start one fails,
+and the new --json reads print the error daemon.stopped.
 
 Commands that need the daemon start it unless daemon.autostart is false in
 <state>/config.yaml. Read-only commands never start it: dipo gate, dipo run
@@ -349,6 +350,11 @@ export async function connectFor<S>(
   return connected.session;
 }
 
+/** True when `DIPO_NO_DAEMON_START=1` (0030): this process starts no daemon, as autostart off. */
+export function noDaemonStart(env: Readonly<Record<string, string | undefined>>): boolean {
+  return env["DIPO_NO_DAEMON_START"] === "1";
+}
+
 export function defaultDeps(): CliDeps {
   const stamp = compiledStamp();
   const runtime = currentRuntime();
@@ -371,7 +377,7 @@ export function defaultDeps(): CliDeps {
         mode,
         { running: () => connectRunning(lifecycle), orStart: () => connectOrStart(lifecycle) },
         (line) => process.stderr.write(`${line}\n`),
-        process.env["DIPO_NO_DAEMON_START"] === "1",
+        noDaemonStart(process.env),
       ),
     daemon: {
       inspect: () => inspectDaemon(lifecycle),

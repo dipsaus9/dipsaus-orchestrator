@@ -21,7 +21,7 @@ import { ManualClock } from "@dipsaus-orchestrator/testkit";
 
 import { parseSince } from "./app-json";
 import type { ConnectMode, DaemonControl, DaemonSession } from "./daemon-commands";
-import { connectFor, type CliDeps, main } from "./index";
+import { connectFor, type CliDeps, main, noDaemonStart } from "./index";
 import { fakeWorkspace } from "../test/support/fake-workspace";
 
 const OFFICE = "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D" as OfficeId;
@@ -75,6 +75,7 @@ const PULSE = {
   paused: null,
   spendToday: 4.1,
   calm: "2 running, all on track · 1 slot free · nothing stopped in the last 24 hours",
+  later: { count: 2, text: "2 when you have a moment · proposals 2" },
 };
 
 type Sent = { name: string; args: Record<string, unknown> };
@@ -186,18 +187,30 @@ describe("dipo pulse", () => {
     const ctx = fake(() => ({ ok: true, result: PULSE }));
     expect(await main(["pulse"], ctx.deps)).toBe(0);
     expect(ctx.out).toEqual([
-      "dipsaus-orchestrator · 3 for you · 2 running · $4.10 today · 2 running, all on track · 1 slot free · nothing stopped in the last 24 hours",
+      "dipsaus-orchestrator · 3 for you · 2 running · $4.10 today · 2 running, all on track · 1 slot free · nothing stopped in the last 24 hours · 2 when you have a moment · proposals 2",
     ]);
   });
 });
 
 describe("dipo offices", () => {
-  it("lists every office with its pulse; an office whose pulse fails counts no asks", async () => {
+  it("lists every office with its pulse, nulls where its pulse fails, and the engine's total", async () => {
     const ctx = fake(
       (sent) =>
-        sent.args["office"] === OFFICE
-          ? { ok: true, result: PULSE }
-          : { ok: false, error: { code: "office.loading", message: "loading" } },
+        sent.name === "usage.today"
+          ? {
+              ok: true,
+              result: {
+                at: NOW,
+                spendToday: 5.3,
+                offices: [
+                  { office: OFFICE, spendToday: 4.1 },
+                  { office: OTHER, spendToday: 1.2 },
+                ],
+              },
+            }
+          : sent.args["office"] === OFFICE
+            ? { ok: true, result: PULSE }
+            : { ok: false, error: { code: "office.loading", message: "loading" } },
       {
         offices: [
           summary(OFFICE, "dipsaus-orchestrator"),
@@ -209,8 +222,14 @@ describe("dipo offices", () => {
       },
     );
     expect(await main(["offices", "--json"], ctx.deps)).toBe(0);
+    expect(ctx.sent.map((sent) => sent.name)).toEqual([
+      "usage.today",
+      "office.pulse",
+      "office.pulse",
+    ]);
     const offices = OfficesOutput.parse(json(ctx.out));
-    expect(offices.spendTodayAll).toBeCloseTo(5.3);
+    // The total is the engine's, never summed by the CLI.
+    expect(offices.spendTodayAll).toBe(5.3);
     expect(offices.offices).toEqual([
       {
         id: OFFICE,
@@ -225,8 +244,8 @@ describe("dipo offices", () => {
         name: "presentations",
         path: "/work/presentations",
         forYou: null,
-        running: 1,
-        spendToday: 1.2,
+        running: null,
+        spendToday: null,
       },
     ]);
   });
@@ -234,14 +253,16 @@ describe("dipo offices", () => {
   it("prints daemon.stopped when no daemon runs", async () => {
     const ctx = fake(() => ({ ok: true, result: PULSE }), { observed: STOPPED });
     expect(await main(["offices", "--json"], ctx.deps)).toBe(1);
-    expect(AppError.parse(json(ctx.out)).error.code).toBe("daemon.stopped");
+    expect(AppError.parse(json(ctx.out))).toEqual({
+      error: { code: "daemon.stopped", message: "no daemon is running (no dipo.pid)" },
+    });
   });
 });
 
 describe("dipo board, briefing, insights and plan", () => {
   const BOARD = {
     at: NOW,
-    slots: { used: 1, total: 3 },
+    slots: { used: 1, total: 3, free: 2 },
     held: null,
     paused: null,
     inFlight: [],
@@ -317,10 +338,10 @@ describe("dipo doctor", () => {
     expect(doctor.worst).toBe("down");
     expect(doctor.parts.map((part) => [part.name, part.state, part.word])).toEqual([
       ["daemon", "down", "stopped"],
-      ["offices", "down", "unknown"],
-      ["boxes", "down", "unknown"],
+      ["offices", "warn", "unknown"],
+      ["boxes", "warn", "unknown"],
       ["machine", "ok", "ok"],
-      ["outside", "down", "unknown"],
+      ["outside", "warn", "unknown"],
     ]);
     expect(doctor.parts[0]?.fix?.argv).toEqual(["daemon", "start"]);
   });
@@ -362,9 +383,19 @@ describe("dipo doctor", () => {
     expect(await main(["doctor", "--json"], { ...ctx.deps, machine } as CliDeps)).toBe(0);
     const daemon = DoctorOutput.parse(json(ctx.out)).parts[0];
     expect(daemon).toMatchObject({ state: "warn", word: "update" });
-    expect(daemon?.fix?.argv).toEqual(["update", "--yes", "--office", OFFICE]);
+    expect(daemon?.fix).toEqual({
+      key: "U",
+      label: "Update when no box runs",
+      primary: true,
+      argv: ["update", "--yes", "--office", OFFICE],
+      text: null,
+      confirm: true,
+    });
   });
 });
+
+/** The local offset of UTC+1, in getTimezoneOffset's sign. */
+const utcPlusOne = () => -60;
 
 describe("parseSince", () => {
   it("reads an epoch in seconds or milliseconds, HH:MM today and a duration", () => {
@@ -372,17 +403,23 @@ describe("parseSince", () => {
     expect(parseSince("1767002400000", NOW)).toBe(1_767_002_400_000);
     expect(parseSince("30m", NOW)).toBe(NOW - 30 * 60_000);
     expect(parseSince("2d", NOW)).toBe(NOW - 2 * 86_400_000);
-    const at = new Date(NOW);
-    at.setHours(0, 5, 0, 0);
-    expect(parseSince("00:05", NOW)).toBe(
-      at.getTime() > NOW ? at.getTime() - 86_400_000 : at.getTime(),
-    );
+    // 10:00 UTC is 11:00 at UTC+1 (offset -60): 00:05 there is 23:05 UTC the day before.
+    expect(parseSince("00:05", NOW, utcPlusOne)).toBe(Date.parse("2026-12-28T23:05:00.000Z"));
+    // 12:00 there is still to come at 11:00, so it is yesterday's.
+    expect(parseSince("12:00", NOW, utcPlusOne)).toBe(Date.parse("2026-12-28T11:00:00.000Z"));
+    expect(parseSince("09:30", NOW, () => 0)).toBe(Date.parse("2026-12-29T09:30:00.000Z"));
     expect(parseSince("25:00", NOW)).toBeNull();
     expect(parseSince("soon", NOW)).toBeNull();
   });
 });
 
 describe("DIPO_NO_DAEMON_START", () => {
+  it("is read from the environment as 1 only", () => {
+    expect(noDaemonStart({ DIPO_NO_DAEMON_START: "1" })).toBe(true);
+    expect(noDaemonStart({ DIPO_NO_DAEMON_START: "0" })).toBe(false);
+    expect(noDaemonStart({})).toBe(false);
+  });
+
   it("connects only to a running daemon, as if autostart were off", async () => {
     const calls: string[] = [];
     const ways = {

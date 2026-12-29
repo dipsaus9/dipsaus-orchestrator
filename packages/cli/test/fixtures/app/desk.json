@@ -1,5 +1,128 @@
 [
   {
+    "kind": "PROFILE",
+    "stops": "dipo run refuses stories",
+    "detail": "verify is unresolved, so dipo run refuses stories",
+    "fullDetail": "verify is unresolved, so dipo run refuses stories",
+    "since": "2026-12-29T08:00:00.000Z",
+    "blocks": [],
+    "actions": [
+      {
+        "command": "office.infer",
+        "cli": "dipo office infer",
+        "key": "I",
+        "label": "Infer the command",
+        "primary": true,
+        "argv": ["office", "infer", "--office", "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"],
+        "text": null
+      },
+      {
+        "command": "office.confirm",
+        "cli": "dipo office confirm set verify -- <command>",
+        "key": "E",
+        "label": "Set the command",
+        "primary": false,
+        "argv": [
+          "office",
+          "confirm",
+          "set",
+          "verify",
+          "--office",
+          "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
+          "--"
+        ],
+        "text": {
+          "position": "end",
+          "required": true
+        }
+      }
+    ],
+    "itemKey": "[\"PROFILE\",null,null,null,null,null,null,null]",
+    "lane": "blocks",
+    "laneText": "holds up work",
+    "sinceMs": 1798531200000,
+    "ask": "verify is unresolved, so dipo run refuses stories",
+    "why": "",
+    "rows": [],
+    "options": [],
+    "recommended": null
+  },
+  {
+    "kind": "STARTS PAUSED",
+    "detail": "no new session starts · the plan limit was reached",
+    "fullDetail": "no new session starts · the plan limit was reached",
+    "since": "2026-12-29T09:30:00.000Z",
+    "blocks": [],
+    "actions": [
+      {
+        "command": "daemon.resumeStarts",
+        "cli": "dipo daemon resume-starts",
+        "consequence": "Lift it early, only if you raised your plan.",
+        "key": "L",
+        "label": "Lift the pause",
+        "primary": true,
+        "argv": ["daemon", "resume-starts"],
+        "text": null
+      }
+    ],
+    "hand": "starts lift by themselves at 14:00, when the plan window resets",
+    "fullHand": "starts lift by themselves at 14:00, when the plan window resets",
+    "itemKey": "[\"STARTS PAUSED\",null,null,null,null,null,null,null]",
+    "lane": "blocks",
+    "laneText": "holds up every start",
+    "sinceMs": 1798536600000,
+    "ask": "No new story starts. Lift the pause?",
+    "why": "no new session starts · the plan limit was reached",
+    "rows": [
+      {
+        "label": "By hand",
+        "text": "starts lift by themselves at 14:00, when the plan window resets",
+        "tone": "warn"
+      }
+    ],
+    "options": [],
+    "recommended": null
+  },
+  {
+    "kind": "QUESTION",
+    "story": "DIPO-649",
+    "key": "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C1E",
+    "question": "qst_01J9ZK5Q8W3V4X6Y7Z8A9B0C1E",
+    "detail": "\"Which port does the preview use?\"",
+    "fullDetail": "Which port does the preview use?",
+    "since": "2026-12-29T10:10:00.000Z",
+    "blocks": [],
+    "actions": [
+      {
+        "command": "work.answer",
+        "cli": "dipo answer qst_01J9ZK5Q8W3V4X6Y7Z8A9B0C1E --text \"<answer>\"",
+        "consequence": "The worker gets it on resume, and the run continues.",
+        "key": "t",
+        "label": "Answer",
+        "primary": true,
+        "argv": [
+          "answer",
+          "qst_01J9ZK5Q8W3V4X6Y7Z8A9B0C1E",
+          "--office",
+          "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
+        ],
+        "text": {
+          "flag": "--text",
+          "required": true
+        }
+      }
+    ],
+    "itemKey": "[\"QUESTION\",\"DIPO-649\",\"sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C1E\",\"qst_01J9ZK5Q8W3V4X6Y7Z8A9B0C1E\",null,null,null,null]",
+    "lane": "blocks",
+    "laneText": "a worker waits",
+    "sinceMs": 1798539000000,
+    "ask": "Which port does the preview use?",
+    "why": "A worker waits on your answer; its run goes on once you answer.",
+    "rows": [],
+    "options": [],
+    "recommended": null
+  },
+  {
     "kind": "MERGE",
     "story": "DIPO-641",
     "key": "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C1A",
@@ -8,8 +131,15 @@
       "number": 1047,
       "url": "https://github.com/o/r/pull/1047",
       "state": "open",
-      "checks": { "required": 14, "state": "passed" },
-      "change": { "files": 3, "additions": 210, "deletions": 4 }
+      "checks": {
+        "required": 14,
+        "state": "passed"
+      },
+      "change": {
+        "files": 3,
+        "additions": 210,
+        "deletions": 4
+      }
     },
     "detail": "merge waits for you: it changes the decision records, whose wording the maintainer approves: docs/decisions/0029-shaping.md",
     "fullDetail": "merge waits for you: it changes the decision records, whose wording the maintainer approves: docs/decisions/0029-shaping.md",
@@ -22,7 +152,7 @@
         "consequence": "Approve merges once the checks pass on the close-out head.",
         "key": "A",
         "label": "Approve",
-        "primary": true,
+        "primary": false,
         "argv": ["approve", "DIPO-641", "--office", "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"],
         "text": null
       },
@@ -34,7 +164,10 @@
         "label": "Send back",
         "primary": false,
         "argv": ["reject", "DIPO-641", "--office", "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D", "--yes"],
-        "text": { "flag": "--note" },
+        "text": {
+          "flag": "--note",
+          "required": true
+        },
         "confirm": true
       }
     ],
@@ -83,7 +216,10 @@
           "--office",
           "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"
         ],
-        "text": { "flag": "--text" }
+        "text": {
+          "flag": "--text",
+          "required": true
+        }
       },
       {
         "command": "work.resume",
@@ -93,7 +229,10 @@
         "label": "Resume",
         "primary": false,
         "argv": ["resume", "DIPO-643", "--office", "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"],
-        "text": { "flag": "--note" }
+        "text": {
+          "flag": "--note",
+          "required": true
+        }
       }
     ],
     "itemKey": "[\"PARKED\",\"DIPO-643\",\"sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C1B\",\"qst_01J9ZK5Q8W3V4X6Y7Z8A9B0C1B\",null,\"ambiguous-spec\",null,null]",
@@ -103,50 +242,75 @@
     "ask": "Show the cost per run, or split by role?",
     "why": "DIPO-643 stopped because the worker needs an answer; the worker asked this.",
     "rows": [
-      { "label": "Detail", "text": "Show the cost per run, or split by role?", "tone": "plain" }
+      {
+        "label": "Detail",
+        "text": "Show the cost per run, or split by role?",
+        "tone": "plain"
+      }
     ],
     "options": [],
     "recommended": null
   },
   {
-    "kind": "NEXT UP",
-    "story": "DIPO-644",
-    "key": "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C1C",
-    "detail": "\"Group the desk by lane\" · m-7 is the earliest milestone with a Ready story that can start; priority high · its references share no files with running stories",
-    "fullDetail": "\"Group the desk by lane\" · m-7 is the earliest milestone with a Ready story that can start; priority high · its references share no files with running stories",
-    "since": "2026-12-29T10:30:00.000Z",
+    "kind": "PARKED",
+    "story": "DIPO-105",
+    "key": "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C1F",
+    "reason": "budget-exceeded",
+    "detail": "turn cap 61 of 60 · 7 files uncommitted",
+    "fullDetail": "turn cap 61 of 60 · 7 files uncommitted",
+    "since": "2026-12-29T01:00:00.000Z",
     "blocks": [],
     "actions": [
       {
-        "command": "nextUp.confirm",
-        "cli": "dipo next confirm DIPO-644",
-        "consequence": "Nothing starts until you confirm. Declined stories return once their task file changes.",
-        "key": "S",
-        "label": "Start",
+        "command": "work.resume",
+        "cli": "dipo resume DIPO-105 --budget +50% --note \"<why>\"",
+        "consequence": "A fresh session starts with a handoff. The box and branch are kept.",
+        "key": "T",
+        "label": "Top up",
         "primary": true,
-        "argv": ["next", "confirm", "DIPO-644", "--office", "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"],
-        "text": null
-      },
-      {
-        "command": "nextUp.decline",
-        "cli": "dipo next decline DIPO-644",
-        "consequence": "Declined stories return once their task file changes.",
-        "key": "n",
-        "label": "Not now",
-        "primary": false,
-        "argv": ["next", "decline", "DIPO-644", "--office", "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"],
-        "text": null
+        "argv": ["resume", "DIPO-105", "--office", "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D", "--yes"],
+        "text": {
+          "flag": "--note",
+          "required": true
+        },
+        "choice": {
+          "flag": "--budget",
+          "options": [
+            {
+              "label": "+25%",
+              "detail": "the run's caps grow by 25%",
+              "value": "+25%"
+            },
+            {
+              "label": "+50%",
+              "detail": "the run's caps grow by 50% (suggested)",
+              "value": "+50%"
+            },
+            {
+              "label": "+100%",
+              "detail": "the run's caps grow by 100%",
+              "value": "+100%"
+            }
+          ]
+        },
+        "confirm": true
       }
     ],
-    "itemKey": "[\"NEXT UP\",\"DIPO-644\",\"sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C1C\",null,null,null,null,null]",
-    "lane": "ready",
-    "laneText": "a slot is free",
-    "sinceMs": 1767004200000,
-    "ask": "Start DIPO-644 next?",
-    "why": "\"Group the desk by lane\" · m-7 is the earliest milestone with a Ready story that can start; priority high · its references share no files with running stories",
-    "rows": [],
+    "itemKey": "[\"PARKED\",\"DIPO-105\",\"sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C1F\",null,null,\"budget-exceeded\",null,null]",
+    "lane": "blocks",
+    "laneText": "holds up work",
+    "sinceMs": 1798506000000,
+    "ask": "DIPO-105 stopped: it ran out of budget. Resume it?",
+    "why": "turn cap 61 of 60 · 7 files uncommitted",
+    "rows": [
+      {
+        "label": "Detail",
+        "text": "turn cap 61 of 60 · 7 files uncommitted",
+        "tone": "plain"
+      }
+    ],
     "options": [],
-    "recommended": { "key": "S", "rule": "it shares no files with the running stories" }
+    "recommended": null
   },
   {
     "kind": "DECISION NOTE",
@@ -189,5 +353,48 @@
     ],
     "options": [],
     "recommended": null
+  },
+  {
+    "kind": "NEXT UP",
+    "story": "DIPO-644",
+    "key": "sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C1C",
+    "detail": "\"Group the desk by lane\" · m-7 is the earliest milestone with a Ready story that can start; priority high · its references share no files with running stories",
+    "fullDetail": "\"Group the desk by lane\" · m-7 is the earliest milestone with a Ready story that can start; priority high · its references share no files with running stories",
+    "since": "2026-12-29T10:30:00.000Z",
+    "blocks": [],
+    "actions": [
+      {
+        "command": "nextUp.confirm",
+        "cli": "dipo next confirm DIPO-644",
+        "consequence": "Nothing starts until you confirm. Declined stories return once their task file changes.",
+        "key": "S",
+        "label": "Start",
+        "primary": true,
+        "argv": ["next", "confirm", "DIPO-644", "--office", "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"],
+        "text": null
+      },
+      {
+        "command": "nextUp.decline",
+        "cli": "dipo next decline DIPO-644",
+        "consequence": "Declined stories return once their task file changes.",
+        "key": "n",
+        "label": "Not now",
+        "primary": false,
+        "argv": ["next", "decline", "DIPO-644", "--office", "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"],
+        "text": null
+      }
+    ],
+    "itemKey": "[\"NEXT UP\",\"DIPO-644\",\"sto_01J9ZK5Q8W3V4X6Y7Z8A9B0C1C\",null,null,null,null,null]",
+    "lane": "ready",
+    "laneText": "a slot is free",
+    "sinceMs": 1767004200000,
+    "ask": "Start DIPO-644 next?",
+    "why": "\"Group the desk by lane\" · m-7 is the earliest milestone with a Ready story that can start; priority high · its references share no files with running stories",
+    "rows": [],
+    "options": [],
+    "recommended": {
+      "key": "S",
+      "rule": "it shares no files with the running stories"
+    }
   }
 ]
