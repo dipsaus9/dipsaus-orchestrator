@@ -145,6 +145,13 @@ export function featureList(core: Core, services: Services): FeatureModule[] {
         prFacts: (handle, run) => story.storyPrs.deskFacts(handle.officeId as OfficeId, run),
       },
       planning: (handle) => runs.planning.view(handle.officeId as OfficeId),
+      // The app's reads (0030): the slots, the roster and the memory of the office.
+      app: {
+        slots: (handle) =>
+          core.offices.config(handle.officeId as OfficeId)?.caps.parallelRuns ?? null,
+        roles: (handle) => core.offices.rolesView(handle.officeId as OfficeId).roles,
+        memory: (handle, now) => core.offices.memoryView(handle.officeId as OfficeId, handle, now),
+      },
       // The Diff section of the story reader (DIPO-462).
       branchDiff: async (handle, branch, maxBytes) => {
         const git = core.gitOf(handle.officeId as OfficeId);
