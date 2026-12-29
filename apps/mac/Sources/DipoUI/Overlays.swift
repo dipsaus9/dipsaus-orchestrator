@@ -334,7 +334,9 @@ struct ActionSheetView: View {
         if !pending.confirmOnly {
           if let choice = action.choice {
             ForEach(Array(choice.options.enumerated()), id: \.offset) { _, option in
-              OptionRow(label: option.label, detail: option.detail, selected: chosen == option.value)
+              OptionRow(
+                label: option.label.isEmpty ? option.value : option.label, detail: option.detail,
+                selected: chosen == option.value)
               {
                 ui.sheet?.choice = option.value
               }
