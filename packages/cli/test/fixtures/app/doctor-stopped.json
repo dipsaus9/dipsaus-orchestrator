@@ -1,0 +1,47 @@
+{
+  "at": 1767002400000,
+  "worst": "down",
+  "parts": [
+    {
+      "name": "daemon",
+      "state": "down",
+      "word": "stopped",
+      "text": "dipo's daemon is not running.",
+      "fix": {
+        "key": "S",
+        "label": "Start dipo",
+        "primary": true,
+        "argv": ["daemon", "start"],
+        "text": null
+      }
+    },
+    {
+      "name": "offices",
+      "state": "warn",
+      "word": "unknown",
+      "text": "Not known without a daemon that answers.",
+      "fix": null
+    },
+    {
+      "name": "boxes",
+      "state": "warn",
+      "word": "unknown",
+      "text": "Not known without a daemon that answers.",
+      "fix": null
+    },
+    {
+      "name": "machine",
+      "state": "ok",
+      "word": "ok",
+      "text": "Load 3.2 on 10 cores · 12.1 GB of 32.0 GB free",
+      "fix": null
+    },
+    {
+      "name": "outside",
+      "state": "warn",
+      "word": "unknown",
+      "text": "Not known without a daemon that answers.",
+      "fix": null
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "at": 1767002400000,
+  "since": 1766966400000,
+  "merged": [{ "story": "DIPO-645", "title": "Keep the last room on disk", "by": "rule" }],
+  "stopped": [
+    {
+      "story": "DIPO-647",
+      "cause": "worker-failed: plan limit reached",
+      "resolved": "resumed by rule when the pause lifted"
+    }
+  ],
+  "byRule": [
+    "Merged 1 story by rule",
+    "Resumed 1 story when the pause lifted",
+    "Reran host-failed CI jobs 1 time"
+  ],
+  "spent": 11.4,
+  "groups": [
+    { "title": "Answers", "detail": "DIPO-643", "count": 1, "kind": "ANSWER" },
+    { "title": "Merge gates", "detail": "DIPO-641", "count": 1, "kind": "MERGE" },
+    { "title": "When you have a moment", "detail": "DIPO-122, idea", "count": 4, "kind": "LATER" }
+  ],
+  "order": [1, 0, 2],
+  "orderReason": "a merge gate frees a finished story and its slot, so the gates come first"
+}

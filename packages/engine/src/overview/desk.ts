@@ -1123,15 +1123,18 @@ export function registerDesk(registry: FeatureRegistry, sources: DeskSources): v
       return desk(ctx.office, implementedIn(ctx.registry), sources, ctx.clock.now());
     },
     // While the office loads there is no database to read yet: the desk says so (DIPO-380).
-    whileLoading: (_office, nowMs) => [
-      {
-        kind: DESK_LOADING_KIND,
-        detail: "the office is loading; its desk follows when the load ends",
-        fullDetail: "the office is loading; its desk follows when the load ends",
-        since: iso(nowMs),
-        blocks: [],
-        actions: [],
-      },
-    ],
+    whileLoading: (_office, nowMs) => [loadingDeskItem(nowMs)],
   });
+}
+
+/** The one item the desk shows while its office loads (DIPO-380). */
+export function loadingDeskItem(nowMs: number): DeskItem {
+  return {
+    kind: DESK_LOADING_KIND,
+    detail: "the office is loading; its desk follows when the load ends",
+    fullDetail: "the office is loading; its desk follows when the load ends",
+    since: iso(nowMs),
+    blocks: [],
+    actions: [],
+  };
 }

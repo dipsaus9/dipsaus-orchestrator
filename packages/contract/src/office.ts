@@ -1456,43 +1456,44 @@ export type DeskIdeaAudit = z.infer<typeof DeskIdeaAudit>;
 export const NEXT_UP_AUTO_START_LINE =
   "Next up starts by itself when it shares no files (nextUp.autoStart: no-overlap)";
 
-export const DeskItem = z
-  .object({
-    kind: DeskKind,
-    story: StoryId.optional(),
-    key: StoryKey.optional(),
-    question: QuestionId.optional(),
-    gate: GateId.optional(),
-    pr: StoryPr.optional(),
-    note: DeskNote.optional(),
-    idea: DeskIdea.optional(),
-    ideaAudit: DeskIdeaAudit.optional(),
-    reason: ParkReason.optional(),
-    // On a PROFILE item: what it stops, as `dipo run` or the test command refuses; absent when it
-    // stops nothing, and `stale` marks a confirmation that keeps working (DIPO-627).
-    stops: z.string().optional(),
-    stale: z.literal(true).optional(),
-    // On a NEXT UP item: the office's `nextUp.autoStart` while it starts stories by itself (0010).
-    autoStart: z.literal("no-overlap").optional(),
-    // The one-line row form, cut for the list (DIPO-483). `fullDetail` is the whole cleaned text,
-    // never cut, with its line breaks; an item sent without it reads as its row form.
-    detail: z.string(),
-    fullDetail: z.string().optional(),
-    since: Timestamp,
-    blocks: z.array(StoryId),
-    // The Refined stories that depend on its story: they wait for the maintainer to set them Ready, so
-    // `blocks` does not count them (DIPO-484); `reason` is each one's first failed Ready gate rule.
-    refined: z.array(z.object({ story: StoryId, reason: z.string().optional() })).optional(),
-    actions: z.array(DeskAction),
-    hand: z.string().optional(),
-    // `fullHand` is the hand text whole, as `fullDetail` is (DIPO-483).
-    fullHand: z.string().optional(),
-  })
-  .transform((item) => ({
-    ...item,
-    fullDetail: item.fullDetail ?? item.detail,
-    ...(item.hand === undefined ? {} : { fullHand: item.fullHand ?? item.hand }),
-  }));
+// The fields of a desk item before its full texts are filled in; `app-office.ts` extends them.
+export const DeskItemFields = z.object({
+  kind: DeskKind,
+  story: StoryId.optional(),
+  key: StoryKey.optional(),
+  question: QuestionId.optional(),
+  gate: GateId.optional(),
+  pr: StoryPr.optional(),
+  note: DeskNote.optional(),
+  idea: DeskIdea.optional(),
+  ideaAudit: DeskIdeaAudit.optional(),
+  reason: ParkReason.optional(),
+  // On a PROFILE item: what it stops, as `dipo run` or the test command refuses; absent when it
+  // stops nothing, and `stale` marks a confirmation that keeps working (DIPO-627).
+  stops: z.string().optional(),
+  stale: z.literal(true).optional(),
+  // On a NEXT UP item: the office's `nextUp.autoStart` while it starts stories by itself (0010).
+  autoStart: z.literal("no-overlap").optional(),
+  // The one-line row form, cut for the list (DIPO-483). `fullDetail` is the whole cleaned text,
+  // never cut, with its line breaks; an item sent without it reads as its row form.
+  detail: z.string(),
+  fullDetail: z.string().optional(),
+  since: Timestamp,
+  blocks: z.array(StoryId),
+  // The Refined stories that depend on its story: they wait for the maintainer to set them Ready, so
+  // `blocks` does not count them (DIPO-484); `reason` is each one's first failed Ready gate rule.
+  refined: z.array(z.object({ story: StoryId, reason: z.string().optional() })).optional(),
+  actions: z.array(DeskAction),
+  hand: z.string().optional(),
+  // `fullHand` is the hand text whole, as `fullDetail` is (DIPO-483).
+  fullHand: z.string().optional(),
+});
+
+export const DeskItem = DeskItemFields.transform((item) => ({
+  ...item,
+  fullDetail: item.fullDetail ?? item.detail,
+  ...(item.hand === undefined ? {} : { fullHand: item.fullHand ?? item.hand }),
+}));
 export type DeskItem = z.infer<typeof DeskItem>;
 
 // What waits on the maintainer, in the order of 0020: the office's starts paused (DIPO-359),

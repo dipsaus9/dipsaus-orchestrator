@@ -23,6 +23,7 @@ import type { CommandServices } from "./commands";
 import { controlFeature, sumOverOffices } from "./control";
 import { trackUpdate } from "../views/background";
 import { memoryDeskItems } from "../views/memory";
+import { usageFeature } from "../views/usage";
 import { SelfUpdate } from "../update/self-update";
 import { selfUpdateOf, updateDeskItems } from "./update-service";
 import type { Core } from "./core";
@@ -145,6 +146,16 @@ export function featureList(core: Core, services: Services): FeatureModule[] {
         prFacts: (handle, run) => story.storyPrs.deskFacts(handle.officeId as OfficeId, run),
       },
       planning: (handle) => runs.planning.view(handle.officeId as OfficeId),
+      // The app's reads (0030): the slots, the roster and the memory of the office.
+      app: {
+        slots: (handle) =>
+          core.offices.config(handle.officeId as OfficeId)?.caps.parallelRuns ?? null,
+        roles: (handle) => core.offices.rolesView(handle.officeId as OfficeId).roles,
+        memory: (handle, now) => core.offices.memoryView(handle.officeId as OfficeId, handle, now),
+        // The summaries' meter, so the pulse and the office list never disagree (DIPO-311).
+        spendToday: (handle) =>
+          office.usage.of(handle.officeId as OfficeId)?.dayUsage.estimatedCost ?? null,
+      },
       // The Diff section of the story reader (DIPO-462).
       branchDiff: async (handle, branch, maxBytes) => {
         const git = core.gitOf(handle.officeId as OfficeId);
@@ -190,6 +201,8 @@ export function featureList(core: Core, services: Services): FeatureModule[] {
     commands.reconciler.feature,
     officeFeature(core.offices),
     privacySummaryFeature(core),
+    // `usage.today`: today's spend per office and over all offices, from the summaries' meter (0030).
+    usageFeature(office.usage),
     ...processFeatures(core, services, selfUpdate),
     ...(core.deps.features ?? []),
   ];

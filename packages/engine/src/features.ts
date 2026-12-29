@@ -18,6 +18,7 @@ import { statsFeature } from "./retention/stats";
 import type { StoryStore } from "./story-store/store";
 import { DESK_SOURCES, type DeskSources } from "./overview/desk";
 import type { OfficeHandle } from "./db/office";
+import { type AppSources, appFeature } from "./overview/app-feature";
 import { type BranchDiffSource, viewsFeatureWith } from "./overview/feature";
 
 export interface EngineFeatureOptions {
@@ -34,10 +35,20 @@ export interface EngineFeatureOptions {
   readonly planning?: (office: OfficeHandle) => PlanningView | null;
   /** Where `story.diff` reads a branch's diff (DIPO-462); none: it answers that it cannot. */
   readonly branchDiff?: BranchDiffSource;
+  /** What the app's reads take beyond the desk (0030): the slots, the roster and the memory. */
+  readonly app?: Omit<AppSources, "desk" | "milestones">;
 }
 
 /** The engine's own feature modules, with the daemon's tools. */
 export function engineFeatures(options: EngineFeatureOptions): readonly FeatureModule[] {
+  // The desk's sources: the backlog PRs whose check failed (0010), and the parks whose hold failed
+  // to write (DIPO-401); `office.desk` and the app's reads read the same.
+  const desk = {
+    prItems: backlogPrDeskItems,
+    handItems: [...DESK_SOURCES.handItems, failedHoldDeskItems],
+    stories: options.stories,
+    ...options.desk,
+  };
   return [
     describeFeature,
     backlogFeature(options.backlog),
@@ -48,12 +59,7 @@ export function engineFeatures(options: EngineFeatureOptions): readonly FeatureM
     // desk shows the backlog PRs whose check failed (0010), and the parks whose hold failed to
     // write (DIPO-401).
     viewsFeatureWith(
-      {
-        prItems: backlogPrDeskItems,
-        handItems: [...DESK_SOURCES.handItems, failedHoldDeskItems],
-        stories: options.stories,
-        ...options.desk,
-      },
+      desk,
       options.planning,
       options.branchDiff,
       // The planning lane's work in progress (DIPO-481).
@@ -61,6 +67,12 @@ export function engineFeatures(options: EngineFeatureOptions): readonly FeatureM
       // The milestones the Queue's plan view groups by (DIPO-532).
       readMilestoneDefs,
     ),
+    // The reads of the Mac app through the CLI's --json (0030).
+    appFeature({
+      ...options.app,
+      desk: { ...DESK_SOURCES, ...desk },
+      milestones: readMilestoneDefs,
+    }),
   ];
 }
 

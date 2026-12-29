@@ -1,0 +1,1 @@
+{ "error": { "code": "daemon.stopped", "message": "no daemon is running (no dipo.pid)" } }

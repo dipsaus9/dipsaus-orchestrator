@@ -94,6 +94,11 @@ export interface DaemonCommandDeps {
   readonly version: string;
   /** Where `dipo daemon logs` reads; defaults to `<logs>` of this user (0005). */
   readonly logs?: DaemonLogsDeps;
+  /**
+   * Told the code and message of a failure where it is reported, so a new `--json` command prints
+   * them as its error object (0030); absent, nothing is told.
+   */
+  readonly failed?: (code: string, message: string) => void;
 }
 
 /** How long a subcommand waits for its reply, reconnects included. */
@@ -109,7 +114,11 @@ export const STATUS_EXIT = { running: 0, unresponsive: 1, notRunning: 3 } as con
 
 type Subcommand = (args: readonly string[], deps: DaemonCommandDeps) => Promise<number>;
 
-export function usage(deps: Pick<DaemonCommandDeps, "writeError">, message: string): number {
+export function usage(
+  deps: Pick<DaemonCommandDeps, "writeError" | "failed">,
+  message: string,
+): number {
+  deps.failed?.("cli.usage", message);
   deps.writeError(`dipo: ${message}\nRun \`dipo --help\` for usage.`);
   return 2;
 }
@@ -149,7 +158,7 @@ function printStart(deps: DaemonCommandDeps, result: StartResult): number {
   }
 }
 
-function formatUptime(ms: number): string {
+export function formatUptime(ms: number): string {
   let seconds = Math.floor(ms / 1000);
   const days = Math.floor(seconds / 86_400);
   seconds -= days * 86_400;
@@ -496,6 +505,7 @@ export const DAEMON_SUBCOMMANDS: ReadonlyMap<string, Subcommand> = new Map<strin
 ]);
 
 export function engineFailure(deps: DaemonCommandDeps, error: EngineError): number {
+  deps.failed?.(error.code, error.message);
   deps.writeError(`dipo: ${error.code}: ${error.message}`);
   return 1;
 }
@@ -507,6 +517,19 @@ export function engineFailure(deps: DaemonCommandDeps, error: EngineError): numb
  * the session sends a request refused with `engine.recovering` again once `daemon.status` leaves
  * `starting` and `recovering`.
  */
+/** The error code of a connect or exchange failure, for the new `--json` commands (0030). */
+function failureCode(error: unknown): string {
+  if (error instanceof DaemonNotRunningError || error instanceof AutostartOffError) {
+    return "daemon.stopped";
+  }
+  if (error instanceof ClientError) return error.code;
+  if (error instanceof OtherVersionError) return "daemon.otherVersion";
+  if (error instanceof SoftwareConfigError || error instanceof DaemonStartError) {
+    return "daemon.startFailed";
+  }
+  return "cli.failed";
+}
+
 export async function withDaemon(
   deps: DaemonCommandDeps,
   run: (session: DaemonSession) => Promise<number>,
@@ -526,6 +549,10 @@ export async function withDaemon(
   const deadline = new Promise<number>((resolve) => {
     if (!Number.isFinite(timeoutMs)) return;
     timer = deps.clock.setTimeout(() => {
+      deps.failed?.(
+        session.waiting ? "daemon.recovering" : "daemon.unresponsive",
+        `the daemon did not answer within ${timeoutMs / 1000} s`,
+      );
       deps.writeError(
         session.waiting
           ? `dipo: the daemon was still recovering after ${timeoutMs / 1000} s; try again shortly, or see \`dipo daemon status\`.`
@@ -545,6 +572,7 @@ export async function withDaemon(
 }
 
 function failure(deps: DaemonCommandDeps, error: unknown): number {
+  deps.failed?.(failureCode(error), error instanceof Error ? error.message : String(error));
   if (error instanceof DaemonNotRunningError) {
     deps.writeError(`dipo: ${error.message}. ${START_HINT}`);
     return 1;

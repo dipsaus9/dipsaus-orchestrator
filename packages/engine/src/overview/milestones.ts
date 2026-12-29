@@ -187,7 +187,7 @@ interface FactRow {
 }
 
 /** What the index keeps of each story of the office: its milestone and its type. */
-function storyFacts(office: OfficeHandle): Map<string, StoryFact> {
+export function storyFacts(office: OfficeHandle): Map<string, StoryFact> {
   const rows = office.all<FactRow>(
     `select key, milestone, story_type, priority, ordinal from stories where office_id = $office_id`,
   );

@@ -1,0 +1,12 @@
+{
+  "at": 1767002400000,
+  "office": "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D",
+  "daemon": "stopped",
+  "forYou": null,
+  "running": null,
+  "held": null,
+  "paused": null,
+  "spendToday": null,
+  "calm": "dipo's daemon is not running; start it with `dipo daemon start`",
+  "later": null
+}

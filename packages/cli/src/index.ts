@@ -21,6 +21,7 @@ import {
 import { type Clock, EXIT_CONFIG } from "@dipsaus-orchestrator/contract";
 
 import { answerCommand } from "./answer-command";
+import { APP_COMMANDS } from "./app-commands";
 import { approveCommand, rejectCommand } from "./approve-commands";
 import {
   type ConnectDaemon,
@@ -285,8 +286,26 @@ Usage:
                     normal scrollback instead of the alternate screen; the Desk
                     answers the mouse (click, double-click, wheel) unless
                     --no-mouse or --inline is given
+  dipo offices [--json]
+                    every office with what waits on you, what runs and today's spend
+  dipo pulse [--office <id>] [--json]
+                    the office's one line: for you, running, paused, spend, calm
+  dipo board [--office <id>] [--json]
+                    the stories in flight, ready to start and not ready, with why
+  dipo briefing --since <time> [--office <id>] [--json]
+                    what happened since an epoch, HH:MM or a duration (9h)
+  dipo doctor [--json]
+                    dipo's own health in five parts, also with the daemon stopped
+  dipo insights [--days <n>] [--office <id>] [--json]
+                    stage times, review rounds and stops of the last days
+  dipo plan [--office <id>] [--json]
+                    milestones, roles with their outcomes, and the office's rules
 
 Office commands use --office, else the office of the current directory.
+
+With DIPO_NO_DAEMON_START=1 this process starts no daemon, as with daemon.autostart
+false (dipo tui keeps its own autostart): a command that would start one fails,
+and the new --json reads print the error daemon.stopped.
 
 Commands that need the daemon start it unless daemon.autostart is false in
 <state>/config.yaml. Read-only commands never start it: dipo gate, dipo run
@@ -318,8 +337,10 @@ export async function connectFor<S>(
   mode: ConnectMode,
   ways: ConnectWays<S>,
   writeError: (line: string) => void,
+  noStart = false,
 ): Promise<S> {
-  if (mode === "running") return ways.running();
+  // DIPO_NO_DAEMON_START=1 (0030): this process never starts the daemon, as if autostart were off.
+  if (mode === "running" || noStart) return ways.running();
   const connected = await ways.orStart();
   if (connected.started !== null) {
     writeError(
@@ -327,6 +348,11 @@ export async function connectFor<S>(
     );
   }
   return connected.session;
+}
+
+/** True when `DIPO_NO_DAEMON_START=1` (0030): this process starts no daemon, as autostart off. */
+export function noDaemonStart(env: Readonly<Record<string, string | undefined>>): boolean {
+  return env["DIPO_NO_DAEMON_START"] === "1";
 }
 
 export function defaultDeps(): CliDeps {
@@ -351,6 +377,7 @@ export function defaultDeps(): CliDeps {
         mode,
         { running: () => connectRunning(lifecycle), orStart: () => connectOrStart(lifecycle) },
         (line) => process.stderr.write(`${line}\n`),
+        noDaemonStart(process.env),
       ),
     daemon: {
       inspect: () => inspectDaemon(lifecycle),
@@ -527,6 +554,12 @@ export async function main(argv: readonly string[], deps: CliDeps): Promise<numb
   if (args[0] === "stats") {
     const { version } = versionInfo(deps.stamp, deps.runtime);
     return statsCommand(args.slice(1), { ...deps, version });
+  }
+  // The reads of the Mac app (0030, cli-json.md).
+  const app = APP_COMMANDS.get(args[0] ?? "");
+  if (app !== undefined) {
+    const { version } = versionInfo(deps.stamp, deps.runtime);
+    return app(args.slice(1), { ...deps, version });
   }
   if (args[0] === "self-check" && args.length === 1) {
     return selfCheck(deps);

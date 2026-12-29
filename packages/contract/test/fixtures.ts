@@ -1,3 +1,5 @@
+import { appOfficeReadFixtures } from "./app-office-fixtures";
+
 // Example messages for the contract tests. Plain data on purpose: each one must earn its pass by
 // parsing, not by type-checking. Every new contract shape adds a fixture here (DIPO-15 rule).
 
@@ -1140,6 +1142,7 @@ export const commandFixtures: Record<string, { args: unknown; result: unknown }>
 };
 
 export const readFixtures: Record<string, { args: unknown; result: unknown }> = {
+  ...appOfficeReadFixtures,
   "engine.hello": {
     args: { client: { name: "dipo-cli", version: "0.1.0" } },
     result: {

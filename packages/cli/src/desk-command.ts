@@ -4,7 +4,8 @@
 // command to type, and the stories the maintainer parked listed apart at the end, "Parked by you".
 // A proposed story (DIPO-454) also prints its card in full under its command line: what was found
 // with its evidence and source story, the Story line, what is proposed, why and what it serves.
-// `--json` prints the read's result. An empty desk prints `Nothing waits on you.`. The order, the
+// `--json` prints the items of `office.attention`: the same items in the same order, each with its lane, its ask
+// and the app's fields (0030, cli-json.md). An empty desk prints `Nothing waits on you.`. The order, the
 // details and the command lines all come from the engine; this file only lays them out. Read only:
 // it never starts the daemon, and never offers to open a folder that is not an office.
 
@@ -14,6 +15,7 @@ import { usageParts } from "@dipsaus-orchestrator/client";
 import {
   type DeskItem,
   NEXT_UP_AUTO_START_LINE,
+  officeAttention,
   officeDesk,
   proposedStoryLines,
 } from "@dipsaus-orchestrator/contract";
@@ -124,15 +126,21 @@ export async function deskCommand(
     deps,
     options.office,
     async (session, office, main) => {
+      if (json) {
+        const attention = await session.read(officeAttention, { office });
+        if (!attention.ok) {
+          return attention.error.code === "office.unknown"
+            ? "unknown"
+            : engineFailure(deps, attention.error);
+        }
+        deps.writeLine(JSON.stringify(attention.result.items));
+        return 0;
+      }
       const outcome = await session.read(officeDesk, { office });
       if (!outcome.ok) {
         return outcome.error.code === "office.unknown"
           ? "unknown"
           : engineFailure(deps, outcome.error);
-      }
-      if (json) {
-        deps.writeLine(JSON.stringify(outcome.result));
-        return 0;
       }
       const label = main === undefined ? office : basename(main);
       const now = deps.clock.now();

@@ -3,6 +3,7 @@
 
 import type { z } from "zod";
 
+import { appOfficeReads } from "./app-office";
 import { softwareConfigJsonSchema } from "./config";
 import {
   type CommandDefinition,
@@ -82,6 +83,7 @@ export const contractReads: readonly ReadDefinition[] = [
   ...softwareReads,
   ...officeReads,
   ...profileReads,
+  ...appOfficeReads,
 ];
 export const contractEvents: readonly EventDefinition[] = [...softwareEvents, ...officeEvents];
 

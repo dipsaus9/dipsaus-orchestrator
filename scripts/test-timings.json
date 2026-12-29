@@ -1,6 +1,8 @@
 {
   "Linux": {
     "packages/cli/src/answer-command.test.ts": 3,
+    "packages/cli/src/app-commands.test.ts": 4,
+    "packages/cli/src/app-fixtures.test.ts": 2,
     "packages/cli/src/approve-commands.test.ts": 4,
     "packages/cli/src/daemon-commands.test.ts": 5,
     "packages/cli/src/desk-command.test.ts": 6,
@@ -279,6 +281,7 @@
     "packages/engine/test/office/open.test.ts": 219,
     "packages/engine/test/office/roles.test.ts": 50,
     "packages/engine/test/office/set-privacy.test.ts": 114,
+    "packages/engine/test/overview/app-reads.test.ts": 25,
     "packages/engine/test/overview/chain.test.ts": 50,
     "packages/engine/test/overview/desk-notify-read.test.ts": 1,
     "packages/engine/test/overview/desk-notify.test.ts": 1,

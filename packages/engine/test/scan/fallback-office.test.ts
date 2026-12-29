@@ -29,6 +29,7 @@ import type { OfficeHandle } from "../../src/db/office";
 import { EngineGit } from "../../src/git";
 import { createRepoFiles } from "../../src/git/repo-files";
 import { systemSpawn } from "../../src/platform/process";
+import { appAction } from "../../src/overview/app-actions";
 import { executeRead } from "../../src/reads/execute";
 import { RunProfiles } from "../../src/scan/feature";
 import type { ScanSessionRequest } from "../../src/scan/fallback";
@@ -178,6 +179,25 @@ describe("the fallback through an office", () => {
       expect(unresolved[0]?.actions.map((action) => action.cli)).toEqual([
         "dipo office infer",
         "dipo office confirm set verify -- <command>",
+      ]);
+      // The Mac app's argv of each row (0030): --office before `--`, the typed command at the end.
+      expect(
+        unresolved[0]?.actions.map((action) => appAction(action.command, action.cli, o.officeId)),
+      ).toEqual([
+        {
+          key: "I",
+          label: "Infer the command",
+          primary: false,
+          argv: ["office", "infer", "--office", o.officeId],
+          text: null,
+        },
+        {
+          key: "E",
+          label: "Set the command",
+          primary: false,
+          argv: ["office", "confirm", "set", "verify", "--office", o.officeId, "--"],
+          text: { position: "end", required: true },
+        },
       ]);
       resultOf(await send(o.s, "office.infer", {}, o.officeId));
       await o.profiles.fallback.whenIdle(o.officeId);
