@@ -22,6 +22,7 @@ import { type AppSources, appFeature } from "./overview/app-feature";
 import { type BranchDiffSource, viewsFeatureWith } from "./overview/feature";
 import { liveEntries } from "./backlog/lane/journal";
 import type { OfficeConfig } from "./config";
+import type { Logger } from "./log/logger";
 import { storyPageFeature, type StoryTextSource } from "./overview/story-page";
 
 export interface EngineFeatureOptions {
@@ -42,6 +43,8 @@ export interface EngineFeatureOptions {
   readonly app?: Omit<AppSources, "desk" | "milestones">;
   /** Where `story.page` reads a story's own text (0030); none: the page has no text. */
   readonly storyText?: StoryTextSource;
+  /** Where `story.page` logs a failed read of a story's text. */
+  readonly storyTextLogger?: Pick<Logger, "warn">;
   /** The office's configuration in force, for the run slots `story.why` reads (0030). */
   readonly config?: (office: OfficeHandle) => OfficeConfig | undefined;
 }
@@ -86,6 +89,7 @@ export function engineFeatures(options: EngineFeatureOptions): readonly FeatureM
       journal: liveEntries,
       ...(options.config === undefined ? {} : { config: options.config }),
       ...(options.storyText === undefined ? {} : { text: options.storyText }),
+      ...(options.storyTextLogger === undefined ? {} : { logger: options.storyTextLogger }),
     }),
   ];
 }
