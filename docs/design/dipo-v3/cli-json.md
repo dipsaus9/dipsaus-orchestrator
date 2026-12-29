@@ -29,7 +29,7 @@ The Mac app is a shell on the CLI (0030). This file says which commands the app 
                  "forYou": null, "running": null, "spendToday": null } ] }
 ```
 
-Schema `OfficesOutput`. The counts and `spendToday` come from each office's pulse and are null when it cannot be read (an office that is not loaded, or no daemon). `spendTodayAll` is `usage.today`'s total over all offices. Spend is the estimated cost of the UTC day: 0 on a day with no usage, null only when the usage meter cannot be read or tokens were spent with no cost reported (0008).
+Schema `OfficesOutput`. The counts and `spendToday` come from each office's pulse and are null when it cannot be read (an office that is not loaded). With no daemon running, the command prints the error object (`daemon.stopped`). `spendTodayAll` is `usage.today`'s total over all offices. Spend is the estimated cost of the UTC day: 0 on a day with no usage, null only when the usage meter cannot be read or tokens were spent with no cost reported (0008).
 
 ## `dipo pulse --json` (new)
 
@@ -103,7 +103,7 @@ Schema `officeBoard`. `who` is `you`, `ci`, `reviewer`, `slot`, `main`, `budget`
   "actions": [ { "key": "M", "label": "Steer", "primary": false, "argv": ["steer", "DIPO-643", "--office", "off_…"], "text": { "position": "end" } } ] }
 ```
 
-Schema `StoryPage` (`story.page`). `proof.kind` is `review` (a reviewer finding or criterion result), `ci` (a CI-marked criterion), `worker` (only the worker's report) or `none`. `actor` is `dipo`, `assistant`, `you`, a role name, or `outside`. Nullable: `tier`, `milestone`, `role`; `storyLine` and `description` (null when the story's task file could not be read on the office's base, or it has no Story line), each criterion's `text` (null then too: the criteria still carry their numbers); a timeline step's `at` and `ref`; `rounds` (before the first run) and its caps, `reviewRounds.note` and `ciAttempts.note`; a steer's `state` (its delivery failed); a cost row's `usd` (no cost reported); `pr`; and `diagnosis` (present only while the story is stopped or not starting). `live` is empty when no run is active.
+Schema `StoryPage` (`story.page`). `proof.kind` is `review` (a reviewer finding or criterion result), `ci` (a CI-marked criterion), `worker` (only the worker's report) or `none`. `actor` is `dipo`, `assistant`, `you`, a role name, or `outside`. Nullable: `tier`, `milestone`, `role`; `storyLine` (null when the story's task file could not be read on the office's base, or it has no Story line) and `description` (null when it could not be read), each criterion's `text` (null then too: the criteria still carry their numbers); a timeline step's `at` and `ref`; `rounds` (before the first run) and its caps, `reviewRounds.note` and `ciAttempts.note`; a steer's `state` (its delivery failed); a cost row's `usd` (no cost reported); `pr`; and `diagnosis` (present only while the story is stopped or not starting). `live` is empty when no run is active.
 
 ## `dipo why <id> [--json]` (new)
 
