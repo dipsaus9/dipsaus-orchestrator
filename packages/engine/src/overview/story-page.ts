@@ -3,29 +3,59 @@
 // tool prints). Both read the same sources the digest reads: the desk, the office's summary for the
 // run slots, the lane's journal, the chat's fix starts and the background board. `story.page`
 // waits on the story's own text, read from its task file on the office's base by `text`; a read
-// that fails leaves that text null. The text is kept per story and content hash, so a page polled
-// every few seconds reads the task file only when it changed.
+// that fails leaves that text null and logs its reason once per story and content hash. The text
+// is kept per story and content hash, so a page polled every few seconds reads the task file only
+// when it changed.
 
-import { type StoryId, type StoryKey, storyPage, storyWhy } from "@dipsaus-orchestrator/contract";
+import {
+  type OfficeId,
+  type StoryId,
+  type StoryKey,
+  storyPage,
+  storyWhy,
+} from "@dipsaus-orchestrator/contract";
 
 import type { FeatureModule, ReadContext, Registry } from "../commands/registry";
 import type { OfficeConfig } from "../config";
 import type { OfficeHandle } from "../db/office";
+import type { OfficeGit } from "../git/office";
+import type { Logger } from "../log/logger";
+import type { StoryStore } from "../story-store/store";
 import { fixWhyOf } from "../records/fix-waits";
 import type { LiveJournalEntry } from "../records/backlog-pr-reads";
 import { desk, type DeskSources, implementedIn } from "./desk";
 import { deriveOfficeSummary, summarySettings } from "./summary";
 import { backgroundItems } from "../views/background";
-import { type StoryText, storyPageOf } from "../views/story-page";
+import { type StoryText, storyPageOf, storyTextOf } from "../views/story-page";
 import { whyOf, type WhySources } from "../views/why";
 
-/** Reads the story's own text from its task file on the office's base; null when it cannot. */
-/** Reads a task's or a draft's own text; `kind` is the mirror's, so a draft is read as a draft. */
+/**
+ * Reads a task's or a draft's own text; `kind` is the mirror's, so a draft is read as a draft.
+ * Throws, or returns null, when it cannot.
+ */
 export type StoryTextSource = (
   office: OfficeHandle,
   story: StoryId,
   kind: "task" | "draft",
 ) => Promise<StoryText | null>;
+
+/**
+ * The story's own text as the office's `_base` holds it (0030), read in the office's git queue as
+ * the Ready gate reads it. Throws what the base or the Backlog CLI threw, such as
+ * `git.worktreeChanged` for a `_base` whose `.git` no longer names its worktree entry.
+ */
+export function baseStoryText(deps: {
+  readonly gitOf: (office: OfficeId) => OfficeGit | undefined;
+  readonly stories: Pick<StoryStore, "view">;
+}): StoryTextSource {
+  return async (handle, id, kind) => {
+    const git = deps.gitOf(handle.officeId as OfficeId);
+    if (git === undefined) throw new Error(`office ${handle.officeId} has no git attached`);
+    const base = await git.ensureBaseWorktree();
+    const view = await git.run(() => deps.stories.view(base.path, id, kind));
+    return storyTextOf(view.description, view.acceptanceCriteria);
+  };
+}
 
 export interface StoryPageOptions {
   readonly desk: DeskSources;
@@ -34,6 +64,8 @@ export interface StoryPageOptions {
   /** The lane's journal entries of a story, read inside `backlog/` (0010). */
   readonly journal?: (office: OfficeHandle, key?: StoryKey) => readonly LiveJournalEntry[];
   readonly text?: StoryTextSource;
+  /** Where a failed read of a story's text is logged, once per story and content hash. */
+  readonly logger?: Pick<Logger, "warn">;
 }
 
 function officeOf(ctx: ReadContext): OfficeHandle {
@@ -66,16 +98,20 @@ export function whySourcesOf(
   };
 }
 
-/** The story's text, kept per office, key and content hash. */
 /** How long a failed read of a story's text is kept before the next poll reads again. */
 export const FAILED_TEXT_RETRY_MS = 60_000;
 
+/** The story's text, kept per office, key and content hash. */
 class TextCache {
   /** By office and key: the content hash read, its text (null when the read failed) and when. */
   readonly #kept = new Map<
     string,
     { readonly hash: string; readonly text: StoryText | null; readonly at: number }
   >();
+  /** By office and key: the content hash whose failed read was logged. */
+  readonly #logged = new Map<string, string | null>();
+
+  constructor(readonly logger: Pick<Logger, "warn"> | undefined) {}
 
   async get(
     office: OfficeHandle,
@@ -99,19 +135,39 @@ class TextCache {
       return kept.text;
     }
     let text: StoryText | null;
+    const kind = row?.kind === "draft" ? "draft" : "task";
     try {
-      text = await read(office, story, row?.kind === "draft" ? "draft" : "task");
-    } catch {
+      text = await read(office, story, kind);
+    } catch (error) {
       text = null;
+      const hash = row?.content_hash ?? null;
+      if (this.#logged.get(id) !== hash) {
+        this.#logged.set(id, hash);
+        this.logger?.warn("reading a story's text failed; its page shows no text", {
+          office: office.officeId,
+          story,
+          kind,
+          hash,
+          code: errorCode(error),
+          reason: error instanceof Error ? error.message : String(error),
+        });
+      }
     }
+    if (text !== null) this.#logged.delete(id);
     if (row !== null) this.#kept.set(id, { hash: row.content_hash, text, at: now });
     return text;
   }
 }
 
+/** The `code` of an engine error, such as a `GitError`'s; null for another error. */
+function errorCode(error: unknown): string | null {
+  if (typeof error !== "object" || error === null || !("code" in error)) return null;
+  return typeof error.code === "string" ? error.code : null;
+}
+
 /** The feature module that adds `story.page` and `story.why`. */
 export function storyPageFeature(options: StoryPageOptions): FeatureModule {
-  const texts = new TextCache();
+  const texts = new TextCache(options.logger);
   return {
     name: "overview",
     register: (registry) => {

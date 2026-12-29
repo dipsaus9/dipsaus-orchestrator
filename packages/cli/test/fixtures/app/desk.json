@@ -377,7 +377,7 @@
         "command": "nextUp.decline",
         "cli": "dipo next decline DIPO-644",
         "consequence": "Declined stories return once their task file changes.",
-        "key": "n",
+        "key": "N",
         "label": "Not now",
         "primary": false,
         "argv": ["next", "decline", "DIPO-644", "--office", "off_01J9ZK5Q8W3V4X6Y7Z8A9B0C1D"],

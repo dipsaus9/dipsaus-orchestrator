@@ -172,12 +172,24 @@ export function summaryUsage(
   return { dayUsage, monthUsage, evidence };
 }
 
-/** A window's cost in dollars; null when no row has one. */
-function dollars(sum: WindowSum): number | null {
-  return sum.costMicros === null ? null : sum.costMicros / 1_000_000;
+/**
+ * A window's spend in dollars: the cost its rows reported, 0 for a window with no usage (a quiet
+ * day costs nothing); null only when tokens were spent and no row reported a cost (0008).
+ */
+export function spendOf(sum: WindowSum): number | null {
+  if (sum.costMicros !== null) return sum.costMicros / 1_000_000;
+  return sum.tokens === 0 ? 0 : null;
 }
 
-/** The `usage.today` answer of a snapshot: each office's day cost and the all-office total. */
+/** `spendOf` for an office summary's `DayUsage`: its estimated cost, or 0 without usage. */
+export function daySpendOf(usage: DayUsage): number | null {
+  return usage.estimatedCost ?? (usage.tokens === 0 ? 0 : null);
+}
+
+/**
+ * The `usage.today` answer of a snapshot: each office's day spend and the all-office total; null
+ * spend only when the meter cannot be read (no state database) or tokens came without a cost.
+ */
 export function usageTodayOf(
   snapshot: UsageSnapshot | null,
   at: number,
@@ -189,10 +201,10 @@ export function usageTodayOf(
   if (snapshot === null) return { at, spendToday: null, offices: [] };
   return {
     at,
-    spendToday: dollars(snapshot.total.day),
+    spendToday: spendOf(snapshot.total.day),
     offices: [...snapshot.offices].map(([office, sums]) => ({
       office: office as OfficeId,
-      spendToday: dollars(sums.day),
+      spendToday: spendOf(sums.day),
     })),
   };
 }

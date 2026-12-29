@@ -25,6 +25,7 @@ import { appendRunStep, endRun } from "../../src/records/run-records";
 import { storyHistory } from "../../src/views/history";
 import { steerState, storyPageOf, storyTextOf } from "../../src/views/story-page";
 import { whyOf } from "../../src/views/why";
+import { memoryLogger } from "../db/helpers";
 import { addOffice, openTestState, type TestState } from "../commands/helpers";
 import { pass, task } from "../stories/helpers";
 import { backlogLayout } from "../story-store/backlog";
@@ -309,6 +310,62 @@ describe("story.page (0030)", () => {
       t.clock.advance(FAILED_TEXT_RETRY_MS);
       await readPage();
       expect(kinds).toEqual(["task", "task"]);
+    }));
+
+  it("logs a failed read once per story and content hash, with its reason", () =>
+    withRun(async (t, office) => {
+      const logger = memoryLogger();
+      let reads = 0;
+      const feature = storyPageFeature({
+        desk: { ...DESK_SOURCES, stories: backlogLayout },
+        text: async () => {
+          reads += 1;
+          throw Object.assign(
+            new Error("/office/_base/.git no longer points at /repo/.git/worktrees/_base"),
+            { code: "git.worktreeChanged" },
+          );
+        },
+        logger,
+      });
+      const registry = buildRegistry([feature]);
+      const readPage = async (): Promise<void> => {
+        const reply = await executeRead(
+          { registry, offices: directory(office), clock: t.clock },
+          {
+            requestId: nextRequest(),
+            name: "story.page",
+            args: { office: office.officeId, story: "TASK-1" },
+          },
+        );
+        expect(reply.ok && (reply.result as StoryPageT).description).toBeNull();
+      };
+      await readPage();
+      await readPage();
+      t.clock.advance(FAILED_TEXT_RETRY_MS);
+      await readPage();
+      // Read twice (once more after the retry wait), logged once.
+      expect(reads).toBe(2);
+      expect(logger.lines).toEqual([
+        {
+          level: "warn",
+          message: "reading a story's text failed; its page shows no text",
+          fields: {
+            office: office.officeId,
+            story: "TASK-1",
+            kind: "task",
+            hash: "hash-TASK-1",
+            code: "git.worktreeChanged",
+            reason: "/office/_base/.git no longer points at /repo/.git/worktrees/_base",
+          },
+        },
+      ]);
+      // A changed task file is read at once, and its failure is logged again.
+      pass(t, office, [
+        task("TASK-1", { title: "Show the story page", status: "Ready", contentHash: "hash-2" }),
+      ]);
+      await readPage();
+      expect(reads).toBe(3);
+      expect(logger.lines.map((line) => line.fields?.["hash"])).toEqual(["hash-TASK-1", "hash-2"]);
     }));
 
   it("has null text and numbered criteria when the story's text cannot be read", () =>
