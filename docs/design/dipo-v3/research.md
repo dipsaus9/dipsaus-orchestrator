@@ -24,7 +24,7 @@ Sources: 1,378 typed prompts in this repository, 544 messages of the main Claude
 | 14 | Plan progress | ~16 | Asked the session |
 | 15 | Who did this | ~12 | Asked the session |
 
-Cost was asked about rarely (~5 messages), and then as "why did the budget stop it" and "will the plan limit run out", not as a wish for a dollar dashboard.
+Cost was asked about rarely (~5 messages), and then about why the budget stopped a story and whether the subscription would run out, not as a wish for a dollar dashboard.
 
 What worked and must stay: one list of what waits on you (when it is right); status as a short table per story (state, waiting on, next result due, next step); one recommendation with the exact command and what follows; the cause with its evidence and honesty when unsure; park and keep going; dipo fixing its own gaps while the maintainer is away; ideas audited before they reach the Desk; silent banners; the loop of research, a clear proposal, then trying and judging on the live result.
 
@@ -34,7 +34,7 @@ His own summary, 2026-12-29: keeping the overview is the hardest part, because t
 
 ## 2. What dipo shows today (inventory of `main`, 31a002789)
 
-- No read carries a story's description, criteria or test plan; the reader's criteria show `✓ 3 <evidence>` without the criterion's words.
+- No read carries a story's description, criteria or test plan (only its Story line reaches the Queue's gate preview); the reader's criteria show `✓ 3 <evidence>` without the criterion's words.
 - Enter on a story opens the reader on the Desk and in the Retro, and the last run on the Floor and in the Queue; a story that never ran opens nothing from the Queue.
 - Run steps and phase times, CI attempts, past parks, answered questions, gate history, per-role cost and box state reach only the chat's tools. Fix-round feedback, health history, review validation notes and proxy traffic reach no surface at all.
 - "What needs me" is counted in four places that can disagree. The TUI opens on the Floor. The Since band is lost after a restart. Ten desk kinds share a glyph. Banners fire for every kind.
@@ -60,13 +60,13 @@ Tools (checked on their own pages unless marked secondary):
 
 Research on supervising automation:
 
-- Bainbridge, "Ironies of Automation" (1983): people cannot keep watching where little happens; monitoring erodes the skill to intervene.
-- Parasuraman and Manzey (2010): complacency and automation bias rise under multi-task load.
-- Lee and See (2004): design for trust that matches how trustworthy the system is.
-- Endsley: situation awareness is perceiving, understanding and projecting; more data is not better.
+- Bainbridge, "Ironies of Automation" (1983, read from summaries): people cannot keep watching where little happens; monitoring erodes the skill to intervene.
+- Parasuraman and Manzey (2010, abstract): complacency and automation bias rise under multi-task load.
+- Lee and See (2004, abstract): design for trust that matches how trustworthy the system is.
+- Endsley (summary): situation awareness is perceiving, understanding and projecting; more data is not better.
 - Adamczyk and Bailey (2004), Iqbal and Bailey (2010), Horvitz et al. (2005): interruptions at coarse task boundaries cost little; holding an alert until a break or a maximum delay helps.
 - Weiser and Brown, calm technology (1995): most status belongs in the periphery.
 - The dark cockpit (aviation): all annunciators off when normal, amber only on a deviation.
 - Anthropic, "Measuring AI agent autonomy in practice" (2026): experienced users approve less step by step and intervene more when something goes wrong; it recommends trustworthy visibility and simple ways to intervene. https://www.anthropic.com/research/measuring-agent-autonomy
 - METR (2025): experienced developers were slower with AI on their own repositories while believing they were faster. https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/
-- Developer accounts of parallel agents (Simon Willison, Armin Ronacher): review is the bottleneck. https://simonwillison.net/2025/Oct/5/parallel-coding-agents/
+- Developer accounts of parallel agents (Simon Willison, Armin Ronacher): review is the bottleneck. A secondary account: four agents done in 25 minutes, review and merge took three hours. https://simonwillison.net/2025/Oct/5/parallel-coding-agents/
