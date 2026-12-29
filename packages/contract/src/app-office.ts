@@ -80,7 +80,8 @@ export const AppPaused = z.object({ reason: z.string(), until: Ms.nullable() }).
 export type AppPaused = z.infer<typeof AppPaused>;
 
 // The pulse (spec 6.1): the office's one line. `held` stays null until held-for-you is built;
-// `spendToday` is the office's estimated cost of the UTC day, null when no run reported a cost.
+// `spendToday` is the office's estimated cost of the UTC day: 0 on a day with no usage, null when
+// the usage meter cannot be read or tokens were spent with no cost reported.
 // Changes nothing [`pulse`].
 export const officePulse = defineRead({
   name: "office.pulse",
@@ -128,8 +129,9 @@ export const PulseOutput = z.object({
 export type PulseOutput = z.infer<typeof PulseOutput>;
 
 // Today's spend (DIPO-311's usage meter, the same numbers as each office summary's `dayUsage`): each
-// listed office's estimated cost of the UTC day and the total over all offices, null where no run
-// reported a cost. Changes nothing [`offices`].
+// listed office's estimated cost of the UTC day and the total over all offices: 0 on a day with no
+// usage, null when the meter cannot be read or tokens were spent with no cost reported. Changes
+// nothing [`offices`].
 export const usageToday = defineRead({
   name: "usage.today",
   args: z.object({}),

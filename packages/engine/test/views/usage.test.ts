@@ -10,7 +10,15 @@ import { withTempDir } from "@dipsaus-orchestrator/testkit";
 import { SoftwareStream } from "../../src/software-stream";
 import { UsageAlerts, USAGE_NOTICES } from "../../src/run/usage-alerts";
 import { deriveOfficeSummary, summarySettings } from "../../src/overview";
-import { UsageMeter, sumUsage, summaryUsage, windowUsage } from "../../src/views/usage";
+import {
+  daySpendOf,
+  spendOf,
+  sumUsage,
+  summaryUsage,
+  UsageMeter,
+  usageTodayOf,
+  windowUsage,
+} from "../../src/views/usage";
 import { addOffice, openTestState, type TestState } from "../commands/helpers";
 import type { OfficeHandle } from "../../src/db/office";
 
@@ -261,5 +269,45 @@ describe("usage alerts", () => {
       const { instance, events } = alerts(t, {});
       instance.check();
       expect(notices(events)).toEqual([]);
+    }));
+});
+
+describe("today's spend, as usage.today and the pulse print it", () => {
+  it("is 0 on a day with no usage, not unknown", () =>
+    withTempDir(async (dir) => {
+      const t = await openTestState(dir);
+      t.clock.advance(JAN_15 - t.clock.now());
+      const quiet = addOffice(t, "quiet");
+      expect(usageTodayOf(sumUsage(t.state, JAN_15), JAN_15)).toEqual({
+        at: JAN_15,
+        spendToday: 0,
+        offices: [{ office: quiet.officeId, spendToday: 0 }],
+      });
+      const meter = new UsageMeter({ database: () => t.state, clock: t.clock });
+      const usage = meter.of(quiet.officeId);
+      if (usage === undefined) throw new Error("expected usage");
+      expect(daySpendOf(usage.dayUsage)).toBe(0);
+      // Yesterday's rows leave today at 0.
+      daily(quiet, "2026-01-14", "developer", { input: 100, cost: 700 });
+      expect(usageTodayOf(sumUsage(t.state, JAN_15), JAN_15).spendToday).toBe(0);
+    }));
+
+  it("is the reported cost of a day with usage, and null only when it cannot be known", () =>
+    withTempDir(async (dir) => {
+      const { t, a, b } = await twoOffices(dir);
+      const today = usageTodayOf(sumUsage(t.state, JAN_15), JAN_15);
+      expect(today.spendToday).toBe(0.0015);
+      expect(today.offices).toEqual([
+        { office: a.officeId, spendToday: 0.0005 },
+        { office: b.officeId, spendToday: 0.001 },
+      ]);
+      // Tokens spent with no cost reported (0008): the spend is unknown, not 0.
+      expect(spendOf({ tokens: 90, costMicros: null })).toBeNull();
+      expect(daySpendOf({ tokens: 90, alert: false })).toBeNull();
+      // A meter that cannot be read (no state database yet) knows no spend.
+      expect(usageTodayOf(null, JAN_15)).toEqual({ at: JAN_15, spendToday: null, offices: [] });
+      expect(new UsageMeter({ database: () => null, clock: t.clock }).of(a.officeId)).toBe(
+        undefined,
+      );
     }));
 });
